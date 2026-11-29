@@ -6,6 +6,17 @@ The format is based on Keep a Changelog.
 
 ## Unreleased
 
+## 0.80.1 - 2026-11-29
+
+- Ship the changes listed under 0.79.0 and 0.80.0 in the macOS app and CLI.
+  The previous packaged release was 0.78.0.
+- Fine-tune the Inkling 2 Mini output head with a text-only LoRA adapter.
+  Speed, Official, and Q8 Head support the `unembed` target.
+- Warn about likely `MERERUN_*` typos and invalid values. Inspect recognized
+  overrides with `mere.run status --json` or `/runtime/status`.
+- Restore Swift 6.4 builds with the default SwiftPM backend by removing
+  references to debug symbols absent from the vendored llama.xcframework.
+
 ## 0.80.0 - 2026-11-29
 
 - **Breaking Swift SDK change.** Clients using desktop modality APIs must add and import the
