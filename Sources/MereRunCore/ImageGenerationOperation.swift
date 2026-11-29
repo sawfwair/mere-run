@@ -31,7 +31,7 @@ public enum ImageGenerationOperation {
         recording: ImageRunSession? = nil,
         progressHandler: (@Sendable (GenerationProgress) -> Void)? = nil,
         eventHandler: (@Sendable (ImageGenerationEvent) -> Void)? = nil,
-        executor: Executor = generate
+        executor: Executor
     ) async throws -> ImageGenerationOutcome {
         let id = recording?.id ?? id
         eventHandler?(.started(id))
@@ -110,76 +110,5 @@ public enum ImageGenerationOperation {
         effective.loras = request.loras
         effective.seed = result.seed
         return ImageGenerationOutcome(id: id, result: result, modelID: plan.manifest.id, backend: plan.backend, effectiveRequest: effective)
-    }
-
-    public static func generate(
-        backend: ImageGenerationBackend,
-        request: GenerationRequest,
-        progressHandler: (@Sendable (GenerationProgress) -> Void)?
-    ) async throws -> GenerationResult {
-        switch backend {
-        case .nemotronImage:
-            return try await NemotronImageGenerator().generate(request, progressHandler: progressHandler)
-        case .miniMaxH3Image:
-            return try await MiniMaxH3ImageGenerator().generate(request, progressHandler: progressHandler)
-        case .flux3:
-            return try await Flux3Generator().generate(request, progressHandler: progressHandler)
-        case .flux1:
-            let generator = Flux1Generator()
-            return try await withCleanup {
-                try await generator.generate(request, progressHandler: progressHandler)
-            } cleanup: { await generator.unload() }
-        case .flux2Klein:
-            let generator = Flux2KleinGenerator()
-            return try await withCleanup {
-                try await generator.generate(request, progressHandler: progressHandler)
-            } cleanup: { await generator.unload() }
-        case .zImageTurbo:
-            let generator = ZImageTurboGenerator()
-            return try await withCleanup {
-                try await generator.generate(request, progressHandler: progressHandler)
-            } cleanup: { await generator.unload() }
-        case .hiDreamO1:
-            let generator = HiDreamO1Generator()
-            defer { generator.unload() }
-            return try await generator.generate(request, progressHandler: progressHandler)
-        case .senseNovaU15:
-            let generator = SenseNovaU15Generator()
-            defer { generator.unload() }
-            return try await generator.generate(request, progressHandler: progressHandler)
-        case .krea2:
-            let generator = Krea2Generator()
-            defer { generator.unload() }
-            return try await generator.generate(request, progressHandler: progressHandler)
-        case .ideogram4:
-            let generator = Ideogram4Generator()
-            defer { generator.unload() }
-            return try await generator.generate(request, progressHandler: progressHandler)
-        case .qwenImage21:
-            return try await QwenImage21Generator().generate(request, progressHandler: progressHandler)
-        case .cosmos3Super:
-            let generator = Cosmos3SuperImageGenerator()
-            defer { generator.unload() }
-            return try await generator.generate(request, progressHandler: progressHandler)
-        case .qwenImageEdit:
-            let generator = QwenImageEditGenerator()
-            return try await withCleanup {
-                try await generator.generate(request, progressHandler: progressHandler)
-            } cleanup: { await generator.clearCache() }
-        }
-    }
-
-    private static func withCleanup(
-        operation: () async throws -> GenerationResult,
-        cleanup: () async -> Void
-    ) async throws -> GenerationResult {
-        do {
-            let result = try await operation()
-            await cleanup()
-            return result
-        } catch {
-            await cleanup()
-            throw error
-        }
     }
 }

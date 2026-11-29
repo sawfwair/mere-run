@@ -1,6 +1,7 @@
 import ArgumentParser
 import Foundation
 import MereRunCore
+import MereRunVideo
 import MereRunRelayKit
 
 // MARK: - Image Generate Command

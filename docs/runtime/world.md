@@ -454,9 +454,9 @@ so they don't appear in the child process argument list.
 
 ### Runtime
 
-- `Sources/MereRunCore/Wan2/Wan2WorldSession.swift`
-- `Sources/MereRunCore/Wan2/Wan2CausalWorldGenerator.swift`
-- `Sources/MereRunCore/Wan2/Wan2CameraConditioning.swift`
-- `Sources/MereRunCore/Cosmos3/Cosmos3WorldSession.swift`
-- `Sources/MereRunCore/Cosmos3/Cosmos3EdgeGenerator.swift`
-- `Sources/MereRunCore/Cosmos3/Cosmos3Action.swift`
+- `Sources/MereRunVideo/Wan2/Wan2WorldSession.swift`
+- `Sources/MereRunVideo/Wan2/Wan2CausalWorldGenerator.swift`
+- `Sources/MereRunVideo/Wan2/Wan2CameraConditioning.swift`
+- `Sources/MereRunVideo/Cosmos3/Cosmos3WorldSession.swift`
+- `Sources/MereRunVideo/Cosmos3/Cosmos3EdgeGenerator.swift`
+- `Sources/MereRunVideo/Cosmos3/Cosmos3Action.swift`

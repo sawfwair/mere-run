@@ -1,7 +1,7 @@
 # Shared single-image geometry operation
 
 `vision geometry` and `POST /v1/vision/geometry` run a complete MoGe-2 request
-through `MoGe2GenerationOperation` in `MereRunCore`. Multi-view geometry,
+through `MoGe2GenerationOperation` in `MereRun3D`. Multi-view geometry,
 TripoSR, InstantMesh, and video depth have separate paths; see
 [shared vision generation operations](./vision-generation-operations.md).
 

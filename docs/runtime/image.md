@@ -1043,9 +1043,9 @@ runs, and the decoder writes the image. The internals differ by family:
 | SenseNova U1.5 | `Sources/MereRunCore/SenseNovaU15/` |
 | Krea 2 | `Sources/MereRunCore/Krea2/` |
 | Ideogram 4 | `Sources/MereRunCore/Ideogram4/` |
-| Cosmos3-Super | `Sources/MereRunCore/Cosmos3/` |
+| Cosmos3-Super | `Sources/MereRunVideo/Cosmos3/` |
 | LoRA training options | `Sources/MereRunCore/LoRA/` |
-| 3D reconstruction | `Sources/MereRunCore/TripoSR/`, `Trellis2/`, `InstantMesh/` |
+| 3D reconstruction | `Sources/MereRun3D/TripoSR/`, `Trellis2/`, `InstantMesh/` |
 
 For the shared operation, see
 [Image generation operation](../internals/image-generation-operation.md).

@@ -967,14 +967,14 @@ form from the same capability contract.
 
 ### Runtime
 
-- `Sources/MereRunCore/LTX/LTXUnifiedAVGenerator.swift`
-- `Sources/MereRunCore/LTX/LTXUnifiedAVGenerator+Generation.swift`
+- `Sources/MereRunVideo/LTX/LTXUnifiedAVGenerator.swift`
+- `Sources/MereRunVideo/LTX/LTXUnifiedAVGenerator+Generation.swift`
 - `Sources/MereRunLTXModel/`
-- `Sources/MereRunCore/LTX/LTXInferenceTimings.swift`
-- `Sources/MereRunCore/LTX/LTXGemmaTextEncoder.swift`
-- `Sources/MereRunCore/LTX/LTXVideoMP4Writer.swift`
-- `Sources/MereRunCore/SCAIL2/SCAIL2Generator.swift`
-- `Sources/MereRunCore/SCAIL2/SCAIL2Transformer.swift`
+- `Sources/MereRunVideo/LTX/LTXInferenceTimings.swift`
+- `Sources/MereRunVideo/LTX/LTXGemmaTextEncoder.swift`
+- `Sources/MereRunVideo/LTX/LTXVideoMP4Writer.swift`
+- `Sources/MereRunVideo/SCAIL2/SCAIL2Generator.swift`
+- `Sources/MereRunVideo/SCAIL2/SCAIL2Transformer.swift`
 
 ## Source reading notes
 

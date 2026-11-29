@@ -1,7 +1,7 @@
 # Shared video generation operation
 
 `video generate` and `POST /v1/videos/generations` both call
-`MereRunCore.VideoGenerationOperation` with `VideoGenerationOptions`. Use this
+`MereRunVideo.VideoGenerationOperation` with `VideoGenerationOptions`. Use this
 map when you change how either interface prepares or runs a video request.
 
 ## Ownership

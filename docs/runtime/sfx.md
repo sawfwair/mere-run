@@ -190,19 +190,19 @@ defaults to 8 seconds, 25 Euler flow steps, and CFG 4.5.
 
 ### Runtime
 
-- `Sources/MereRunCore/Woosh/WooshGenerator.swift`
-- `Sources/MereRunCore/Woosh/WooshDiT.swift`
-- `Sources/MereRunCore/Woosh/WooshVideoDiT.swift`
-- `Sources/MereRunCore/Woosh/WooshCLAP.swift`
-- `Sources/MereRunCore/Woosh/WooshSynchformer.swift`
-- `Sources/MereRunCore/Woosh/WooshRobertaTextEncoder.swift`
-- `Sources/MereRunCore/Woosh/WooshVocosDecoder.swift`
+- `Sources/MereRunMusic/Woosh/WooshGenerator.swift`
+- `Sources/MereRunMusic/Woosh/WooshDiT.swift`
+- `Sources/MereRunMusic/Woosh/WooshVideoDiT.swift`
+- `Sources/MereRunMusic/Woosh/WooshCLAP.swift`
+- `Sources/MereRunMusic/Woosh/WooshSynchformer.swift`
+- `Sources/MereRunMusic/Woosh/WooshRobertaTextEncoder.swift`
+- `Sources/MereRunMusic/Woosh/WooshVocosDecoder.swift`
 - `Sources/MereRunCore/Woosh/WooshResources.swift`
-- `Sources/MereRunCore/MMAudio/MMAudioGenerator.swift`
-- `Sources/MereRunCore/MMAudio/MMAudioNetwork.swift`
-- `Sources/MereRunCore/MMAudio/MMAudioCLIP.swift`
-- `Sources/MereRunCore/MMAudio/MMAudioVAE.swift`
-- `Sources/MereRunCore/MMAudio/MMAudioBigVGAN.swift` (loading and mapping)
+- `Sources/MereRunMusic/MMAudio/MMAudioGenerator.swift`
+- `Sources/MereRunMusic/MMAudio/MMAudioNetwork.swift`
+- `Sources/MereRunMusic/MMAudio/MMAudioCLIP.swift`
+- `Sources/MereRunMusic/MMAudio/MMAudioVAE.swift`
+- `Sources/MereRunCore/MMAudio/MMAudioBigVGANWeightMapping.swift` (loading and mapping)
 - `Sources/MereRunAudioModels/MMAudioBigVGAN.swift` (model computation)
 
 ## Reading order

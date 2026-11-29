@@ -43,8 +43,10 @@ failure, or cancellation.
 
 A caller can inject an executor for a resident runtime or for tests. The
 executor owns admission and residency: the shared operation never acquires
-another machine permit or unloads a borrowed pool member. The default executor
-creates and releases the native generator for one operation.
+another machine permit or unloads a borrowed pool member. Import both
+`MereRunCore` and `MereRunVideo` to use the default desktop executor. It
+creates and releases the selected generator, including Cosmos3-Super, for one
+operation.
 
 ## Results and run records
 

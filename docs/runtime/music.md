@@ -645,19 +645,19 @@ notes and continuous controls.
 
 ### Runtime
 
-- `Sources/MereRunCore/ACEStep/ACEStepPipeline.swift`
-- `Sources/MereRunCore/ACEStep/ACEStepPipeline+Prompting.swift`
-- `Sources/MereRunCore/ACEStep/ACEStepPipeline+Generation.swift`
+- `Sources/MereRunMusic/ACEStep/ACEStepPipeline.swift`
+- `Sources/MereRunMusic/ACEStep/ACEStepPipeline+Prompting.swift`
+- `Sources/MereRunMusic/ACEStep/ACEStepPipeline+Generation.swift`
 - `Sources/MereRunCore/ACEStep/ACEStepTask.swift`
-- `Sources/MereRunCore/ACEStep/ACEStepRepaint.swift`
-- `Sources/MereRunCore/ACEStep/ACEStepFlowEdit.swift`
-- `Sources/MereRunCore/ACEStep/ACEStepGenerationSession.swift`
-- `Sources/MereRunCore/ACEStep/ACEStepAdapter.swift`
-- `Sources/MereRunCore/ACEStep/ACEStepAdapterTrainer.swift`
+- `Sources/MereRunMusic/ACEStep/ACEStepRepaint.swift`
+- `Sources/MereRunMusic/ACEStep/ACEStepFlowEdit.swift`
+- `Sources/MereRunMusic/ACEStep/ACEStepGenerationSession.swift`
+- `Sources/MereRunMusic/ACEStep/ACEStepAdapter.swift`
+- `Sources/MereRunMusic/ACEStep/ACEStepAdapterTrainer.swift`
 - `Sources/MereRunCore/MagentaRT2/MagentaRT2Resources.swift`
-- `Sources/MereRunCore/MagentaRT2/MagentaRT2Renderer.swift`
-- `Sources/MereRunCore/MagentaRT2/MagentaRT2RealtimeSession.swift`
-- `Sources/MereRunCore/MuScriptor/MuScriptorTranscriber.swift`
+- `Sources/MereRunMusic/MagentaRT2/MagentaRT2Renderer.swift`
+- `Sources/MereRunMusic/MagentaRT2/MagentaRT2RealtimeSession.swift`
+- `Sources/MereRunMusic/MuScriptor/MuScriptorTranscriber.swift`
 
 ## Reading order
 

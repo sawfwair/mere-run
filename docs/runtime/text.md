@@ -1193,12 +1193,12 @@ in owned runtime targets such as `MereRunGemmaModel`, `MereRunQwenModel`,
 Other text features use these directories:
 
 - Code generation: `Sources/MereRunCore/CodeGen/`
-- Embeddings: `Sources/MereRunCore/Embeddings/` and `MereRunCoreMLModel`
-- Decisions: `Sources/MereRunCore/Laya/`, `Clef/`, and `D1/`, with
+- Embeddings: `Sources/MereRunTextUtilities/Embeddings/` and `MereRunCoreMLModel`
+- Decisions: `Sources/MereRunTextUtilities/Laya/`, `Clef/`, and `D1/`, with
   `MereRunLayaModel` and `MereRunD1Model`
-- Classification and extraction: `Sources/MereRunCore/GLiNER/` and
+- Classification and extraction: `Sources/MereRunTextUtilities/GLiNER/` and
   `MereRunGLiNERModel`
-- Anonymization: `Sources/MereRunCore/PrivacyFilter/`
+- Anonymization: `Sources/MereRunTextUtilities/PrivacyFilter/`
 
 ## Reading the code
 

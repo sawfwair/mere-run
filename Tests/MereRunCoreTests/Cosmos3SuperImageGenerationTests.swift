@@ -1,4 +1,5 @@
 import Foundation
+import MereRunVideo
 import MereRunContract
 import XCTest
 @testable import MereRunCore
@@ -81,14 +82,14 @@ final class Cosmos3SuperImageGenerationTests: XCTestCase {
         }
     }
 
-    func testGeneratorRefusesAnIncompleteCheckpointBeforeLoadingWeights() async throws {
+    func testPublicBackendRefusesAnIncompleteCheckpointBeforeLoadingWeights() async throws {
         let root = try temporaryDirectory()
         let request = GenerationRequest(
             prompt: "A red cube", width: 768, height: 768, steps: 4, guidanceScale: 1,
             outputURL: root.appendingPathComponent("image.png"), model: root.path
         )
         do {
-            _ = try await Cosmos3SuperImageGenerator().generate(request, progressHandler: nil)
+            _ = try await ImageGenerationOperation.generate(backend: .cosmos3Super, request: request, progressHandler: nil)
             XCTFail("Expected an incomplete checkpoint error")
         } catch let error as Cosmos3SuperImageGeneratorError {
             guard case .incompleteCheckpoint(let issues) = error else { return XCTFail("Unexpected error: \(error)") }
