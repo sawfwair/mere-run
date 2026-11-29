@@ -50,6 +50,17 @@ swiftpm() {
 
 python3 scripts/prepare_mlx.py
 python3 -B -m unittest discover -s scripts/tests -p test_prepare_mlx.py
+
+# SwiftPM resolves Metal through Xcode's toolchain list when compiling MLX.
+# Older Xcodes bundle the compiler and don't report a separate component.
+if [[ -z "${EXTERNAL_TOOLCHAINS_DIR:-}" ]] &&
+  metal_component="$(xcodebuild -showComponent MetalToolchain -json 2>/dev/null)" &&
+  metal_dir="$(plutil -extract toolchainSearchPath raw -o - - <<<"$metal_component")" &&
+  metal_id="$(plutil -extract toolchainIdentifier raw -o - - <<<"$metal_component")"; then
+  export EXTERNAL_TOOLCHAINS_DIR="$metal_dir"
+  export TOOLCHAINS="$metal_id,${TOOLCHAINS:-com.apple.dt.toolchain.XcodeDefault}"
+fi
+
 swiftpm build
 ./scripts/build_mlx_metallib.sh \
   --verify-only vendor/mlx-swift_Cmlx.bundle
