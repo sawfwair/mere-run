@@ -19,7 +19,7 @@ public enum Cosmos3SuperImageGeneratorError: LocalizedError, Sendable {
 /// contract, on the same runtime `video cosmos3 --mode text-to-image` uses. The checkpoint
 /// supplies its four-step sigma schedule and runs at guidance 1, so a negative prompt has no
 /// effect and is not passed on.
-public final class Cosmos3SuperImageGenerator: Cosmos3SuperUnloadableImageGenerator, @unchecked Sendable {
+public final class Cosmos3SuperImageGenerator: ImageGenerator, @unchecked Sendable {
     private let generator = Cosmos3EdgeGenerator()
 
     public init() {}

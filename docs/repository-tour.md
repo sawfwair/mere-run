@@ -49,9 +49,10 @@ for `VideoGenerationOperation`. Keep `MereRunCore` for shared types such as
 Use `MereRun3D` for reconstruction, `MereRunMusic` for music and sound effects,
 `MereRunGeo` for earth observation, `MereRunVision` for vision and OCR, and
 `MereRunTextUtilities` for embedding and structured text operations.
-For Cosmos3-Super image generation, import `MereRunVideo` and call
-`MereRunVideoRuntime.registerImageBackends()` once before invoking the Core
-image API. The CLI performs this registration at startup.
+For the default image generators, including Cosmos3-Super, depend on both
+`MereRunCore` and `MereRunVideo` and import both modules. Call
+`ImageGenerationOperation.execute(plan)` to run a prepared plan. Clients
+supplying their own executor can use `MereRunCore` alone.
 
 ### Executables
 

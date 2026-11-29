@@ -6,9 +6,12 @@ The format is based on Keep a Changelog.
 
 ## Unreleased
 
-- Swift package clients using desktop modality APIs must add and import the
+## 0.80.0 - 2026-11-29
+
+- **Breaking Swift SDK change.** Clients using desktop modality APIs must add and import the
   corresponding library product. See the [migration guide](docs/repository-tour.md#migrating-desktop-swift-clients)
-  for the six products and Cosmos3-Super image backend registration.
+  for the six products. To use the default image executor, including Cosmos3-Super,
+  import both `MereRunCore` and `MereRunVideo`.
 
 - Read every `MERERUN_*` on/off switch the same way. `1`, `true`, `yes`, and
   `on` now turn any switch on, and `0`, `false`, `no`, and `off` turn it off,

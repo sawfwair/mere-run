@@ -17,18 +17,6 @@ public enum ImageGenerationEvent: Sendable {
     case cancelled(UUID)
 }
 
-public protocol Cosmos3SuperUnloadableImageGenerator: ImageGenerator {
-    func unload()
-}
-
-public enum Cosmos3SuperImageBackendError: LocalizedError, Sendable {
-    case unavailable
-
-    public var errorDescription: String? {
-        "Cosmos3-Super text-to-image backend requires MereRunVideo to be registered."
-    }
-}
-
 /// Owns the image operation's preparation, execution, and terminal result. The
 /// executor owns admission and runtime residency; this layer never acquires a
 /// second machine permit or unloads a runtime borrowed from a resident pool.
@@ -43,7 +31,7 @@ public enum ImageGenerationOperation {
         recording: ImageRunSession? = nil,
         progressHandler: (@Sendable (GenerationProgress) -> Void)? = nil,
         eventHandler: (@Sendable (ImageGenerationEvent) -> Void)? = nil,
-        executor: Executor = generate
+        executor: Executor
     ) async throws -> ImageGenerationOutcome {
         let id = recording?.id ?? id
         eventHandler?(.started(id))
@@ -122,97 +110,5 @@ public enum ImageGenerationOperation {
         effective.loras = request.loras
         effective.seed = result.seed
         return ImageGenerationOutcome(id: id, result: result, modelID: plan.manifest.id, backend: plan.backend, effectiveRequest: effective)
-    }
-
-    public static func generate(
-        backend: ImageGenerationBackend,
-        request: GenerationRequest,
-        progressHandler: (@Sendable (GenerationProgress) -> Void)?
-    ) async throws -> GenerationResult {
-        switch backend {
-        case .nemotronImage:
-            return try await NemotronImageGenerator().generate(request, progressHandler: progressHandler)
-        case .miniMaxH3Image:
-            return try await MiniMaxH3ImageGenerator().generate(request, progressHandler: progressHandler)
-        case .flux3:
-            return try await Flux3Generator().generate(request, progressHandler: progressHandler)
-        case .flux1:
-            let generator = Flux1Generator()
-            return try await withCleanup {
-                try await generator.generate(request, progressHandler: progressHandler)
-            } cleanup: { await generator.unload() }
-        case .flux2Klein:
-            let generator = Flux2KleinGenerator()
-            return try await withCleanup {
-                try await generator.generate(request, progressHandler: progressHandler)
-            } cleanup: { await generator.unload() }
-        case .zImageTurbo:
-            let generator = ZImageTurboGenerator()
-            return try await withCleanup {
-                try await generator.generate(request, progressHandler: progressHandler)
-            } cleanup: { await generator.unload() }
-        case .hiDreamO1:
-            let generator = HiDreamO1Generator()
-            defer { generator.unload() }
-            return try await generator.generate(request, progressHandler: progressHandler)
-        case .senseNovaU15:
-            let generator = SenseNovaU15Generator()
-            defer { generator.unload() }
-            return try await generator.generate(request, progressHandler: progressHandler)
-        case .krea2:
-            let generator = Krea2Generator()
-            defer { generator.unload() }
-            return try await generator.generate(request, progressHandler: progressHandler)
-        case .ideogram4:
-            let generator = Ideogram4Generator()
-            defer { generator.unload() }
-            return try await generator.generate(request, progressHandler: progressHandler)
-        case .qwenImage21:
-            return try await QwenImage21Generator().generate(request, progressHandler: progressHandler)
-        case .cosmos3Super:
-            let generator = try Self.makeCosmos3SuperGenerator()
-            defer { generator.unload() }
-            return try await generator.generate(request, progressHandler: progressHandler)
-        case .qwenImageEdit:
-            let generator = QwenImageEditGenerator()
-            return try await withCleanup {
-                try await generator.generate(request, progressHandler: progressHandler)
-            } cleanup: { await generator.clearCache() }
-        }
-    }
-
-    private static let cosmos3SuperBackendLock = NSLock()
-    private nonisolated(unsafe) static var cosmos3SuperGeneratorFactory: (@Sendable () -> any Cosmos3SuperUnloadableImageGenerator)?
-
-    package static func registerCosmos3SuperGeneratorFactory(
-        _ factory: @escaping @Sendable () -> any Cosmos3SuperUnloadableImageGenerator
-    ) {
-        cosmos3SuperBackendLock.lock()
-        defer { cosmos3SuperBackendLock.unlock() }
-        cosmos3SuperGeneratorFactory = factory
-    }
-
-    private static func makeCosmos3SuperGenerator() throws -> any Cosmos3SuperUnloadableImageGenerator {
-        cosmos3SuperBackendLock.lock()
-        let factory = cosmos3SuperGeneratorFactory
-        cosmos3SuperBackendLock.unlock()
-        guard let factory else {
-            throw Cosmos3SuperImageBackendError.unavailable
-        }
-        return factory()
-    }
-
-    private static func withCleanup(
-        operation: () async throws -> GenerationResult,
-        cleanup: () async -> Void
-    ) async throws -> GenerationResult {
-        do {
-            let result = try await operation()
-            await cleanup()
-            return result
-        } catch {
-            await cleanup()
-            throw error
-        }
     }
 }
