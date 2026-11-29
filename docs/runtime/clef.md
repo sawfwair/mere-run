@@ -142,7 +142,7 @@ available-memory admission on the test machine. The
 [Flash checkpoint report](../benchmarks/clef-flash-native-qualification-2026-10-02.md)
 covers the runtime results, reproduction steps, and that CLI validation gap.
 
-The implementation lives in `Sources/MereRunCore/Clef` and
+The implementation lives in `Sources/MereRunTextUtilities/Clef` and
 `Sources/MereRunQwenModel/ClefJointHead.swift`. The reference source is
 [`clef_mlx.py`](https://huggingface.co/mlx-community/clef-4bit/blob/e0a23bd4406c15075b7473616429c46f3fd130a9/clef_mlx.py).
 

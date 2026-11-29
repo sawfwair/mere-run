@@ -10,6 +10,20 @@ import AudioQwen3ASRModel
 final class ClefOmniTests: MereRunCoreTestCase {
     private var fixture: URL { Bundle.module.resourceURL!.appending(path: "Fixtures/ClefOmni") }
 
+    func testCatalogRejectsMalformedOmniProcessor() throws {
+        let manager = FileManager.default
+        let root = manager.temporaryDirectory.appending(path: UUID().uuidString)
+        try manager.copyItem(at: fixture, to: root)
+        defer { try? manager.removeItem(at: root) }
+        for name in ["tokenizer.json", "tokenizer_config.json"] {
+            try Data("{}".utf8).write(to: root.appending(path: name))
+        }
+        XCTAssertTrue(ClefCatalog.validate(root: root).isEmpty)
+        try Data("{}".utf8).write(to: root.appending(path: "processor_config.json"))
+        XCTAssertFalse(ClefCatalog.validate(root: root).isEmpty)
+        XCTAssertThrowsError(try ClefOmniResources(root: root).configuration())
+    }
+
     private func arrays() throws -> [String: MLXArray] { try MLX.loadArrays(url: fixture.appending(path: "reference.safetensors")) }
 
     private func assertClose(_ actual: MLXArray, _ expected: MLXArray, tolerance: Float = 0.00003,

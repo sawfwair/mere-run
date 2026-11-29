@@ -32,9 +32,28 @@ mere-run/
 | Model identity, storage, and scheduling | `MereRunModelKit`, `MereRunExecution`, `MereRunAdmission`, `MereRunResidency` |
 | Shared runtime | `MereRunTensor`, `MereRunDecode`, `MereRunKVCache`, `MereRunTextEncoder` |
 | Model runtimes | `MereRunQwenModel`, `MereRunGemmaModel`, `MereRunLTXModel`, `MereRunH3Model`, `MereRunLagunaModel`, `MereRunImageModels`, `MereRunAudioModels` |
+| Desktop modalities | `MereRun3D`, `MereRunMusic`, `MereRunGeo`, `MereRunVision`, `MereRunTextUtilities`, `MereRunVideo` |
 | Speech runtimes | `AudioQwen3ASRModel`, `AudioQwen3TTSModel`, `AudioParakeetModel`, `AudioSortformer` |
 | Orchestration | `MereRunCore`, `AudioCore`, `AudioCodecs`, `AudioSTT`, `AudioTTS` |
 | Media | `MediaIO` (when its source target is present) |
+
+### Migrating desktop Swift clients
+
+Code that previously imported desktop modality APIs from `MereRunCore` must
+add the owning library product to its SwiftPM target dependencies and import
+the module with the same name. For example, add
+`.product(name: "MereRunVideo", package: "mere-run")` and `import MereRunVideo`
+for `VideoGenerationOperation`. Keep `MereRunCore` for shared types such as
+`VideoGenerationOptions` and `ImageGenerationOperation`.
+
+Use `MereRun3D` for reconstruction, `MereRunMusic` for music and sound effects,
+`MereRunGeo` for earth observation, `MereRunVision` for vision and OCR, and
+`MereRunTextUtilities` for embedding and structured text operations.
+For Cosmos3-Super image generation, import `MereRunVideo` and call
+`MereRunVideoRuntime.registerImageBackends()` once before invoking the Core
+image API. The CLI performs this registration at startup.
+
+### Executables
 
 It also defines two executable products:
 
@@ -43,10 +62,7 @@ It also defines two executable products:
   The Linux package graph omits it.
 
 Many runtime targets are internal: they build as part of the package but
-aren't products. They include the modality targets `MereRun3D`, `MereRunMusic`,
-`MereRunGeo`, `MereRunVision`, `MereRunTextUtilities`, and `MereRunVideo`
-(carved above `MereRunCore` so on-device consumers don't link desktop 3D,
-music, geo, vision, text-utility, or video runtimes), along with `MereRunCoreMLModel`,
+aren't products. They include `MereRunCoreMLModel`,
 `MereRunD1Model`, `MereRunFlintModel`, `MereRunInkling2Model`,
 `MereRunGLiNERModel`, `MereRunKolibriModel`, `MereRunLayaModel`,
 `MereRunNemotronBoltModel`, `AudioBreezeTTSModel`, `AudioDrama3Model`,
@@ -136,6 +152,9 @@ The public command-line surface. To understand the CLI end to end, start here.
 
 ## Shared runtime libraries
 
+- `Sources/MereRunEnvironment`: the one parser for `MERERUN_*` on/off switches.
+  It has no dependencies, so every runtime target reads switches the same way.
+  It is internal and has no product.
 - `Sources/MereRunTensor`: checkpoint loading and shared tensor kernels.
 - `Sources/MereRunDecode`: shared autoregressive token sampling, streaming, and
   logprob diagnostics. Core keeps model loading, tokenizer adapters, resource
@@ -285,7 +304,7 @@ SwiftPM test targets live under `Tests/`:
 - `MereRunCLITests`: command parsing, CLI behavior, serving, and the
   documentation contract. When you change the public surface or command
   semantics, add or update coverage here.
-- Library tests: `MereRunContractTests`, `MereRunEvaluationTests`,
+- Library tests: `MereRunContractTests`, `MereRunEnvironmentTests`, `MereRunEvaluationTests`,
   `MereRunRelayKitTests`, `MereRunModelKitTests`, `MereRunExecutionTests`,
   `MereRunAdmissionTests`, `MereRunResidencyTests`, `AudioCoreTests`, and
   `AudioTTSTests`.

@@ -863,15 +863,15 @@ The following table lists where each part of the runtime lives:
 | CLI commands | `Sources/MereRunCLI/Commands/Vision*Command.swift` |
 | Captioning and inspection | `Sources/MereRunCore/VLM/` |
 | Multimodal embeddings | `Sources/MereRunCore/MultimodalEmbeddings/` |
-| LightOn OCR | `Sources/MereRunCore/LightOnOCR/` |
+| LightOn OCR | `Sources/MereRunVision/LightOnOCR/` |
 | Q35 OCR runtime | `Sources/MereRunCore/Q35/`, `Sources/MereRunQwenModel/Q35Model.swift`, `Sources/MereRunQwenModel/Q35VisionTower.swift` |
-| Falcon grounding | `Sources/MereRunCore/FalconPerception/` |
-| SAM 3.1 | `Sources/MereRunCore/SAM3/` |
-| Face analysis | `Sources/MereRunCore/FaceAnalysis/` |
-| Pose | `Sources/MereRunCore/Pose/NativePoseDetector.swift` |
-| Optical flow | `Sources/MereRunCore/OpticalFlow/NativeOpticalFlowGenerator.swift` |
-| Marigold V2 | `Sources/MereRunCore/MarigoldV2/` |
-| Video depth | `Sources/MereRunCore/VideoDepth/` |
-| MoGe-2 | `Sources/MereRunCore/VisionGeometry/MoGe2/` |
-| Depth Anything 3 | `Sources/MereRunCore/DepthAnything3/` |
-| 3D reconstruction | `Sources/MereRunCore/TripoSR/`, `Sources/MereRunCore/Trellis2/`, `Sources/MereRunCore/InstantMesh/` |
+| Falcon grounding | `Sources/MereRunVision/FalconPerception/` |
+| SAM 3.1 | `Sources/MereRunVision/SAM3/` |
+| Face analysis | `Sources/MereRunVision/FaceAnalysis/` |
+| Pose | `Sources/MereRunVision/Pose/NativePoseDetector.swift` |
+| Optical flow | `Sources/MereRunVision/OpticalFlow/NativeOpticalFlowGenerator.swift` |
+| Marigold V2 | `Sources/MereRun3D/MarigoldV2/` |
+| Video depth | `Sources/MereRun3D/VideoDepth/` |
+| MoGe-2 | `Sources/MereRun3D/VisionGeometry/MoGe2/` |
+| Depth Anything 3 | `Sources/MereRun3D/DepthAnything3/` |
+| 3D reconstruction | `Sources/MereRun3D/TripoSR/`, `Sources/MereRun3D/Trellis2/`, `Sources/MereRun3D/InstantMesh/` |

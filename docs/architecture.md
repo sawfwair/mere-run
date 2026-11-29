@@ -78,8 +78,8 @@ and cache implementations live in `Sources/MereRunGemmaModel`.
 
 ## H3 video and Laguna text models
 
-For `video generate`, start with `VideoGenerationOptions` and
-`VideoGenerationPlan` in Core. Core depends on `MereRunContract` for the existing
+For `video generate`, start with `MereRunCore.VideoGenerationOptions` and
+`MereRunVideo.VideoGenerationPlan`. Core depends on `MereRunContract` for the existing
 public quality, output-mode, and variant enums. The plans own model selection, option validation,
 geometry, seed defaults, and native request construction for LTX, H3, and Wan.
 LTX and H3 preparation resolves adapter metadata and compatibility without
@@ -91,12 +91,12 @@ and media output. Their adapters retain admission and presentation. See the
 Read [H3 and Laguna runtime boundaries](./internals/h3-laguna-runtime-boundaries.md)
 for model ownership, generator stages, shared vocoder layers, and validation.
 H3 computation lives in `Sources/MereRunH3Model`; Laguna computation lives in
-`Sources/MereRunLagunaModel`. Their Core generator extensions own loading,
+`Sources/MereRunLagunaModel`. Their generator extensions in `MereRunVideo` and `MereRunCore`, respectively, own loading,
 request execution, conditioning or batching, and cleanup.
 
 ## Single-image geometry
 
-`vision geometry` and its API route use Core's `MoGe2GenerationOperation` for
+`vision geometry` and its API route use `MereRun3D.MoGe2GenerationOperation` for
 validated settings, token-grid planning, execution, and awaited unloading.
 The native generator owns immutable input snapshots, pinned weights, model
 computation, and geometry export. Read the
@@ -105,7 +105,7 @@ for caller admission, transport policy, cancellation, and validation boundaries.
 
 ## Reconstruction and video depth
 
-TripoSR, InstantMesh, Depth Anything 3, and Video Depth Anything use Core
+TripoSR, InstantMesh, Depth Anything 3, and Video Depth Anything use `MereRun3D`
 operations for shared CLI/API settings, preparation, execution, and awaited
 cleanup. DA3 also owns scene export. Read the
 [shared vision generation operations](./internals/vision-generation-operations.md)
@@ -195,13 +195,13 @@ Shared text encoder stack used by image models:
 GLiNER2.5 Decide classification and extraction:
 
 - Native DeBERTa encoder, classifier, count head, and span head: `Sources/MereRunGLiNERModel/`
-- Schema formatting, tokenization, chunking, and result decoding: `Sources/MereRunCore/GLiNER/`
+- Schema formatting, tokenization, chunking, and result decoding: `Sources/MereRunTextUtilities/GLiNER/`
 - User guide: [Classify and extract text with GLiNER2.5 Decide](./runtime/gliner25-decide.md)
 
 Laya typed decisions:
 
 - Command: `Sources/MereRunCLI/Commands/TextDecideCommand.swift`
-- Shared operation and tokenizer: `Sources/MereRunCore/Laya/`
+- Shared operation and tokenizer: `Sources/MereRunTextUtilities/Laya/`
 - Native ModernBERT encoder and decision heads: `Sources/MereRunLayaModel/`
 - [Usage and checkpoint selection](./runtime/laya.md)
 
@@ -286,11 +286,11 @@ Speaker diarization:
 OCR:
 
 - CLI: `Sources/MereRunCLI/Commands/VisionOCRCommand.swift`
-- Runtime entry point: `Sources/MereRunCore/LightOnOCR/LightOnOCRGenerator.swift`
+- Runtime entry point: `Sources/MereRunVision/LightOnOCR/LightOnOCRGenerator.swift`
 - Read next:
-  - `Sources/MereRunCore/LightOnOCR/LightOnOCRGenerator+Loading.swift`
-  - `Sources/MereRunCore/LightOnOCR/LightOnOCRGenerator+Inference.swift`
-  - `Sources/MereRunCore/LightOnOCR/LightOnOCRSupport.swift`
+  - `Sources/MereRunVision/LightOnOCR/LightOnOCRGenerator+Loading.swift`
+  - `Sources/MereRunVision/LightOnOCR/LightOnOCRGenerator+Inference.swift`
+  - `Sources/MereRunVision/LightOnOCR/LightOnOCRSupport.swift`
 
 Captioning and inspect flows:
 
@@ -311,16 +311,16 @@ Segmentation and tracking runtime:
   - `Sources/MereRunCLI/Commands/VisionTrackCommand.swift`
   - `Sources/MereRunCLI/Commands/VisionTrackLiveCommand.swift`
 - Native runtime:
-  - `Sources/MereRunCore/SAM3/SAM31Config.swift`
+  - `Sources/MereRunVision/SAM3/SAM31Config.swift`
   - `Sources/MereRunCore/SAM3/SAM31Resources.swift`
-  - `Sources/MereRunCore/SAM3/SAM31Tokenizer.swift`
-  - `Sources/MereRunCore/SAM3/SAM31Model.swift`
-  - `Sources/MereRunCore/SAM3/SAM31InteractiveSAM.swift`
-  - `Sources/MereRunCore/SAM3/SAM31Prompts.swift`
-  - `Sources/MereRunCore/SAM3/SAM31ImageSegmenter.swift`
-  - `Sources/MereRunCore/SAM3/SAM31VideoIO.swift`
-  - `Sources/MereRunCore/SAM3/SAM31VideoTracker.swift`
-  - `Sources/MereRunCore/SAM3/SAM31CameraCapture.swift`
+  - `Sources/MereRunVision/SAM3/SAM31Tokenizer.swift`
+  - `Sources/MereRunVision/SAM3/SAM31Model.swift`
+  - `Sources/MereRunVision/SAM3/SAM31InteractiveSAM.swift`
+  - `Sources/MereRunVision/SAM3/SAM31Prompts.swift`
+  - `Sources/MereRunVision/SAM3/SAM31ImageSegmenter.swift`
+  - `Sources/MereRunVision/SAM3/SAM31VideoIO.swift`
+  - `Sources/MereRunVision/SAM3/SAM31VideoTracker.swift`
+  - `Sources/MereRunVision/SAM3/SAM31CameraCapture.swift`
 
 Native object reconstruction:
 
@@ -328,62 +328,62 @@ Native object reconstruction:
   - `Sources/MereRunCLI/Commands/VisionImageTo3DCommand.swift`
   - `Sources/MereRunCLI/Commands/VisionImageTo3DTrellis2Command.swift`
   - `Sources/MereRunCLI/Commands/ImageReconstruct3DMultiviewCommand.swift`
-- Shared mesh contract: `Sources/MereRunCore/Asset3D`
+- Shared mesh contract: `Sources/MereRun3D/Asset3D`
 - Native runtimes:
-  - `Sources/MereRunCore/TripoSR/TripoSRGenerator.swift`
-  - `Sources/MereRunCore/Trellis2/Trellis2Generator.swift`
-  - `Sources/MereRunCore/InstantMesh/InstantMeshGenerator.swift`
+  - `Sources/MereRun3D/TripoSR/TripoSRGenerator.swift`
+  - `Sources/MereRun3D/Trellis2/Trellis2Generator.swift`
+  - `Sources/MereRun3D/InstantMesh/InstantMeshGenerator.swift`
 
 ## Music, SFX, and video
 
 Music generation:
 
 - CLI: `Sources/MereRunCLI/Commands/MusicGenerateCommand.swift`
-- Runtime entry point: `Sources/MereRunCore/ACEStep/ACEStepPipeline.swift`
+- Runtime entry point: `Sources/MereRunMusic/ACEStep/ACEStepPipeline.swift`
 - Read next:
-  - `Sources/MereRunCore/ACEStep/ACEStepPipeline+Prompting.swift`
-  - `Sources/MereRunCore/ACEStep/ACEStepPipeline+Generation.swift`
+  - `Sources/MereRunMusic/ACEStep/ACEStepPipeline+Prompting.swift`
+  - `Sources/MereRunMusic/ACEStep/ACEStepPipeline+Generation.swift`
 
 Music source separation:
 
 - CLI: `Sources/MereRunCLI/Commands/MusicSeparateCommand.swift`
-- Runtime entry point: `Sources/MereRunCore/RoFormer/RoFormerSeparator.swift`
+- Runtime entry point: `Sources/MereRunMusic/RoFormer/RoFormerSeparator.swift`
 - Read next:
   - `Sources/MereRunCore/RoFormer/RoFormerResources.swift`
-  - `Sources/MereRunCore/RoFormer/BSRoFormer.swift`
-  - `Sources/MereRunCore/RoFormer/RoFormerDSP.swift`
+  - `Sources/MereRunMusic/RoFormer/BSRoFormer.swift`
+  - `Sources/MereRunMusic/RoFormer/RoFormerDSP.swift`
 
 Audio bandwidth extension and super-resolution:
 
 - CLI: `Sources/MereRunCLI/Commands/AudioEnhanceCommand.swift`
-- Runtime entry point: `Sources/MereRunCore/APBWE/APBWEEnhancer.swift`
-- General-audio entry point: `Sources/MereRunCore/UniverSR/UniverSREnhancer.swift`
+- Runtime entry point: `Sources/MereRunMusic/APBWE/APBWEEnhancer.swift`
+- General-audio entry point: `Sources/MereRunMusic/UniverSR/UniverSREnhancer.swift`
 - Read next:
   - `Sources/MereRunCore/APBWE/APBWEResources.swift`
-  - `Sources/MereRunCore/APBWE/APBWEModel.swift`
+  - `Sources/MereRunMusic/APBWE/APBWEModel.swift`
   - `Sources/MereRunCore/UniverSR/UniverSRResources.swift`
-  - `Sources/MereRunCore/UniverSR/UniverSRModel.swift`
+  - `Sources/MereRunMusic/UniverSR/UniverSRModel.swift`
   - `docs/architecture/audio-enhancement-ap-bwe-report.md`
   - `docs/architecture/audio-enhancement-universr-report.md`
 
 Sound-effect generation:
 
 - CLI: `Sources/MereRunCLI/Commands/SFXGenerateCommand.swift`
-- Runtime root: `Sources/MereRunCore/Woosh/WooshGenerator.swift`
+- Runtime root: `Sources/MereRunMusic/Woosh/WooshGenerator.swift`
 - Read next:
-  - `Sources/MereRunCore/Woosh/WooshDiT.swift`
-  - `Sources/MereRunCore/Woosh/WooshRobertaTextEncoder.swift`
-  - `Sources/MereRunCore/Woosh/WooshVocosDecoder.swift`
+  - `Sources/MereRunMusic/Woosh/WooshDiT.swift`
+  - `Sources/MereRunMusic/Woosh/WooshRobertaTextEncoder.swift`
+  - `Sources/MereRunMusic/Woosh/WooshVocosDecoder.swift`
 
 Video generation:
 
 - CLI:
   - `Sources/MereRunCLI/Commands/VideoCommand.swift` (`VideoGenerate` and `VideoExportLatents`)
-- Runtime state: `Sources/MereRunCore/LTX/LTXUnifiedAVGenerator.swift`
+- Runtime state: `Sources/MereRunVideo/LTX/LTXUnifiedAVGenerator.swift`
 - Loading and generation: `LTXUnifiedAVGenerator+*.swift` in the same directory
 - Model computation: `Sources/MereRunLTXModel/`
-- Text encoding: `Sources/MereRunCore/LTX/LTXGemmaTextEncoder.swift`
-- Output: `Sources/MereRunCore/LTX/LTXVideoMP4Writer.swift`
+- Text encoding: `Sources/MereRunVideo/LTX/LTXGemmaTextEncoder.swift`
+- Output: `Sources/MereRunVideo/LTX/LTXVideoMP4Writer.swift`
 
 Read the generation options, actor state, loading extensions, and execution
 stages before the model layers. The legacy distilled actor has separate loading
@@ -397,17 +397,17 @@ Cosmos3-Edge omnimodal generation and world simulation:
 - Persistent world server:
   `Sources/MereRunCLI/Commands/WorldCommand.swift`
 - Runtime entry points:
-  - `Sources/MereRunCore/Cosmos3/Cosmos3EdgeGenerator.swift`
-  - `Sources/MereRunCore/Cosmos3/Cosmos3Reasoner.swift`
-  - `Sources/MereRunCore/Cosmos3/Cosmos3WorldSession.swift`
+  - `Sources/MereRunVideo/Cosmos3/Cosmos3EdgeGenerator.swift`
+  - `Sources/MereRunVideo/Cosmos3/Cosmos3Reasoner.swift`
+  - `Sources/MereRunVideo/Cosmos3/Cosmos3WorldSession.swift`
 - Read next:
   - `Sources/MereRunCore/Cosmos3/Cosmos3Resources.swift`
-  - `Sources/MereRunCore/Cosmos3/Cosmos3Action.swift`
-  - `Sources/MereRunCore/Cosmos3/Cosmos3Sequence.swift`
-  - `Sources/MereRunCore/Cosmos3/Cosmos3Transformer.swift`
-  - `Sources/MereRunCore/Cosmos3/Cosmos3ModelLoader.swift`
-  - `Sources/MereRunCore/Cosmos3/Cosmos3Scheduler.swift`
-  - `Sources/MereRunCore/Cosmos3/Cosmos3ReasonerVision.swift`
+  - `Sources/MereRunVideo/Cosmos3/Cosmos3Action.swift`
+  - `Sources/MereRunVideo/Cosmos3/Cosmos3Sequence.swift`
+  - `Sources/MereRunVideo/Cosmos3/Cosmos3Transformer.swift`
+  - `Sources/MereRunVideo/Cosmos3/Cosmos3ModelLoader.swift`
+  - `Sources/MereRunVideo/Cosmos3/Cosmos3Scheduler.swift`
+  - `Sources/MereRunVideo/Cosmos3/Cosmos3ReasonerVision.swift`
 
 ## Validation and diagnostics
 

@@ -138,7 +138,7 @@ if rg -n -i \
   -e 'maestro' \
   -e 'wangp' \
   -e 'conversion[_ -]?(script|utility)' \
-  Sources/MereRunCore/SCAIL2 Sources/MereRunCLI/Commands/VideoAnimateCommand.swift Sources/MereRunCLI/Commands/VideoPrepareMasksCommand.swift
+  Sources/MereRunCore/SCAIL2 Sources/MereRunVideo/SCAIL2 Sources/MereRunCLI/Commands/VideoAnimateCommand.swift Sources/MereRunCLI/Commands/VideoPrepareMasksCommand.swift
 then
   echo "Native SCAIL-2 sources contain a prohibited runtime or provenance dependency." >&2
   exit 1
@@ -147,7 +147,7 @@ fi
 if rg -n -i -g '*.swift' \
   -e 'python' \
   -e 'Process *\(' \
-  Sources/MereRunCore/SCAIL2 Sources/MereRunCLI/Commands/VideoAnimateCommand.swift Sources/MereRunCLI/Commands/VideoPrepareMasksCommand.swift
+  Sources/MereRunCore/SCAIL2 Sources/MereRunVideo/SCAIL2 Sources/MereRunCLI/Commands/VideoAnimateCommand.swift Sources/MereRunCLI/Commands/VideoPrepareMasksCommand.swift
 then
   echo "Native SCAIL-2 Swift sources contain a prohibited sidecar runtime hook." >&2
   exit 1

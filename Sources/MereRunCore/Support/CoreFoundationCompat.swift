@@ -1,9 +1,9 @@
 import Foundation
 
 #if os(Linux)
-typealias CFTimeInterval = TimeInterval
+package typealias CFTimeInterval = TimeInterval
 
-func CFAbsoluteTimeGetCurrent() -> CFTimeInterval {
+package func CFAbsoluteTimeGetCurrent() -> CFTimeInterval {
     Date().timeIntervalSinceReferenceDate
 }
 #endif

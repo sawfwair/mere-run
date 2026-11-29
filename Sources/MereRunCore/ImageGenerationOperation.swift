@@ -17,9 +17,6 @@ public enum ImageGenerationEvent: Sendable {
     case cancelled(UUID)
 }
 
-/// Owns the image operation's preparation, execution, and terminal result. The
-/// executor owns admission and runtime residency; this layer never acquires a
-/// second machine permit or unloads a runtime borrowed from a resident pool.
 public protocol Cosmos3SuperUnloadableImageGenerator: ImageGenerator {
     func unload()
 }
@@ -32,6 +29,9 @@ public enum Cosmos3SuperImageBackendError: LocalizedError, Sendable {
     }
 }
 
+/// Owns the image operation's preparation, execution, and terminal result. The
+/// executor owns admission and runtime residency; this layer never acquires a
+/// second machine permit or unloads a runtime borrowed from a resident pool.
 public enum ImageGenerationOperation {
     public typealias Executor = @Sendable (
         ImageGenerationBackend, GenerationRequest, (@Sendable (GenerationProgress) -> Void)?
