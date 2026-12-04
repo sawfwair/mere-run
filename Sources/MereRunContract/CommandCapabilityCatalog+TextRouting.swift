@@ -85,6 +85,11 @@ extension MereRunCapabilityCatalog {
     static let textChatRouting = MereRunCapabilityRouting(
         modelFlags: ["--model"],
         defaultModels: [
+            .init(
+                whenAny: [.init(flag: "--audio")],
+                models: ["omni-chat-sov-omni-1-mini-mixed", "text-chat-gemma4-12b-4bit", "text-chat-gemma4-nano"],
+                platforms: ["macos"]
+            ),
             // The CLI picks by unified memory: Gemma 4 12B 4-bit where it fits, else Nano.
             .init(models: ["text-chat-gemma4-12b-4bit", "text-chat-gemma4-nano"], platforms: ["macos"]),
             // Linux tries Qwen3.6 A3B first (GGUF on CUDA, MLX otherwise), then the same Gemma 4 steps.
@@ -105,7 +110,10 @@ extension MereRunCapabilityCatalog {
                 ]
             ),
             .init(TextChatFamily.gemma4Unified, title: "Gemma 4 12B vision", models: ["vision-chat-gemma4-12b"]),
-            .init(TextChatFamily.sovOmni, title: "Salesforce SOV-Omni-1-Mini", models: ["omni-chat-sov-omni-1-mini"]),
+            .init(
+                TextChatFamily.sovOmni, title: "Salesforce SOV-Omni-1-Mini",
+                models: ["omni-chat-sov-omni-1-mini", "omni-chat-sov-omni-1-mini-mixed"]
+            ),
             .init(TextChatFamily.diffusionGemma, title: "DiffusionGemma", models: ["text-chat-diffusiongemma-26b-optiq-4bit"]),
             .init(TextChatFamily.inkling2, title: "Inkling 2 Small", models: ["vision-chat-inkling-2-small"]),
             .init(TextChatFamily.inkling2Mini, title: "Inkling 2 Mini", models: inkling2MiniModels),

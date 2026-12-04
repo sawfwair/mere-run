@@ -260,7 +260,8 @@
     "title": "SOV-Omni-1-Mini (Salesforce)",
     "category": "Text and multimodal",
     "models": [
-      "omni-chat-sov-omni-1-mini"
+      "omni-chat-sov-omni-1-mini",
+      "omni-chat-sov-omni-1-mini-mixed"
     ],
     "resourceName": "handbook-sov-omni.md"
   },

@@ -12,13 +12,46 @@ private func gate(_ arguments: String...) throws -> MereRunFamilyResolutionRepor
 
 final class TextChatCommandParsingTests: XCTestCase {
     func testSOVOmniRoutesManagedIDAndUpstreamNameWithAudio() throws {
-        for model in [SOVOmniResources.modelID, SOVOmniResources.repository] {
+        for model in [SOVOmniResources.modelID, SOVOmniResources.repository,
+                      SOVOmniResources.mixedModelID, SOVOmniResources.mixedRepository] {
             let report = try gate("--model", model, "--audio", "/tmp/spoken.wav", "--top-k", "64")
             XCTAssertEqual(report.family, ChatFamily.sovOmni.rawValue)
             XCTAssertEqual(report.violations, [])
             XCTAssertEqual(report.warnings, [])
             XCTAssertFalse(try gate("--model", model, "--image", "/tmp/visual.png").violations.isEmpty)
         }
+    }
+
+    func testAudioDefaultUsesSOVOmniAtItsRecommendedMemoryTier() {
+        let recommendedMac = MereRunMachineProfile(
+            physicalMemoryBytes: 64 * 1_073_741_824, processorName: "Apple Silicon", isAppleSiliconMac: true
+        )
+        let smallerMac = MereRunMachineProfile(
+            physicalMemoryBytes: 48 * 1_073_741_824, processorName: "Apple Silicon", isAppleSiliconMac: true
+        )
+        let linux = MereRunMachineProfile(
+            physicalMemoryBytes: 64 * 1_073_741_824, processorName: "Linux", isAppleSiliconMac: false, isLinux: true
+        )
+        XCTAssertEqual(TextChatDefaultModel.id(on: recommendedMac, forAudio: true), SOVOmniResources.mixedModelID)
+        XCTAssertEqual(TextChatDefaultModel.id(on: recommendedMac), Gemma4Resources.twelveB4BitModelId)
+        XCTAssertEqual(TextChatDefaultModel.id(on: smallerMac, forAudio: true), Gemma4Resources.twelveB4BitModelId)
+        XCTAssertEqual(TextChatDefaultModel.id(on: linux, linuxCUDA: true, forAudio: true), "text-chat-q36-nano-gguf")
+    }
+
+    func testAudioDefaultAgreesWithCapabilityGateAndRespectsExplicitModel() throws {
+        let audio = ["--audio", "/tmp/spoken.wav"]
+        let command = try TextChat.parse(["--prompt", "hi"] + audio)
+        let report = try gate("--audio", "/tmp/spoken.wav")
+        XCTAssertEqual(report.family, NativeChatRuntime.commandFamily(modelID: command.model).rawValue)
+        if command.model == SOVOmniResources.mixedModelID {
+            XCTAssertEqual(report.violations, [])
+            XCTAssertEqual(report.warnings, [])
+        }
+        let explicit = try TextChat.parse(["--prompt", "hi", "--model", SOVOmniResources.modelID] + audio)
+        XCTAssertEqual(explicit.model, SOVOmniResources.modelID)
+        let blank = try TextChat.parse(["--prompt", "hi", "--audio", " "])
+        XCTAssertEqual(blank.model, TextChat.defaultChatModelId)
+        XCTAssertEqual(try gate("--audio", " ").family, NativeChatRuntime.commandFamily(modelID: blank.model).rawValue)
     }
 
     func testTextChatDefaultsToNonStreamingCLIOutput() throws {

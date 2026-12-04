@@ -102,9 +102,11 @@ extension NativeChatRuntime {
         case .diffusionGemma:
             engine = .textChatDiffusionGemma
         case .sovOmni:
+            let managedID = SOVOmniResources.managedModelID(for: modelID)
+            let local = managedID == nil ? SOVOmniResources.localModelRoot(for: modelID) : nil
             return make(
-                engine: .textChatGemma4, modelID: SOVOmniResources.modelID,
-                modelPath: modelPath ?? SOVOmniResources.localModelRoot(for: modelID)?.path,
+                engine: .textChatGemma4, modelID: managedID ?? local.map(SOVOmniResources.modelID(at:)) ?? SOVOmniResources.modelID,
+                modelPath: modelPath ?? local?.path,
                 gemma4KVCacheQuantization: gemma4KVCacheQuantization
             )
         case .gemma4, .gemma4Unified:

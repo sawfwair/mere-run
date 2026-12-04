@@ -8,16 +8,23 @@ tool calls. Use a separate text-to-speech model to speak the reply.
 
 ## Run a spoken prompt
 
-The original checkpoint contains 62.8 GB of BF16 weights. Install it explicitly.
+The managed mixed checkpoint contains 21.82 GB of weights and uses BF16 for the
+audio encoder and projector.
 
 ```bash
-mere.run model pull omni-chat-sov-omni-1-mini
-mere.run text chat --model omni-chat-sov-omni-1-mini \
-  --audio question.wav --prompt "Answer the question in the recording."
+mere.run model pull omni-chat-sov-omni-1-mini-mixed
+mere.run text chat --audio question.wav --prompt "Answer the question in the recording."
 ```
+
+On Apple Silicon Macs with at least 64 GiB of unified memory, `--audio`
+selects the mixed checkpoint when you omit `--model`. You can also select it
+explicitly with `--model omni-chat-sov-omni-1-mini-mixed`.
 
 Add `--thinking` for questions that need extended reasoning. The default
 context limit is 32,768 tokens for audio, text, and the reply together.
+
+Use `omni-chat-sov-omni-1-mini` to pull and run Salesforce's original 62.8 GB
+BF16 checkpoint. [Sawfwair mixed checkpoint](https://huggingface.co/Sawfwair/SOV-Omni-1-Mini-MLX-Mixed)
 
 ## Convert the weights to MLX
 
@@ -58,10 +65,10 @@ and a fresh speech evaluation. Preserve that pair for decoder comparisons.
 ## Serve the chat API
 
 ```bash
-mere.run api serve --engine text-chat-gemma4 --model /path/to/sov-omni-mixed
+mere.run api serve --engine text-chat-gemma4 --model omni-chat-sov-omni-1-mini-mixed
 ```
 
-Use model `omni-chat-sov-omni-1-mini` in a request to
+Use model `omni-chat-sov-omni-1-mini-mixed` in a request to
 `/v1/chat/completions`. Send one audio part per message. Use
 `input_audio` with base64 WAV or MP3 data, or use `audio_url` with a file URL
 on the server's machine. Include prior turns and tool results in the

@@ -61,8 +61,10 @@ extension ModelFamilyIdentifier {
     ]
 
     static let textDefaultChoosers: [String: DefaultChooser] = [
-        // Linux picks among Qwen3.6 A3B (GGUF or MLX) and Gemma 4 by memory and accelerator.
-        "text.chat": { _ in TextChatDefaultModel.current }
+        "text.chat": { candidates in
+            let chosen = TextChatDefaultModel.currentID(forAudio: candidates.contains(SOVOmniResources.mixedModelID))
+            return candidates.contains(chosen) ? chosen : candidates.first
+        }
     ]
 
     /// The identifier's `text chat` probe. The Qwen fallthrough runs only a model with a Qwen

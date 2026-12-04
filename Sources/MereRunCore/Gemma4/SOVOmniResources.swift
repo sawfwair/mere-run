@@ -5,6 +5,10 @@ public enum SOVOmniResources {
     public static let modelID = ModelResolver.ModelID.sovOmniMini.rawValue
     public static let repository = "salesforce-sovereign-intelligence/SOV-Omni-1-Mini"
     public static let revision = "7afe5258479f60e3a1f00d44070fd8ced82f3bb4"
+    public static let mixedModelID = ModelResolver.ModelID.sovOmniMiniMixed.rawValue
+    public static let mixedRepository = "Sawfwair/SOV-Omni-1-Mini-MLX-Mixed"
+    public static let mixedRevision = "ded87c88090a97e183f0e54c9d2c4f25a0f693aa"
+    static let mixedDownloadBytes: Int64 = 21_852_638_069
 
     static let snapshotPatterns = [
         "config.json", "generation_config.json", "tokenizer.json", "tokenizer_config.json",
@@ -13,9 +17,31 @@ public enum SOVOmniResources {
     static let metadataFiles = [
         "config.json", "tokenizer.json", "tokenizer_config.json", "preprocessor_config.json", "chat_template.jinja",
     ]
+    static let mixedSnapshotPatterns = snapshotPatterns + ["MERERUN_CONVERSION.json", "LICENSE", "NOTICE", "README.md"]
 
     public static func handles(modelSpec: String) -> Bool {
-        [modelID, repository.lowercased()].contains(modelSpec.trimmingCharacters(in: .whitespacesAndNewlines).lowercased())
+        managedModelID(for: modelSpec) != nil
+    }
+
+    public static func managedModelID(for modelSpec: String) -> String? {
+        switch modelSpec.trimmingCharacters(in: .whitespacesAndNewlines).lowercased() {
+        case modelID, repository.lowercased(): modelID
+        case mixedModelID, mixedRepository.lowercased(): mixedModelID
+        default: nil
+        }
+    }
+
+    public static func modelID(at root: URL) -> String {
+        hasMixedRecipe(at: root.appending(path: "MERERUN_CONVERSION.json")) ? mixedModelID : modelID
+    }
+
+    private static func hasMixedRecipe(at manifestURL: URL) -> Bool {
+        struct Conversion: Decodable {
+            let recipe: String
+        }
+        guard let data = try? Data(contentsOf: manifestURL),
+              let conversion = try? JSONDecoder().decode(Conversion.self, from: data) else { return false }
+        return conversion.recipe == "mixed"
     }
 
     public static func localModelRoot(for path: String) -> URL? {
@@ -30,7 +56,7 @@ public enum SOVOmniResources {
         return root
     }
 
-    static func missingFiles(root: URL, fileManager: FileManager) -> [URL] {
+    static func missingFiles(root: URL, fileManager: FileManager, requireMixed: Bool = false) -> [URL] {
         let indexURL = root.appending(path: "model.safetensors.index.json")
         let required = metadataFiles.map { root.appending(path: $0) } + [indexURL]
         let missing = required.filter { !fileManager.fileExists(atPath: $0.path) }
@@ -38,6 +64,11 @@ public enum SOVOmniResources {
         guard let data = try? Data(contentsOf: indexURL),
               let index = try? JSONDecoder().decode(HFSafetensorsIndex.self, from: data),
               !index.weightMap.isEmpty, index.shardFilenames.allSatisfy(isShardName) else { return [indexURL] }
+        if requireMixed {
+            let manifest = root.appending(path: "MERERUN_CONVERSION.json")
+            guard hasMixedRecipe(at: manifest) else { return [manifest] }
+            guard index.weightMap.keys.contains(where: { $0.hasSuffix(".scales") }) else { return [indexURL] }
+        }
         return index.shardFilenames.map { root.appending(path: $0) }.filter {
             !fileManager.fileExists(atPath: $0.path)
         }

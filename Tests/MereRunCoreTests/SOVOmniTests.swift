@@ -6,6 +6,37 @@ import XCTest
 @testable import MereRunCore
 
 final class SOVOmniTests: MereRunCoreTestCase {
+    func testMixedCatalogPinsSawfwairArtifactAndValidatesItsFormat() throws {
+        let spec = try XCTUnwrap(ManagedModelCatalog.spec(for: SOVOmniResources.mixedRepository))
+        XCTAssertEqual(spec.id, SOVOmniResources.mixedModelID)
+        XCTAssertEqual(spec.hubFallback?.repoId, SOVOmniResources.mixedRepository)
+        XCTAssertEqual(spec.hubFallback?.revision, SOVOmniResources.mixedRevision)
+        XCTAssertEqual(spec.estimatedDownloadBytes, 21_852_638_069)
+
+        let root = FileManager.default.temporaryDirectory.resolvingSymlinksInPath().appending(path: UUID().uuidString)
+        try FileManager.default.createDirectory(at: root, withIntermediateDirectories: false)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let shard = "model-00001-of-00001.safetensors"
+        let index = root.appending(path: "model.safetensors.index.json")
+        let conversion = root.appending(path: "MERERUN_CONVERSION.json")
+        for file in SOVOmniResources.metadataFiles + [shard] {
+            try Data().write(to: root.appending(path: file))
+        }
+        let dense = HFSafetensorsIndex(metadata: nil, weightMap: ["language_model.model.embed_tokens.weight": shard])
+        try JSONEncoder().encode(dense).write(to: index)
+        XCTAssertEqual(spec.missingPaths(in: root), [conversion])
+        try Data(#"{"recipe":"mixed"}"#.utf8).write(to: conversion)
+        XCTAssertEqual(spec.missingPaths(in: root), [index])
+
+        let packed = HFSafetensorsIndex(metadata: nil, weightMap: [
+            "language_model.model.embed_tokens.weight": shard,
+            "language_model.model.embed_tokens.scales": shard,
+        ])
+        try JSONEncoder().encode(packed).write(to: index)
+        XCTAssertEqual(spec.missingPaths(in: root), [])
+        XCTAssertEqual(SOVOmniResources.modelID(at: root), SOVOmniResources.mixedModelID)
+    }
+
     func testLoadsPackedDecoderLayersAcrossShards() throws {
         let configData = Data("""
         {

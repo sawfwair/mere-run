@@ -21,9 +21,10 @@ struct TextChat: AsyncParsableCommand {
         commandName: "chat",
         abstract: "Run local chat with text chat models.",
         discussion: """
-        Auto-downloads the selected model on first use. The default is
+        Auto-downloads models that allow it on first use. For text, the default is
         text-chat-gemma4-12b-4bit on Apple Silicon (MLX) and text-chat-q36-nano-gguf on
-        Linux CUDA (llama.cpp).
+        Linux CUDA (llama.cpp). For --audio, Apple Silicon Macs with at least 64 GiB
+        default to omni-chat-sov-omni-1-mini-mixed, which requires an explicit model pull.
         Known model IDs:
           - text-chat-gemma4-12b-4bit (Gemma 4 12B MLX 4-bit, default on Apple Silicon)
           - text-chat-q36-nano (Qwen3.6-35B-A3B OptiQ 4-bit)
@@ -155,8 +156,14 @@ struct TextChat: AsyncParsableCommand {
             + firstTokenSeconds
     }
 
-    @Option(name: [.long], help: "Canonical model id. Default: text-chat-gemma4-12b-4bit (Apple Silicon) / text-chat-q36-nano-gguf (Linux CUDA). Others include text-chat-diffusiongemma-26b-optiq-4bit, omni-chat-nemotron3-nano-30b-a3b-bf16, vision-chat-muse-glimmer-30b, text-chat-nemotron-35-lightning, text-chat-laguna-s-2-1, text-chat-inkling-small, text-chat-bonsai-27b-1bit, text-chat-q36-nano, text-agent-ornith-9b, text-chat-gemma4[-12b|-12b-4bit|-turbo|-max|-nano], text-chat-lfm25-{1.2b,2.6b,a1b}-bf16, and text-chat-lfm25-a1b-8bit.")
-    var model: String = TextChat.defaultChatModelId
+    @Option(name: [.customLong("model")], help: "Canonical model id. If omitted, select a model for the input and hardware.")
+    private var requestedModel: String?
+
+    var model: String {
+        requestedModel ?? TextChatDefaultModel.currentID(
+            forAudio: audio.map { !$0.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty } ?? false
+        )
+    }
 
     @Option(
         name: [.customLong("response-format")],
@@ -572,10 +579,10 @@ struct TextChat: AsyncParsableCommand {
             let url = URL(fileURLWithPath: modelRoot).standardizedFileURL
             return FileManager.default.fileExists(atPath: url.path) ? url.path : nil
         }
-        if let root = SOVOmniResources.localModelRoot(for: modelID) { return root.path }
-        if SOVOmniResources.handles(modelSpec: modelID) {
-            return ManagedModelResolver.resolveInstalledModel(id: SOVOmniResources.modelID)?.path
+        if let managedID = SOVOmniResources.managedModelID(for: modelID) {
+            return ManagedModelResolver.resolveInstalledModel(id: managedID)?.path
         }
+        if let root = SOVOmniResources.localModelRoot(for: modelID) { return root.path }
         if ModelFamilyIdentifier.lfm2Family(folder: modelID) != nil {
             return LFM2Resources.normalizedRootURL(
                 URL(fileURLWithPath: (modelID as NSString).expandingTildeInPath)

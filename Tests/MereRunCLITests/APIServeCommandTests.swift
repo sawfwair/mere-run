@@ -2690,6 +2690,21 @@ final class APIServeCommandTests: XCTestCase {
         _ = try APIModelScope.chat(request, resolved: chat, modelID: SOVOmniResources.modelID)
     }
 
+    func testSOVOmniAPIServeResolvesTheRequestedManagedVariant() throws {
+        for (modelID, repository) in [(SOVOmniResources.modelID, SOVOmniResources.repository),
+                                      (SOVOmniResources.mixedModelID, SOVOmniResources.mixedRepository)] {
+            for model in [modelID, repository] {
+                let command = try APIServe.parse(["--engine", "text-chat-gemma4", "--model", model])
+                let path = try command.resolveModelPath { spec in
+                    XCTAssertEqual(spec.id, modelID)
+                    return "/installed/\(spec.id)"
+                }
+                XCTAssertEqual(path, "/installed/\(modelID)")
+                XCTAssertEqual(command.defaultRuntimeModelID(modelPath: path), modelID)
+            }
+        }
+    }
+
     func testInkling2SplitsSeveralImagesIntoOneMessageEachAndMapsReasoningOff() throws {
         let data = """
         {

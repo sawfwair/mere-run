@@ -17,7 +17,10 @@ extension Gemma4Generator {
         let resources = Gemma4Resources(rootURL: normalizedRoot)
         let isSOVOmni = SOVOmniResources.handles(modelSpec: modelId)
         let missing = isSOVOmni
-            ? SOVOmniResources.missingFiles(root: normalizedRoot, fileManager: .default)
+            ? SOVOmniResources.missingFiles(
+                root: normalizedRoot, fileManager: .default,
+                requireMixed: SOVOmniResources.managedModelID(for: modelId) == SOVOmniResources.mixedModelID
+            )
             : resources.validate()
         guard missing.isEmpty else {
             throw Gemma4Error.missingFiles(missing.map(\.lastPathComponent))
@@ -107,12 +110,12 @@ extension Gemma4Generator {
         modelPath: String?,
         progressHandler: (@Sendable (ChatProgress) -> Void)?
     ) async throws -> URL {
-        if SOVOmniResources.handles(modelSpec: modelId) {
+        if let managedID = SOVOmniResources.managedModelID(for: modelId) {
             if let modelPath, !modelPath.isEmpty {
                 return URL(fileURLWithPath: modelPath).standardizedFileURL
             }
-            guard let root = ManagedModelResolver.resolveInstalledModel(id: SOVOmniResources.modelID) else {
-                throw ChatRequestIssue("model", "Run 'mere.run model pull \(SOVOmniResources.modelID)' or provide --model-root.")
+            guard let root = ManagedModelResolver.resolveInstalledModel(id: managedID) else {
+                throw ChatRequestIssue("model", "Run 'mere.run model pull \(managedID)' or provide --model-root.")
             }
             return root
         }

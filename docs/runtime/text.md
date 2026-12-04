@@ -88,7 +88,7 @@ groups the chat model IDs by family:
 | LFM2.5 | `text-chat-lfm25-1.2b-bf16`, `text-chat-lfm25-1.2b-qad-4bit`, `text-chat-lfm25-2.6b-4bit`, `text-chat-lfm25-2.6b-qad-4bit`, `text-chat-lfm25-2.6b-bf16`, `text-chat-lfm25-a1b-8bit`, `text-chat-lfm25-a1b-bf16`, `text-chat-lfm25-24b-a2b-bf16`, `vision-chat-lfm25-3b-8bit`, `vision-chat-lfm25-3b-bf16` | [LFM2.5](#lfm2-5) |
 | Laguna | `text-chat-laguna-s-2-1`, `text-chat-laguna-xs-2-1` | [Laguna](#laguna) |
 | Nemotron | `text-chat-nemotron-35-lightning`, `vision-chat-nemotron-35-bolt-24gb`, `omni-chat-nemotron3-nano-30b-a3b-bf16` | [Nemotron 3.5 Lightning](#nemotron-3-5-lightning), the [Bolt guide](./nemotron-bolt.md), and [Model sources](../model-sources.md) for Nemotron 3 Nano Omni |
-| SOV-Omni | `omni-chat-sov-omni-1-mini` | [SOV-Omni spoken chat and MLX conversion](./sov-omni.md) |
+| SOV-Omni | `omni-chat-sov-omni-1-mini-mixed`, `omni-chat-sov-omni-1-mini` | [SOV-Omni spoken chat and MLX conversion](./sov-omni.md) |
 | Inkling | `text-chat-inkling-small` | [Inkling-Small](#inkling-small) |
 | Recursive Flint | `text-chat-flint-4bit`, `text-chat-flint-bf16` | [Flint guide](./flint.md) |
 | Kolibri | Converted local checkpoints | [Kolibri guide](./kolibri.md) |
