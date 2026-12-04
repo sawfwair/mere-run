@@ -223,7 +223,7 @@ struct ModelBenchmarkToolCalls: AsyncParsableCommand {
         }
 
         switch spec.validationKind {
-        case .gemma4, .gemma4Unified:
+        case .gemma4, .gemma4Unified, .sovOmni:
             let generator = Gemma4Generator(
                 modelId: modelID,
                 kvCacheQuantization: Self.defaultGemma4KVCacheQuantization(for: modelID)

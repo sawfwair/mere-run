@@ -48,7 +48,8 @@ struct APIEngineCapabilities: Equatable, Sendable {
             supportsPenalties: profile.supportsPenalties,
             supportsTopK: [.textChatQ35, .textChatQ36, .textChatLaguna, .textChatLFM2, .textChatInkling2, .textChatFlint, .textChatKolibri,
                           .textChatMuseGlimmer, .textChatNemotronH, .textChatNemotronOmni,
-                          .textChatDiffusionGemma].contains(profile.servingEngine),
+                          .textChatDiffusionGemma].contains(profile.servingEngine)
+                || (profile.servingEngine == .textChatGemma4 && profile.inputModalities.contains(.audio)),
             supportsRepetitionPenalty: [.textChatQ35, .textChatQ36, .textChatInkling2, .textChatFlint, .textChatKolibri].contains(profile.servingEngine),
             supportsLogprobs: profile.supportsLogprobs,
             supportsProviderThinkingControls: profile.supportsProviderThinkingControls,

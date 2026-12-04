@@ -214,6 +214,7 @@ mereRunCoreDependencies.append("MereRunLTXModel")
 mereRunCoreDependencies.append("AudioCodecs")
 mereRunCoreDependencies.append("AudioDrama3Model")
 mereRunCoreDependencies.append("AudioHaruModel")
+mereRunCoreDependencies.append("AudioSOVTranscribeModel")
 mereRunCoreDependencies.append(.product(name: "Crypto", package: "swift-crypto"))
 mereRunCoreDependencies.append(.product(name: "Transformers", package: "swift-transformers"))
 

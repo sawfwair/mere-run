@@ -277,6 +277,9 @@ struct APIServe: AsyncParsableCommand {
            spec.defaultRuntimeServingEngine == engine.runtimeServingEngine {
             return spec.id
         }
+        if engine == .textChatGemma4, let model, let root = SOVOmniResources.localModelRoot(for: model) {
+            return SOVOmniResources.modelID(at: root)
+        }
         if let modelPath, model != nil {
             return URL(fileURLWithPath: modelPath).lastPathComponent
         }
@@ -346,6 +349,14 @@ struct APIServe: AsyncParsableCommand {
             throw ValidationError("Model 'text-chat-mebot' is not installed.")
         case .textChatGemma4:
             if let explicit = model {
+                if let managedID = SOVOmniResources.managedModelID(for: explicit),
+                   let spec = ManagedModelCatalog.spec(for: managedID) {
+                    guard let path = installedPath(spec) else {
+                        throw ValidationError("Model '\(spec.id)' is not installed; pull it explicitly before serving.")
+                    }
+                    return path
+                }
+                if let root = SOVOmniResources.localModelRoot(for: explicit) { return root.path }
                 return explicit
             }
             if let resolved = ModelResolver().resolveIfPresent(.gemma4) {

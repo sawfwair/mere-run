@@ -86,7 +86,8 @@ package final class Gemma4LanguageModel: Module {
     }
 
     func embeddings(inputIds: MLXArray) -> MLXArray {
-        embedTokens(inputIds) * MLXArray(embedScale).asType(embedTokens.weight.dtype)
+        let embeddings = embedTokens(inputIds)
+        return embeddings * MLXArray(embedScale).asType(embeddings.dtype)
     }
 
     func forward(

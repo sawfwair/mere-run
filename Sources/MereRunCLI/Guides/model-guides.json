@@ -256,6 +256,16 @@
     "resourceName": "handbook-nemotron-omni.md"
   },
   {
+    "topic": "handbook-sov-omni",
+    "title": "SOV-Omni-1-Mini (Salesforce)",
+    "category": "Text and multimodal",
+    "models": [
+      "omni-chat-sov-omni-1-mini",
+      "omni-chat-sov-omni-1-mini-mixed"
+    ],
+    "resourceName": "handbook-sov-omni.md"
+  },
+  {
     "topic": "handbook-qwen-chat",
     "title": "Qwen 3.5, 3.6, and 3.8 (Qwen)",
     "category": "Text and multimodal",

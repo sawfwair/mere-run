@@ -288,7 +288,7 @@ enum InstalledModelSmokePlans {
                 try await runner.installedTextCheck(model: spec.id)
             }
 
-        case .nemotronOmni:
+        case .nemotronOmni, .sovOmni:
             return direct(spec, route: "text chat through native Omni runtime") { runner in
                 try await runner.installedTextCheck(model: spec.id)
             }

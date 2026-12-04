@@ -6,6 +6,13 @@ The format is based on Keep a Changelog.
 
 ## Unreleased
 
+- Answer spoken questions and return tool calls locally with
+  `omni-chat-sov-omni-1-mini-mixed` or the original BF16
+  `omni-chat-sov-omni-1-mini`. Use `text chat --audio` or send audio to
+  the OpenAI-compatible chat endpoint. On Apple Silicon Macs with at least
+  64 GiB of unified memory, `text chat --audio` selects the mixed checkpoint
+  by default. [SOV-Omni guide](docs/runtime/sov-omni.md)
+
 ## 0.80.1 - 2026-11-29
 
 - Ship the changes listed under 0.79.0 and 0.80.0 in the macOS app and CLI.

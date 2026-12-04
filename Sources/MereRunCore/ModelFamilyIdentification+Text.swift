@@ -15,6 +15,9 @@ extension ModelFamilyIdentifier {
         if model == DiffusionGemmaResources.modelID {
             return .diffusionGemma
         }
+        if SOVOmniResources.handles(modelSpec: model) || SOVOmniResources.localModelRoot(for: model) != nil {
+            return .sovOmni
+        }
         if Gemma4Resources.handles(modelSpec: model) {
             return .gemma4Unified
         }
@@ -58,8 +61,10 @@ extension ModelFamilyIdentifier {
     ]
 
     static let textDefaultChoosers: [String: DefaultChooser] = [
-        // Linux picks among Qwen3.6 A3B (GGUF or MLX) and Gemma 4 by memory and accelerator.
-        "text.chat": { _ in TextChatDefaultModel.current }
+        "text.chat": { candidates in
+            let chosen = TextChatDefaultModel.currentID(forAudio: candidates.contains(SOVOmniResources.mixedModelID))
+            return candidates.contains(chosen) ? chosen : candidates.first
+        }
     ]
 
     /// The identifier's `text chat` probe. The Qwen fallthrough runs only a model with a Qwen
@@ -71,6 +76,7 @@ extension ModelFamilyIdentifier {
         }
         if FlintResources.localModelRoot(for: model) != nil { return .family("flint") }
         if KolibriResources.localModelRoot(for: model) != nil { return .family("kolibri") }
+        if SOVOmniResources.localModelRoot(for: model) != nil { return .family("sov-omni") }
         if let local = lfm2Family(folder: model) { return .family(local.rawValue) }
         let normalizedID = model.lowercased()
         let family = textChatFamily(matching: normalizedID)
