@@ -6,6 +6,11 @@ The format is based on Keep a Changelog.
 
 ## Unreleased
 
+- Answer spoken questions and return tool calls locally with
+  `omni-chat-sov-omni-1-mini`. Use `text chat --audio` or send audio to
+  the OpenAI-compatible chat endpoint. The [SOV-Omni guide](docs/runtime/sov-omni.md)
+  covers the original checkpoint and locally converted MLX weights.
+
 ## 0.80.1 - 2026-11-29
 
 - Ship the changes listed under 0.79.0 and 0.80.0 in the macOS app and CLI.

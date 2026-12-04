@@ -33,6 +33,7 @@ extension MereRunCapabilityCatalog {
     public enum TextChatFamily: String, CaseIterable, Sendable, MereRunFamilyID {
         case gemma4
         case gemma4Unified = "gemma4-unified"
+        case sovOmni = "sov-omni"
         case diffusionGemma = "diffusion-gemma"
         case flint
         case inkling2
@@ -104,6 +105,7 @@ extension MereRunCapabilityCatalog {
                 ]
             ),
             .init(TextChatFamily.gemma4Unified, title: "Gemma 4 12B vision", models: ["vision-chat-gemma4-12b"]),
+            .init(TextChatFamily.sovOmni, title: "Salesforce SOV-Omni-1-Mini", models: ["omni-chat-sov-omni-1-mini"]),
             .init(TextChatFamily.diffusionGemma, title: "DiffusionGemma", models: ["text-chat-diffusiongemma-26b-optiq-4bit"]),
             .init(TextChatFamily.inkling2, title: "Inkling 2 Small", models: ["vision-chat-inkling-2-small"]),
             .init(TextChatFamily.inkling2Mini, title: "Inkling 2 Mini", models: inkling2MiniModels),

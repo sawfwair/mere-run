@@ -15,6 +15,9 @@ extension ModelFamilyIdentifier {
         if model == DiffusionGemmaResources.modelID {
             return .diffusionGemma
         }
+        if SOVOmniResources.handles(modelSpec: model) || SOVOmniResources.localModelRoot(for: model) != nil {
+            return .sovOmni
+        }
         if Gemma4Resources.handles(modelSpec: model) {
             return .gemma4Unified
         }
@@ -71,6 +74,7 @@ extension ModelFamilyIdentifier {
         }
         if FlintResources.localModelRoot(for: model) != nil { return .family("flint") }
         if KolibriResources.localModelRoot(for: model) != nil { return .family("kolibri") }
+        if SOVOmniResources.localModelRoot(for: model) != nil { return .family("sov-omni") }
         if let local = lfm2Family(folder: model) { return .family(local.rawValue) }
         let normalizedID = model.lowercased()
         let family = textChatFamily(matching: normalizedID)

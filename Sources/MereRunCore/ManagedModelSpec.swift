@@ -55,6 +55,7 @@ public enum ManagedModelValidationKind: String, Hashable, Sendable {
     case inkling2
     case diffusionGemma
     case gemma4Unified
+    case sovOmni
     case gemma4MTPAssistant
     case laguna
     case lagunaDFlash

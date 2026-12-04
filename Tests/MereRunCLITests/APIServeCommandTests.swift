@@ -2668,6 +2668,28 @@ final class APIServeCommandTests: XCTestCase {
         XCTAssertEqual(chatRequest.messages[0].videoUrl, "file:///tmp/video.mp4")
     }
 
+    func testSOVOmniProfileAcceptsInlineAudioAndLeavesVisionDisabled() throws {
+        let data = Data("""
+        {"model":"omni-chat-sov-omni-1-mini","reasoning_effort":"high","messages":[{"role":"user","content":[
+          {"type":"input_audio","input_audio":{"data":"AA==","format":"wav"}}
+        ]}]}
+        """.utf8)
+        let request = try JSONDecoder().decode(OpenAIChatRequest.self, from: data)
+        let profile = try XCTUnwrap(ManagedModelCatalog.apiProfile(for: SOVOmniResources.modelID))
+        let capabilities = APIEngineCapabilities.catalog(profile)
+        XCTAssertTrue(capabilities.supportsAudioContentParts)
+        XCTAssertTrue(capabilities.usesNativeToolHistory)
+        XCTAssertFalse(capabilities.supportsVisionContentParts)
+        XCTAssertFalse(capabilities.supportsVideoContentParts)
+        let chat = try APIServerContract.chatRequest(
+            from: request, fallbackLoraPath: nil, contextSize: 32_768,
+            capabilities: capabilities, servedModelID: SOVOmniResources.modelID
+        )
+        XCTAssertEqual(chat.messages[0].audioUrl, "data:audio/wav;base64,AA==")
+        XCTAssertTrue(chat.showThinking)
+        _ = try APIModelScope.chat(request, resolved: chat, modelID: SOVOmniResources.modelID)
+    }
+
     func testInkling2SplitsSeveralImagesIntoOneMessageEachAndMapsReasoningOff() throws {
         let data = """
         {

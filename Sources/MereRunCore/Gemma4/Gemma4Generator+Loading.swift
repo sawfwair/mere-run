@@ -15,7 +15,10 @@ extension Gemma4Generator {
         resetPrefixKVCache()
 
         let resources = Gemma4Resources(rootURL: normalizedRoot)
-        let missing = resources.validate()
+        let isSOVOmni = SOVOmniResources.handles(modelSpec: modelId)
+        let missing = isSOVOmni
+            ? SOVOmniResources.missingFiles(root: normalizedRoot, fileManager: .default)
+            : resources.validate()
         guard missing.isEmpty else {
             throw Gemma4Error.missingFiles(missing.map(\.lastPathComponent))
         }
@@ -24,25 +27,36 @@ extension Gemma4Generator {
         try Task.checkCancellation()
         let configData = try Data(contentsOf: resources.configURL)
         let config = try JSONDecoder().decode(Gemma4Config.self, from: configData)
+        let audioConfig = isSOVOmni ? try JSONDecoder().decode(SOVOmniConfig.self, from: configData) : nil
+        try audioConfig?.validate(text: config.textConfig, root: normalizedRoot)
 
         progressHandler?(ChatProgress(stage: .loadingModel, message: "Loading Gemma4 tokenizer"))
         try Task.checkCancellation()
         let tokenizer = try await Gemma4TokenizerAndTemplate.load(
             from: normalizedRoot,
-            maxLengthOverride: min(Gemma4Resources.defaultContextLength, config.textConfig.maxPositionEmbeddings)
+            maxLengthOverride: min(Gemma4Resources.defaultContextLength, config.textConfig.maxPositionEmbeddings),
+            useCheckpointTemplate: isSOVOmni
         )
 
         progressHandler?(ChatProgress(stage: .loadingModel, message: "Loading Gemma4 weights"))
         try Task.checkCancellation()
         let preparedModel: any Gemma4CausalModel
-        if Gemma4Resources.supportsVision(modelSpec: modelId) {
+        let audioCheckpoint: SOVOmniCheckpoint?
+        if let audioConfig {
+            let checkpoint = SOVOmniCheckpoint(config: audioConfig, text: config.textConfig)
+            try checkpoint.load(root: normalizedRoot, progress: progressHandler)
+            preparedModel = checkpoint.decoder
+            audioCheckpoint = checkpoint
+        } else if Gemma4Resources.supportsVision(modelSpec: modelId) {
             let unifiedModel = try Gemma4UnifiedCausalLM(config: config)
             try Gemma4UnifiedModelLoader.loadWeights(into: unifiedModel, from: resources)
             preparedModel = unifiedModel
+            audioCheckpoint = nil
         } else {
             let textModel = Gemma4TextCausalLM(config: config.textConfig)
             try loadWeights(into: textModel, from: resources, config: config)
             preparedModel = textModel
+            audioCheckpoint = nil
         }
         let loadedMTP = try loadMTPAssistantIfAvailable(
             baseModelRoot: normalizedRoot,
@@ -55,6 +69,8 @@ extension Gemma4Generator {
         loadedMTPModelPath = loadedMTP.path
         tokenizerAndTemplate = tokenizer
         loadedConfig = config
+        sovOmniCheckpoint = audioCheckpoint
+        sovOmniConfig = audioConfig
         loadedModelPath = normalizedRoot.path
     }
 
@@ -91,6 +107,15 @@ extension Gemma4Generator {
         modelPath: String?,
         progressHandler: (@Sendable (ChatProgress) -> Void)?
     ) async throws -> URL {
+        if SOVOmniResources.handles(modelSpec: modelId) {
+            if let modelPath, !modelPath.isEmpty {
+                return URL(fileURLWithPath: modelPath).standardizedFileURL
+            }
+            guard let root = ManagedModelResolver.resolveInstalledModel(id: SOVOmniResources.modelID) else {
+                throw ChatRequestIssue("model", "Run 'mere.run model pull \(SOVOmniResources.modelID)' or provide --model-root.")
+            }
+            return root
+        }
         if let explicit = modelPath?.trimmingCharacters(in: .whitespacesAndNewlines), !explicit.isEmpty {
             return try await resolveModelLocation(explicit, progressHandler: progressHandler)
         }

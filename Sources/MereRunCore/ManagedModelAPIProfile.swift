@@ -187,6 +187,17 @@ public extension ManagedModelAPIProfile {
         )
     }
 
+    static func sovOmni() -> ManagedModelAPIProfile {
+        chat(
+            servingEngine: .textChatGemma4, inputModalities: [.text, .audio],
+            contextWindow: Gemma4Resources.defaultContextLength, maximumOutputTokens: 4_096,
+            thinkingLevels: [.off, .high], thinkingLevelMap: [.high: .high],
+            reasoningEffortStrengths: [.high: 1],
+            toolCall: true, structuredOutput: true,
+            compatibility: .init(supportsReasoningEffort: true), supportsProviderThinkingControls: true
+        )
+    }
+
     static func diffusionGemma() -> ManagedModelAPIProfile {
         chat(
             servingEngine: .textChatDiffusionGemma,

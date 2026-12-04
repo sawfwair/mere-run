@@ -143,6 +143,7 @@ options that change the output.
 These model families also have their own pages:
 [Recursive Flint](/runtime/flint), [Nemotron 3.5 Bolt](/runtime/nemotron-bolt),
 [Nemotron 3.5 Transcribe](/runtime/nemotron-transcribe),
+[SOV-Omni-1-Mini](/runtime/sov-omni),
 [Whistle](/runtime/whistle), [Kolibri-1](/runtime/kolibri),
 [GLiNER2.5 Decide](/runtime/gliner25-decide), [Laya](/runtime/laya),
 [Clef](/runtime/clef), [D1](/runtime/d1),

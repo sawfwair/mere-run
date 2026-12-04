@@ -731,6 +731,25 @@ extension ManagedModelCatalog {
             )
         ),
         ManagedModelSpec(
+            id: SOVOmniResources.modelID, category: .omniChat, installShape: .directoryRoot,
+            hubFallback: HubFallbackConfig(
+                repoId: SOVOmniResources.repository, revision: SOVOmniResources.revision,
+                patterns: SOVOmniResources.snapshotPatterns
+            ),
+            upstreamRepoId: SOVOmniResources.repository, upstreamRevision: SOVOmniResources.revision,
+            validationKind: .sovOmni, runtimeAutoDownloadAllowed: false, estimatedDownloadBytes: 62_900_000_000,
+            defaultCLICommands: ["text chat", "api serve"], apiProfile: .sovOmni(),
+            manifestTemplate: .init(
+                engine: .gemma4, family: .gemma, tier: .large, variant: .standard,
+                precision: .bf16, supports: [.chat], components: .rootText
+            ),
+            capability: .init(
+                "Salesforce SOV-Omni-1-Mini",
+                "Native speech reasoning and tool calls from local audio with a Whisper encoder and Gemma 4 31B.",
+                minimum: 96, recommended: 128
+            )
+        ),
+        ManagedModelSpec(
             id: Q35Resources.q36NanoModelId,
             category: .textChat,
             installShape: .directoryRoot,

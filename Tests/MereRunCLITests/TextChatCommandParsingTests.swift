@@ -11,6 +11,16 @@ private func gate(_ arguments: String...) throws -> MereRunFamilyResolutionRepor
 }
 
 final class TextChatCommandParsingTests: XCTestCase {
+    func testSOVOmniRoutesManagedIDAndUpstreamNameWithAudio() throws {
+        for model in [SOVOmniResources.modelID, SOVOmniResources.repository] {
+            let report = try gate("--model", model, "--audio", "/tmp/spoken.wav", "--top-k", "64")
+            XCTAssertEqual(report.family, ChatFamily.sovOmni.rawValue)
+            XCTAssertEqual(report.violations, [])
+            XCTAssertEqual(report.warnings, [])
+            XCTAssertFalse(try gate("--model", model, "--image", "/tmp/visual.png").violations.isEmpty)
+        }
+    }
+
     func testTextChatDefaultsToNonStreamingCLIOutput() throws {
         let cmd = try TextChat.parse([
             "--prompt", "Say hello",
@@ -559,7 +569,7 @@ final class TextChatCommandParsingTests: XCTestCase {
         )
         XCTAssertEqual(
             try gate("--model", cmd.model, "--kv-bits", "4", "--kv-group-size", "32").violations,
-            ["--kv-group-size is not supported by Qwen3.6 vision. It applies to Gemma 4 and Gemma 4 12B vision."]
+            ["--kv-group-size is not supported by Qwen3.6 vision. It applies to Gemma 4, Gemma 4 12B vision and Salesforce SOV-Omni-1-Mini."]
         )
     }
 
@@ -576,7 +586,7 @@ final class TextChatCommandParsingTests: XCTestCase {
         XCTAssertEqual(try gate("--model", lfm2, "--kv-bits", "4").warnings, [])
         XCTAssertEqual(
             try gate("--model", lfm2, "--kv-bits", "4", "--kv-group-size", "32").warnings,
-            ["--kv-group-size has no effect with LFM2.5. It applies to Gemma 4 and Gemma 4 12B vision."]
+            ["--kv-group-size has no effect with LFM2.5. It applies to Gemma 4, Gemma 4 12B vision and Salesforce SOV-Omni-1-Mini."]
         )
         let gemma = try TextChat.parse(["--prompt", "hello", "--model", Gemma4Resources.nanoModelId, "--kv-bits", "4"])
         XCTAssertNil(try gemma.resolveKVCacheMode(for: .gemma4), "Gemma 4 takes its own quantization settings")
@@ -600,7 +610,7 @@ final class TextChatCommandParsingTests: XCTestCase {
             XCTAssertEqual(scheme.violations, [], model)
             XCTAssertEqual(scheme.warnings, [
                 "--kv-quant-scheme has no effect with \(title). It applies to Gemma 4, Gemma 4 12B vision, "
-                    + "Qwen3.6 text, Qwen3.6 vision, Qwen3.8 and Bonsai 2.5."
+                    + "Salesforce SOV-Omni-1-Mini, Qwen3.6 text, Qwen3.6 vision, Qwen3.8 and Bonsai 2.5."
             ])
             let schemeOnly = try TextChat.parse(["--prompt", "hello", "--model", model, "--kv-quant-scheme", "uniform"])
             XCTAssertNil(try schemeOnly.resolveKVCacheMode(for: family), model)

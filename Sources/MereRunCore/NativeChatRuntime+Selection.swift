@@ -101,6 +101,12 @@ extension NativeChatRuntime {
             return .textChatInkling(InklingGenerator(modelID: modelID), modelPath: modelPath)
         case .diffusionGemma:
             engine = .textChatDiffusionGemma
+        case .sovOmni:
+            return make(
+                engine: .textChatGemma4, modelID: SOVOmniResources.modelID,
+                modelPath: modelPath ?? SOVOmniResources.localModelRoot(for: modelID)?.path,
+                gemma4KVCacheQuantization: gemma4KVCacheQuantization
+            )
         case .gemma4, .gemma4Unified:
             engine = .textChatGemma4
         case .inkling2, .inkling2Mini:

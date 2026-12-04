@@ -333,7 +333,7 @@ struct TextChat: AsyncParsableCommand {
             runtime = try NativeChatRuntime.command(
                 modelID: normalizedModelId,
                 modelPath: family == .laguna ? (modelRoot ?? installedModelPath) : runtimeModelRoot,
-                gemma4KVCacheQuantization: family == .gemma4 || family == .gemma4Unified
+                gemma4KVCacheQuantization: [.gemma4, .gemma4Unified, .sovOmni].contains(family)
                     ? resolveGemma4KVCacheQuantization(for: normalizedModelId)
                     : Gemma4KVCacheQuantization()
             )
@@ -562,6 +562,7 @@ struct TextChat: AsyncParsableCommand {
         let local = Inkling2Resources.localModelRoot(for: trimmed) != nil
             || FlintResources.localModelRoot(for: trimmed) != nil
             || KolibriResources.localModelRoot(for: trimmed) != nil
+            || SOVOmniResources.localModelRoot(for: trimmed) != nil
             || ModelFamilyIdentifier.lfm2Family(folder: trimmed) != nil
         return local ? trimmed : trimmed.lowercased()
     }
@@ -570,6 +571,10 @@ struct TextChat: AsyncParsableCommand {
         if let modelRoot, !modelRoot.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
             let url = URL(fileURLWithPath: modelRoot).standardizedFileURL
             return FileManager.default.fileExists(atPath: url.path) ? url.path : nil
+        }
+        if let root = SOVOmniResources.localModelRoot(for: modelID) { return root.path }
+        if SOVOmniResources.handles(modelSpec: modelID) {
+            return ManagedModelResolver.resolveInstalledModel(id: SOVOmniResources.modelID)?.path
         }
         if ModelFamilyIdentifier.lfm2Family(folder: modelID) != nil {
             return LFM2Resources.normalizedRootURL(
