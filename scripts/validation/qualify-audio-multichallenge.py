@@ -824,12 +824,14 @@ def freeze_evaluation(args):
         return hashlib.sha256(staged.read_bytes()).hexdigest()
 
 
-def evaluation_plan(directory, settings):
+def evaluation_plan(directory, settings, *, require_started=False):
     file = directory / EVALUATION_PLAN
     if not file.is_file():
         if "evaluation_plan_sha256" in settings:
             raise ValueError("The run's frozen evaluation plan is missing.")
         return None
+    if require_started and "evaluation_plan_sha256" not in settings:
+        raise ValueError("The saved run did not start with the frozen evaluation plan.")
     data = file.read_bytes()
     digest = hashlib.sha256(data).hexdigest()
     plan = json.loads(data)
@@ -1068,6 +1070,9 @@ def scoring_report(fixture_data, generations, grades, key, settings):
         "escalations_vs_always_compact": paired_rubric_effects(
             [row for row in rows if row["route"] == "sov"], reference="primary", candidate="router",
         ),
+        "kept_compact_vs_always_compact": paired_rubric_effects(
+            [row for row in rows if row["route"] == "small"], reference="primary", candidate="router",
+        ),
         "always_sov_vs_kept_compact": paired_rubric_effects(
             [row for row in rows if row["route"] == "small"], reference="router", candidate="sov",
         ),
@@ -1084,14 +1089,23 @@ def scoring_report(fixture_data, generations, grades, key, settings):
 
 def score(directory):
     manifest, generations, grades, key, settings = load_scoring_inputs(directory)
+    fixture_data = json.loads(manifest)
+    fixtures = fixture_data["cases"]
+    if ("fixtures_sha256" in settings
+            and settings["fixtures_sha256"] != hashlib.sha256(manifest).hexdigest()):
+        raise ValueError("The prepared fixtures do not match the frozen run.")
+    plan = evaluation_plan(directory, settings, require_started=True)
+    verify_grading_packet(directory, fixtures, generations, grades, key, plan[1] if plan is not None else None,
+                          require_native="native_router_sha256" in settings)
     verify_checkpoint_rows(settings, generations)
     verify_sequential_evidence(directory, settings, generations)
-    report = scoring_report(json.loads(manifest), generations, grades, key, settings)
+    verify_recordings(directory, fixtures)
+    report = scoring_report(fixture_data, generations, grades, key, settings)
     write_json(directory / "report.json", report)
     print(json.dumps(report["summary"], indent=2))
 
 
-def verify_grading_packet(directory, fixtures, generations, grades, key, seed=None):
+def verify_grading_packet(directory, fixtures, generations, grades, key, seed=None, *, require_native=True):
     picked_ids = {fixture["id"] for fixture in fixtures}
     packet = json.loads((directory / "grading-packet.json").read_text())
     packets = {row["id"]: row for row in packet}
@@ -1102,8 +1116,8 @@ def verify_grading_packet(directory, fixtures, generations, grades, key, seed=No
     for fixture in fixtures:
         identity = fixture["id"]
         row = raw[identity]
-        if row["route"] not in ("small", "sov") or "router" not in row:
-            raise ValueError(f"Missing native routing result for {identity}.")
+        if row["route"] not in ("small", "sov") or (require_native and "router" not in row):
+            raise ValueError(f"Invalid routing result for {identity}.")
         labels = grading_labels(row, seed)
         if (key[identity] != labels or grades[identity].keys() != labels.keys()
                 or packets[identity] != grading_entry(fixture, row, labels)):
@@ -1213,9 +1227,7 @@ def qualify(directory, router_binary, earlier_fixtures, minimum_conversations, *
         raise ValueError("Qualification requires the native compact router and the independent SOV-Omni Mixed baseline.")
     fingerprint = {name: settings[name] for name in ("native_router_sha256", "native_policy_sha256")}
     api.verify_native_router(router_binary, fingerprint)
-    plan = evaluation_plan(directory, settings)
-    if plan is not None and settings.get("evaluation_plan_sha256") != plan[0]:
-        raise ValueError("The saved run did not start with the frozen evaluation plan.")
+    plan = evaluation_plan(directory, settings, require_started=True)
     if evaluation_plan_sha256 is not None and (plan is None or plan[0] != evaluation_plan_sha256):
         raise ValueError("The evaluation plan does not match the checksum recorded before the run.")
     verify_grading_packet(directory, fixtures, generations, grades, key, plan[1] if plan is not None else None)
@@ -1588,7 +1600,10 @@ def main():
         except (OSError, ValueError) as error:
             parser.error(str(error))
     else:
-        score(args.directory)
+        try:
+            score(args.directory)
+        except (OSError, ValueError, TypeError, KeyError, wave.Error, EOFError) as error:
+            parser.error(str(error))
 
 
 if __name__ == "__main__":

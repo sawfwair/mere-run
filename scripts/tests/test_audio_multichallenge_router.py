@@ -459,10 +459,19 @@ class AudioMultiChallengeRouterTests(unittest.TestCase):
                 self.assertEqual(result["checkpoints_sha256"], digest)
                 self.assertEqual(result["conversations"], {"observed": count, "minimum": 150})
                 self.assertTrue(result["checks"]["axis_and_voice_coverage"])
-                manifest, generations, grades, key, settings = runner.load_scoring_inputs(directory)
-                report = runner.scoring_report(json.loads(manifest), generations, grades, key, settings)
+                with redirect_stdout(StringIO()):
+                    runner.score(directory)
+                report = json.loads((directory / "report.json").read_bytes())
                 self.assertEqual(set(report["voice_conditions"]), runner.INDEPENDENT_TAGS)
                 self.assertEqual(report["voice_conditions"]["interruption"]["conversations"], count)
+                settings_path = directory / "settings.json"
+                saved = settings_path.read_bytes()
+                changed = json.loads(saved)
+                del changed["evaluation_plan_sha256"]
+                runner.write_json(settings_path, changed)
+                with self.assertRaisesRegex(ValueError, "did not start with the frozen evaluation plan"):
+                    runner.score(directory)
+                settings_path.write_bytes(saved)
                 self.assertEqual((directory / "clips/0001-01.wav").read_bytes(),
                                  (root / "independent-0-0.wav").read_bytes())
 
@@ -560,7 +569,7 @@ class AudioMultiChallengeRouterTests(unittest.TestCase):
                     row["user_turn_1_audio"][0]["src"] = changed
                     runner.prepare(directory, None, revision=revision)
 
-    def test_qualification_rejects_stale_grading_packets_and_duplicate_generations(self):
+    def test_score_and_qualification_reject_stale_grading_packets_and_duplicate_generations(self):
         with TemporaryDirectory() as temporary:
             directory = Path(temporary)
             binary, earlier = self.qualification_fixture(directory)
@@ -571,11 +580,36 @@ class AudioMultiChallengeRouterTests(unittest.TestCase):
             runner.write_json(packet, altered)
             with self.assertRaisesRegex(ValueError, "grading files do not match"):
                 runner.qualify(directory, binary, earlier, 6)
+            with self.assertRaisesRegex(ValueError, "grading files do not match"):
+                runner.score(directory)
+            self.assertFalse((directory / "report.json").exists())
             packet.write_text(original)
             journal = directory / "generations.jsonl"
             journal.write_text(journal.read_text() * 2)
             with self.assertRaisesRegex(ValueError, "same unique conversation IDs"):
                 runner.qualify(directory, binary, earlier, 6)
+            with self.assertRaisesRegex(ValueError, "same unique conversation IDs"):
+                runner.score(directory)
+            self.assertFalse((directory / "report.json").exists())
+
+    def test_score_rejects_changed_rubrics_and_recordings(self):
+        with TemporaryDirectory() as temporary:
+            directory = Path(temporary)
+            self.qualification_fixture(directory)
+            manifest = directory / "fixtures.json"
+            original = manifest.read_bytes()
+            altered = json.loads(original)
+            fixture = altered["cases"][0]
+            fixture["rubric"][0] = "A changed rubric item."
+            runner.write_json(manifest, altered)
+            with self.assertRaisesRegex(ValueError, "prepared fixtures do not match the frozen run"):
+                runner.score(directory)
+            manifest.write_bytes(original)
+            recording = directory / "clips" / fixture["turns"][0]["audio"]
+            recording.write_bytes(recording.read_bytes() + b"changed")
+            with self.assertRaisesRegex(ValueError, "Recording does not match the prepared fixture"):
+                runner.score(directory)
+            self.assertFalse((directory / "report.json").exists())
 
     def test_native_qualification_requires_generations_bound_to_checkpoint_manifest(self):
         with TemporaryDirectory() as temporary:
@@ -843,6 +877,9 @@ class AudioMultiChallengeRouterTests(unittest.TestCase):
         report = runner.scoring_report({"cases": [fixture]}, [row], marks, {"case-0": labels}, {})
         self.assertEqual(report["summary"]["all"]["kept_small_passed"], 1)
         self.assertEqual(report["summary"]["all"]["primary"], 0)
+        effects = report["routing_effects"]["kept_compact_vs_always_compact"]
+        self.assertEqual(effects["outcomes"]["helped"], 1)
+        self.assertEqual((effects["full_pass_delta"], effects["rubric_item_delta"]), (1, 1))
 
     def test_native_benchmark_checks_checkpoint_and_runtime_state_before_journaling(self):
         failures = {"process": "server restarted", "file": "changed during the run for parakeet",
@@ -1513,9 +1550,10 @@ class AudioMultiChallengeRouterTests(unittest.TestCase):
         labels = runner.grading_labels(row)
         with TemporaryDirectory() as temporary:
             directory = Path(temporary)
-            runner.write_json(directory / "fixtures.json", {"cases": [
-                {"id": row["id"], "axis": "VOICE_EDITING", "rubric": ["Contains the corrected number"]},
-            ]})
+            fixture = {"id": row["id"], "axis": "VOICE_EDITING",
+                       "rubric": ["Contains the corrected number"], "turns": []}
+            runner.write_json(directory / "fixtures.json", {"cases": [fixture]})
+            runner.write_json(directory / "grading-packet.json", [runner.grading_entry(fixture, row, labels)])
             runner.write_json(directory / "grading-key.json", {row["id"]: labels})
             runner.write_json(directory / "grades.json", {row["id"]: {
                 label: [model == "sov"] for label, model in labels.items()
@@ -1533,6 +1571,28 @@ class AudioMultiChallengeRouterTests(unittest.TestCase):
         self.assertEqual(escalation["outcomes"], {"helped": 0, "hurt": 0, "tied": 1, "mixed": 0})
         self.assertEqual(escalation["cases"][0]["id"], row["id"])
         self.assertEqual(report["routing_effects"]["always_sov_vs_kept_compact"]["conversations"], 0)
+
+    def test_unfrozen_development_score_accepts_a_recorded_baseline_selection(self):
+        row = {"id": "legacy", "route": "sov", "transcripts": ["A recording"],
+               "primary": {"answer": "Compact answer", "finish_reason": "stop"},
+               "sov": {"answer": "Direct SOV answer", "finish_reason": "stop"}}
+        fixture = {"id": row["id"], "axis": "VOICE_EDITING",
+                   "rubric": ["Contains the corrected number"], "turns": []}
+        labels = runner.grading_labels(row)
+        with TemporaryDirectory() as temporary:
+            directory = Path(temporary)
+            runner.write_json(directory / "fixtures.json", {"cases": [fixture]})
+            runner.write_json(directory / "grading-packet.json", [runner.grading_entry(fixture, row, labels)])
+            runner.write_json(directory / "grading-key.json", {row["id"]: labels})
+            runner.write_json(directory / "grades.json", {row["id"]: {
+                label: [model == "sov"] for label, model in labels.items()
+            }})
+            runner.write_json(directory / "settings.json", {})
+            (directory / "generations.jsonl").write_text(json.dumps(row) + "\n")
+            with redirect_stdout(StringIO()):
+                runner.score(directory)
+            report = json.loads((directory / "report.json").read_text())
+        self.assertEqual(report["summary"]["all"]["router"], 1)
 
     def test_routing_effects_preserve_item_tradeoffs_and_paired_totals(self):
         rows = [

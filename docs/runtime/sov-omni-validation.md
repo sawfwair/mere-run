@@ -522,7 +522,10 @@ and policy, effective model settings and checkpoint files, and blind
 grading rules and shuffle. Pass the recorded checksum to `qualify`.
 
 After the blind grades are saved as `grades.json`, run `score` for the
-paired comparison and `qualify` to check release thresholds.
+paired comparison and `qualify` to check release thresholds. Scoring
+checks the recordings, frozen rubrics, and grading packet against the
+saved run before it writes the report. The report shows gains and losses
+against always-compact for both escalated and retained conversations.
 
 ```bash
 python3 scripts/validation/qualify-audio-multichallenge.py score .build/voice-independent
