@@ -759,6 +759,91 @@ class AudioMultiChallengeRouterTests(unittest.TestCase):
                 route.assert_not_called()
                 self.assertFalse((directory / "profile.json").exists())
 
+    def test_compact_profile_captures_one_process_and_both_checkpoints(self):
+        with TemporaryDirectory() as temporary:
+            directory = Path(temporary)
+            args, models, status = self.profile_fixture(directory)
+            args.profile_compact_only, args.profile_pids = True, [1]
+            reply = {"route": "small", "reason": "routine", "total_seconds": 1, "transcription_seconds": .2,
+                     "detection_seconds": .3, "transcripts": ["A recording"],
+                     "reply": {"seconds": .5, "answer": "A reply", "finish_reason": "stop"}}
+            del models[args.sov_endpoint]
+
+            def routed(*_):
+                models[args.small_endpoint]["sidecars"]["residents"][0].update(
+                    modelID=args.asr_model, modelPath=str(directory / args.asr_model),
+                    variant="parakeet", loaded=False, lastEvictionReason="request_completed",
+                )
+                return reply
+
+            def sample(command, *, text):
+                if command == ["vm_stat"]:
+                    return "Swapouts: 0.\n"
+                if command == ["sysctl", "-n", "hw.model"]:
+                    return "Mac14,3"
+                if command == ["sysctl", "-n", "hw.memsize"]:
+                    return "8589934592"
+                self.assertEqual(command[1:], ["1"])
+                return '{"pid":1,"physical_footprint_bytes":10,"lifetime_peak_physical_footprint_bytes":20}\n'
+
+            with patch.object(runner, "runtime_json", side_effect=status), patch.object(
+                runner.subprocess, "run"
+            ), patch.object(runner.subprocess, "check_output", side_effect=sample), patch.object(
+                runner.api, "native_voice_route", side_effect=routed
+            ) as native, patch.object(runner, "direct_sov") as direct, patch.object(
+                runner.socket, "create_connection", side_effect=ConnectionRefusedError
+            ), redirect_stdout(StringIO()):
+                runner.profile(args)
+            self.assertEqual(native.call_count, 2)
+            direct.assert_not_called()
+            self.assertFalse((directory / "profile.json").exists())
+            report = json.loads((directory / "profile-compact.json").read_text())
+            self.assertEqual(report["machine_bytes"], 8 * 2**30)
+            self.assertEqual(report["host_memory"]["hardware_model"], "Mac14,3")
+            self.assertEqual(set(report["checkpoints"]), {args.small_model, args.asr_model})
+            self.assertEqual(report["checkpoints"][args.asr_model]["files"]["model.safetensors"]["bytes"], 8)
+            self.assertEqual(set(report["server_processes"]), {"compact"})
+            self.assertEqual(report["runs"][0]["memory_after"]["lifetime_peak_physical_footprint_bytes"], 20)
+            self.assertEqual(report["runs"][0]["routed"]["answer_sha256"], hashlib.sha256(b"A reply").hexdigest())
+            self.assertEqual(set(report["medians"]["case-0"]), {"routed"})
+
+    def test_compact_profile_rejects_fallback_and_unreleased_asr(self):
+        failures = {"online": "Stop the fallback server", "escalated": "required the fallback",
+                    "resident": "did not release Parakeet", "changed": "checkpoint changed"}
+        for problem, message in failures.items():
+            with self.subTest(problem=problem), TemporaryDirectory() as temporary:
+                directory = Path(temporary)
+                args, models, status = self.profile_fixture(directory)
+                args.profile_compact_only = True
+                report = directory / "profile-compact.json"
+                report.write_text('{"earlier":true}')
+
+                def routed(*_):
+                    models[args.small_endpoint]["sidecars"]["residents"][0].update(
+                        modelID=args.asr_model, modelPath=str(directory / args.asr_model), variant="parakeet",
+                        loaded=problem == "resident", lastEvictionReason="request_completed",
+                    )
+                    if problem == "changed":
+                        (directory / args.small_model / "model.safetensors").write_bytes(b"changed during inference")
+                    return {"route": "sov" if problem == "escalated" else "small", "reason": "routine",
+                            "total_seconds": 1, "transcription_seconds": .2, "detection_seconds": .3,
+                            "transcripts": ["A recording"],
+                            "reply": {"seconds": .5, "answer": "A reply", "finish_reason": "stop"}}
+
+                with patch.object(runner, "runtime_json", side_effect=status), patch.object(
+                    runner.subprocess, "run"
+                ), patch.object(runner.subprocess, "check_output", return_value='{"pid":1}'), patch.object(
+                    runner.api, "native_voice_route", side_effect=routed
+                ) as native, patch.object(runner, "direct_sov") as direct, patch.object(
+                    runner.socket, "create_connection", side_effect=None if problem == "online" else ConnectionRefusedError
+                ):
+                    with self.assertRaisesRegex(ValueError, message):
+                        runner.profile(args)
+                if problem == "online":
+                    native.assert_not_called()
+                direct.assert_not_called()
+                self.assertEqual(report.read_text(), '{"earlier":true}')
+
     def test_profile_refuses_server_changes_or_mismatched_sample(self):
         failures = {"restart": "changed during profiling", "runtime": "changed during profiling", "sample": "does not match"}
         for problem, message in failures.items():

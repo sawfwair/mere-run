@@ -14,6 +14,7 @@ import math
 from pathlib import Path
 import re
 from shutil import copyfile
+import socket
 import statistics
 import subprocess
 import sys
@@ -639,6 +640,15 @@ def checkpoint_digest(manifest):
     return hashlib.sha256(json.dumps(manifest, sort_keys=True, separators=(",", ":")).encode()).hexdigest()
 
 
+def hash_checkpoint_files(files):
+    manifest = {}
+    for name, (resolved, _, _, size, _, _) in files.items():
+        with resolved.open("rb") as source:
+            digest = hashlib.file_digest(source, "sha256").hexdigest()
+        manifest[name] = {"bytes": size, "sha256": digest}
+    return manifest
+
+
 class NativeCheckpoints:
     """Observe the server processes and the checkpoint files they report."""
 
@@ -657,14 +667,11 @@ class NativeCheckpoints:
             model = runtime_json(endpoint, f"/v1/models/{identity}", args.timeout)
             self.limits[identity] = {key: model[key] for key in ("max_input_tokens", "max_tokens")}
         self.files = {identity: checkpoint_files(identity, root) for identity, (root, _) in models.items()}
-        self.manifest = {}
-        for identity, (_, runtime) in models.items():
-            files = {}
-            for name, (resolved, _, _, size, _, _) in self.files[identity].items():
-                with resolved.open("rb") as source:
-                    digest = hashlib.file_digest(source, "sha256").hexdigest()
-                files[name] = {"bytes": size, "sha256": digest}
-            self.manifest[identity] = {"runtime": {**runtime, **self.limits.get(identity, {})}, "files": files}
+        self.manifest = {
+            identity: {"runtime": {**runtime, **self.limits.get(identity, {})},
+                       "files": hash_checkpoint_files(self.files[identity])}
+            for identity, (_, runtime) in models.items()
+        }
         self.verify()
 
     def observe(self):
@@ -1071,6 +1078,16 @@ def qualify(directory, router_binary, earlier_fixtures, minimum_conversations, *
             "reused_user_dialogue_ids": reused_dialogues}
 
 
+def require_offline_profile_fallback(endpoint):
+    url = urlsplit(endpoint)
+    port = url.port or (443 if url.scheme == "https" else 80)
+    try:
+        with socket.create_connection((url.hostname, port), timeout=1):
+            raise ValueError("Stop the fallback server before starting a compact-only profile.")
+    except ConnectionRefusedError:
+        return
+
+
 def profile(args):
     router = NativeRouterSnapshot(args.router_binary)
     fixture_path = args.directory / "fixtures.json"
@@ -1081,14 +1098,39 @@ def profile(args):
         raise ValueError(f"Unknown profile fixtures: {', '.join(sorted(missing))}")
     fixtures = [cases[identity] for identity in args.profile_id]
     verify_recordings(args.directory, fixtures)
+    compact_only = getattr(args, "profile_compact_only", False)
+    endpoint_models = [("compact", args.small_endpoint, args.small_model)]
+    if not compact_only:
+        endpoint_models.append(("sov", args.sov_endpoint, args.sov_model))
+    checkpoints = {}
 
-    def observe_servers():
+    def verify_checkpoint(identity, root, runtime):
+        observed = {"runtime": runtime, "files": checkpoint_files(identity, root)}
+        if checkpoints.setdefault(identity, observed) != observed:
+            raise ValueError(f"The checkpoint changed during profiling for {identity}.")
+
+    def observe_servers(after_route=False):
         servers = {}
-        for role, endpoint, model in (("compact", args.small_endpoint, args.small_model),
-                                      ("sov", args.sov_endpoint, args.sov_model)):
+        if compact_only:
+            require_offline_profile_fallback(args.sov_endpoint)
+        for role, endpoint, model in endpoint_models:
             status = runtime_json(endpoint, "/runtime/status", args.timeout)
             pid, started_at = runtime_process(status)
-            _, runtime = chat_checkpoint(status, model)
+            root, runtime = chat_checkpoint(status, model)
+            if compact_only:
+                verify_checkpoint(model, root, runtime)
+                asr = next((entry for entry in status["sidecars"]["residents"]
+                            if entry["kind"] == "transcription" and entry.get("modelPath")), None)
+                if asr is not None:
+                    if asr.get("modelID") != args.asr_model:
+                        raise ValueError(f"The compact server did not use {args.asr_model}.")
+                    verify_checkpoint(args.asr_model, Path(asr["modelPath"]), {"variant": asr.get("variant")})
+                    if after_route and args.release_transcription and (
+                        asr.get("loaded") is not False or asr.get("lastEvictionReason") != "request_completed"
+                    ):
+                        raise ValueError("The compact server did not release Parakeet after transcription.")
+                elif after_route:
+                    raise ValueError(f"The compact server did not report the checkpoint for {args.asr_model}.")
             servers[role] = {"pid": pid, "started_at": started_at, "endpoint": endpoint,
                              "model": model, "runtime": runtime}
         return servers
@@ -1098,65 +1140,90 @@ def profile(args):
     if len(set(pids)) != len(pids):
         raise ValueError("Profiling requires separate server processes for the compact and SOV paths.")
     if args.profile_pids is not None and list(args.profile_pids) != pids:
-        raise ValueError(f"The supplied profile PIDs do not match the compact and SOV endpoints ({pids[0]}, {pids[1]}).")
+        raise ValueError(f"The supplied profile PIDs do not match the profiled endpoints ({', '.join(map(str, pids))}).")
 
-    def verify_servers():
-        if observe_servers() != server_processes:
+    def verify_servers(after_route=False):
+        if observe_servers(after_route) != server_processes:
             raise ValueError("A model server process or runtime settings changed during profiling. Start a fresh profile.")
 
     def routed(fixture):
         router.verify()
         started = time.perf_counter()
-        reply = api.native_voice_route(args, fixture["id"], recorded_turns(args.directory, fixture))
+        try:
+            reply = api.native_voice_route(args, fixture["id"], recorded_turns(args.directory, fixture))
+        except RuntimeError as error:
+            if compact_only:
+                raise ValueError(str(error)) from error
+            raise
         elapsed = time.perf_counter() - started
         router.verify()
-        return {"end_to_end_seconds": elapsed, "route": reply["route"],
-                "reason": reply["reason"], "native_seconds": reply["total_seconds"],
-                "transcription_seconds": reply["transcription_seconds"], "detection_seconds": reply["detection_seconds"],
-                "reply_seconds": reply["reply"]["seconds"]}
+        if compact_only and reply["route"] != "small":
+            raise ValueError(f"The conversation {fixture['id']} required the fallback path.")
+        measurements = {"end_to_end_seconds": elapsed, "route": reply["route"],
+                        "reason": reply["reason"], "native_seconds": reply["total_seconds"],
+                        "transcription_seconds": reply["transcription_seconds"], "detection_seconds": reply["detection_seconds"],
+                        "reply_seconds": reply["reply"]["seconds"]}
+        if compact_only:
+            measurements.update(
+                transcripts_sha256=hashlib.sha256(json.dumps(reply["transcripts"], ensure_ascii=False).encode()).hexdigest(),
+                answer_sha256=hashlib.sha256(reply["reply"]["answer"].encode()).hexdigest(),
+                finish_reason=reply["reply"]["finish_reason"],
+            )
+        return measurements
 
     def direct(fixture):
         started = time.perf_counter()
         direct_sov(args, fixture)
         return {"end_to_end_seconds": time.perf_counter() - started}
 
-    def memory(binary):
-        verify_servers()
+    def memory(binary, after_route=False):
+        verify_servers(after_route)
         output = subprocess.check_output([binary, *map(str, pids)], text=True)
         samples = list(map(json.loads, output.splitlines()))
         by_pid = {sample["pid"]: sample for sample in samples}
         if len(samples) != len(pids) or by_pid.keys() != set(pids):
             raise ValueError("The process memory sample does not match the profiled servers.")
-        verify_servers()
+        verify_servers(after_route)
         return {role: by_pid[server["pid"]] for role, server in server_processes.items()}
 
     rows = []
+    measures = (routed,) if compact_only else (routed, direct)
+    host_memory = {}
     with TemporaryDirectory(prefix="mere-voice-profile-") as temp:
         sampler = Path(temp) / "process-memory"
         source = Path(__file__).with_name("voice-route-process-memory.c")
         subprocess.run(["xcrun", "clang", "-O2", "-o", sampler, source], check=True)
         before = memory(sampler)
-        routed(fixtures[0])
-        direct(fixtures[0])
-        verify_servers()
+        if compact_only:
+            host_memory["vm_stat_before_warmup"] = subprocess.check_output(["vm_stat"], text=True)
+        for measure in measures:
+            measure(fixtures[0])
+        verify_servers(after_route=True)
         for iteration in range(args.profile_repeats):
             for fixture in fixtures:
-                order = (routed, direct) if iteration % 2 == 0 else (direct, routed)
+                order = measures if iteration % 2 == 0 else reversed(measures)
                 measurements = {measure.__name__: measure(fixture) for measure in order}
-                verify_servers()
-                rows.append({"id": fixture["id"], "iteration": iteration + 1, **measurements})
+                row = {"id": fixture["id"], "iteration": iteration + 1, **measurements}
+                if compact_only:
+                    row["memory_after"] = memory(sampler, after_route=True)["compact"]
+                else:
+                    verify_servers()
+                rows.append(row)
                 print(f"{fixture['id']} repetition {iteration + 1}/{args.profile_repeats}", flush=True)
         after = memory(sampler)
+        if compact_only:
+            host_memory["vm_stat_after"] = subprocess.check_output(["vm_stat"], text=True)
+            host_memory["hardware_model"] = subprocess.check_output(["sysctl", "-n", "hw.model"], text=True).strip()
 
     medians = {}
     for fixture in fixtures:
         repetitions = [row for row in rows if row["id"] == fixture["id"]]
         medians[fixture["id"]] = {
-            mode: statistics.median(row[mode]["end_to_end_seconds"] for row in repetitions)
-            for mode in ("routed", "direct")
+            measure.__name__: statistics.median(row[measure.__name__]["end_to_end_seconds"] for row in repetitions)
+            for measure in measures
         }
     api.verify_native_router(router.binary, router.fingerprint)
-    write_json(args.directory / "profile.json", {
+    report = {
         **router.fingerprint,
         "fixtures_sha256": hashlib.sha256(fixture_data).hexdigest(),
         "warmup_id": fixtures[0]["id"], "max_tokens": args.max_tokens,
@@ -1165,7 +1232,18 @@ def profile(args):
         "machine_bytes": int(subprocess.check_output(["sysctl", "-n", "hw.memsize"], text=True)),
         "server_processes": server_processes,
         "memory_before_warmup": before, "memory_after": after, "medians": medians, "runs": rows,
-    })
+    }
+    if compact_only:
+        if fixture_path.read_bytes() != fixture_data:
+            raise ValueError("The prepared fixtures changed during profiling.")
+        verify_recordings(args.directory, fixtures)
+        report["checkpoints"] = {
+            identity: {"runtime": checkpoint["runtime"], "files": hash_checkpoint_files(checkpoint["files"])}
+            for identity, checkpoint in checkpoints.items()
+        }
+        report["host_memory"] = host_memory
+        verify_servers(after_route=True)
+    write_json(args.directory / ("profile-compact.json" if compact_only else "profile.json"), report)
 
 
 def main():
@@ -1206,8 +1284,9 @@ def main():
     parser.add_argument("--max-tokens", type=int, default=DEFAULT_MAX_TOKENS)
     parser.add_argument("--timeout", type=int, default=180)
     parser.add_argument("--profile-id", action="append", default=[], help="Conversation ID to profile, repeat for more cases")
-    parser.add_argument("--profile-pids", type=int, nargs=2, metavar=("COMPACT", "SOV"),
-                        help="Check these PIDs against the servers, which the profiler discovers automatically")
+    parser.add_argument("--profile-compact-only", action="store_true", help="Profile compact routes with SOV offline")
+    parser.add_argument("--profile-pids", type=int, nargs="+", metavar="PID",
+                        help="Check the compact PID and, in a two-server profile, the SOV PID")
     parser.add_argument("--profile-repeats", type=int, default=2)
     args = parser.parse_args()
     for flag, enabled in [("--release-transcription", args.release_transcription),
@@ -1245,6 +1324,10 @@ def main():
         parser.error("Native routing uses the default compact, transcription, and SOV model IDs.")
     if args.stage == "profile" and (args.router_binary is None or not args.profile_id or args.profile_repeats < 1):
         parser.error("Profile needs --router-binary, at least one --profile-id, and positive --profile-repeats.")
+    if args.profile_compact_only and args.stage != "profile":
+        parser.error("--profile-compact-only applies to profile.")
+    if args.stage == "profile" and args.profile_pids is not None and len(args.profile_pids) != (1 if args.profile_compact_only else 2):
+        parser.error("--profile-pids needs one PID for a compact-only profile or two for a two-server profile.")
     if args.stage == "profile" and args.profile_pids is not None and min(args.profile_pids) < 1:
         parser.error("--profile-pids must contain positive process IDs.")
     for endpoint in (args.small_endpoint, args.sov_endpoint):

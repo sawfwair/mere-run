@@ -2993,6 +2993,41 @@ Peak physical footprint was 18.1 GiB for the compact server and
 40.0 GiB for SOV-Omni. Checkpoint storage for the compact path was
 8.00 GB. Both servers were loaded on the same 128 GiB Mac.
 
+#### Profile the compact path on an 8 GiB Mac
+
+Start a fresh compact server on the Mac under test and leave the
+fallback endpoint offline. Use the same three archived conversations
+as the long-speech workload and a single active request. Use the
+catalog 4-bit Gemma weights and the same Parakeet checkpoint for each
+run. Pass `--release-transcription` to verify that the server releases
+Parakeet after each conversation's final transcription.
+
+```bash
+python3 scripts/validation/qualify-audio-multichallenge.py profile .build/voice-memory \
+  --policy corrections --router-binary .build/release/mere.run \
+  --profile-compact-only --release-transcription --profile-repeats 1 \
+  --profile-id 54c5knij20cu8mm2 --profile-id cs2jsqtv7kv1jn4l \
+  --profile-id y6jqr3jgkfw972gc
+```
+
+The profiler writes `profile-compact.json` with the host's installed
+memory and hardware model, host virtual memory counters around the
+workload, and the compact server's lifetime physical footprint. The
+report identifies both checkpoints by their file digests. Each row
+records process memory after the route and wall time from the start of
+the command to its completed reply. Transcript and reply digests let
+you check output equality across devices. A request that requires fallback,
+uses a different checkpoint, or leaves Parakeet resident when release
+was requested stops the profile. Run the two-server comparison on a
+machine that can serve SOV-Omni to measure the quality and latency of
+that path.
+
+The profiler completed all three routes on the 128 GiB M5 Max.
+The transcript and reply digests match the archived reference on
+all three. The server peaked at 8.12 GiB and the median measured
+route took 41.35 seconds. The host's swap-out counter stayed constant
+during this replay. Physical 8 GiB hardware still needs a run.
+
 #### Verify the processes in the profile
 
 Start the compact and SOV-Omni Mixed servers on ports 19070 and 19071
@@ -3575,6 +3610,23 @@ each with streaming enabled and Parakeet unloaded. The replies and
 token usage matched between repeats. The process reached its
 7.87 to 7.88 GiB peak by the first nonempty output token in all four
 requests. Later output tokens did not raise that high-water mark.
+
+#### Test 8-bit attention storage on long conversations
+
+Keep the catalog 4-bit Gemma weights and the 6-bit Parakeet checkpoint.
+Use uniform 8-bit attention storage from the first token and release
+Parakeet after the final transcription. The shorter storage can save
+about 177 MiB of resident attention payload for the first structured
+reply, before allocator overhead.
+
+On the first conversation, the compact server peaked at 7.89 GiB.
+It transcribed all eight turns and completed the route check. The
+reply reached its 120-second request deadline, so the compact route
+required fallback after 146.47 seconds. The current cache completed
+the same route in 40.36 seconds and peaked at 8.05 GiB. The uniform
+cache reconstructs and repacks the sliding window on each append.
+The comparison stopped after the next conversation waited on the
+unfinished request. Keep the current cache for the compact path.
 
 #### Shorten the route check's transcript format
 
