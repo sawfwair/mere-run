@@ -517,6 +517,77 @@ class AudioMultiChallengeRouterTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "checkpoint manifest does not match the generated replies"):
                 runner.score(directory)
 
+    def test_qualification_pairs_compact_device_profile_with_quality_run(self):
+        with TemporaryDirectory() as temporary:
+            directory = Path(temporary)
+            binary, earlier = self.qualification_fixture(directory)
+            self.bind_qualification_checkpoints(directory)
+            settings_path = directory / "settings.json"
+            _, generations, _, _, settings = runner.load_scoring_inputs(directory)
+            settings.update(max_tokens=512, release_transcription=True, verify_bystanders=False)
+            runner.write_json(settings_path, settings)
+            journal = directory / "generations.jsonl"
+            for row in generations:
+                row["router"]["finish_reason"] = "stop"
+            journal.write_text("".join(json.dumps(row) + "\n" for row in generations))
+            cap = runner.COMPACT_DEVICE_BYTES
+            sample = {"pid": 42, "lifetime_peak_physical_footprint_bytes": cap - 1}
+            device = {field: settings[field] for field in (
+                "native_router_sha256", "native_policy_sha256", "fixtures_sha256", "max_tokens",
+                "release_transcription", "verify_bystanders",
+            )}
+            device.update(
+                checkpoints={identity: settings["checkpoints"][identity] for identity in (runner.COMPACT_MODEL, runner.ASR_MODEL)},
+                server_processes={"compact": {"pid": 42, "model": runner.COMPACT_MODEL}},
+                host_memory={"hardware_model": "Mac"}, machine_bytes=cap,
+                memory_before_warmup={"compact": sample.copy()}, memory_after={"compact": sample.copy()},
+                warmup_id="case-0",
+                runs=[{"id": row["id"], "memory_after": sample.copy(), "routed": {
+                    "route": "small", "end_to_end_seconds": index + 1.0,
+                    **runner.compact_reply_signature(row["transcripts"], row["router"]),
+                }} for index, row in enumerate(generations[:2])],
+            )
+            path = directory / "profile-compact.json"
+
+            def qualify():
+                runner.write_json(path, device)
+                return runner.qualify(directory, binary, earlier, 6, compact_device_profile=path)
+
+            report = qualify()
+            self.assertTrue(report["qualified"])
+            self.assertEqual(report["compact_device"]["peak_physical_footprint_bytes"], cap - 1)
+            self.assertEqual(report["compact_device"]["median_end_to_end_seconds"], 1.5)
+            self.assertEqual(report["compact_device"]["p95_end_to_end_seconds"], 2.0)
+            self.assertEqual(report["compact_device"]["workload_ids"], ["case-0", "case-1"])
+            self.assertEqual(report["compact_device"]["output_mismatch_ids"], [])
+
+            device["runs"][0]["routed"]["answer_sha256"] = "a" * 64
+            self.assertEqual(qualify()["compact_device"]["output_mismatch_ids"], ["case-0"])
+            device["machine_bytes"] = 16 * cap
+            report = qualify()
+            self.assertFalse(report["qualified"])
+            self.assertFalse(report["checks"]["compact_device_hardware"])
+            device["machine_bytes"] = cap
+            device["memory_after"]["compact"]["lifetime_peak_physical_footprint_bytes"] = cap + 1
+            report = qualify()
+            self.assertFalse(report["qualified"])
+            self.assertFalse(report["checks"]["compact_device_peak"])
+            device["memory_after"]["compact"]["lifetime_peak_physical_footprint_bytes"] = cap - 2
+            with self.assertRaisesRegex(ValueError, "ordered lifetime memory peaks"):
+                qualify()
+            device["memory_after"]["compact"] = sample.copy()
+            device["fixtures_sha256"] = "b" * 64
+            with self.assertRaisesRegex(ValueError, "disagree on fixtures_sha256"):
+                qualify()
+            device["fixtures_sha256"] = settings["fixtures_sha256"]
+            device["checkpoints"][runner.ASR_MODEL]["runtime"] = {"variant": "different"}
+            with self.assertRaisesRegex(ValueError, "different compact checkpoints"):
+                qualify()
+            device["checkpoints"][runner.ASR_MODEL] = json.loads(settings_path.read_text())["checkpoints"][runner.ASR_MODEL]
+            device["runs"][0]["id"] = "case-5"
+            with self.assertRaisesRegex(ValueError, "needs a compact route from the frozen quality run"):
+                qualify()
+
     def benchmark_args(self, directory):
         return SimpleNamespace(directory=directory, small_model="gemma", asr_model="parakeet", sov_model="sov",
                                max_tokens=512, timeout=30, policy="agreement", router_binary=None)

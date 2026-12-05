@@ -420,7 +420,7 @@ qualification reports include `sov_requests`. It counts every routed SOV
 request, including retries, and compares it with one direct SOV request
 per conversation. Older runs retain their recorded conversation counts.
 
-Use `qualify` to check the release criteria from the recorded runs. Set
+Use `qualify` to check coverage and quality from the recorded runs. Set
 the minimum conversation count when planning the holdout. Use the same
 combined earlier manifest passed to `prepare`. The command checks the
 frozen executable and policy, the prepared recordings, and the mapping
@@ -3026,6 +3026,18 @@ uses a different checkpoint, or leaves Parakeet resident when release
 was requested stops the profile. Run the two-server comparison on a
 machine that can serve SOV-Omni to measure the quality and latency of
 that path.
+
+To check the 8 GiB device result alongside the quality thresholds, start a
+fresh compact server on an 8 GiB Mac with SOV-Omni offline. Profile the
+prepared directory from the quality run, using the same router, checkpoints,
+and options. Set `--profile-id` to the compact conversations in your declared
+workload. Pass the resulting `profile-compact.json` to `qualify` with
+`--compact-device-profile`.
+
+The combined report checks installed memory and the compact server's peak
+physical footprint, including Parakeet. It includes workload IDs, median and
+p95 end-to-end latency, and the IDs of any replies or transcripts that differ
+from the quality run.
 
 The profiler completed all three routes on the 128 GiB M5 Max.
 The transcript and reply digests match the archived reference on

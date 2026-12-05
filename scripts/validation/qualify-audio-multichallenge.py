@@ -47,6 +47,7 @@ AXES = ("INFERENCE_MEMORY", "INSTRUCTION_RETENTION", "SELF_COHERENCE", "VOICE_ED
 INDEPENDENT_DATASET = "independent-human-voice"
 INDEPENDENT_MINIMUM = 150
 INDEPENDENT_TAGS = {"open_ended_question", "spoken_command", "interruption", "background_audio"}
+COMPACT_DEVICE_BYTES = 8 * 1024**3
 ENVIRONMENT = re.compile(r"\b(?:background|noise|jackhammer|rain|barking|siren|music|birdsong|thunder)\b", re.I)
 EXPLICIT_CUE = re.compile(
     r"\b(?:background (?:noise|sound|music)|(?:what|identify|recognize) (?:was |is )?"
@@ -1011,7 +1012,70 @@ def reference_user_turns(fixture):
     return tuple(sequence) if len(sequence) >= 2 else ()
 
 
-def qualify(directory, router_binary, earlier_fixtures, minimum_conversations, *, revision=REVISION, independent_source=None):
+def compact_reply_signature(transcripts, reply):
+    return {
+        "transcripts_sha256": hashlib.sha256(json.dumps(transcripts, ensure_ascii=False).encode()).hexdigest(),
+        "answer_sha256": hashlib.sha256(reply["answer"].encode()).hexdigest(),
+        "finish_reason": reply["finish_reason"],
+    }
+
+
+def check_compact_device_profile(path, settings, generations):
+    """Pair a compact-only hardware profile with the frozen quality run."""
+    data = path.read_bytes()
+    device = json.loads(data)
+    servers = device["server_processes"]
+    if set(servers) != {"compact"}:
+        raise ValueError("Use a compact-only hardware profile with SOV offline.")
+    compact = servers["compact"]
+    models = (settings["small_model"], settings["asr_model"])
+    checkpoints = {model: settings["checkpoints"][model] for model in models}
+    if compact["model"] != models[0] or device["checkpoints"] != checkpoints:
+        raise ValueError("The hardware profile used different compact checkpoints or runtime settings.")
+    for field in ("native_router_sha256", "native_policy_sha256", "fixtures_sha256", "max_tokens",
+                  "release_transcription", "verify_bystanders"):
+        if device[field] != settings[field]:
+            raise ValueError(f"The hardware profile and quality run disagree on {field}.")
+
+    rows = device["runs"]
+    cases = {row["id"]: row for row in generations}
+    latencies = []
+    output_mismatches = set()
+    for row in rows:
+        identity = row["id"]
+        route = row["routed"]
+        case = cases.get(identity)
+        if case is None or case["route"] != "small" or route["route"] != "small":
+            raise ValueError(f"The hardware profile needs a compact route from the frozen quality run for {identity}.")
+        latency = route["end_to_end_seconds"]
+        if type(latency) not in (int, float) or not math.isfinite(latency) or latency <= 0:
+            raise ValueError(f"Invalid hardware profile latency for {identity}.")
+        latencies.append(latency)
+        signature = compact_reply_signature(case["transcripts"], case["router"])
+        if any(route[field] != value for field, value in signature.items()):
+            output_mismatches.add(identity)
+    workload_ids = list(dict.fromkeys(row["id"] for row in rows))
+    if device["warmup_id"] not in workload_ids:
+        raise ValueError("The hardware profile needs measured compact routes and their warmup conversation.")
+
+    samples = [device["memory_before_warmup"]["compact"], *(row["memory_after"] for row in rows),
+               device["memory_after"]["compact"]]
+    peaks = [sample["lifetime_peak_physical_footprint_bytes"] for sample in samples]
+    pid = compact["pid"]
+    if (type(pid) is not int or pid <= 0 or any(sample["pid"] != pid for sample in samples)
+            or any(type(peak) is not int or peak <= 0 for peak in peaks) or peaks != sorted(peaks)):
+        raise ValueError("The hardware profile needs ordered lifetime memory peaks from the compact server PID.")
+
+    return {"profile_sha256": hashlib.sha256(data).hexdigest(),
+            "hardware_model": device["host_memory"]["hardware_model"], "machine_bytes": device["machine_bytes"],
+            "peak_physical_footprint_bytes": peaks[-1], "output_mismatch_ids": sorted(output_mismatches),
+            "workload_ids": workload_ids, "warmup_id": device["warmup_id"],
+            "measured_routes": len(rows), "median_end_to_end_seconds": statistics.median(latencies),
+            "p95_end_to_end_seconds": sorted(latencies)[math.ceil(0.95 * len(latencies)) - 1]}
+
+
+def qualify(directory, router_binary, earlier_fixtures, minimum_conversations, *, revision=REVISION,
+            independent_source=None, compact_device_profile=None):
     manifest, generations, grades, key, settings = load_scoring_inputs(directory)
     fixture_data = json.loads(manifest)
     fixtures = fixture_data["cases"]
@@ -1076,12 +1140,22 @@ def qualify(directory, router_binary, earlier_fixtures, minimum_conversations, *
             {case["axis"] for case in fixtures} == set(AXES)
             and {tag for case in fixtures for tag in case["tags"]} == INDEPENDENT_TAGS
         )
+    device_report = None
+    if compact_device_profile is not None:
+        if checkpoints_sha256 is None:
+            raise ValueError("Device qualification needs the frozen native checkpoint manifest.")
+        device_report = check_compact_device_profile(compact_device_profile, settings, generations)
+        checks.update(
+            compact_device_hardware=device_report["machine_bytes"] == COMPACT_DEVICE_BYTES,
+            compact_device_peak=device_report["peak_physical_footprint_bytes"] <= COMPACT_DEVICE_BYTES,
+        )
     return {"qualified": all(checks.values()), "checks": checks, "dataset_revision": fixture_data["revision"],
             **({"dataset": INDEPENDENT_DATASET} if independent_source is not None else {}),
             **({"checkpoints_sha256": checkpoints_sha256} if checkpoints_sha256 else {}),
             "conversations": {"observed": observed, "minimum": minimum_conversations},
             "compact_routes": {"observed": summary["kept_small"], "required": required_compact},
             **({"sov_requests": report["sov_requests"]} if "sov_requests" in report else {}),
+            **({"compact_device": device_report} if device_report is not None else {}),
             "full_passes": {"router": summary["router"], "sov": summary["sov"]},
             "rubric_items": {"router": summary["router_items"], "sov": summary["sov_items"]},
             "earlier_fixtures_sha256": earlier_sha256,
@@ -1178,11 +1252,7 @@ def profile(args):
                         "transcription_seconds": reply["transcription_seconds"], "detection_seconds": reply["detection_seconds"],
                         "reply_seconds": reply["reply"]["seconds"]}
         if compact_only:
-            measurements.update(
-                transcripts_sha256=hashlib.sha256(json.dumps(reply["transcripts"], ensure_ascii=False).encode()).hexdigest(),
-                answer_sha256=hashlib.sha256(reply["reply"]["answer"].encode()).hexdigest(),
-                finish_reason=reply["reply"]["finish_reason"],
-            )
+            measurements.update(compact_reply_signature(reply["transcripts"], reply["reply"]))
         return measurements
 
     def direct(fixture):
@@ -1278,6 +1348,8 @@ def main():
     parser.add_argument("--exclude-id", action="append", default=[],
                         help="Known incomplete conversation ID to exclude in archive, repeat for each ID")
     parser.add_argument("--minimum-conversations", type=int, help="Minimum cohort size to require for qualify")
+    parser.add_argument("--compact-device-profile", type=Path,
+                        help="Require a matching compact-only profile from an 8 GiB Mac when qualifying")
     dataset = parser.add_mutually_exclusive_group()
     dataset.add_argument("--dataset-revision", type=dataset_revision, default=REVISION,
                          help="Pinned revision of ScaleAI/audiomc for prepare and qualify")
@@ -1309,6 +1381,8 @@ def main():
             parser.error(f"{flag} requires --router-binary and a run, route, or profile stage.")
     if args.independent_manifest is not None and args.stage not in {"prepare", "qualify"}:
         parser.error("--independent-manifest applies to prepare and qualify.")
+    if args.compact_device_profile is not None and args.stage != "qualify":
+        parser.error("--compact-device-profile applies to qualify.")
     if args.stage == "archive":
         if not args.prior_run:
             parser.error("Archive needs at least one --prior-run.")
@@ -1325,7 +1399,8 @@ def main():
             parser.error("Qualify needs --router-binary, --exclude-fixtures, and a positive --minimum-conversations.")
         try:
             result = qualify(args.directory, args.router_binary, args.exclude_fixtures, args.minimum_conversations,
-                             revision=args.dataset_revision, independent_source=args.independent_manifest)
+                             revision=args.dataset_revision, independent_source=args.independent_manifest,
+                             compact_device_profile=args.compact_device_profile)
         except (OSError, ValueError, TypeError, KeyError, wave.Error, EOFError) as error:
             parser.error(str(error))
         print(json.dumps(result, indent=2))
