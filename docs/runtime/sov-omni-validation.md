@@ -2969,6 +2969,26 @@ store the remaining floating-point tensors as BF16. Keep the cache
 disabled and use the default Parakeet evaluation schedule. The Gemma
 checkpoint, original recordings, and router policy are the same.
 
+On Apple Silicon, use Python 3.11 or later with `mlx==0.32.5` to build
+the checkpoint in a separate model root. The converter checks the source
+weight digest and prints the digests of the files it writes.
+
+```bash
+hf download mlx-community/parakeet-tdt-0.6b-v3 \
+  config.json model.safetensors tokenizer.model tokenizer.vocab vocab.txt \
+  --revision ed2b7e8c15f9aaa0b5772e2efb986255eaef7e15 \
+  --local-dir .build/voice-parakeet-stock
+python3 scripts/model-conversion/quantize_parakeet_q6.py \
+  .build/voice-parakeet-stock .build/voice-q6-models/speech-asr-parakeet
+```
+
+Use `.build/voice-q6-models` as `--models-root` for the compact server
+and pass the existing Gemma checkpoint directory to `--model`. The
+build with MLX 0.32.5 matches the measured checkpoint's 1,139 tensor
+names, shapes, data types, and contents. The safetensors file has a
+different digest because the tensor entries are serialized in a
+different order.
+
 | Parakeet weights | Peak after isolated transcription | First route | Second route | Overall peak |
 | --- | ---: | ---: | ---: | ---: |
 | Catalog weights, cast to BF16 | 8.45 GiB | 8.09 s | 29.57 s | 9.18 GiB |
@@ -3126,6 +3146,35 @@ and final replies. Evaluating every layer reduced the peak by
 0.17–0.23 GiB and added about 1.5 seconds to the longer route. The
 larger groups increased the peak. The runtime keeps the default
 evaluation schedule.
+
+#### Evaluate Gemma layers after releasing Parakeet
+
+Replay the long-speech workload in case ID order on three fresh servers.
+Use the rebuilt 6-bit Parakeet checkpoint and pass
+`--release-transcription` in every arm. Keep the model, context limit,
+request order, reply budget, and other settings identical. Enable
+evaluation after every Gemma layer during cached text prefill in the
+middle arm using a trial build.
+
+| Gemma text prefill evaluation | Compact routes | Median command time | Server process peak |
+| --- | ---: | ---: | ---: |
+| Default, before | 3/3 | 41.12 s | 8.24 GiB |
+| Every layer | 3/3 | 52.03 s | 8.17 GiB |
+| Default, after | 3/3 | 44.87 s | 8.17 GiB |
+
+All transcripts, routing decisions, and final replies matched across the
+three arms and matched the earlier run using the original 6-bit
+checkpoint. Evaluating every layer reduced the first conversation's peak
+to 7.90 GiB. Across the workload, the peak fell during the second
+conversation's transcription, with Gemma still resident. The trial
+saved less than 0.003 GiB against the second control and added more than
+seven seconds to median command time. Keep the existing evaluation
+schedule.
+
+On a separate server, the trial build returned all three exact reference
+codes from prompts of 16,004 and 31,253 tokens. The requests took 35.98
+and 73.81 seconds, and the server peaked at 8.16 and 8.88 GiB,
+respectively. These prompts exercise text retrieval with Parakeet unloaded.
 
 ### Compare smaller Gemma prefill chunks
 
