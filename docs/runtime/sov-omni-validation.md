@@ -609,6 +609,14 @@ the speaker. Verify the eight drafts against the recordings before
 admitting them to a holdout. Audio-only cues and model scores remain
 pending.
 
+Review another 32 calls at the transcript stage. Ten have enough
+context for draft rubrics, including spoken changes to appointments,
+delivery instructions, and an order. Extract their 30 user recordings
+and check them against the first packet and the previously seen
+conversations. The two packets contain 34 calls and 102 verified audio
+clips. Of these calls, 18 have draft rubrics awaiting review against
+the audio.
+
 #### Recover an empty final transcript
 
 Replay 15 reviewed speech clips and 14 no-speech controls on the same
@@ -3447,6 +3455,40 @@ replies. The trial saved 84 MiB against the lower control. The two
 controls differed by about 410 MiB across fresh processes. Keep the
 default allocation after this Gemma-only probe. The full pipeline
 still needs to be measured on an 8 GiB machine.
+
+#### Test a 3-bit Gemma checkpoint
+
+Substitute a pinned 3-bit affine Gemma 4 12B checkpoint with 64-value
+groups. Its weight file is 4.89 GiB, compared with 6.28 GiB for the
+4-bit checkpoint. The text model configuration, tokenizer, and chat
+template match. Use the same Parakeet, server settings, and original
+recordings as in the request trace. Keep SOV-Omni offline.
+[3-bit Gemma checkpoint](https://huggingface.co/majentik/gemma-4-12B-it-TurboQuant-MLX-3bit/tree/170aa95b22650e508ad5946179f606c19b061d2b)
+
+On the first conversation, the 3-bit server reached 9.61 GiB during
+the initial 4,550-token route check. That request generated 33
+tokens, and its repair reached the 96-token cap. Neither produced a
+valid route decision. The router required SOV-Omni, and the run
+ended because SOV-Omni was offline. The 4-bit run returned a valid
+one-token route decision and finished the compact reply at 8.14 GiB.
+
+Replay all three conversations on fresh servers. Continue after a
+fallback error so every conversation gets the same test. The 3-bit
+run requested SOV-Omni on all three after invalid route decisions.
+All 20 transcription requests succeeded, and Parakeet was released
+after each final recording.
+
+| Checkpoint | Compact replies | Peak physical footprint |
+| --- | ---: | ---: |
+| 4-bit, before | 3/3 | 8.14 GiB |
+| 3-bit | 0/3 | 9.72 GiB |
+| 4-bit, after | 3/3 | 8.13 GiB |
+
+The 4-bit runs produced identical transcripts, route decisions, and
+replies. Their median end-to-end times were 47.66 and 40.81 seconds,
+respectively. The first control peaked during a Gemma reply, and the
+second peaked during transcription with Gemma still resident. Keep
+the 4-bit checkpoint for this workflow.
 
 ### Compare smaller Gemma prefill chunks
 
