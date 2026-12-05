@@ -31,6 +31,13 @@ private enum VFXRequestAdmissionTestError: Error {
 }
 
 final class APIServeCommandTests: XCTestCase {
+    private let readyMachine = MachineInferenceHostSnapshot(
+        physicalMemoryBytes: 64 * 1024 * 1024 * 1024,
+        availableMemoryBytes: 48 * 1024 * 1024 * 1024,
+        memoryPressure: .nominal,
+        availableDiskBytes: 100 * 1024 * 1024 * 1024
+    )
+
     func testAPICommandExposesServeSubcommand() {
         let commandNames = Set(API.configuration.subcommands.map { $0.configuration.commandName })
         XCTAssertEqual(commandNames, Set(["serve", "connect"]))
@@ -214,6 +221,7 @@ final class APIServeCommandTests: XCTestCase {
         XCTAssertEqual(try command.resolveModelPath(), modelRoot.path)
         let envelope = command.makePreflightEnvelope(
             environment: [:],
+            machineHost: readyMachine,
             now: { Date(timeIntervalSince1970: 0) }
         )
         XCTAssertEqual(envelope.status, .ok)
@@ -263,6 +271,7 @@ final class APIServeCommandTests: XCTestCase {
         ])
         let envelope = cmd.makePreflightEnvelope(
             environment: [:],
+            machineHost: readyMachine,
             now: { Date(timeIntervalSince1970: 0) }
         )
 
@@ -307,6 +316,29 @@ final class APIServeCommandTests: XCTestCase {
         XCTAssertTrue(envelope.diagnostics.contains { $0.id == "api_key_required_for_non_loopback" })
         let startServer = try XCTUnwrap(envelope.actions.first { $0.id == "start-api-server" })
         XCTAssertFalse(startServer.enabled)
+    }
+
+    func testAPIServePreflightReportsCompactGemmaMachineAdmissionOnEightGiB() throws {
+        let cmd = try APIServe.parse([
+            "--engine", "text-chat-gemma4", "--model", "text-chat-gemma4-12b-4bit",
+            "--max-active-requests", "1", "--mlx-buffer-cache-mib", "0", "--preflight", "--json",
+        ])
+        let cap: UInt64 = 8 * 1024 * 1024 * 1024
+        let machine = MachineInferenceHostSnapshot(
+            physicalMemoryBytes: cap, availableMemoryBytes: cap, memoryPressure: .nominal,
+            availableDiskBytes: readyMachine.availableDiskBytes
+        )
+        let envelope = cmd.makePreflightEnvelope(environment: [:], machineHost: machine)
+        XCTAssertEqual(envelope.status, .blocked)
+        XCTAssertEqual(envelope.result.model.defaultModelID, "text-chat-gemma4-12b-4bit")
+        let memory = try XCTUnwrap(envelope.diagnostics.first { $0.id == "machine_insufficient_memory" })
+        XCTAssertEqual(memory.severity, .blocker)
+        XCTAssertEqual(memory.message, MachineInferenceAdmissionError.insufficientMemory(
+            available: cap, required: 2 * cap
+        ).localizedDescription)
+        XCTAssertEqual(envelope.actions.first { $0.id == "start-api-server" }?.enabled, false)
+        let adequate = cmd.makePreflightEnvelope(environment: [:], machineHost: readyMachine)
+        XCTAssertFalse(adequate.diagnostics.contains { $0.id == "machine_insufficient_memory" })
     }
 
     func testVFXArtifactRoutePolicyUsesPeerSocketAndFailsClosed() throws {
@@ -498,6 +530,7 @@ final class APIServeCommandTests: XCTestCase {
         ])
         let envelope = cmd.makePreflightEnvelope(
             environment: [:],
+            machineHost: readyMachine,
             now: { Date(timeIntervalSince1970: 0) }
         )
 

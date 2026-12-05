@@ -317,6 +317,22 @@ final class MachineInferenceAdmissionTests: XCTestCase {
         )
     }
 
+    func testCompactGemmaAPIServerRemainsBlockedByMachineAdmissionOnEightGiB() throws {
+        let request = CLIInferenceAdmissionClassifier.apiServerRequest(
+            engine: .textChatGemma4,
+            modelID: "text-chat-gemma4-12b-4bit"
+        )
+        let cap = 8 * gibibyte
+        let coordinator = makeCoordinator(
+            directory: try temporaryDirectory(), processID: 305,
+            physicalMemoryBytes: cap, availableMemoryBytes: cap
+        )
+        XCTAssertThrowsError(try coordinator.acquireBlocking(request)) { error in
+            XCTAssertEqual(error as? MachineInferenceAdmissionError, .insufficientMemory(available: cap, required: 2 * cap))
+        }
+        XCTAssertEqual(try coordinator.snapshot().activePermits, 0)
+    }
+
     private func makeCoordinator(
         directory: URL,
         processID: Int32,

@@ -584,12 +584,14 @@ struct APIServe: AsyncParsableCommand {
     func makePreflightEnvelope(
         fileManager: FileManager = .default,
         environment: [String: String] = ProcessInfo.processInfo.environment,
+        machineHost: MachineInferenceHostSnapshot = MachineInferenceCoordinator.currentHostSnapshot(),
         now: @escaping () -> Date = Date.init
     ) -> APIServePreflightEnvelope {
         APIServePreflightAnalyzer(
             command: self,
             fileManager: fileManager,
             environment: environment,
+            machineHost: machineHost,
             now: now
         ).envelope()
     }

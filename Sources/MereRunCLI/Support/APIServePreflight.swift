@@ -205,17 +205,20 @@ struct APIServePreflightAnalyzer {
     let command: APIServe
     let fileManager: FileManager
     let environment: [String: String]
+    let machineHost: MachineInferenceHostSnapshot
     let now: () -> Date
 
     init(
         command: APIServe,
         fileManager: FileManager = .default,
         environment: [String: String] = ProcessInfo.processInfo.environment,
+        machineHost: MachineInferenceHostSnapshot,
         now: @escaping () -> Date = Date.init
     ) {
         self.command = command
         self.fileManager = fileManager
         self.environment = environment
+        self.machineHost = machineHost
         self.now = now
     }
 
@@ -237,6 +240,11 @@ struct APIServePreflightAnalyzer {
             resolvedModelPath: resolvedModelPath,
             diagnostics: &diagnostics
         )
+        let admission = CLIInferenceAdmissionClassifier.apiServerRequest(
+            engine: command.engine,
+            modelID: model.defaultModelID
+        )
+        diagnostics.append(contentsOf: MachineInferencePreflight.diagnostics(request: admission, host: machineHost))
         let runtime = runtimeSummary(
             kvQuantization: kvQuantization,
             memoryPolicy: memoryPolicy

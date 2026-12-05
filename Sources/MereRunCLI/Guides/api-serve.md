@@ -113,7 +113,8 @@ download route.
 - For non-loopback hosts, always set `MERERUN_API_KEY` or pass `--api-key`.
 - Use `mere.run api serve --preflight --json` to inspect host/port, auth,
   engine/model availability, LoRA paths, runtime limits, KV settings, companion
-  model ids, and redacted follow-up actions before starting the server.
+  model ids, current machine admission blockers, and redacted follow-up actions
+  before starting the server.
 - Choose the engine first, then the model path/id.
 - Use `mere.run status` as the quick `/health` plus `/v1/models` check.
 - Use `mere.run model runtime set` to configure aliases, pinning, TTL, and

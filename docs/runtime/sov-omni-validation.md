@@ -3051,9 +3051,17 @@ Peak physical footprint was 18.1 GiB for the compact server and
 
 #### Profile the compact path on an 8 GiB Mac
 
-Start a fresh compact server on the Mac under test and leave the
-fallback endpoint offline. Use the same three archived conversations
-as the long-speech workload and a single active request. Use the
+Run `mere.run api serve --preflight --json` with the exact server options
+you intend to profile. The current Gemma 4 12B 4-bit API path uses the
+standard admission class, which requires 16 GiB of reclaimable memory.
+Machine admission blocks startup with the current configuration on an
+8 GiB Mac. The lab measurements below track serving memory on a host that
+clears that check.
+
+For a configuration that passes preflight, start a fresh compact server
+on the Mac under test and leave the fallback endpoint offline. Use the
+same three archived conversations as the long-speech workload and a
+single active request. Use the
 catalog 4-bit Gemma weights and the same Parakeet checkpoint for each
 run. Pass `--release-transcription` to verify that the server releases
 Parakeet after each conversation's final transcription.
