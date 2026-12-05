@@ -905,6 +905,16 @@ def scoring_report(fixture_data, generations, grades, key, settings):
         cue_only = "sov" if cue_or_invalid else "primary"
         rows.append({**fixture, **row, "scores": scores, "cue_only_model": cue_only, "passed": passed})
 
+    sov_requests = None
+    if any("fallback_requests" in row for row in rows):
+        for row in rows:
+            count = row.get("fallback_requests")
+            if type(count) is not int or count < 0 or (count > 0) != (row["route"] == "sov"):
+                raise ValueError(f"Invalid fallback request count for {row['id']}.")
+        attempts = sum(row["fallback_requests"] for row in rows)
+        sov_requests = {"router": attempts, "always_sov": len(rows),
+                        "router_retries": attempts - sum(row["route"] == "sov" for row in rows)}
+
     def metrics(cases):
         return {
             "conversations": len(cases), "kept_small": sum(row["route"] == "small" for row in cases),
@@ -949,6 +959,8 @@ def scoring_report(fixture_data, generations, grades, key, settings):
     }
     report = {**fixture_data, "settings": settings, "summary": summary, "offline_replays": replays,
               "routing_effects": routing_effects, "native_timings_with_concurrent_baseline": timing, "cases": rows}
+    if sov_requests is not None:
+        report["sov_requests"] = sov_requests
     if fixture_data.get("dataset") == INDEPENDENT_DATASET:
         report["voice_conditions"] = {tag: metrics([row for row in rows if tag in row["tags"]])
                                       for tag in sorted(INDEPENDENT_TAGS)}
@@ -1037,7 +1049,8 @@ def qualify(directory, router_binary, earlier_fixtures, minimum_conversations, *
     checked_pcm_hashes = verify_recordings(
         directory, fixtures, compare_pcm=independent_source is not None or bool(earlier_pcm_hashes),
     )
-    summary = scoring_report(fixture_data, generations, grades, key, settings)["summary"]["all"]
+    report = scoring_report(fixture_data, generations, grades, key, settings)
+    summary = report["summary"]["all"]
     earlier_ids = {case["id"] for case in earlier}
     fixture_ids = {case["id"] for case in fixtures}
     excluded = set(fixture_data["excluded_ids"])
@@ -1068,6 +1081,7 @@ def qualify(directory, router_binary, earlier_fixtures, minimum_conversations, *
             **({"checkpoints_sha256": checkpoints_sha256} if checkpoints_sha256 else {}),
             "conversations": {"observed": observed, "minimum": minimum_conversations},
             "compact_routes": {"observed": summary["kept_small"], "required": required_compact},
+            **({"sov_requests": report["sov_requests"]} if "sov_requests" in report else {}),
             "full_passes": {"router": summary["router"], "sov": summary["sov"]},
             "rubric_items": {"router": summary["router_items"], "sov": summary["sov_items"]},
             "earlier_fixtures_sha256": earlier_sha256,

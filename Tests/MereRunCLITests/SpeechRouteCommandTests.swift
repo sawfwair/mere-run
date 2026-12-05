@@ -610,7 +610,7 @@ final class SpeechRouteCommandTests: XCTestCase {
                         OpenAIChatMessage(role: "user", audioURLs: ["file:///recording.wav"])]
         for generationFailed in [true, false] {
             var requests: [[OpenAIChatMessage]] = []
-            let reply = try await VoiceRouteClient.completeFallback(original, correctionInstruction: "Correction instruction") {
+            let fallback = try await VoiceRouteClient.completeFallback(original, correctionInstruction: "Correction instruction") {
                 requests.append($0)
                 if requests.count == 1 {
                     if generationFailed {
@@ -620,9 +620,22 @@ final class SpeechRouteCommandTests: XCTestCase {
                 }
                 return VoiceRouteClient.Reply(answer: "Complete", finishReason: "stop", seconds: 0, toolCalls: nil)
             }
-            XCTAssertEqual(reply.answer, "Complete")
+            XCTAssertEqual(fallback.reply.answer, "Complete")
+            XCTAssertEqual(fallback.requests, 2)
             XCTAssertEqual(requests.map { $0[0].content }, ["Correction instruction", "Generic instruction"])
             XCTAssertEqual(requests.map { $0[1].audioURLs }, [["file:///recording.wav"], ["file:///recording.wav"]])
+        }
+    }
+
+    func testSuccessfulFirstFallbackCountsOneRequest() async throws {
+        let original = [OpenAIChatMessage(role: "system", content: "Generic instruction"),
+                        OpenAIChatMessage(role: "user", audioURLs: ["file:///recording.wav"])]
+        for instruction in [nil, "Correction instruction"] {
+            let fallback = try await VoiceRouteClient.completeFallback(original, correctionInstruction: instruction) {
+                XCTAssertEqual($0[0].content, instruction ?? "Generic instruction")
+                return VoiceRouteClient.Reply(answer: "Complete", finishReason: "stop", seconds: 0, toolCalls: nil)
+            }
+            XCTAssertEqual(fallback.requests, 1)
         }
     }
 

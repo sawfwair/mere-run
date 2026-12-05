@@ -150,7 +150,10 @@ See the [bystander evaluation](./sov-omni-validation.md#check-bystanders-with-th
 for the measured accuracy and latency on the pilot recordings.
 
 The JSON reply contains the selected path, the answer, transcripts, any
-evidence, and timings in seconds. The router checks each evidence ID
+evidence, timings in seconds, and `fallback_requests`. A compact reply
+reports zero SOV requests. A SOV reply reports one request, or two if the
+router retried a failed or incomplete correction-specific reply.
+The router checks each evidence ID
 against the original transcript passages and reports a cited passage.
 Tentative questions can stay compact when all cited passages are
 questions about alternatives. The router retries the primary detector

@@ -165,6 +165,40 @@ class AudioMultiChallengeRouterTests(unittest.TestCase):
         journal.write_text("".join(json.dumps(row) + "\n" for row in rows))
         return digest
 
+    def test_native_counts_actual_sov_requests_and_retries(self):
+        with TemporaryDirectory() as temporary:
+            directory = Path(temporary)
+            binary, earlier = self.qualification_fixture(directory, compact=4)
+
+            def qualify():
+                return runner.qualify(directory, binary, earlier, 6)
+
+            self.assertNotIn("sov_requests", qualify())
+            journal = directory / "generations.jsonl"
+            rows = [json.loads(line) for line in journal.read_text().splitlines()]
+            for row, count in zip(rows, [0, 0, 0, 0, 2, 1], strict=True):
+                row["fallback_requests"] = count
+
+            def save():
+                journal.write_text("".join(json.dumps(row) + "\n" for row in rows))
+
+            save()
+            report = qualify()
+            self.assertEqual(report["compact_routes"]["observed"], 4)
+            self.assertEqual(report["sov_requests"], {"router": 3, "always_sov": 6, "router_retries": 1})
+            for index, count in [(0, 1), (4, False), (5, 0), (5, -1)]:
+                with self.subTest(index=index, count=count):
+                    previous = rows[index]["fallback_requests"]
+                    rows[index]["fallback_requests"] = count
+                    save()
+                    with self.assertRaisesRegex(ValueError, "Invalid fallback request count"):
+                        qualify()
+                    rows[index]["fallback_requests"] = previous
+            del rows[5]["fallback_requests"]
+            save()
+            with self.assertRaisesRegex(ValueError, "Invalid fallback request count"):
+                qualify()
+
     def test_qualification_requires_rounding_up_to_eighty_percent(self):
         for kept in (4, 5):
             with self.subTest(kept=kept), TemporaryDirectory() as temporary:

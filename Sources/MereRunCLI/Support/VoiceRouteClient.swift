@@ -250,15 +250,17 @@ struct VoiceRouteClient {
     static func completeFallback(
         _ messages: [OpenAIChatMessage], correctionInstruction: String?,
         complete: ([OpenAIChatMessage]) async throws -> Reply
-    ) async throws -> Reply {
+    ) async throws -> (reply: Reply, requests: Int) {
+        var requests = 1
         if let correctionInstruction {
             var framed = messages
             framed[0].content = correctionInstruction
             if let reply = try await attemptOptionalReply({ try await complete(framed) }), !reply.incomplete {
-                return reply
+                return (reply, requests)
             }
+            requests += 1
         }
-        return try await complete(messages)
+        return (try await complete(messages), requests)
     }
 
     static func attemptOptionalReply(_ generate: () async throws -> Reply) async throws -> Reply? {

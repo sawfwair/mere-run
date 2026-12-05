@@ -88,6 +88,7 @@ struct SpeechRoute: AsyncParsableCommand {
     struct Result: Encodable {
         let route: String
         let reason: String
+        let fallbackRequests: Int
         let detector: SpokenCorrectionDecision
         let transcripts: [String]
         let bystanderCut: VoiceBystanderCheck.Cut?
@@ -157,7 +158,8 @@ struct SpeechRoute: AsyncParsableCommand {
         if !transcriptionFailed, !tools.isEmpty,
            let cancellation = try await policy.toolCancellation(in: transcripts, confirm: client.confirmToolCancellation) {
             let reply = VoiceRouteClient.Reply(answer: "Okay, request withdrawn.", finishReason: "stop", seconds: 0, toolCalls: nil)
-            return Result(route: "small", reason: cancellation.reason, detector: cancellation, transcripts: transcripts,
+            return Result(route: "small", reason: cancellation.reason, fallbackRequests: 0, detector: cancellation,
+                          transcripts: transcripts,
                           bystanderCut: nil, reply: reply,
                           transcriptionSeconds: transcriptionSeconds, detectionSeconds: VoiceRouteClient.elapsed(since: detecting),
                           totalSeconds: VoiceRouteClient.elapsed(since: started))
@@ -223,7 +225,8 @@ struct SpeechRoute: AsyncParsableCommand {
                     reply, choice: manifest.toolChoice, history: Array(compactMessages.dropFirst()), tools: tools
                 ) {
                     let compactReason = toolCorrection == nil ? reason : "verified_tool_correction"
-                    return Result(route: "small", reason: compactReason, detector: detector, transcripts: transcripts,
+                    return Result(route: "small", reason: compactReason, fallbackRequests: 0, detector: detector,
+                                  transcripts: transcripts,
                                   bystanderCut: edit?.cut, reply: reply,
                                   transcriptionSeconds: transcriptionSeconds, detectionSeconds: detectionSeconds,
                                   totalSeconds: VoiceRouteClient.elapsed(since: started))
@@ -240,9 +243,9 @@ struct SpeechRoute: AsyncParsableCommand {
         let audioMessages = manifest.history(prompt: policy.replyInstruction) {
             OpenAIChatMessage(role: "user", audioURLs: [audio[$0].absoluteString])
         }
-        let reply: VoiceRouteClient.Reply
+        let fallback: (reply: VoiceRouteClient.Reply, requests: Int)
         do {
-            reply = try await VoiceRouteClient.completeFallback(audioMessages, correctionInstruction: correctionInstruction) {
+            fallback = try await VoiceRouteClient.completeFallback(audioMessages, correctionInstruction: correctionInstruction) {
                 try await client.complete($0, maxTokens: maxTokens, fallback: true,
                                           tools: manifest.tools, toolChoice: manifest.toolChoice)
             }
@@ -253,6 +256,7 @@ struct SpeechRoute: AsyncParsableCommand {
                 detail: "Check the SOV Mixed server at \(client.fallbackEndpoint.absoluteString). \(error.localizedDescription)"
             )
         }
+        let reply = fallback.reply
         guard !reply.incomplete else {
             let detail = reply.finishReason == "length"
                 ? "The reply reached the token limit. Increase --max-tokens and retry."
@@ -262,7 +266,8 @@ struct SpeechRoute: AsyncParsableCommand {
         guard reply.includesRequiredTool(manifest.toolChoice) else {
             throw VoiceRouteClient.ServiceError(stage: "SOV Mixed", detail: "The reply did not include the required tool call.")
         }
-        return Result(route: "sov", reason: reason, detector: detector, transcripts: transcripts, bystanderCut: nil, reply: reply,
+        return Result(route: "sov", reason: reason, fallbackRequests: fallback.requests, detector: detector,
+                      transcripts: transcripts, bystanderCut: nil, reply: reply,
                       transcriptionSeconds: transcriptionSeconds, detectionSeconds: detectionSeconds,
                       totalSeconds: VoiceRouteClient.elapsed(since: started))
     }

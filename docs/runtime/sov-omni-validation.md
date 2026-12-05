@@ -415,6 +415,11 @@ and lost at least one item each. On the 97-conversation run, the 25
 escalations produced four gains without losses, six losses without gains,
 11 ties, and four mixed results. They gained 12 items and lost 11.
 
+When the native router reports `fallback_requests`, the score and
+qualification reports include `sov_requests`. It counts every routed SOV
+request, including retries, and compares it with one direct SOV request
+per conversation. Older runs retain their recorded conversation counts.
+
 Use `qualify` to check the release criteria from the recorded runs. Set
 the minimum conversation count when planning the holdout. Use the same
 combined earlier manifest passed to `prepare`. The command checks the
