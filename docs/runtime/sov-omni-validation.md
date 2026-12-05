@@ -3221,6 +3221,40 @@ The peak still occurred during the second conversation's transcription.
 The trial lowered median command time, and peak memory stayed within the
 control range.
 
+#### Bound Parakeet attention by query frames
+
+Replay the same three conversations with the rebuilt 6-bit Parakeet
+and release it after the last transcription of each conversation.
+For sequences of at least 1,024 encoder frames, the trial computes
+attention in 256-query blocks and evaluates each block before starting
+the next. Every block uses the complete sequence of keys and values
+and the same relative positions as the full attention calculation.
+Use the closing control from the previous comparison and run a fresh
+control after the trial.
+
+| Attention calculation | Median transcription time | Median command time | Server process peak |
+| --- | ---: | ---: | ---: |
+| Full attention, before | 14.19 s | 44.25 s | 8.15 GiB |
+| 256 query frames per block | 14.37 s | 40.34 s | 8.21 GiB |
+| Full attention, after | 14.45 s | 41.09 s | 8.15 GiB |
+
+All 20 transcripts, three routing decisions, and three final replies
+matched across the runs. On separate transcription requests, the text
+and segment timestamps for each conversation's longest recording also
+matched. The trial's peak exceeded both controls. Keep the full
+attention calculation.
+
+To locate the high-water mark, start a fresh server with full attention
+and replay the first conversation through `speech route`. Then submit
+the second conversation's five audio files to the transcription endpoint
+in their original order and read the process's lifetime peak immediately
+before and after each request. The first conversation peaked at
+8.07 GiB. The diagnostic peaked at 8.17 GiB during the third
+recording (162.22 seconds), with Gemma already loaded. All five
+transcripts matched the complete replay. This diagnostic ends after the
+second conversation's last transcription and measures the server process
+on the 128 GiB M5 Max.
+
 ### Compare smaller Gemma prefill chunks
 
 Replay the same six recorded conversations and two Parakeet probes on
