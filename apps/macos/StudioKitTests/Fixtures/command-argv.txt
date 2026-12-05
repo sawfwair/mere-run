@@ -2330,6 +2330,28 @@ speechProfileList	videoOutputMode=video-only	speech profile list 1
 speechProfileList	videoQuality=draft	speech profile list 1
 speechProfileList	videoQuality=final	speech profile list 1
 speechProfileList	voiceMode=clone	speech profile list 1
+speechRoute	default	speech route ''
+speechRoute	maximal	speech route 1 1
+speechRoute	maximal-booleans-off	speech route 1 1
+speechRoute	modelRoot=video-minimax-h3-ref2va	speech route 1 1
+speechRoute	modelRoot=video-wan22-ti2v-5b-mlx	speech route 1 1
+speechRoute	musicLMMode=disable	speech route 1 1
+speechRoute	musicLMMode=use	speech route 1 1
+speechRoute	musicMIDINoteOffset=-12	speech route 1 1
+speechRoute	musicTask=lego	speech route 1 1
+speechRoute	musicTask=repaint	speech route 1 1
+speechRoute	musicTrainingKind=lokr	speech route 1 1
+speechRoute	renderProfile=quality	speech route 1 1
+speechRoute	responseFormat=json_object	speech route 1 1
+speechRoute	responseFormat=text	speech route 1 1
+speechRoute	thinkingMode=automatic	speech route 1 1
+speechRoute	thinkingMode=hide	speech route 1 1
+speechRoute	thinkingMode=show	speech route 1 1
+speechRoute	videoOutputMode=audio-video	speech route 1 1
+speechRoute	videoOutputMode=video-only	speech route 1 1
+speechRoute	videoQuality=draft	speech route 1 1
+speechRoute	videoQuality=final	speech route 1 1
+speechRoute	voiceMode=clone	speech route 1 1
 speechSynthesize	default	speech synthesize 'Hello from mere.run.' --output ~/Music/mere.run/Voice/synthesize-<stamp>.wav --model speech-tts-qwen3-nano --voice 'A calm female voice with clear pronunciation'
 speechSynthesize	maximal	speech synthesize 1 --output 1 --model 1 --speaker 1 --voice 1 --language 1 --temperature 1.2 --seed 1 --cfg-scale 0.5 --stream --stream-chunk-tokens 26 --quiet 1
 speechSynthesize	maximal-booleans-off	speech synthesize 1 --output 1 --model 1 --speaker 1 --voice 1 --language 1 --temperature 1.2 --seed 1 --cfg-scale 0.5 1

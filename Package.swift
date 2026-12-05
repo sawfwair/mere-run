@@ -1309,7 +1309,8 @@ targets.append(
     ],
     resources: [
       .process("Guides"),
-      .process("BenchmarkSuites")
+      .process("BenchmarkSuites"),
+      .copy("VoiceRouting")
     ],
     swiftSettings: commonSwiftSettings,
     linkerSettings: linuxNativeLinkerSettings

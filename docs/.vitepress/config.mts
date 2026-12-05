@@ -151,6 +151,7 @@ export default defineConfig({
           { text: 'Native Whistle', link: '/runtime/whistle' },
           { text: 'Native SOV-Transcribe-1', link: '/runtime/sov-transcribe' },
           { text: 'SOV-Omni-1-Mini', link: '/runtime/sov-omni' },
+          { text: 'SOV-Omni speech evaluation', link: '/runtime/sov-omni-validation' },
           { text: 'Nemotron Transcribe', link: '/runtime/nemotron-transcribe' },
           { text: 'Vision runtime', link: '/runtime/vision' },
           { text: 'Unlimited-OCR-2', link: '/runtime/unlimited-ocr-2' },

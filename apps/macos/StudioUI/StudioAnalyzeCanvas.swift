@@ -595,7 +595,7 @@ struct StudioAnalyzeCanvas: View {
                 speechSegments: document?.speechSegments ?? [],
                 outputText: card.item.outputText,
                 view: view,
-                nextActions: archetype.nextActions,
+                nextActions: archetype.nextActions(for: templateID),
                 onOpenTask: { analyze.openTask($0, detections) },
                 onSave: analyze.save
             )

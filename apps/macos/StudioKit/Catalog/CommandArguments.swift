@@ -45,6 +45,7 @@ package enum CommandArguments {
         case .speechDiarize: return speechDiarize(draft)
         case .speechDiarizeLive: return speechDiarizeLive(draft)
         case .speechConverse: return speechConverse(draft)
+        case .speechRoute: return speechRoute(draft)
         case .speechProfileList: return speechProfileList(draft)
         case .speechProfileCreate: return speechProfileCreate(draft)
         case .speechProfileDelete: return speechProfileDelete(draft)

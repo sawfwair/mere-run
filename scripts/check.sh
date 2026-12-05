@@ -50,6 +50,7 @@ swiftpm() {
 
 python3 scripts/prepare_mlx.py
 python3 -B -m unittest discover -s scripts/tests -p test_prepare_mlx.py
+python3 -B -m unittest discover -s scripts/tests -p 'test_*router.py'
 
 # SwiftPM resolves Metal through Xcode's toolchain list when compiling MLX.
 # Older Xcodes bundle the compiler and don't report a separate component.
@@ -86,6 +87,7 @@ done
 "$mere_run_bin" text embed --help >/dev/null
 "$mere_run_bin" speech synthesize --help >/dev/null
 "$mere_run_bin" speech converse --help >/dev/null
+"$mere_run_bin" speech route --help >/dev/null
 "$mere_run_bin" audio edit --help >/dev/null
 "$mere_run_bin" speech transcribe --help >/dev/null
 "$mere_run_bin" speech diarize --help >/dev/null

@@ -384,6 +384,15 @@ Fusion trades roughly 4 GB of additional resident weight copies for the fused
 matmuls on the 12B and is skipped automatically while a text LoRA adapter
 wraps the affected projection modules.
 
+### `MERERUN_GEMMA4_SHARED_PROJECTION_STORAGE`
+
+Set to `1` to try sharing packed Q4 weights between the fused and separate
+projections of the managed Gemma 4 12B 4-bit text model. The runtime prepares
+the shared buffers when it loads the model and uses its existing fused
+matmuls. This option is off by default. It requires projection fusion to
+be enabled. See the [recorded voice replay](./runtime/sov-omni-validation.md#share-the-fused-projection-weights)
+for measured memory and latency.
+
 ### `MERERUN_GEMMA4_FUSED_DECODE_KERNELS`
 
 Opt-in (`1`, `true`, or `on`) custom fused Metal kernels for the elementwise
@@ -920,6 +929,14 @@ use ragged typed KV lanes with row-specific RoPE and masks, while short-conv
 layers concatenate their fixed-size recurrent windows. The scheduler preserves
 earliest-position fairness, compacts finished rows every step, and falls back
 to an independent forward if cache types or shapes do not prove compatibility.
+
+### `MERERUN_PARAKEET_ENCODER_EVALUATION_INTERVAL`
+
+Set to `4` to evaluate native MLX Parakeet encoder layers in groups of
+four and reduce temporary allocations. The encoder still processes the
+entire recording at each layer. A positive number sets the group size.
+Zero or a negative value uses the default evaluation schedule. Core ML
+uses its own schedule. See the [transcription memory measurements](./runtime/sov-omni-validation.md#isolate-the-peak-during-transcription-and-routing).
 
 ## Debug toggles
 
