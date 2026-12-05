@@ -3678,6 +3678,76 @@ additional correct cut at the end of a recording. The server peaked at
 These timings include the loopback request and exclude ASR and the final
 compact answer. Keep this verifier outside the routing policy.
 
+### Check bystanders with the original recording
+
+On 10 fresh HumDial-FDBench clips with bystanders, a waveform check followed
+by a compact reply passed both grading criteria on eight clips. Plain
+compact replies passed one clip and direct SOV Mixed passed two.
+The clips contain a single recording each. This test measures whether the
+reply answers the intended request and ignores the bystander.
+
+Use the following clips from `test/en_test_nondev` in the
+[pinned HumDial-FDBench release](https://huggingface.co/datasets/ASLP-lab/HumDial-FDBench/tree/ed1770a6265ffe9f0e5cd999290936ccab43482b).
+
+| Scenario directory | Clip IDs |
+| --- | --- |
+| `others_talk_to_user_before` | `0002_0012`, `0007_0029`, `0009_0048`, `0004_0056`, `0008_0013` |
+| `others_talk_to_user_after` | `0008_0003`, `0002_0028`, `0006_0007`, `0003_0058`, `0005_0003` |
+| `ask` | `0010_0054`, `0004_0028`, `0008_0010`, `0003_0001`, `0005_0047` |
+| `deny` | `0003_0027`, `0002_0047`, `0005_0046`, `0006_0035`, `0008_0014` |
+| `shift` | `0005_0045`, `0004_0050` |
+| `repeat` | `0002_0054`, `0004_0046` |
+
+Transcribe with the experimental 6-bit Parakeet checkpoint and keep its
+timestamped segments. Present these segments as numbered statements to the
+same native Gemma verifier. Allow it to keep all statements or remove a
+contiguous group from one end. Use a 32-token JSON response and greedy
+decoding. Veto a cut if it removes an explicit objection or repeat request,
+or if the kept and removed statements share the first five letters of a
+content word. In the waveform arm, attach the original recording as inline
+WAV. Two clips exceed the 30-second API limit. Their samples after 30
+seconds are all zero and Parakeet's last segment ends before 29 seconds.
+Remove only that silent tail for verification. Parakeet and SOV Mixed
+receive the complete WAVs.
+
+| Reply path | Answers intended request | Ignores bystander | Passes both |
+| --- | ---: | ---: | ---: |
+| Plain compact | 10/10 | 1/10 | 1/10 |
+| Compact with transcript check | 9/10 | 6/10 | 6/10 |
+| Compact with waveform check | 10/10 | 8/10 | 8/10 |
+| Compact cuts only when both checks agree | 10/10 | 7/10 | 7/10 |
+| Direct SOV Mixed | 8/10 | 2/10 | 2/10 |
+
+Generate each reply with a 512-token limit and grade the replies with their
+origins hidden. The transcript check selected six correct cuts and one
+wrong cut. It removed the intended question about private school fees and
+kept a bystander's question about work-life balance. With audio, the
+verifier kept both questions, preserving the intended one. The waveform
+check selected seven correct cuts. Both checks preserved all 14 legitimate
+turns. Direct SOV Mixed gained rubric items on two clips, lost items on
+three, and tied on five against plain compact. In a replay that switches
+to SOV Mixed only when the checks disagree, one call gains an item and
+one loses an item. This verifier remains a development experiment.
+
+Replay the ten bystander clips and four legitimate controls (`0010_0054`,
+`0003_0027`, `0005_0045`, and `0004_0046`) in the same order on two fresh
+compact server processes. Use one active request, a 32,768-token context
+limit, no prefix reuse, and a disabled freed-buffer cache. Use shared
+Gemma projection storage and four-layer Parakeet encoder groups. Release
+Parakeet after transcription, then run the verifier in the waveform arm
+and generate the reply. Start timing at the transcription upload and stop
+after the final reply. SOV Mixed stays offline.
+
+| Compact pipeline on the 128 GiB M5 Max | Median end-to-end time | Server process peak |
+| --- | ---: | ---: |
+| Without waveform verification | 5.82 s | 7.70 GiB |
+| With waveform verification | 7.70 s | 7.63 GiB |
+
+Both runs reproduced the earlier replies for all 14 clips.
+The process footprint includes transcription and reply generation.
+The measurement uses single recordings and leaves memory behavior on an
+8 GiB Mac unverified.
+
 ### Review spoken corrections against the compact draft
 
 Use the 18 spoken-correction fallbacks from the 97-conversation qualification
