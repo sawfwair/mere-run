@@ -5,6 +5,54 @@ import XCTest
 @testable import MereRunCLI
 
 final class SpeechRouteCommandTests: XCTestCase {
+    func testEmptyTranscriptRetryKeepsOriginalSamplesAndRequiresMatchingWords() async throws {
+        let samples = (0..<16_000).map { $0.isMultiple(of: 2) ? Float(0.25) : Float(-0.25) }
+        let waveform = try AudioWaveform(interleaved: samples, channels: 1, sampleRate: 16_000)
+        let plan = try AudioExportPlan(options: .referencePCM16)
+        let original = try AudioExportService.data(waveform, plan: plan).data
+        let wave = try XCTUnwrap(VoiceRouteWave(original))
+        XCTAssertTrue(wave.canRetryEmptyTranscript)
+        XCTAssertNil(VoiceRouteWave(original.dropLast()))
+
+        let empty = OpenAIAudioTranscriptionResponse(text: "")
+        var addedBytes: [Int] = []
+        let recovered = try await VoiceRouteClient.retryEmptyTranscript(empty, wave: wave) { padded in
+            XCTAssertNotNil(VoiceRouteWave(padded))
+            XCTAssertEqual(padded.dropFirst(44).prefix(original.count - 44), original.dropFirst(44))
+            XCTAssertTrue(padded.dropFirst(original.count).allSatisfy { $0 == 0 })
+            addedBytes.append(padded.count - original.count)
+            return OpenAIAudioTranscriptionResponse(
+                text: addedBytes.count == 1 ? "The three-week cruise, please." : "The three week cruise please"
+            )
+        }
+        XCTAssertEqual(addedBytes, [1_600, 3_200])
+        XCTAssertEqual(recovered.text, "The three week cruise please")
+
+        let unclear = try await VoiceRouteClient.retryEmptyTranscript(empty, wave: wave) { padded in
+            OpenAIAudioTranscriptionResponse(
+                text: padded.count == original.count + 1_600 ? "The three week cruise please" : "The two week cruise please"
+            )
+        }
+        XCTAssertEqual(unclear.text, "")
+        var shortCalls = 0
+        let short = try await VoiceRouteClient.retryEmptyTranscript(empty, wave: wave) { _ in
+            shortCalls += 1
+            return OpenAIAudioTranscriptionResponse(text: "Thank you")
+        }
+        XCTAssertEqual(shortCalls, 1)
+        XCTAssertEqual(short.text, "")
+    }
+
+    func testEmptyTranscriptRetryRequiresShortNonSilentPCM() throws {
+        let plan = try AudioExportPlan(options: .referencePCM16)
+        for (frames, amplitude) in [(16_000, Float(0)), (4_000, 0.25), (160_001, 0.25)] {
+            let samples = Array(repeating: amplitude, count: frames)
+            let waveform = try AudioWaveform(interleaved: samples, channels: 1, sampleRate: 16_000)
+            let wave = try XCTUnwrap(VoiceRouteWave(AudioExportService.data(waveform, plan: plan).data))
+            XCTAssertFalse(wave.canRetryEmptyTranscript, "\(frames) frames")
+        }
+    }
+
     func testLiteralReplyEndingRequiresAnActiveInstructionAndMatchingHistory() throws {
         let instruction = "You are a brainstorming coach. You must end your response with Aye, Captain! Help me pick wallpaper."
         let prior = [

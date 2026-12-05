@@ -173,6 +173,12 @@ router asks it to apply the latest edit and carry forward earlier details
 that still apply. SOV-Omni receives the original recordings and replies.
 If generation fails or the reply is incomplete, the router retries once
 with the generic instruction and the same recordings and replies.
+If Parakeet returns an empty transcript for the final conversational
+turn, the router can retry a 16 kHz mono PCM WAV between 0.5 and 10
+seconds. It tries copies with 50 and 100 ms of silence appended and
+accepts the retry only when both return the same sequence of at least
+four words. Any subsequent SOV request uses the original recording.
+
 For multi-turn compact replies at the default
 token budget, the model identifies active instructions and relevant facts
 before writing the reply in the same request. The command returns the reply

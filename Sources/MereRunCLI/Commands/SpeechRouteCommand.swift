@@ -141,7 +141,8 @@ struct SpeechRoute: AsyncParsableCommand {
                 let final = index == audio.count - 1
                 let includeSegments = final && verifyBystanders && conversational
                 let response = try await client.transcribe(
-                    path, releaseAfterUse: final && releaseTranscription, includeSegments: includeSegments
+                    path, releaseAfterUse: final && releaseTranscription, includeSegments: includeSegments,
+                    retryEmptyTranscript: final && conversational && transcripts.allSatisfy { !$0.isEmpty }
                 )
                 transcripts.append(response.text)
                 if includeSegments { finalTranscription = response }

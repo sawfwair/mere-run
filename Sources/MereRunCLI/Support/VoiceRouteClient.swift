@@ -144,11 +144,36 @@ struct VoiceRouteClient {
     }
 
     func transcribe(
-        _ audio: URL, releaseAfterUse: Bool, includeSegments: Bool
+        _ audio: URL, releaseAfterUse: Bool, includeSegments: Bool, retryEmptyTranscript: Bool
     ) async throws -> OpenAIAudioTranscriptionResponse {
-        try await transcribe(Data(contentsOf: audio, options: .mappedIfSafe),
-                             format: audio.pathExtension.lowercased(), releaseAfterUse: releaseAfterUse,
-                             includeSegments: includeSegments)
+        let bytes = try Data(contentsOf: audio, options: .mappedIfSafe)
+        let format = audio.pathExtension.lowercased()
+        let original = try await transcribe(bytes, format: format, releaseAfterUse: releaseAfterUse,
+                                            includeSegments: includeSegments)
+        guard retryEmptyTranscript, original.text.isEmpty, format == "wav",
+              let wave = VoiceRouteWave(bytes), wave.canRetryEmptyTranscript else { return original }
+
+        do {
+            return try await Self.retryEmptyTranscript(original, wave: wave) {
+                try await transcribe($0, format: format, releaseAfterUse: releaseAfterUse, includeSegments: includeSegments)
+            }
+        } catch {
+            try Task.checkCancellation()
+            return original
+        }
+    }
+
+    static func retryEmptyTranscript(
+        _ original: OpenAIAudioTranscriptionResponse, wave: VoiceRouteWave,
+        transcribe: (Data) async throws -> OpenAIAudioTranscriptionResponse
+    ) async throws -> OpenAIAudioTranscriptionResponse {
+        let first = try await transcribe(wave.addingSilence(milliseconds: 50))
+        try Task.checkCancellation()
+        let words = SpokenCorrectionPolicy.normalizedWords(in: first.text)
+        guard words.count >= 4 else { return original }
+        let second = try await transcribe(wave.addingSilence(milliseconds: 100))
+        try Task.checkCancellation()
+        return SpokenCorrectionPolicy.normalizedWords(in: second.text) == words ? second : original
     }
 
     func transcribeWAV(_ bytes: Data, releaseAfterUse: Bool) async throws -> String {

@@ -580,6 +580,50 @@ history before writing its rubric. The source conversations cover
 service scenarios. Confirm broader request and acoustic-cue coverage
 in the assembled holdout.
 
+The source review queue contains 720 calls with at least one candidate
+turn sequence and either a final request or a phrase worth reviewing
+for cross-turn context. The text screen found cues for edits, memory,
+instruction retention, and self-coherence. Establishing an audio-only
+cue still requires a review of the recording and its transcript.
+Each candidate keeps the recorded next answer as a grading reference
+outside the model conversation.
+
+#### Recover an empty final transcript
+
+Replay 15 reviewed speech clips and 14 no-speech controls on the same
+6-bit Parakeet checkpoint. Use the clean AppTek clarification, four
+HoloAssist development turns, and ten source-verified HumDial user
+segments. The controls include two silent source tails and twelve
+generated hum, noise, and tap recordings. Compare each original with
+copies padded by 50, 100, and 200 ms of silence.
+
+Two speech clips produced empty original transcripts. The 50 and
+100 ms copies agreed on the AppTek correction. The HoloAssist clip
+stayed empty. Five of the 13 other speech clips changed at least one
+word in a padded variant. One empty rumble clip produced the same
+single word at both retry lengths. No no-speech control produced an
+agreed sequence of four or more words after an empty initial result.
+The unpadded versions of ten isolated, annotated bystander segments
+all produced transcripts. Each therefore fell outside the retry's
+empty-transcript condition.
+
+Run the updated router on the original clean AppTek pilot with SOV
+offline. The candidate kept the request compact and used the three-week
+clarification. It passed two of three items against the existing rubric.
+The saved compact and direct SOV replies from the same input each passed
+one item. A separate direct SOV run reproduced the saved reply. The
+candidate still made an unsupported assumption about time in port.
+With transcription release enabled, the successful retry took
+4.46 seconds across five ASR requests and 12.44 seconds overall. The
+server peaked at 7.59 GiB on the 128 GiB M5 Max.
+
+The longer AppTek control took the usual three ASR requests. The
+HoloAssist history with an earlier empty turn, the rumble recording,
+and the silent recording all still required SOV. The request tests
+verified that an unavailable fallback reports its reason and that
+fallback receives the original recordings and ordered replies, including
+when a later stage fails after successful transcription recovery.
+
 ### Replay a separate ordering pilot
 
 Use the first Parquet shard at revision

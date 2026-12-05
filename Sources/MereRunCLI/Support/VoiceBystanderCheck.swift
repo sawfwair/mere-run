@@ -104,31 +104,7 @@ enum VoiceBystanderCheck {
 
     static func clipSilentWaveTail(_ wave: Data, lastSegmentEnd: Double) -> Data? {
         let limit = Gemma4UnifiedAudioInput.maximumSeconds
-        let sampleBytes = limit * 16_000 * 2
-        let end = 44 + sampleBytes
-        let pcmFormat: [UInt8] = [
-            16, 0, 0, 0, // Format chunk size
-            1, 0, 1, 0, // PCM, mono
-            128, 62, 0, 0, // 16 kHz
-            0, 125, 0, 0, // 32,000 bytes per second
-            2, 0, 16, 0, // Two bytes per frame, 16 bits per sample
-        ]
-        guard lastSegmentEnd > 0, lastSegmentEnd <= Double(limit - 1),
-              wave.count > end, wave.count.isMultiple(of: 2),
-              wave.prefix(4).elementsEqual("RIFF".utf8),
-              wave.dropFirst(8).prefix(8).elementsEqual("WAVEfmt ".utf8),
-              wave.dropFirst(16).prefix(pcmFormat.count).elementsEqual(pcmFormat),
-              wave.dropFirst(36).prefix(4).elementsEqual("data".utf8),
-              wave.dropFirst(4).prefix(4).elementsEqual(littleEndianBytes(wave.count - 8)),
-              wave.dropFirst(40).prefix(4).elementsEqual(littleEndianBytes(wave.count - 44)),
-              wave.dropFirst(end).allSatisfy({ $0 == 0 }) else { return nil }
-        var clipped = Data(wave.prefix(end))
-        clipped.replaceSubrange(4..<8, with: littleEndianBytes(end - 8))
-        clipped.replaceSubrange(40..<44, with: littleEndianBytes(sampleBytes))
-        return clipped
-    }
-
-    private static func littleEndianBytes(_ count: Int) -> [UInt8] {
-        (0..<4).map { UInt8(truncatingIfNeeded: count >> ($0 * 8)) }
+        guard lastSegmentEnd > 0, lastSegmentEnd <= Double(limit - 1) else { return nil }
+        return VoiceRouteWave(wave)?.removingSilence(after: limit)
     }
 }
