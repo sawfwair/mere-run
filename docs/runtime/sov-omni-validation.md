@@ -3071,6 +3071,40 @@ the middle arm and reloaded it before the next conversation. The footprint
 includes the probes and all six routes on the 128 GiB M5 Max. Operating
 system memory and behavior on an 8 GiB Mac remain unmeasured.
 
+#### Stress the compact server with long speech and history
+
+Select from the 348 recorded compact routes in the 451 complete archived
+conversations. Take the case with the longest single recording, the one
+with the most total recorded speech, and the one with the most words
+across the saved user transcripts and prior assistant replies.
+
+| Selection | Conversation ID | User turns | Longest recording | Total recording time | Dialogue words |
+| --- | --- | ---: | ---: | ---: | ---: |
+| Longest single recording | `cs2jsqtv7kv1jn4l` | 5 | 162.22 s | 582.36 s | 1,900 |
+| Most recorded speech | `54c5knij20cu8mm2` | 8 | 123.99 s | 655.23 s | 2,608 |
+| Most dialogue words | `y6jqr3jgkfw972gc` | 7 | 146.48 s | 354.47 s | 2,742 |
+
+Start a fresh server for each arm. Replay the three cases in table order
+using the original WAVs and prior replies. Use grouped 6-bit Parakeet,
+Gemma 4 Unified 12B Q4, shared projections, one active request, and a
+32,768-token context. Disable the freed-buffer cache, prefix reuse, and
+MTP. Run the first arm with `--release-transcription` and keep Parakeet
+resident in the second. Keep SOV Mixed offline for both. Measure the
+server's lifetime peak physical footprint and the command wall time.
+
+| Parakeet between transcription and reply | Compact routes | Median command time | Server process peak |
+| --- | ---: | ---: | ---: |
+| Released | 3/3 | 41.66 s | 8.12 GiB |
+| Resident | 3/3 | 40.98 s | 8.71 GiB |
+
+All 20 transcriptions, three route decisions, and three final replies
+matched exactly across arms. Runtime status confirmed the release after
+each conversation in the first arm. In that arm, samples taken every
+0.25 seconds placed the highest observed footprint during Gemma's route
+detection for two conversations and during reply generation for one.
+These runs include the entire pipeline on the 128 GiB M5 Max. The
+longer workload exceeded 8 GiB of serving-process memory in both arms.
+
 #### Evaluate Gemma decoder layers during prefill
 
 Repeat the two-conversation replay with the grouped 6-bit Parakeet
@@ -3840,6 +3874,43 @@ warehouse meeting on Monday after the user moved all morning meetings to
 Wednesday. The verifier cited real passages when it cleared both drafts.
 The number of compact routes clears the 80% threshold in this replay. Both
 quality measures still trail SOV Mixed. Keep this review in development.
+
+### Check whether agreeing transcripts identify safe compact routes
+
+Replay the 24 archived SOV Mixed routes for spoken or stacked corrections.
+Transcribe the original flagged recording with 6-bit Parakeet and request
+timestamps. Locate the router's quote as a unique sequence of words. Take
+the complete timestamped segments containing the quote. Transcribe two
+copies of that span, one with 0.65 seconds before and 1.35 seconds after,
+and the other with 2.4 seconds before and 2.8 seconds after. Clip the
+excerpts at the recording boundaries. Use two distinct excerpts of up to
+30 seconds, with at least one boundary differing by 0.25 seconds or more.
+
+Consider a compact route only when both excerpts reproduce the complete
+segment text. Ignore punctuation and capitalization and compare the word
+sequences exactly. Substituting the previously graded compact text reply
+measures the routing signal on known cases. The other 73 recorded routes
+and replies carry forward unchanged.
+
+| Archived policy | Compact routes | Full passes | Passed rubric items |
+| --- | ---: | ---: | ---: |
+| Recorded router | 72/97 | 35/97 | 317/425 |
+| Keep compact when both excerpts agree | 87/97 | 34/97 | 313/425 |
+| Always compact | 97/97 | 34/97 | 316/425 |
+| Always SOV Mixed | 0/97 | 38/97 | 326/425 |
+
+Two excerpts were available for 21 recordings. In 15, both excerpts
+reproduced the complete segment. Requiring only the flagged quote selected
+the same cases. Among the 15 substitutions, compact gained a rubric item
+once, lost an item five times, and tied nine times. The two additional
+transcriptions took 1.50 seconds at the median. On a roster recap, both
+excerpts heard the instruction to reverse a trade. The compact reply still
+put the later incoming player at backup point guard when the user had asked
+for backup center. In a schedule recap, the compact reply applied the move
+to one earlier meeting and omitted the warehouse meeting. Two other
+excerpts rendered unchanged digits as words and failed the exact
+comparison. Keep excerpt agreement as evidence for individual repairs
+that verify the specific changed value.
 
 ### Generate a compact reply with the flagged recording
 
