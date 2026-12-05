@@ -3176,6 +3176,51 @@ codes from prompts of 16,004 and 31,253 tokens. The requests took 35.98
 and 73.81 seconds, and the server peaked at 8.16 and 8.88 GiB,
 respectively. These prompts exercise text retrieval with Parakeet unloaded.
 
+#### Compare Parakeet encoder grouping on a warm server
+
+Replay the same three long conversations in case ID order on three fresh
+servers with `--release-transcription`. Keep Gemma's default evaluation
+schedule, the rebuilt 6-bit Parakeet checkpoint, and the other settings
+from the long-speech workload. Set
+`MERERUN_PARAKEET_ENCODER_EVALUATION_INTERVAL` to `4`, `1`, and `4` in
+that order. Measure the entire command and the serving process peak.
+
+| Parakeet evaluation | Compact routes | Median command time | Server process peak |
+| --- | ---: | ---: | ---: |
+| Groups of four, before | 3/3 | 41.27 s | 8.18 GiB |
+| Every layer | 3/3 | 42.55 s | 8.15 GiB |
+| Groups of four, after | 3/3 | 43.15 s | 8.22 GiB |
+
+All 20 transcripts, three decisions, and three replies matched exactly.
+The largest footprint occurred during transcription of the second
+conversation in every arm. Evaluating each layer reduced the peak by
+0.03 to 0.07 GiB on the M5 Max and left the workload above 8 GiB. A
+preliminary control stopped before the expected transcription count.
+The instrumented rerun completed all requests in each arm.
+
+#### Test removing the padded Parakeet score matrix
+
+Test a build that selects the relative-position scores directly from
+their original storage. The previous operation builds a padded score
+matrix and shifts it before slicing the same scores. Keep the full
+attention context and evaluate four Parakeet layers at a time in each
+arm. Replay the same three warm conversations and release transcription
+after the final recording in each conversation.
+
+| Position score selection | Median transcription time | Median command time | Server process peak |
+| --- | ---: | ---: | ---: |
+| Padded matrix, before | 14.30 s | 43.15 s | 8.22 GiB |
+| Direct view | 13.99 s | 40.25 s | 8.22 GiB |
+| Padded matrix, after | 14.19 s | 44.25 s | 8.15 GiB |
+
+The regression test selected exactly the same score values on the CPU
+and GPU. All transcripts, routing decisions, and replies matched in the
+native replay. Separate transcription requests for the longest recording
+in each conversation also matched all text and segment timestamps.
+The peak still occurred during the second conversation's transcription.
+The trial lowered median command time, and peak memory stayed within the
+control range.
+
 ### Compare smaller Gemma prefill chunks
 
 Replay the same six recorded conversations and two Parakeet probes on
