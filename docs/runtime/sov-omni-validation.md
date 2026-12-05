@@ -626,6 +626,24 @@ The three packets contain 44 calls, 132 distinct clips, and 28 draft
 rubrics. The source timing annotations show speaker overlap in 29
 of the calls.
 
+#### Prepare the recordings for independent review
+
+Package all 44 calls with the 132 original WAV clips, timed reference
+transcripts, and recorded earlier agent replies. Include the 28 draft
+rubrics and keep candidate answers, model grades, and the recorded agent
+reply to the final request outside the packet. The offline review page
+lets a reviewer listen to each turn, correct the transcript, revise
+the rubric, and save and resume decisions on the same packet. The
+exporter checks the packet digest and requires explicit acceptance, an
+audio review, and evidence for criteria that depend on sound.
+
+Verify the review and export with one simulated decision. The offline
+player, save and resume, and rejection of a decision file from a
+different packet passed. Preparing the accepted test case with the
+evaluation harness preserved all three original WAV hashes, all three
+PCM hashes, and the order of the recorded agent replies. All 44 calls
+await independent review.
+
 #### Screen public recordings for acoustic questions
 
 Read the timed transcripts from the 16 public Open Yap calls, comprising
@@ -643,6 +661,24 @@ metadata. The 100 vocal-affect conflict entries each have one user
 turn. These tasks can test speech perception separately. The released
 inputs cannot reconstruct the fixed assistant history for the holdout.
 [HumDial-EIBench data](https://huggingface.co/datasets/ASLP-lab/HumDial-EIBench/tree/0ed5b1b3881ce3d74d55798e89998cca514f79ad)
+
+Screen the timed transcripts for all 36 conversations in DataHive's
+public English sample. Review 19 phrase matches across 10 calls. One
+speaker explicitly identifies a microwave in the background, and
+other matches include connection checks and discussion of background
+noise. The transcript screen yielded no candidate question whose
+answer depends on a sound in the recording. The screen used the
+transcript metadata only.
+[DataHive English conversation sample](https://huggingface.co/datasets/datahiveai/en-us-conversations-sample/tree/4406150157ea2de08f0dc1ee19b26aec4f58c85b)
+
+Screen the human transcripts from 1,446 Harper Valley Bank calls. After
+merging consecutive segments from the same speaker, 1,411 calls had
+at least three caller turns. The phrase screen found no direct request
+about an audible cue. It found eight later retention or correction
+matches, mostly confirmations of details the caller repeated in the
+request. Keep this simulated banking corpus as a possible check for
+telephone commands.
+[Harper Valley Bank corpus](https://github.com/cricketclub/gridspace-stanford-harper-valley/tree/0bd721e877c4a85d8c13ff837e68661ea6200a98)
 
 #### Recover an empty final transcript
 
@@ -2041,6 +2077,47 @@ spelled-out numbers through twenty as equivalent to digits. It returned
 produced an accepted edit or detected the reinstated sports channel.
 The median check took 3.57 seconds with quotes and 3.33 seconds with the
 shorter format. These replays use saved replies from known cases.
+
+#### Repair a draft with quoted evidence
+
+Run a second compact Gemma request on 24 archived corrections that
+previously escalated and six earlier edits that the router kept
+compact. Give Gemma the saved compact answer and the ordered Parakeet
+transcripts and assistant replies. Allow up to three edits. Each edit
+must identify a unique phrase in the draft, quote the user verbatim,
+and support any new value or substantive word with that quote.
+
+The model proposed no edit in 27 conversations. The other three
+failed the evidence check. One proposed replacing six rolls with four
+on the strength of a request to remove one. All 30 answers remained
+unchanged. The second request took a median of 2.54 seconds. The warm
+Gemma process peaked at 7.86 GiB on the 128 GiB test Mac, with the ASR
+stage replayed from saved transcripts. Keep the patch request out of
+the routing policy.
+
+#### Give SOV-Omni the compact draft on escalation
+
+Regenerate replies with SOV-Omni Mixed for six archived spoken
+corrections. The saved compact reply previously scored higher in three
+cases, and the saved SOV-Omni reply scored higher in the other three.
+Compare the current escalation prompt with one that offers the compact
+answer as a list of details to verify against the original recordings.
+Both requests include the same WAVs and prior assistant replies in the
+same order. Grade the new replies with the archived rubrics and keep
+the prompt labels hidden until the grades are saved.
+
+| SOV-Omni prompt | Full passes | Rubric items | Median SOV request |
+| --- | ---: | ---: | ---: |
+| Current | 3/6 | 23/30 | 15.88 s |
+| With compact draft | 1/6 | 20/30 | 17.96 s |
+
+The draft raised the item score in two cases, lowered it in three, and
+tied in one. It restored the sanding block grit and the staff member's
+name in separate cases. It also reduced the hotel guest count from
+three to two and left a rescheduled warehouse meeting on the original
+day. Both arms used six SOV-Omni requests. The timings use saved compact
+drafts and measure the SOV requests only. Keep the current escalation
+prompt.
 
 ### Resolve spoken edits in one reply request
 
