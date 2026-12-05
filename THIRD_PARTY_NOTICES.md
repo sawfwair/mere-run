@@ -88,6 +88,18 @@ implementation replaces PyTorch modules, cache handling, and model
 execution with Swift/MLX and an optional Core ML audio graph. The public
 configuration fixtures retain the upstream schemas. The Apache License 2.0 text is included in this file's YuE2 notice.
 
+## Salesforce SOV-Omni-1-Mini
+
+`Sources/AudioSOVTranscribeModel/SOVOmniProjector.swift` and the SOV-Omni
+runtime under `Sources/MereRunCore/Gemma4/` implement the released audio
+projector and preprocessing in Swift. The pinned Salesforce reference is
+licensed under the Apache License, Version 2.0.
+[SOV-Omni-1-Mini reference](https://huggingface.co/salesforce-sovereign-intelligence/SOV-Omni-1-Mini/tree/7afe5258479f60e3a1f00d44070fd8ced82f3bb4)
+
+The optional local converter `scripts/convert-sov-omni-mlx.py` uses Apple
+MLX 0.32.0, copyright © 2023 Apple Inc., under the MIT License.
+[MLX 0.32.0 license](https://github.com/ml-explore/mlx/blob/v0.32.0/LICENSE)
+
 ## Fused head normalization and RoPE
 
 `Sources/MereRunGemmaModel/Kernels/Gemma4HeadNormRoPE.metal` adapts the RMS

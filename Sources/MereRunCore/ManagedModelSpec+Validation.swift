@@ -164,6 +164,10 @@ public extension ManagedModelSpec {
             return Ideogram4Resources(rootURL: rootURL).validate(fileManager: fileManager)
         case .gemma4:
             return Gemma4Resources(rootURL: rootURL).validate(fileManager: fileManager)
+        case .sovOmni:
+            return SOVOmniResources.missingFiles(
+                root: rootURL, fileManager: fileManager, requireMixed: id == SOVOmniResources.mixedModelID
+            )
         case .inkling2:
             return Inkling2Resources.missingFiles(
                 root: rootURL,

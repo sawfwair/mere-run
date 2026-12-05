@@ -55,6 +55,11 @@ public enum ChatRequestResolver {
         var minP = 0.0
         var thinking = Q35Resources.thinkingDefault(forModelId: modelID)
 
+        if SOVOmniResources.handles(modelSpec: modelID) || SOVOmniResources.localModelRoot(for: modelSpec) != nil {
+            temperature = 1.0
+            topP = 0.95
+            topK = 64
+        }
         if Inkling2Resources.isMini(modelSpec: modelSpec) {
             temperature = 1.0
             topP = 1.0

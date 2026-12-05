@@ -132,8 +132,7 @@ private func routing(_ capability: MereRunCommandCapability) throws -> MereRunCa
     }
 }
 
-/// Linux picks its chat default by memory and accelerator among candidates that span families;
-/// Core's chooser answers the gate with one of the contract's candidates on every machine.
+/// Core's chooser answers the gate with one of the contract's candidates for the input and platform.
 @Test func theTextChatDefaultIsOneOfTheContractsCandidatesOnEveryMachine() throws {
     let rules = try routing(MereRunCapabilityCatalog.textChat).defaultModels
     for gigabytes in [8, 16, 24, 32, 64, 128] {
@@ -143,9 +142,11 @@ private func routing(_ capability: MereRunCommandCapability) throws -> MereRunCa
                 physicalMemoryBytes: memory, processorName: "test", isAppleSiliconMac: !isLinux, isLinux: isLinux
             )
             let platform = isLinux ? "linux" : "macos"
-            let chosen = TextChatDefaultModel.id(on: machine, linuxCUDA: cuda)
-            let rule = try #require(rules.first { $0.applies(on: platform) })
-            #expect(rule.models.contains(chosen), "\(platform) \(gigabytes) GB cuda=\(cuda): \(chosen)")
+            for forAudio in [false, true] {
+                let chosen = TextChatDefaultModel.id(on: machine, linuxCUDA: cuda, forAudio: forAudio)
+                let rule = try #require(rules.first { $0.applies(on: platform) && (forAudio || $0.whenAny.isEmpty) })
+                #expect(rule.models.contains(chosen), "\(platform) \(gigabytes) GB cuda=\(cuda) audio=\(forAudio): \(chosen)")
+            }
         }
     }
     let linux = try #require(rules.first { $0.applies(on: "linux") })

@@ -154,6 +154,8 @@ Use `mere.run guide --model text-chat-gemma4-26b-a4b-bf16` for its text workflow
 | `vision-chat` | `vision-chat-nemotron-35-bolt-24gb` |
 | `text-chat` | `text-chat-nemotron-35-lightning` |
 | `omni-chat` | `omni-chat-nemotron3-nano-30b-a3b-bf16` |
+| `omni-chat` | `omni-chat-sov-omni-1-mini` |
+| `omni-chat` | `omni-chat-sov-omni-1-mini-mixed` |
 | `text-chat` | `text-chat-q36-nano` |
 | `vision-chat` | `vision-chat-q38-27b` |
 | `vision-chat` | `vision-chat-q38-27b-4bit` |

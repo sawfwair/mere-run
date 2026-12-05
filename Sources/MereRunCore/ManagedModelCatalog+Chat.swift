@@ -731,6 +731,46 @@ extension ManagedModelCatalog {
             )
         ),
         ManagedModelSpec(
+            id: SOVOmniResources.modelID, category: .omniChat, installShape: .directoryRoot,
+            hubFallback: HubFallbackConfig(
+                repoId: SOVOmniResources.repository, revision: SOVOmniResources.revision,
+                patterns: SOVOmniResources.snapshotPatterns
+            ),
+            upstreamRepoId: SOVOmniResources.repository, upstreamRevision: SOVOmniResources.revision,
+            validationKind: .sovOmni, runtimeAutoDownloadAllowed: false, estimatedDownloadBytes: 62_900_000_000,
+            defaultCLICommands: ["text chat", "api serve"], apiProfile: .sovOmni(),
+            manifestTemplate: .init(
+                engine: .gemma4, family: .gemma, tier: .large, variant: .standard,
+                precision: .bf16, supports: [.chat, .audioUnderstanding], components: .rootText
+            ),
+            capability: .init(
+                "Salesforce SOV-Omni-1-Mini",
+                "Native speech reasoning and tool calls from local audio with a Whisper encoder and Gemma 4 31B.",
+                minimum: 96, recommended: 128
+            )
+        ),
+        ManagedModelSpec(
+            id: SOVOmniResources.mixedModelID, category: .omniChat, installShape: .directoryRoot,
+            hubFallback: HubFallbackConfig(
+                repoId: SOVOmniResources.mixedRepository, revision: SOVOmniResources.mixedRevision,
+                patterns: SOVOmniResources.mixedSnapshotPatterns
+            ),
+            upstreamRepoId: SOVOmniResources.mixedRepository, upstreamRevision: SOVOmniResources.mixedRevision,
+            validationKind: .sovOmni, runtimeAutoDownloadAllowed: false,
+            estimatedDownloadBytes: SOVOmniResources.mixedDownloadBytes,
+            defaultCLICommands: ["text chat", "api serve"], apiProfile: .sovOmni(),
+            manifestTemplate: .init(
+                engine: .gemma4, family: .gemma, tier: .large, variant: .standard, precision: .int4,
+                quantization: .init(bits: 4, groupSize: 64, scheme: "mlx-affine-mixed-q4-q6-q8"),
+                supports: [.chat, .audioUnderstanding], components: .rootText, upstream: .spec
+            ),
+            capability: .init(
+                "Salesforce SOV-Omni-1-Mini MLX Mixed",
+                "Runs Sawfwair's Q4/Q6/Q8 Gemma decoder with the original BF16 Whisper encoder and audio projector.",
+                minimum: 48, recommended: 64
+            )
+        ),
+        ManagedModelSpec(
             id: Q35Resources.q36NanoModelId,
             category: .textChat,
             installShape: .directoryRoot,

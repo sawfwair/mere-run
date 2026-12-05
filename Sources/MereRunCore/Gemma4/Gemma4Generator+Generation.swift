@@ -23,7 +23,7 @@ extension Gemma4Generator {
         let effectiveContext = min(
             maxContextLength,
             requestedContextLength,
-            loadedConfig.textConfig.maxPositionEmbeddings
+            sovOmniConfig == nil ? loadedConfig.textConfig.maxPositionEmbeddings : tokenizerAndTemplate.maxLength
         )
         let prefillStart = Date()
         let messages = NativeChatToolPolicy.requestMessages(request)
@@ -55,7 +55,11 @@ extension Gemma4Generator {
         let hasMedGemmaMedia = medGemma2 != nil && messages.contains {
             $0.imageUrl != nil || $0.audioUrl != nil || $0.videoUrl != nil
         }
-        var promptTokens = try tokenizerAndTemplate.encodeForGeneration(
+        let audioPrompt = try sovOmniConfig.map {
+            try SOVOmniPrompt(messages: messages, request: request, tokenizer: tokenizerAndTemplate,
+                              config: $0, context: effectiveContext)
+        }
+        var promptTokens = try audioPrompt?.tokens ?? tokenizerAndTemplate.encodeForGeneration(
             messages: messages,
             tools: NativeChatToolPolicy.templateTools(request),
             addGenerationPrompt: true,
@@ -92,7 +96,7 @@ extension Gemma4Generator {
         if promptTokens.count > effectiveContext {
             promptTokens = Array(promptTokens.suffix(effectiveContext))
         }
-        if !hasMedGemmaMedia, let prepared = request.preparedPrompt { promptTokens = prepared.tokens }
+        if !hasMedGemmaMedia, let prepared = request.preparedPrompt, audioPrompt == nil { promptTokens = prepared.tokens }
         let effectiveKVCacheMode = request.kvCacheMode ?? .default
         let kvCacheQuantization = try effectiveKVCacheMode.gemma4Quantization(
             fallback: fallbackKVCacheQuantization,
@@ -107,16 +111,17 @@ extension Gemma4Generator {
         var generationConfig = GenerationConfig(
             maxTokens: request.maxTokens,
             temperature: Float(request.temperature),
+            topK: sovOmniConfig == nil ? 0 : request.topK ?? 64,
             topP: Float(request.topP),
             minP: Float(request.minP),
-            repetitionPenalty: 1.05,
+            repetitionPenalty: sovOmniConfig == nil ? 1.05 : nil,
             repetitionContextSize: 64
         )
         // Multimodal marker IDs are prompt-only control tokens. They can appear
         // in VLM prefill, but assistant decode must never emit them as content.
         generationConfig.bannedTokens = Self.multimodalDecodeBannedTokens(
             imageTokenId: loadedConfig.imageTokenId,
-            audioTokenId: loadedConfig.audioTokenId,
+            audioTokenId: sovOmniConfig?.audioTokenIndex ?? loadedConfig.audioTokenId,
             videoTokenId: loadedConfig.videoTokenId,
             boiTokenId: loadedConfig.boiTokenId,
             boaTokenId: loadedConfig.boaTokenId,
@@ -125,7 +130,7 @@ extension Gemma4Generator {
             excluding: eosSet
         )
 
-        let usePrefixKVCache = imageBatch == nil && medGemmaAttachments.isEmpty
+        let usePrefixKVCache = imageBatch == nil && medGemmaAttachments.isEmpty && audioPrompt?.audio.isEmpty != false
         let prefixSeed = usePrefixKVCache ? prefixKVCacheSeed(
             modelPath: loadedModelPath ?? "",
             quantization: kvCacheQuantization,
@@ -162,7 +167,12 @@ extension Gemma4Generator {
             quantization: prefillKVCacheQuantization
         )
         let prefillResult: Gemma4PrefillResult
-        if !medGemmaAttachments.isEmpty, let textModel = model as? Gemma4TextCausalLM {
+        if let audioPrompt, !audioPrompt.audio.isEmpty, let sovOmniCheckpoint, let sovOmniConfig {
+            prefillResult = try await sovOmniPrefill(
+                prompt: audioPrompt, checkpoint: sovOmniCheckpoint, config: sovOmniConfig,
+                cache: layerCaches, progress: progressHandler
+            )
+        } else if !medGemmaAttachments.isEmpty, let textModel = model as? Gemma4TextCausalLM {
             try Task.checkCancellation()
             progressHandler?(ChatProgress(stage: .encoding, message: "Prefilling \(promptTokens.count) multimodal tokens"))
             let logits = try textModel.prefillMedia(

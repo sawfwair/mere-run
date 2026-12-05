@@ -75,7 +75,12 @@ extension APIServerContract {
             profile: resolvedAPIProfile
         )
         let qwen38 = Q35Resources.isQ38ModelId(laneModelID)
-        if qwen38, let enabled = openaiRequest.chat_template_kwargs?.enable_thinking {
+        let sovOmni = SOVOmniResources.handles(modelSpec: laneModelID)
+        if sovOmni, reasoning.strength != nil {
+            reasoning.thinking = true
+            reasoning.strength = nil
+        }
+        if qwen38 || sovOmni, let enabled = openaiRequest.chat_template_kwargs?.enable_thinking {
             reasoning.thinking = enabled && reasoning.thinking != false
             if reasoning.thinking == false { reasoning.strength = nil }
         }

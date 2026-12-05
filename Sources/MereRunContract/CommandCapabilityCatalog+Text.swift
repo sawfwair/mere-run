@@ -10,9 +10,12 @@ extension MereRunCapabilityCatalog {
             .init(
                 flag: "--audio", label: "Audio", kind: .file, group: Group.inputs, tier: .expert,
                 blankReadsAsOmitted: true
-            ).scoped(Chat.only(.nemotronOmni, .medGemma2E4B, ignoredBy: Chat.allCases.filter {
-                ![.nemotronOmni, .medGemma2E4B, .medGemma2A4B, .diffusionGemma].contains($0)
-            })),
+            ).scoped(Chat.only(
+                .nemotronOmni, .sovOmni, .medGemma2E4B,
+                ignoredBy: Chat.allCases.filter {
+                    ![.nemotronOmni, .sovOmni, .medGemma2E4B, .medGemma2A4B, .diffusionGemma].contains($0)
+                }
+            )),
             .init(
                 flag: "--video", label: "Video", kind: .file, group: Group.inputs, tier: .expert,
                 blankReadsAsOmitted: true
@@ -69,7 +72,7 @@ extension MereRunCapabilityCatalog {
                 flag: "--kv-bits", label: "KV bits", kind: .number,
                 group: Group.run, tier: .expert, range: .init(min: 2, max: 8, step: 0.5)
             ).scoped(
-                Chat.only(.gemma4, .gemma4Unified, .medGemma2E4B, .medGemma2A4B, .inkling, .lfm2, .lfm2A2B, .lfm2A1B, .lfm2VL, .q35, .q35VL, .q38, .bonsai25, ignoredBy: kvCacheIgnoring),
+                Chat.only(.gemma4, .gemma4Unified, .sovOmni, .medGemma2E4B, .medGemma2A4B, .inkling, .lfm2, .lfm2A2B, .lfm2A1B, .lfm2VL, .q35, .q35VL, .q38, .bonsai25, ignoredBy: kvCacheIgnoring),
                 .rule(.inkling, values: ["4", "8"], severity: .warning),
                 .rule(.lfm2, values: ["4", "8"], severity: .warning),
                 .rule(.lfm2A2B, values: ["4", "8"], severity: .warning),
@@ -87,7 +90,7 @@ extension MereRunCapabilityCatalog {
                 choices: ["uniform", "polar", "turboquant"],
                 group: Group.run, tier: .expert, choiceSpellings: .caseInsensitive
             ).scoped(
-                Chat.only(.gemma4, .gemma4Unified, .medGemma2E4B, .medGemma2A4B, .q35, .q35VL, .q38, .bonsai25, ignoredBy: kvCacheIgnoring + [.inkling, .lfm2, .lfm2A2B, .lfm2A1B, .lfm2VL]),
+                Chat.only(.gemma4, .gemma4Unified, .sovOmni, .medGemma2E4B, .medGemma2A4B, .q35, .q35VL, .q38, .bonsai25, ignoredBy: kvCacheIgnoring + [.inkling, .lfm2, .lfm2A2B, .lfm2A1B, .lfm2VL]),
                 .rule(.q35, values: ["uniform"]), .rule(.q35VL, values: ["uniform"]),
                 .rule(.q38, values: ["uniform"]), .rule(.bonsai25, values: ["uniform"])
             ),
@@ -96,11 +99,11 @@ extension MereRunCapabilityCatalog {
             .init(
                 flag: "--kv-group-size", label: "KV group size", kind: .integer,
                 group: Group.run, tier: .expert
-            ).scoped(Chat.only(.gemma4, .gemma4Unified, .medGemma2E4B, .medGemma2A4B, ignoredBy: kvCacheIgnoring + [.inkling, .lfm2, .lfm2A2B, .lfm2A1B, .lfm2VL])),
+            ).scoped(Chat.only(.gemma4, .gemma4Unified, .sovOmni, .medGemma2E4B, .medGemma2A4B, ignoredBy: kvCacheIgnoring + [.inkling, .lfm2, .lfm2A2B, .lfm2A1B, .lfm2VL])),
             .init(
                 flag: "--quantized-kv-start", label: "Quantized KV start", kind: .integer,
                 group: Group.run, tier: .expert, range: .init(min: 0, step: 1)
-            ).scoped(Chat.only(.gemma4, .gemma4Unified, .medGemma2E4B, .medGemma2A4B, ignoredBy: kvCacheIgnoring + [.inkling, .lfm2, .lfm2A2B, .lfm2A1B, .lfm2VL])),
+            ).scoped(Chat.only(.gemma4, .gemma4Unified, .sovOmni, .medGemma2E4B, .medGemma2A4B, ignoredBy: kvCacheIgnoring + [.inkling, .lfm2, .lfm2A2B, .lfm2A1B, .lfm2VL])),
             .init(flag: "--model-root", aliases: ["-m"], label: "Model root", kind: .directory, group: Group.modelAndAdapters, tier: .expert),
             .init(flag: "--model", label: "Model", kind: .string, group: Group.modelAndAdapters, tier: .essential),
             // Constrained JSON decoding runs on Gemma 4 and the Qwen-family runtimes only.

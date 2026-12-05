@@ -689,12 +689,31 @@ public struct OpenAIImageURL: Codable, Hashable, Sendable {
     }
 }
 
+public struct OpenAIInputAudio: Codable, Hashable, Sendable {
+    public enum Format: String, Codable, Sendable {
+        case wav, mp3
+
+        var mime: String { self == .wav ? "audio/wav" : "audio/mpeg" }
+    }
+
+    public let data: String
+    public let format: Format
+
+    public init(data: String, format: Format) {
+        self.data = data
+        self.format = format
+    }
+
+    var dataURL: String { "data:\(format.mime);base64,\(data)" }
+}
+
 public struct OpenAIChatContentPart: Codable, Hashable, Sendable {
     public var type: String?
     public var text: String?
     public var image_url: OpenAIImageURL?
     public var input_image: OpenAIImageURL?
     public var audio_url: OpenAIImageURL?
+    public var input_audio: OpenAIInputAudio?
     public var video_url: OpenAIImageURL?
 
     public init(
@@ -703,6 +722,7 @@ public struct OpenAIChatContentPart: Codable, Hashable, Sendable {
         image_url: OpenAIImageURL? = nil,
         input_image: OpenAIImageURL? = nil,
         audio_url: OpenAIImageURL? = nil,
+        input_audio: OpenAIInputAudio? = nil,
         video_url: OpenAIImageURL? = nil
     ) {
         self.type = type
@@ -710,6 +730,7 @@ public struct OpenAIChatContentPart: Codable, Hashable, Sendable {
         self.image_url = image_url
         self.input_image = input_image
         self.audio_url = audio_url
+        self.input_audio = input_audio
         self.video_url = video_url
     }
 
@@ -717,7 +738,7 @@ public struct OpenAIChatContentPart: Codable, Hashable, Sendable {
         image_url?.url ?? input_image?.url
     }
 
-    var extractedAudioURL: String? { audio_url?.url }
+    var extractedAudioURL: String? { input_audio?.dataURL ?? audio_url?.url }
     var extractedVideoURL: String? { video_url?.url }
 }
 
