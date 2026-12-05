@@ -617,6 +617,33 @@ conversations. The two packets contain 34 calls and 102 verified audio
 clips. Of these calls, 18 have draft rubrics awaiting review against
 the audio.
 
+Prioritize 32 additional calls for source review based on whether the
+recorded answer repeats details available in the preceding exchange.
+Treat the match as a screening signal. The recorded answer stays
+outside the model input, and its new facts cannot support a rubric.
+Ten calls yielded draft rubrics and 30 more verified audio clips.
+The three packets contain 44 calls, 132 distinct clips, and 28 draft
+rubrics. The source timing annotations show speaker overlap in 29
+of the calls.
+
+#### Screen public recordings for acoustic questions
+
+Read the timed transcripts from the 16 public Open Yap calls, comprising
+90,316 words and fillers. Search for questions about heard sounds,
+background noise, and vocal delivery. Review the four phrase matches.
+The passages concern the conversation topic or describe a past call.
+They do not ask about a sound in the current recording.
+[Open Yap public recordings](https://huggingface.co/datasets/TheAgenticDataCompany/open-yap-1k/tree/b4b4a69af6ede56b387487bfc1404216e21a1748)
+
+Inspect the English HumDial-EIBench release that keeps the original
+recordings separate from the synthesized multiple-choice options.
+The first three tasks have 150 entries each with three to five
+recorded user turns and no intermediate assistant replies in their
+metadata. The 100 vocal-affect conflict entries each have one user
+turn. These tasks can test speech perception separately. The released
+inputs cannot reconstruct the fixed assistant history for the holdout.
+[HumDial-EIBench data](https://huggingface.co/datasets/ASLP-lab/HumDial-EIBench/tree/0ed5b1b3881ce3d74d55798e89998cca514f79ad)
+
 #### Recover an empty final transcript
 
 Replay 15 reviewed speech clips and 14 no-speech controls on the same
@@ -1666,6 +1693,42 @@ fallbacks reaches 78 compact with either variant, and gives 34 full
 passes and 316 items. Always SOV-Omni gives 38 full passes and 326 items.
 The estimates did not reliably rank the cases where fallback helps.
 This development replay uses archived answers and grades.
+
+#### Review the draft for missed obligations
+
+Replay the 97-conversation development batch. Preserve the seven
+preflight or otherwise invalid decisions. For the other 90 cases,
+give Gemma the saved Parakeet dialogue in order and the saved
+compact answer. Ask whether the answer can be sent, checking for
+missed corrections, deliverables, and active restrictions, and for
+claims that require unavailable evidence. The reviewer sees neither
+the SOV reply nor the rubric.
+
+Ask for a single letter with the meanings “send” and “review.” Swap
+the meanings of the labels in a second request. The reviewer chose
+“review” twice on 46 cases and “send” twice on 17. It changed its
+decision on 19 cases, and eight had an invalid result. The median
+time for both requests was 4.34 seconds.
+
+| Archived policy | Compact routes | Full passes | Rubric items |
+| --- | ---: | ---: | ---: |
+| Recorded router | 72/97 | 35/97 | 317/425 |
+| Fall back when both checks choose review | 40/97 | 39/97 | 325/425 |
+| Rank the checks with a 19-call batch limit | 78/97 | 37/97 | 323/425 |
+| Always compact | 97/97 | 34/97 | 316/425 |
+| Always SOV Mixed | 0/97 | 38/97 | 326/425 |
+
+The 19-call replay preserved the seven guarded routes and ranked the
+others by how many checks requested review, breaking ties by case
+hash. SOV gained items on eight selected calls, lost items on two,
+and tied on nine. A second calculation repeatedly sampled the 12
+optional calls from the 46 drafts that failed twice. Its median was
+36 full passes and 319 items. Both SOV thresholds were reached in
+13 of 4,000 samples, compared with 24 of 4,000 when sampling 12
+from all eligible cases. Using two “send” votes only to cancel
+existing escalations saved one SOV call and preserved both scores.
+Keep the audit in development. The batch limit relies on the full
+set of requests being available before deciding which to escalate.
 
 ### Check standing instructions for every mentioned item
 
@@ -3435,6 +3498,36 @@ each with streaming enabled and Parakeet unloaded. The replies and
 token usage matched between repeats. The process reached its
 7.87 to 7.88 GiB peak by the first nonempty output token in all four
 requests. Later output tokens did not raise that high-water mark.
+
+#### Shorten the route check's transcript format
+
+Replay the three long route checks on fresh Gemma servers with
+Parakeet unloaded. In the middle run, replace the verbose JSON field
+names with ordered pairs of evidence IDs and passages. Keep every
+assistant reply, passage, and evidence ID in conversation order.
+Explain the new layout to the model and verify that decoding the
+transcript representation reconstructs the original data exactly.
+
+| Route check format | Median request time | Peak physical footprint |
+| --- | ---: | ---: |
+| Default, before | 8.69 s | 7.892 GiB |
+| Ordered pairs | 7.59 s | 7.873 GiB |
+| Default, after | 8.14 s | 7.888 GiB |
+
+The shorter format saved between 304 and 472 input tokens per
+request. All nine long checks returned `CLEAR`. The middle run
+saved about 16 to 20 MiB against the controls. These are isolated
+text checks.
+
+Compare both formats again on 12 archived transcripts, including
+seven spoken-correction fallbacks and two earlier corrections that
+the full router kept compact. All 12 initial check reasons match.
+The selected evidence differs in three cases. One changes from an
+earlier August date to a December calendar correction. One changes
+from a reference to the original plan to a specific duration. One
+changes from a broader crypto topic to the speaker's final return
+to Solana meme coins. Keep the current format pending end-to-end
+checks of those evidence changes.
 
 #### Compare reuse of sliding attention storage
 
