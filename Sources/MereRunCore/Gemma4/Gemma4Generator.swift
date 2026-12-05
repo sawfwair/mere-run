@@ -67,6 +67,7 @@ public actor Gemma4Generator: ChatGenerator {
     var loadedModelPath: String?
     var loadedTextLoRASignature: String?
     var loadedConfig: Gemma4Config?
+    var medGemma2: MedGemma2Checkpoint?
     var lastMTPStats = Gemma4MTPStats()
 
     let modelId: String
@@ -166,6 +167,7 @@ public actor Gemma4Generator: ChatGenerator {
         loadedModelPath = nil
         loadedTextLoRASignature = nil
         loadedConfig = nil
+        medGemma2 = nil
         lastMTPStats = Gemma4MTPStats()
         Memory.clearCache()
     }
@@ -189,6 +191,7 @@ public actor Gemma4Generator: ChatGenerator {
         loadedModelPath = nil
         loadedTextLoRASignature = nil
         loadedConfig = nil
+        medGemma2 = nil
         lastMTPStats = Gemma4MTPStats()
         Memory.clearCache()
     }

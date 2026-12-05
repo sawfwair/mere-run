@@ -27,7 +27,7 @@ public enum Gemma4UnifiedModelLoader {
         maxContextLength: Int? = nil,
         progressHandler: (@Sendable (ChatProgress) -> Void)? = nil
     ) async throws -> Gemma4LoadedUnifiedModel {
-        guard Gemma4Resources.supportsVision(modelSpec: modelId) else {
+        guard Gemma4Resources.supportsVision(modelSpec: modelId), !Gemma4Resources.isMedGemma2(modelId) else {
             throw Gemma4Error.unsupportedConfiguration(
                 "Native Gemma4 VLM training requires \(Gemma4Resources.visionTwelveBModelId)."
             )

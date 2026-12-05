@@ -33,6 +33,8 @@ extension MereRunCapabilityCatalog {
     public enum TextChatFamily: String, CaseIterable, Sendable, MereRunFamilyID {
         case gemma4
         case gemma4Unified = "gemma4-unified"
+        case medGemma2E4B = "medgemma-2-e4b"
+        case medGemma2A4B = "medgemma-2-26b-a4b"
         case diffusionGemma = "diffusion-gemma"
         case flint
         case inkling2
@@ -56,6 +58,10 @@ extension MereRunCapabilityCatalog {
         case bonsai25
         case gguf
         case psi
+
+        package var usesGemma4: Bool {
+            [.gemma4, .gemma4Unified, .medGemma2E4B, .medGemma2A4B].contains(self)
+        }
 
         /// The family that runs a managed model id, from the contract's exact ids; `nil` for an id
         /// the contract does not list.
@@ -104,6 +110,8 @@ extension MereRunCapabilityCatalog {
                 ]
             ),
             .init(TextChatFamily.gemma4Unified, title: "Gemma 4 12B vision", models: ["vision-chat-gemma4-12b"]),
+            .init(TextChatFamily.medGemma2E4B, title: "MedGemma 2 E4B", models: ["vision-chat-medgemma-2-e4b-4bit"]),
+            .init(TextChatFamily.medGemma2A4B, title: "MedGemma 2 26B-A4B", models: ["vision-chat-medgemma-2-26b-a4b-4bit"]),
             .init(TextChatFamily.diffusionGemma, title: "DiffusionGemma", models: ["text-chat-diffusiongemma-26b-optiq-4bit"]),
             .init(TextChatFamily.inkling2, title: "Inkling 2 Small", models: ["vision-chat-inkling-2-small"]),
             .init(TextChatFamily.inkling2Mini, title: "Inkling 2 Mini", models: inkling2MiniModels),

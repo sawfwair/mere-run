@@ -176,7 +176,8 @@ model and derived adapters.
 - `--model-root`, `-m`: explicit local model root. It locates weights; the runtime still comes from `--model` or the default model.
 - `--model`: canonical model id.
 - `--image`: local path or `data:image/...` URL for a vision checkpoint: `vision-chat-gemma4-12b`, Muse Glimmer, Nemotron 3 Nano Omni, LFM2.5-VL, Bonsai 27B, the Ornith 1.5 35B vision ids, and Qwen3.8.
-- `--audio`, `--video`: local media for Nemotron 3 Nano Omni.
+- `--audio`: a local audio file for MedGemma 2 E4B or Nemotron 3 Nano Omni.
+- `--video`: a local video file for MedGemma 2 or Nemotron 3 Nano Omni.
 - `--seed`: request seed for Qwen-family sampling (Qwen3.6, Bonsai, Ornith, and Qwen3.8) and DiffusionGemma canvases.
 - `--reasoning-effort`: 0 through 1 for Qwen3.8 and Muse Glimmer; 0 through 0.99 for Inkling-Small.
 - `--response-format`: `text` (default) or `json_object`. JSON-object mode is

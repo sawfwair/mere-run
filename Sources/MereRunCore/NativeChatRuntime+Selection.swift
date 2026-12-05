@@ -101,7 +101,7 @@ extension NativeChatRuntime {
             return .textChatInkling(InklingGenerator(modelID: modelID), modelPath: modelPath)
         case .diffusionGemma:
             engine = .textChatDiffusionGemma
-        case .gemma4, .gemma4Unified:
+        case .gemma4, .gemma4Unified, .medGemma2E4B, .medGemma2A4B:
             engine = .textChatGemma4
         case .inkling2, .inkling2Mini:
             engine = .textChatInkling2

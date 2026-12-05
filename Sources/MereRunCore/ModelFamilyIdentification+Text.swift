@@ -15,6 +15,10 @@ extension ModelFamilyIdentifier {
         if model == DiffusionGemmaResources.modelID {
             return .diffusionGemma
         }
+        if Gemma4Resources.isMedGemma2(model), let id = ManagedModelCatalog.spec(for: model)?.id,
+           let family = MereRunCapabilityCatalog.TextChatFamily(managedModel: id) {
+            return family
+        }
         if Gemma4Resources.handles(modelSpec: model) {
             return .gemma4Unified
         }

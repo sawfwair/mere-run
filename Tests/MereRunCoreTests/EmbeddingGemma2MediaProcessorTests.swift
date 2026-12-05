@@ -33,6 +33,7 @@ final class EmbeddingGemma2MediaProcessorTests: MLXTestCase {
         let source = try MediaImage(width: 9, height: 5, rgba8: Array(repeating: [UInt8(0), 64, 255, 255], count: 45).flatMap { $0 })
         let config = EmbeddingGemma2ProcessorConfig.Vision(patchSize: 2, poolingKernelSize: 2, maxSoftTokens: 4,
             doResize: true, doRescale: true, doNormalize: false, resample: 3, rescaleFactor: Float(1.0 / 255),
+            numFrames: nil, imageMean: nil, imageStd: nil,
             fps: nil, maxFrames: nil, addTimestamps: nil, overflowStrategy: nil)
         let prepared = try EmbeddingGemma2MediaProcessor.image(source, config: config)
         XCTAssertEqual(prepared.softTokens, 2)

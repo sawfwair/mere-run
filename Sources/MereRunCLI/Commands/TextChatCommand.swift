@@ -76,10 +76,10 @@ struct TextChat: AsyncParsableCommand {
     @Option(name: [.long], help: "Optional image path for vision-capable chat models such as Bonsai 27B or vision-chat-gemma4-12b.")
     var image: String?
 
-    @Option(name: [.long], help: "Optional local audio path for audio-capable Omni chat models.")
+    @Option(name: [.long], help: "Optional local audio path for audio-capable chat models.")
     var audio: String?
 
-    @Option(name: [.long], help: "Optional local video path for video-capable Omni chat models.")
+    @Option(name: [.long], help: "Optional local video path for video-capable chat models.")
     var video: String?
 
     @Option(name: [.customShort("s"), .customLong("system")], help: "System prompt.")
@@ -333,7 +333,7 @@ struct TextChat: AsyncParsableCommand {
             runtime = try NativeChatRuntime.command(
                 modelID: normalizedModelId,
                 modelPath: family == .laguna ? (modelRoot ?? installedModelPath) : runtimeModelRoot,
-                gemma4KVCacheQuantization: family == .gemma4 || family == .gemma4Unified
+                gemma4KVCacheQuantization: family.usesGemma4
                     ? resolveGemma4KVCacheQuantization(for: normalizedModelId)
                     : Gemma4KVCacheQuantization()
             )
