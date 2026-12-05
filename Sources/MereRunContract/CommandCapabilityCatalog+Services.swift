@@ -78,6 +78,7 @@ extension MereRunCapabilityCatalog {
             .init(flag: "--max-active-requests", label: "Active requests", kind: .integer),
             .init(flag: "--memory-guard", label: "Memory guard", kind: .choice, choices: ["off", "safe", "balanced", "aggressive", "custom"]),
             .init(flag: "--memory-guard-custom-ceiling-gb", label: "Memory ceiling", kind: .number),
+            .init(flag: "--mlx-buffer-cache-mib", label: "MLX buffer cache (MiB)", kind: .integer),
             .init(flag: "--context-size", label: "Context", kind: .integer),
             .init(flag: "--kv-bits", label: "KV bits", kind: .number),
             .init(flag: "--kv-quant-scheme", label: "KV scheme", kind: .string),

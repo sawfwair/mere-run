@@ -4557,6 +4557,8 @@ Key options:
 - `--max-active-requests`: defaults to `1`
 - `--memory-guard off|safe|balanced|aggressive|custom`: defaults to
   `balanced`; `custom` requires `--memory-guard-custom-ceiling-gb`
+- Use `--mlx-buffer-cache-mib` to limit how much memory MLX keeps for
+  reusing freed buffers. Use `0` to disable buffer reuse.
 - `--context-size`: defaults to `32768`
 - `--warmup` / `--no-warmup`: warm supported default-model graphs before the
   server reports healthy; on by default

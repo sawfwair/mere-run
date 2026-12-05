@@ -221,6 +221,98 @@ final class ResidentRuntimeSlotTests: XCTestCase {
         XCTAssertEqual(unloadedValues, [9])
     }
 
+    func testRequestedReleaseUnloadsBeforeReturningTheResult() async throws {
+        let probe = APISidecarSlotProbe()
+        let slot = ResidentRuntimeSlot<String, Int>()
+        let result = try await slot.withValue(
+            for: "transcription",
+            releaseAfterUse: true,
+            make: { await probe.makeValue(9) },
+            unload: { value in await probe.unload(value) },
+            operation: { $0 }
+        )
+
+        let state = await slot.state()
+        let unloaded = await probe.unloadedValues()
+        XCTAssertEqual(result, 9)
+        XCTAssertNil(state.residentKey)
+        XCTAssertEqual(state.lastEvictionReason, .requestCompleted)
+        XCTAssertEqual(state.completedRequests, 1)
+        XCTAssertEqual(unloaded, [9])
+    }
+
+    func testRequestedReleaseHonorsCurrentPin() async throws {
+        let probe = APISidecarSlotProbe()
+        let policy = APISidecarIdlePolicyProbe(pinned: false, ttl: .seconds(300))
+        let slot = ResidentRuntimeSlot<String, Int>()
+        _ = try await slot.withValue(
+            for: "transcription",
+            releaseAfterUse: true,
+            currentIdlePolicy: { _ in policy.current() },
+            make: { await probe.makeValue(9) },
+            unload: { value in await probe.unload(value) },
+            operation: { value in
+                policy.setPinned(true)
+                return value
+            }
+        )
+
+        let state = await slot.state()
+        let unloaded = await probe.unloadedValues()
+        XCTAssertEqual(state.residentKey, "transcription")
+        XCTAssertTrue(unloaded.isEmpty)
+    }
+
+    func testRequestedReleaseLetsQueuedTranscriptionReuseTheResident() async throws {
+        let probe = APISidecarSlotProbe()
+        let gate = APISidecarColdPreparationGate()
+        let slot = ResidentRuntimeSlot<String, Int>()
+        let first = Task {
+            try await slot.withValue(
+                for: "transcription",
+                releaseAfterUse: true,
+                make: { await probe.makeValue(9) },
+                unload: { value in await probe.unload(value) },
+                operation: { value in
+                    await gate.wait()
+                    return value
+                }
+            )
+        }
+        for _ in 0..<200 {
+            if await gate.hasStarted() { break }
+            try await Task.sleep(for: .milliseconds(5))
+        }
+        guard await gate.hasStarted() else {
+            first.cancel()
+            await gate.release()
+            XCTFail("First transcription did not start")
+            return
+        }
+        async let second = slot.withValue(
+            for: "transcription",
+            make: { await probe.makeValue(10) },
+            unload: { value in await probe.unload(value) },
+            operation: { $0 }
+        )
+        for _ in 0..<200 {
+            if await slot.state().queuedRequests == 1 { break }
+            try await Task.sleep(for: .milliseconds(5))
+        }
+        let queued = await slot.state().queuedRequests
+        await gate.release()
+
+        let firstResult = try await first.value
+        let secondResult = try await second
+        let state = await slot.state()
+        let unloaded = await probe.unloadedValues()
+        XCTAssertEqual(queued, 1)
+        XCTAssertEqual(firstResult, 9)
+        XCTAssertEqual(secondResult, 9)
+        XCTAssertEqual(state.loadCount, 1)
+        XCTAssertTrue(unloaded.isEmpty)
+    }
+
     func testFailedNotReadyResidentUnloadsImmediatelyEvenWhenPinned() async throws {
         let probe = APISidecarSlotProbe()
         let slot = ResidentRuntimeSlot<String, Int>()
@@ -490,10 +582,12 @@ private actor APISidecarColdPreparationProbe {
 
 private actor APISidecarColdPreparationGate {
     private var started = false
+    private var released = false
     private var continuation: CheckedContinuation<Void, Never>?
 
     func wait() async {
         started = true
+        guard !released else { return }
         await withCheckedContinuation { continuation in
             self.continuation = continuation
         }
@@ -504,6 +598,7 @@ private actor APISidecarColdPreparationGate {
     }
 
     func release() {
+        released = true
         continuation?.resume()
         continuation = nil
     }

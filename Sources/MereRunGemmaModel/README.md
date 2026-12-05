@@ -69,6 +69,9 @@ per-layer inputs, RMS scales, softcapping, and MoE routing arithmetic unchanged.
 Fusion and compiled segments must invalidate when source modules or captured
 parameters change, including LoRA injection and requantization. Fused decode
 kernels and compiled segments retain their explicit opt-in policies.
+The managed 12B Q4 inference path can prepare shared projection storage
+before its first forward pass. The existing source modules keep their layout
+and receive contiguous row views of the fused affine tensors.
 
 MTP reads target KV state without appending to it. Core verifies each emitted
 token against the target model and restores a retained prefix after rejection.

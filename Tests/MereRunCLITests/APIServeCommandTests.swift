@@ -60,6 +60,7 @@ final class APIServeCommandTests: XCTestCase {
         XCTAssertEqual(cmd.maxActiveRequests, 1)
         XCTAssertEqual(cmd.memoryGuard, .balanced)
         XCTAssertNil(cmd.memoryGuardCustomCeilingGB)
+        XCTAssertNil(cmd.mlxBufferCacheMib)
         XCTAssertEqual(cmd.contextSize, 32_768)
         XCTAssertTrue(cmd.warmup)
         XCTAssertNil(cmd.kvBits)
@@ -82,6 +83,7 @@ final class APIServeCommandTests: XCTestCase {
             "--max-active-requests", "2",
             "--memory-guard", "custom",
             "--memory-guard-custom-ceiling-gb", "42.5",
+            "--mlx-buffer-cache-mib", "512",
             "--context-size", "8192",
             "--no-warmup",
             "--kv-bits", "3.5",
@@ -100,12 +102,24 @@ final class APIServeCommandTests: XCTestCase {
         XCTAssertEqual(cmd.maxActiveRequests, 2)
         XCTAssertEqual(cmd.memoryGuard, .custom)
         XCTAssertEqual(cmd.memoryGuardCustomCeilingGB, 42.5)
+        XCTAssertEqual(cmd.mlxBufferCacheMib, 512)
         XCTAssertEqual(cmd.contextSize, 8192)
         XCTAssertFalse(cmd.warmup)
         XCTAssertEqual(cmd.kvBits, 3.5)
         XCTAssertEqual(cmd.kvQuantScheme, "turboquant")
         XCTAssertEqual(cmd.kvGroupSize, 32)
         XCTAssertEqual(cmd.quantizedKVStart, 2048)
+    }
+
+    func testAPIServeValidatesMLXBufferCacheSize() throws {
+        let disabled = try APIServe.parse(["--mlx-buffer-cache-mib", "0"])
+        XCTAssertNoThrow(try disabled.validateServerSecurity(apiKey: nil))
+        for size in [-1, Int.max] {
+            let invalid = try APIServe.parse(["--mlx-buffer-cache-mib=\(size)"])
+            XCTAssertThrowsError(try invalid.validateServerSecurity(apiKey: nil))
+            let envelope = invalid.makePreflightEnvelope(environment: [:])
+            XCTAssertTrue(envelope.diagnostics.contains { $0.id == "mlx_buffer_cache_invalid" })
+        }
     }
 
     func testAPIServeParsesMuseGlimmerVisionAgentEngine() throws {
@@ -243,6 +257,7 @@ final class APIServeCommandTests: XCTestCase {
             "--host", "127.0.0.1",
             "--port", "11434",
             "--engine", "text-chat-q36",
+            "--mlx-buffer-cache-mib", "512",
             "--preflight",
             "--json",
         ])
@@ -264,6 +279,8 @@ final class APIServeCommandTests: XCTestCase {
         XCTAssertEqual(envelope.result.model.kind, "managed_model")
         XCTAssertTrue(envelope.actions.contains { $0.id == "start-api-server" })
         XCTAssertTrue(envelope.actions.contains { $0.id == "check-status" })
+        let start = try XCTUnwrap(envelope.actions.first { $0.id == "start-api-server" }?.command?.argv)
+        XCTAssertTrue(start.indices.dropLast().contains { start[$0] == "--mlx-buffer-cache-mib" && start[$0 + 1] == "512" })
 
         let encoded = try StructuredRunOutput.encode(envelope)
         let decoder = JSONDecoder()
@@ -271,6 +288,7 @@ final class APIServeCommandTests: XCTestCase {
         let decoded = try decoder.decode(APIServePreflightEnvelope.self, from: Data(encoded.utf8))
         XCTAssertEqual(decoded.result.server.port, 11_434)
         XCTAssertEqual(decoded.request.apiKeySource, "none")
+        XCTAssertEqual(decoded.request.mlxBufferCacheMib, 512)
     }
 
     func testAPIServePreflightBlocksNonLoopbackWithoutAPIKey() throws {
@@ -2268,6 +2286,17 @@ final class APIServeCommandTests: XCTestCase {
         XCTAssertEqual(form.file(named: "mask")?.body, Data("MASK".utf8))
     }
 
+    func testTranscriptionContractAcceptsReleaseRequest() throws {
+        let form = MultipartFormData(parts: [
+            MultipartFormData.Part(
+                name: "release_after_transcription", filename: nil, contentType: nil, body: Data("true".utf8)
+            ),
+        ])
+
+        let plan = try APIServerContract.transcriptionPlan(from: form)
+        XCTAssertTrue(plan.releaseAfterUse)
+    }
+
     func testTranscriptionContractMapsOpenAINamesAndVerboseResponse() throws {
         let form = MultipartFormData(parts: [
             MultipartFormData.Part(name: "model", filename: nil, contentType: nil, body: Data("whisper-1".utf8)),
@@ -2283,6 +2312,7 @@ final class APIServeCommandTests: XCTestCase {
         XCTAssertEqual(plan.responseFormat, "verbose_json")
         XCTAssertEqual(plan.task, .transcribe)
         XCTAssertEqual(plan.maxTokens, 448)
+        XCTAssertFalse(plan.releaseAfterUse)
 
         let oversizedMaxTokens = MultipartFormData(parts: [
             MultipartFormData.Part(

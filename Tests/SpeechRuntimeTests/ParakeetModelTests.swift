@@ -5,6 +5,21 @@ import XCTest
 @testable import AudioParakeetModel
 
 final class ParakeetModelTests: MLXTestCase {
+    func testGroupedEncoderEvaluationPreservesFullContextAndLengths() {
+        let config = makeConfig(variant: .tdt, encoderLayers: 5, selfAttention: "rel_pos")
+        let encoder = ParakeetConformer(config: config.encoder)
+        encoder.train(false)
+        let input = MLXArray((0..<128).map { Float($0 % 19) / 19 }, [1, 32, 4])
+        let (reference, referenceLengths) = encoder(input, lengths: [29])
+        MLX.eval(reference)
+
+        let (bounded, boundedLengths) = encoder(input, lengths: [29], evaluationInterval: 2)
+        MLX.eval(bounded)
+        XCTAssertEqual(boundedLengths, referenceLengths)
+        XCTAssertEqual(bounded.shape, reference.shape)
+        XCTAssertEqual(bounded.asArray(Float.self), reference.asArray(Float.self))
+    }
+
     func testRecurrentStateMatchesWholeSequenceAcrossTokenSteps() throws {
         let network = ParakeetLSTMStack(inputSize: 4, hiddenSize: 4, numLayers: 2, bias: true)
         let input = MLXArray((0..<32).map { Float($0) / 32 }, [2, 4, 4])
@@ -35,6 +50,31 @@ final class ParakeetModelTests: MLXTestCase {
         eval(batched, separate)
         XCTAssertEqual(batched.shape, [2, 3, 2, 6])
         assertClose(batched, separate)
+    }
+
+    func testQuantizedJointKeepsCheckpointKeysAndRunsTheProjection() throws {
+        let config = ParakeetJointConfig(
+            numClasses: 3,
+            vocabulary: ["▁a", "b", "."],
+            jointnet: ParakeetJointNetConfig(jointHidden: 64, activation: "relu", encoderHidden: 64, predHidden: 64),
+            numExtraOutputs: 2
+        )
+        let network = ParakeetJointNetwork(config: config)
+        XCTAssertNotNil(network.parameters().flattened().first { $0.0 == "joint_net.2.weight" })
+        let projection = QuantizedLinear(network.jointNet.2, groupSize: 64, bits: 6)
+        let replacements: [(String, Module)] = [
+            ("joint_net.0", network.jointNet.0),
+            ("joint_net.1", network.jointNet.1),
+            ("joint_net.2", projection),
+        ]
+        try network.update(modules: ModuleChildren.unflattened(replacements), verify: .noUnusedKeys)
+        XCTAssertTrue(network.jointNet.2 is QuantizedLinear)
+        XCTAssertNotNil(network.parameters().flattened().first { $0.0 == "joint_net.2.scales" })
+        let encoded = MLX.ones([1, 3, 64])
+        let prediction = MLX.ones([1, 2, 64])
+        let output = network(encoded, prediction)
+        XCTAssertEqual(output.shape, [1, 3, 2, 6])
+        XCTAssertTrue(output.asArray(Float.self).allSatisfy(\.isFinite))
     }
 
     func testCTCRespectsEncoderLengthAndPreservesTokenTiming() throws {
@@ -94,7 +134,9 @@ final class ParakeetModelTests: MLXTestCase {
         )
     }
 
-    private func makeConfig(variant: ParakeetVariant) -> ParakeetModelConfig {
+    private func makeConfig(
+        variant: ParakeetVariant, encoderLayers: Int = 1, selfAttention: String = "abs_pos"
+    ) -> ParakeetModelConfig {
         ParakeetModelConfig(
             packaging: .completeMLX,
             variant: variant,
@@ -105,8 +147,8 @@ final class ParakeetModelTests: MLXTestCase {
                 dither: 0, padTo: 0, padValue: 0, preemph: 0.97
             ),
             encoder: ParakeetEncoderConfig(
-                featIn: 4, layers: 1, modelDim: 4, heads: 1, ffExpansionFactor: 1,
-                subsamplingFactor: 1, selfAttentionModel: "abs_pos", subsampling: "dw_striding",
+                featIn: 4, layers: encoderLayers, modelDim: 4, heads: 1, ffExpansionFactor: 1,
+                subsamplingFactor: 1, selfAttentionModel: selfAttention, subsampling: "dw_striding",
                 convKernelSize: 3, subsamplingConvChannels: 4, posEmbMaxLen: 16,
                 causalDownsampling: false, useBias: true, xScaling: false, subsamplingConvChunkingFactor: 1
             ),

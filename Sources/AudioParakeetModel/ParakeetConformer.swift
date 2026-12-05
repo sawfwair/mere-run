@@ -144,9 +144,14 @@ final class ParakeetConformer: Module {
         }
     }
 
-    func callAsFunction(_ x: MLXArray, lengths: [Int]? = nil) -> (MLXArray, [Int]) {
+    func callAsFunction(_ x: MLXArray, lengths: [Int]? = nil, evaluationInterval: Int = 0) -> (MLXArray, [Int]) {
         let inLengths = lengths ?? Array(repeating: x.dim(1), count: x.dim(0))
         var (hidden, outLengths) = preEncode(x, lengths: inLengths)
+
+        // Finish the wide convolution intermediates before evaluating the attention stack.
+        if evaluationInterval > 0 {
+            MLX.eval(hidden)
+        }
 
         var posEmb: MLXArray?
         if let posEnc {
@@ -155,8 +160,12 @@ final class ParakeetConformer: Module {
             posEmb = output.1
         }
 
-        for layer in layers {
+        for (index, layer) in layers.enumerated() {
             hidden = layer(hidden, posEmb: posEmb)
+            let completed = index + 1
+            if evaluationInterval > 0, completed < layers.count, completed.isMultiple(of: evaluationInterval) {
+                MLX.eval(hidden)
+            }
         }
 
         return (hidden, outLengths)

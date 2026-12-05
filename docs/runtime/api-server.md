@@ -964,6 +964,9 @@ response body, including partial transcoding output on failure.
   Whistle rejects translation. `language` does not change the target.
 - `response_format`: `json`, `text`, `verbose_json`, `srt`, or `vtt`
 - `max_tokens`: 1 through 4,096; defaults to 448
+- `release_after_transcription`: set to `true` to unload Parakeet before
+  returning a successful transcription when its runtime is unpinned and
+  has no queued requests.
 
 Nemotron Transcribe returns no timestamps. Whistle retains its transcription-only
 and supported-language limits on this endpoint.

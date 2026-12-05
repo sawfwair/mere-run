@@ -6,6 +6,7 @@ import AudioSTT
 extension APIServerContract {
     static let maxTranscriptionTokens = 4_096
     static let defaultTranscriptionModelID = ParakeetResources.defaultModelId
+    static let releaseTranscriptionField = "release_after_transcription"
 
     struct TranscriptionPlan: Equatable, Sendable {
         let modelID: String
@@ -13,6 +14,7 @@ extension APIServerContract {
         let responseFormat: String
         let task: ASRTask
         let maxTokens: Int
+        var releaseAfterUse = false
     }
 
     static func transcriptionPlan(from form: MultipartFormData) throws -> TranscriptionPlan {
@@ -22,7 +24,8 @@ extension APIServerContract {
             language: normalizedOptional(form.field("language")),
             responseFormat: try transcriptionResponseFormat(form.field("response_format")),
             task: try transcriptionTask(form.field("task")),
-            maxTokens: try transcriptionMaxTokens(form.field("max_tokens"))
+            maxTokens: try transcriptionMaxTokens(form.field("max_tokens")),
+            releaseAfterUse: form.field(releaseTranscriptionField) == "true"
         )
     }
 

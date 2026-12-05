@@ -231,9 +231,18 @@ final class Gemma4Attention: Module {
         return oProj(reshaped)
     }
 
+    private var fusedSources: [Linear?] { useKeyEqualsValue ? [qProj, kProj] : [qProj, kProj, vProj] }
+
+    func prepareSharedProjectionStorage() {
+        guard !isKVSharedLayer,
+              let fusion = FusedQuantizedProjection.fuse(fusedSources, shareSourceStorage: true) else { return }
+        fusedQKV = fusion
+        fusedQKVAttempted = true
+    }
+
     private func resolvedFusedQKV() -> FusedQuantizedProjection? {
         guard Gemma4FusedProjectionPolicy.enabled else { return nil }
-        let sources: [Linear?] = useKeyEqualsValue ? [qProj, kProj] : [qProj, kProj, vProj]
+        let sources = fusedSources
         if let fused = fusedQKV {
             if fused.matches(sources) { return fused }
             fusedQKV = nil

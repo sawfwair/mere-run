@@ -89,7 +89,11 @@ extension ParakeetGenerator {
 
         switch executionProvider {
         case .mlx:
-            break
+            if let baseModel = model as? ParakeetBaseModel,
+               let rawInterval = ProcessInfo.processInfo.environment["MERERUN_PARAKEET_ENCODER_EVALUATION_INTERVAL"],
+               let interval = Int(rawInterval) {
+                baseModel.encoderEvaluationInterval = interval
+            }
         case .coreML(let artifactURL):
             guard let baseModel = model as? ParakeetBaseModel,
                   config.variant == .tdt || config.variant == .tdtCTC else {

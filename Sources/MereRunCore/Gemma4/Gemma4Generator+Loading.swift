@@ -58,6 +58,9 @@ extension Gemma4Generator {
         } else {
             let textModel = Gemma4TextCausalLM(config: config.textConfig)
             try loadWeights(into: textModel, from: resources, config: config)
+            if modelId == Gemma4Resources.twelveB4BitModelId {
+                try textModel.prepareSharedProjectionStorageIfEnabled()
+            }
             preparedModel = textModel
             audioCheckpoint = nil
         }

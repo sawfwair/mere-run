@@ -66,6 +66,9 @@ mere.run status
   values are `off`, `safe`, `balanced`, `aggressive`, and `custom`.
 - `--memory-guard-custom-ceiling-gb`: custom process-memory ceiling in GiB.
   Requires `--memory-guard custom`.
+- Use `--mlx-buffer-cache-mib` to limit the memory MLX retains for freed
+  buffers. Use `0` to disable buffer reuse. Omitting the option uses
+  MLX's default cache budget.
 - `--context-size`: context limit used for request validation and native prompt truncation.
 - `--kv-bits`, `--kv-quant-scheme`, `--kv-group-size`, `--quantized-kv-start`:
   Gemma4 KV cache controls. Serving `text-chat-gemma4-turbo` defaults to the

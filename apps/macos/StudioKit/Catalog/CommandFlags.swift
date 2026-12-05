@@ -2987,6 +2987,7 @@ extension CommandFlags {
         package static let maxActiveRequests = "--max-active-requests"
         package static let memoryGuard = "--memory-guard"
         package static let memoryGuardCustomCeilingGb = "--memory-guard-custom-ceiling-gb"
+        package static let mlxBufferCacheMib = "--mlx-buffer-cache-mib"
         package static let contextSize = "--context-size"
         package static let kvBits = "--kv-bits"
         package static let kvQuantScheme = "--kv-quant-scheme"

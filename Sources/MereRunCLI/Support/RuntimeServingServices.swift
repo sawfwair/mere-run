@@ -142,12 +142,14 @@ struct RuntimeServingServices: Sendable {
     }
 
     func transcribe(
-        _ plan: SpeechTranscriptionPlan, recording: SpeechTranscriptionRunSession? = nil
+        _ plan: SpeechTranscriptionPlan, recording: SpeechTranscriptionRunSession? = nil, releaseAfterUse: Bool = false
     ) async throws -> SpeechTranscriptionOutcome {
         do {
             return try await withRuntimeRequestAdmission(using: admission) {
                 try ensureAvailable()
-                return try await SpeechTranscriptionOperation.execute(plan, recording: recording, executor: transcriptionExecutor)
+                return try await APISidecarModelPool.$releaseTranscriptionAfterUse.withValue(releaseAfterUse) {
+                    try await SpeechTranscriptionOperation.execute(plan, recording: recording, executor: transcriptionExecutor)
+                }
             }
         } catch {
             try recording?.fail(error)
