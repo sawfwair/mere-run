@@ -956,7 +956,7 @@ class AudioMultiChallengeRouterTests(unittest.TestCase):
 
             def routed(*_):
                 models[args.small_endpoint]["sidecars"]["residents"][0].update(
-                    modelID=args.asr_model, modelPath=str(directory / args.asr_model),
+                    ready=True, modelID=args.asr_model, modelPath=str(directory / args.asr_model),
                     variant="parakeet", loaded=False, lastEvictionReason="request_completed",
                 )
                 return reply
@@ -979,6 +979,7 @@ class AudioMultiChallengeRouterTests(unittest.TestCase):
                 runner.socket, "create_connection", side_effect=ConnectionRefusedError
             ), redirect_stdout(StringIO()):
                 runner.profile(args)
+                quality_checkpoints = runner.NativeCheckpoints(args, None, include_sov=False)
             self.assertEqual(native.call_count, 2)
             direct.assert_not_called()
             self.assertFalse((directory / "profile.json").exists())
@@ -991,10 +992,21 @@ class AudioMultiChallengeRouterTests(unittest.TestCase):
             self.assertEqual(report["runs"][0]["memory_after"]["lifetime_peak_physical_footprint_bytes"], 20)
             self.assertEqual(report["runs"][0]["routed"]["answer_sha256"], hashlib.sha256(b"A reply").hexdigest())
             self.assertEqual(set(report["medians"]["case-0"]), {"routed"})
+            settings = {field: report[field] for field in (
+                "native_router_sha256", "native_policy_sha256", "fixtures_sha256", "max_tokens",
+                "release_transcription", "verify_bystanders",
+            )}
+            settings.update(small_model=args.small_model, asr_model=args.asr_model, checkpoints=quality_checkpoints.manifest)
+            paired = runner.check_compact_device_profile(directory / "profile-compact.json", settings, [
+                {"id": "case-0", "route": "small", "transcripts": reply["transcripts"], "router": reply["reply"]},
+            ])
+            self.assertEqual(paired["workload_ids"], ["case-0"])
+            self.assertEqual(paired["output_mismatch_ids"], [])
 
     def test_compact_profile_rejects_fallback_and_unreleased_asr(self):
         failures = {"online": "Stop the fallback server", "escalated": "required the fallback",
-                    "resident": "did not release Parakeet", "changed": "checkpoint changed"}
+                    "resident": "did not release Parakeet", "changed": "checkpoint changed",
+                    "limits": "checkpoint changed"}
         for problem, message in failures.items():
             with self.subTest(problem=problem), TemporaryDirectory() as temporary:
                 directory = Path(temporary)
@@ -1010,14 +1022,22 @@ class AudioMultiChallengeRouterTests(unittest.TestCase):
                     )
                     if problem == "changed":
                         (directory / args.small_model / "model.safetensors").write_bytes(b"changed during inference")
+                    if problem == "limits":
+                        status(args.small_endpoint, f"/v1/models/{args.small_model}", args.timeout)["max_input_tokens"] = 8192
                     return {"route": "sov" if problem == "escalated" else "small", "reason": "routine",
                             "total_seconds": 1, "transcription_seconds": .2, "detection_seconds": .3,
                             "transcripts": ["A recording"],
                             "reply": {"seconds": .5, "answer": "A reply", "finish_reason": "stop"}}
 
+                def sample(command, *, text):
+                    if command == ["vm_stat"]:
+                        return "Swapouts: 0.\n"
+                    self.assertEqual(command[1:], ["1"])
+                    return '{"pid":1}\n'
+
                 with patch.object(runner, "runtime_json", side_effect=status), patch.object(
                     runner.subprocess, "run"
-                ), patch.object(runner.subprocess, "check_output", return_value='{"pid":1}'), patch.object(
+                ), patch.object(runner.subprocess, "check_output", side_effect=sample), patch.object(
                     runner.api, "native_voice_route", side_effect=routed
                 ) as native, patch.object(runner, "direct_sov") as direct, patch.object(
                     runner.socket, "create_connection", side_effect=None if problem == "online" else ConnectionRefusedError

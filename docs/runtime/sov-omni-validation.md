@@ -3055,8 +3055,10 @@ python3 scripts/validation/qualify-audio-multichallenge.py profile .build/voice-
 The profiler writes `profile-compact.json` with the host's installed
 memory and hardware model, host virtual memory counters around the
 workload, and the compact server's lifetime physical footprint. The
-report identifies both checkpoints by their file digests. Each row
-records process memory after the route and wall time from the start of
+report identifies both checkpoints by their file digests and records
+Gemma’s effective input and output token limits so you can pair the
+profile with the quality run. Each row records process memory after
+the route and wall time from the start of
 the command to its completed reply. Transcript and reply digests let
 you check output equality across devices. A request that requires fallback,
 uses a different checkpoint, or leaves Parakeet resident when release

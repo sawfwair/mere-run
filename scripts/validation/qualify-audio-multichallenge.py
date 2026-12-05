@@ -599,6 +599,11 @@ def chat_checkpoint(status, identity):
     raise ValueError(f"The benchmark server did not report a ready checkpoint for {identity}.")
 
 
+def chat_token_limits(endpoint, identity, timeout):
+    model = runtime_json(endpoint, f"/v1/models/{identity}", timeout)
+    return {key: model[key] for key in ("max_input_tokens", "max_tokens")}
+
+
 def file_identity(path):
     resolved = path.resolve(strict=True)
     stat = resolved.stat()
@@ -668,10 +673,7 @@ class NativeCheckpoints:
             raise ValueError(f"The compact server did not report a ready checkpoint for {args.asr_model}.")
         self.processes = processes
         self.models = models
-        self.limits = {}
-        for identity, endpoint in self.locations:
-            model = runtime_json(endpoint, f"/v1/models/{identity}", args.timeout)
-            self.limits[identity] = {key: model[key] for key in ("max_input_tokens", "max_tokens")}
+        self.limits = {identity: chat_token_limits(endpoint, identity, args.timeout) for identity, endpoint in self.locations}
         self.files = {identity: checkpoint_files(identity, root) for identity, (root, _) in models.items()}
         self.manifest = {
             identity: {"runtime": {**runtime, **self.limits.get(identity, {})},
@@ -1252,6 +1254,7 @@ def profile(args):
             pid, started_at = runtime_process(status)
             root, runtime = chat_checkpoint(status, model)
             if compact_only:
+                runtime.update(chat_token_limits(endpoint, model, args.timeout))
                 verify_checkpoint(model, root, runtime)
                 asr = next((entry for entry in status["sidecars"]["residents"]
                             if entry["kind"] == "transcription" and entry.get("modelPath")), None)
