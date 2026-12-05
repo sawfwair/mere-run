@@ -536,6 +536,50 @@ Local Parakeet transcribed the final question exactly, changed two
 short earlier turns, and returned an empty transcript for the other.
 The sample is reserved for development.
 
+#### Screen AppTek calls for overlapping speech
+
+AppTek released 873 spontaneous, role-played customer and agent calls
+across 16 service domains. Its diarization annotations identify the
+speaker and time range of each segment. Join consecutive segments from
+the same role, then look for three alternating customer and agent
+exchanges within 180 seconds. Require each turn to contain at least
+one second of annotated speech. At revision
+`95954907e9ab97fecce52b8ff152b9d0302997fe`, all 873 calls contain
+at least one eligible window. In 776 calls, at least one such window
+contains 200 ms or more of speaker overlap in the conversation history
+or the final customer turn. [AppTek Call-Center Dialogues](https://huggingface.co/datasets/apptek-com/apptek_callcenter_dialogues/tree/95954907e9ab97fecce52b8ff152b9d0302997fe)
+
+In one travel call, the customer clarifies the trip length while the
+agent is speaking. Use the merged recording so the clip preserves
+both speakers during overlap. End the final clip before the next agent
+answer starts. Verify three cuts against the source PCM and keep the
+two preceding agent replies from the transcript. The independent
+benchmark preparer accepted the three clips and checked them against
+the excluded archive.
+
+Ending the clip at the next agent's onset removed 290 ms of audio.
+Parakeet transcribed the longer clip and returned an empty transcript
+for the shorter one. The router escalated the shorter version, and
+SOV recovered the trip length. The compact baseline and SOV each passed
+one of three rubric items on the shorter version. Both missed the
+port-stop frequency.
+
+Two direct Parakeet requests for the shortened clip returned empty
+transcripts. Append 200 ms of silence to a copy of the shortened clip,
+keeping every original sample before the cutoff. Parakeet recovered
+the full clarification. Padding of 50 to 500 ms recovered the trip
+length in this probe. The one-second version missed it. The full router
+kept the 200 ms padded copy compact with SOV offline.
+
+Reserve this call and both of its speakers for development. Of the
+remaining calls, 855 have at least one eligible window where the final
+customer turn ends by the start of the next agent answer. Of those, 743
+have such a window with at least 200 ms of speaker overlap. Review
+which parts of each final request are answerable from its recorded
+history before writing its rubric. The source conversations cover
+service scenarios. Confirm broader request and acoustic-cue coverage
+in the assembled holdout.
+
 ### Replay a separate ordering pilot
 
 Use the first Parquet shard at revision
@@ -3254,6 +3298,40 @@ recording (162.22 seconds), with Gemma already loaded. All five
 transcripts matched the complete replay. This diagnostic ends after the
 second conversation's last transcription and measures the server process
 on the 128 GiB M5 Max.
+
+#### Bound the initial Parakeet convolutions
+
+Replay the first two conversations from the preceding comparison, in
+the same order, on three fresh servers. For spectrograms with at least
+8,192 frames, the trial evaluates the initial strided convolutions in
+blocks of up to 256 output frames. Each block includes the input
+overlap needed for its edge frames. Concatenate the output before
+running the full-context encoder.
+
+| Initial convolution | Compact routes | Median command time | Server process peak |
+| --- | ---: | ---: | ---: |
+| Full spectrogram, before | 2/2 | 37.14 s | 8.28 GiB |
+| 256 output frames per block | 2/2 | 38.98 s | 8.11 GiB |
+| Full spectrogram, after | 2/2 | 37.74 s | 8.15 GiB |
+
+All 13 transcripts, both route decisions, and both final replies
+matched. During the 162-second recording, MLX's peak tracked
+allocation during the convolution stage fell from 7.70 to 6.97 GiB.
+The encoder's tracked allocation peaked at 9.05 GiB in all three
+arms. These allocator readings cover individual stages. The process
+footprint in the table covers both conversations from server startup.
+The block trial's peak appeared during the routing check after
+transcription of the second conversation.
+
+The production build uses these blocks for long input. Replay all three
+conversations from the attention comparison with diagnostics disabled.
+The server peaked at 8.19 GiB, with a median command time of 39.80
+seconds and a median transcription time of 14.24 seconds. The
+preceding full-spectrogram control peaked at 8.15 GiB. The production
+server set its high-water mark during the third reply. All 20
+transcripts, three decisions, and three replies matched the control.
+The longest recording in each conversation also matched the control's
+segment timestamps. These measurements are from a 128 GiB M5 Max.
 
 ### Compare smaller Gemma prefill chunks
 

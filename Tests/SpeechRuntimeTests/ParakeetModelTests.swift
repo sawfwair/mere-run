@@ -20,6 +20,23 @@ final class ParakeetModelTests: MLXTestCase {
         XCTAssertEqual(bounded.asArray(Float.self), reference.asArray(Float.self))
     }
 
+    func testSubsamplingBlocksPreserveConvolutionBoundaries() {
+        for factor in [2, 4, 8] {
+            let config = makeConfig(variant: .tdt, subsamplingFactor: factor).encoder
+            let layer = ParakeetDwStridingSubsampling(config: config)
+            layer.train(false)
+            for frames in [48, 49, 63, 64, 65, 73] {
+                let input = MLXArray((0..<(2 * frames * 4)).map { Float($0 % 31 - 15) / 16 }, [2, frames, 4])
+                let expectedLengths = [frames, frames - 9]
+                let (expected, lengths) = layer(input, lengths: expectedLengths)
+                let (actual, boundedLengths) = layer(input, lengths: expectedLengths, outputBlockSize: 3)
+                XCTAssertEqual(actual.shape, expected.shape)
+                XCTAssertEqual(boundedLengths, lengths)
+                assertClose(actual, expected)
+            }
+        }
+    }
+
     func testRecurrentStateMatchesWholeSequenceAcrossTokenSteps() throws {
         let network = ParakeetLSTMStack(inputSize: 4, hiddenSize: 4, numLayers: 2, bias: true)
         let input = MLXArray((0..<32).map { Float($0) / 32 }, [2, 4, 4])
@@ -135,7 +152,8 @@ final class ParakeetModelTests: MLXTestCase {
     }
 
     private func makeConfig(
-        variant: ParakeetVariant, encoderLayers: Int = 1, selfAttention: String = "abs_pos"
+        variant: ParakeetVariant, encoderLayers: Int = 1, selfAttention: String = "abs_pos",
+        subsamplingFactor: Int = 1
     ) -> ParakeetModelConfig {
         ParakeetModelConfig(
             packaging: .completeMLX,
@@ -148,7 +166,7 @@ final class ParakeetModelTests: MLXTestCase {
             ),
             encoder: ParakeetEncoderConfig(
                 featIn: 4, layers: encoderLayers, modelDim: 4, heads: 1, ffExpansionFactor: 1,
-                subsamplingFactor: 1, selfAttentionModel: selfAttention, subsampling: "dw_striding",
+                subsamplingFactor: subsamplingFactor, selfAttentionModel: selfAttention, subsampling: "dw_striding",
                 convKernelSize: 3, subsamplingConvChannels: 4, posEmbMaxLen: 16,
                 causalDownsampling: false, useBias: true, xScaling: false, subsamplingConvChunkingFactor: 1
             ),
