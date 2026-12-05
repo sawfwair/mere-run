@@ -3806,3 +3806,102 @@ warehouse meeting on Monday after the user moved all morning meetings to
 Wednesday. The verifier cited real passages when it cleared both drafts.
 The number of compact routes clears the 80% threshold in this replay. Both
 quality measures still trail SOV Mixed. Keep this review in development.
+
+### Generate a compact reply with the flagged recording
+
+Use the 24 archived conversations routed to SOV Mixed for
+`spoken_correction` or `stacked_spoken_corrections`. The original recorded
+user turn containing the cited passage fits the 30-second compact audio
+limit in 11 cases. Also take two compact controls each from
+`no_correction_detected` and `settled_earlier_edit` whose final turn is at
+most 29.99 seconds.
+Within each control group, rank case IDs by SHA-256 of
+`direct-waveform-reply-v1:control:` followed by the ID.
+
+Keep raw Parakeet transcripts and prior assistant replies in order. Generate
+a fresh compact reply from the full text history. In the paired request,
+also attach the original WAV to the exact user turn identified by the
+detector, or the final turn for controls. Both requests start with the
+router's reply instruction and append the following text.
+
+```text
+An original recording and a transcript on the same turn describe the same input. Use the recording to resolve differences in that turn when one accompanies it. Carry forward the earlier details that still apply and answer the latest request without discussing a transcript.
+```
+
+Use Gemma 4 Unified 12B 4-bit at zero temperature with 512 output tokens,
+32,768 context tokens, shared projection storage, one active request,
+no prefix reuse or MTP, and a disabled freed-buffer cache. Mask answer
+origins and grade against the original final-reply rubric. Reuse grades
+when replies match exactly.
+
+| Reply across 11 archived correction fallbacks | Full passes | Rubric items |
+| --- | ---: | ---: |
+| Recorded SOV Mixed | 4/11 | 45/57 |
+| Compact with transcript | 7/11 | 48/57 |
+| Compact with transcript and original recording | 5/11 | 44/57 |
+
+Adding the recording gained rubric items in one case, lost items in three,
+and tied in seven. Each compact replay passed two of the four controls
+and 10 of their 13 rubric items. The original router passed three controls
+and 12 items. Across all 15 pairs, median reply time was 5.25 seconds with
+text and 6.50 seconds with audio. The compact serving process peaked at
+7.85 GiB on the 128 GiB M5 Max. This comparison uses saved transcripts
+and measures reply generation.
+
+Replace the recorded SOV replies only on the 11 eligible fallbacks and
+carry forward all other results to measure the effect on the archived
+97 conversations.
+
+| Archived substitution | Compact routes | Full passes | Passed rubric items |
+| --- | ---: | ---: | ---: |
+| Recorded router | 72/97 | 35/97 | 317/425 |
+| Use compact transcript replies | 83/97 | 38/97 | 320/425 |
+| Use compact replies with the original recording | 83/97 | 36/97 | 316/425 |
+| Always SOV Mixed | 0/97 | 38/97 | 326/425 |
+
+With the grades in hand, choosing from both new replies and the recorded
+reply on those 11 cases tops out at 322 rubric items while keeping at
+least 80% compact.
+
+For the other 13 correction fallbacks, transcribe the complete flagged
+recording with 6-bit Parakeet and request sentence timestamps. Find the
+detector's cited words as an exact, unique sequence after normalizing case
+and punctuation. Preserve the full sentences covering that sequence and
+up to two seconds of context on either side. Copy the original PCM samples
+into a new WAV within the compact model's 30-second limit. Keep the
+complete recordings available for SOV. This produced 12 excerpts lasting
+4.8 to 12.25 seconds. Parakeet did not recover a match for the cited
+passage in the 182-second recording.
+
+Generate a reply from the saved transcript history for all 13 cases and a
+paired reply with the excerpt attached for the 12 cases where Parakeet
+found a match. Use the same setup as for whole recordings. In both requests,
+also append the following text to the instruction.
+
+```text
+A recording may be an excerpt. Use the transcript for parts of the turn outside the excerpt.
+```
+
+| Reply across 12 fallbacks with excerpts | Full passes | Rubric items |
+| --- | ---: | ---: |
+| Recorded SOV Mixed | 4/12 | 61/77 |
+| Compact with transcript | 3/12 | 60/77 |
+| Compact with transcript and excerpt | 3/12 | 59/77 |
+
+The excerpts gained rubric items in two cases, lost items in three, and
+tied in seven. Median reply time was 8.27 seconds with text and 8.64
+seconds with an excerpt. The compact serving process peaked at 7.83 GiB.
+These reply measurements use saved transcripts. In the separate crop
+run, Parakeet took a median of 1.80 seconds per original recording.
+
+On the 97 archived conversations, replacing all 24 correction fallbacks
+with the text replies gives 96 compact routes, 37 full passes, and 319
+rubric items. Using the whole recording or excerpt where available gives
+95 compact routes, 35 full passes, and 314 items. Even with the grades
+in hand, the best selection from the new compact replies and original
+routes on these 24 cases reaches 93 compact routes, 38 full passes, and
+325 items. The best selection still needs one rubric item to reach
+always-on SOV Mixed. With the same grades available, routing any one of
+18 previously compact cases to SOV reaches parity and leaves 92 compact
+routes. This comparison uses the grades to select both sets of changes.
+Keep both variants in development.
