@@ -190,6 +190,17 @@ struct SpeechRoute: AsyncParsableCommand {
         let toolCorrection = correctionArguments.isEmpty ? nil : policy.toolCorrectionEvidence(for: detector, transcripts: transcripts)
         if detector.keepsCompact || toolCorrection != nil {
             do {
+                let closing: VoiceReplyEnding?
+                if conversational, maxTokens >= VoiceRouteClient.defaultMaxTokens,
+                   let candidate = VoiceReplyEnding.candidate(in: compactMessages) {
+                    let verified = try? await candidate.verified(using: audio[candidate.recordingIndex]) {
+                        try await client.transcribeWAV($0, releaseAfterUse: releaseTranscription)
+                    }
+                    try Task.checkCancellation()
+                    closing = verified == true ? candidate : nil
+                } else {
+                    closing = nil
+                }
                 var replyMessages = compactMessages
                 let edit: VoiceBystanderCheck.Edit?
                 if let response = finalTranscription, let recording = audio.last {
@@ -202,7 +213,7 @@ struct SpeechRoute: AsyncParsableCommand {
                     replyMessages[latest].content = edit.transcript
                     replyMessages[0].content = policy.compactReplyInstruction(for: edit.transcript, turnCount: transcripts.count)
                 }
-                let reply = try await compactReply(replyMessages, manifest: manifest, client: client, policy: policy)
+                let reply = try await compactReply(replyMessages, manifest: manifest, client: client, policy: policy, closing: closing)
                 if reply.incomplete {
                     reason = "incomplete_answer"
                 } else if let toolCorrection, !reply.supportsCorrection(toolCorrection, argumentNames: correctionArguments) {
@@ -256,7 +267,8 @@ struct SpeechRoute: AsyncParsableCommand {
     }
 
     private func compactReply(
-        _ messages: [OpenAIChatMessage], manifest: Manifest, client: VoiceRouteClient, policy: SpokenCorrectionPolicy
+        _ messages: [OpenAIChatMessage], manifest: Manifest, client: VoiceRouteClient, policy: SpokenCorrectionPolicy,
+        closing: VoiceReplyEnding?
     ) async throws -> VoiceRouteClient.Reply {
         let conversational = manifest.tools?.isEmpty != false && manifest.toolChoice == nil
         var messages = messages
@@ -275,8 +287,11 @@ struct SpeechRoute: AsyncParsableCommand {
                 let count = policy.verifiedReplyLength(constraints: answer.constraints, dialogue: dialogue)
                 let reply = try await repairReplyLength(answer.reply, count: count, request: dialogue.last?.content,
                                                         client: client, policy: policy)
-                guard policy.containsPersonalPronouns(reply.answer),
-                      policy.verifiedPronounRule(constraints: answer.constraints, dialogue: dialogue) else { return reply }
+                let restrictsPronouns = policy.verifiedPronounRule(constraints: answer.constraints, dialogue: dialogue)
+                if let closing, count == nil, !restrictsPronouns {
+                    return closing.restoring(reply, constraints: answer.constraints)
+                }
+                guard restrictsPronouns, policy.containsPersonalPronouns(reply.answer) else { return reply }
                 let messages = try policy.pronounRewriteMessages(reply.answer, requiredWordCount: count)
                 let revision = try? await client.complete(messages, maxTokens: maxTokens)
                 try Task.checkCancellation()

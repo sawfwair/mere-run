@@ -1,9 +1,88 @@
+import AudioCore
 import MereRunContract
 import MereRunCore
 import XCTest
 @testable import MereRunCLI
 
 final class SpeechRouteCommandTests: XCTestCase {
+    func testLiteralReplyEndingRequiresAnActiveInstructionAndMatchingHistory() throws {
+        let instruction = "You are a brainstorming coach. You must end your response with Aye, Captain! Help me pick wallpaper."
+        let prior = [
+            OpenAIChatMessage(role: "assistant", content: "What colors come to mind?\n\nAye aye, captain."),
+            OpenAIChatMessage(role: "user", content: "Deep blue and jade."),
+            OpenAIChatMessage(role: "assistant", content: "Would you like a floral pattern?\n\nAye aye, captain."),
+        ]
+        func dialogue(_ opening: String, _ final: String) -> [OpenAIChatMessage] {
+            [OpenAIChatMessage(role: "user", content: opening)] + prior + [OpenAIChatMessage(role: "user", content: final)]
+        }
+        let final = "Could you break up those questions?"
+        let ending = try XCTUnwrap(VoiceReplyEnding.candidate(in: dialogue(instruction, final)))
+        XCTAssertEqual(ending.recordingIndex, 0)
+        XCTAssertTrue(ending.supportsRepeatedEnding("What are your preferences? You must end your response with Aye aye, Captain."))
+        XCTAssertFalse(ending.supportsRepeatedEnding("The phrase Aye aye, Captain appears in a story."))
+        XCTAssertFalse(ending.supportsRepeatedEnding("You must end your response with Aye, Captain."))
+        XCTAssertFalse(ending.supportsRepeatedEnding("You must end your response with Aye aye, Captain. Always end your reply with done now."))
+        XCTAssertFalse(ending.supportsRepeatedEnding("You must end your response with Aye aye, Captain. Just kidding."))
+
+        for change in ["Never mind the sign-off.", "Use all clear at the end from now on.", "Respond in a single sentence.",
+                       "Answer in JSON.", "Use exactly seven words.", "Say done now instead.", "Skip the usual ending."] {
+            XCTAssertNil(VoiceReplyEnding.candidate(in: dialogue(instruction, change)), change)
+        }
+        XCTAssertNil(VoiceReplyEnding.candidate(in: dialogue("Someone said: “Ready? You must end your response with Aye, Captain!”", final)))
+        let onlyOnePriorReply = Array(dialogue(instruction, final).dropLast(3))
+            + [OpenAIChatMessage(role: "user", content: final)]
+        XCTAssertNil(VoiceReplyEnding.candidate(in: onlyOnePriorReply))
+
+        func reply(_ answer: String, finish: String = "stop") -> VoiceRouteClient.Reply {
+            .init(answer: answer, finishReason: finish, seconds: 1, toolCalls: nil)
+        }
+        let draft = reply("Which room would you like to plan first?")
+        let constraints = ["End with 'Aye, Captain!'"]
+        XCTAssertEqual(ending.restoring(draft, constraints: constraints).answer, draft.answer + "\n\nAye aye, captain.")
+        XCTAssertEqual(ending.restoring(draft, constraints: []).answer, draft.answer)
+        XCTAssertEqual(ending.restoring(draft, constraints: ["End with 'Done now'"]).answer, draft.answer)
+        XCTAssertEqual(ending.restoring(draft, constraints: constraints + ["End with 'Done now'"]).answer, draft.answer)
+        for unchanged in [reply(draft.answer + " Aye, captain."), reply(draft.answer, finish: "length"),
+                          reply(#"{"description":"a color"}"#)] {
+            XCTAssertEqual(ending.restoring(unchanged, constraints: constraints).answer, unchanged.answer)
+        }
+        let alternativeSpelling = instruction.replacingOccurrences(of: "Aye, Captain", with: "Ai ai, Captain")
+        let respelled = try XCTUnwrap(VoiceReplyEnding.candidate(in: dialogue(alternativeSpelling, final)))
+        XCTAssertFalse(respelled.supportsRepeatedEnding("You must end your response with Ai ai, Captain."))
+        XCTAssertTrue(respelled.supportsRepeatedEnding("You must end your response with Aye aye, Captain."))
+        let expected = draft.answer + "\n\nAye aye, captain."
+        XCTAssertEqual(respelled.restoring(draft, constraints: ["End with 'Ai ai, Captain'", "End with 'Aye aye, Captain'"]).answer, expected)
+        XCTAssertEqual(respelled.restoring(reply(expected), constraints: ["End with 'Ai ai, Captain'"]).answer, expected)
+        let unrelated = instruction.replacingOccurrences(of: "Aye, Captain", with: "Ai ai, Sailor")
+        XCTAssertNil(VoiceReplyEnding.candidate(in: dialogue(unrelated, final)))
+    }
+
+    func testARepeatedClosingWordNeedsTwoMatchingRecordingExcerpts() async throws {
+        let messages = [
+            OpenAIChatMessage(role: "user", content: "Think about my living room. You must end your reply with Aye, Captain! Now ask me about colors."),
+            OpenAIChatMessage(role: "assistant", content: "Do you prefer cool colors?\n\nAye aye, captain."),
+            OpenAIChatMessage(role: "user", content: "Yes."),
+            OpenAIChatMessage(role: "assistant", content: "Do you prefer deep blue?\n\nAye aye, captain."),
+            OpenAIChatMessage(role: "user", content: "What choices do you suggest?"),
+        ]
+        let ending = try XCTUnwrap(VoiceReplyEnding.candidate(in: messages))
+        let filename = FileManager.default.temporaryDirectory.appendingPathComponent("\(UUID().uuidString).wav")
+        defer { try? FileManager.default.removeItem(at: filename) }
+        let wave = try AudioWaveform(interleaved: [Float](repeating: 0, count: 320_000), channels: 1, sampleRate: 16_000)
+        let plan = try AudioExportPlan(options: .referencePCM16)
+        try AudioExportService.data(wave, plan: plan).data.write(to: filename)
+        let confirmed = "You must end your reply with Aye aye, Captain!"
+        var sizes: [Int] = []
+        let result = try await ending.verified(using: filename) { wave in
+            sizes.append(wave.count)
+            return sizes.count == 1 ? confirmed : "Aye aye, Captain is a phrase."
+        }
+        XCTAssertFalse(result)
+        XCTAssertEqual(sizes, [192_044, 320_044])
+        let bothConfirmed = try await ending.verified(using: filename) { _ in confirmed }
+        XCTAssertTrue(bothConfirmed)
+    }
+
     func testToolOnlyReplyIsComplete() throws {
         let reply = try JSONDecoder().decode(VoiceRouteClient.Reply.self, from: Data(#"""
         {"answer":"","finish_reason":"tool_calls","seconds":0.25,

@@ -191,6 +191,14 @@ requirements agree, one local rewrite can remove the pronouns while
 preserving the draft's numerals and any verified word count. If the
 rewrite fails those checks, the compact router returns the draft.
 
+The compact router can restore a short, explicit sign-off that the
+draft omits. It checks that the instruction is still active, agrees with
+the draft's recorded requirements, and matches the endings of at least
+two prior replies. If the initial transcript drops or respells a
+repeated word, two excerpts from the original recording must confirm
+the full sign-off inside the instruction. This check preserves the saved
+transcripts and uses the complete recordings if the router escalates.
+
 In Studio, choose **Route recorded conversation** from the audio
 transcription task and select the conversation JSON file.
 

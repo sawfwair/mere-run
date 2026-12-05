@@ -1722,8 +1722,42 @@ a phrase quoted outside an instruction, and a single-sentence format.
 Substituting the single repaired reply in the saved 97-case report
 yields 72 compact routes, 36 full passes, and 318 of 425 rubric items.
 Always using SOV-Omni passed 38 full conversations and 326 items.
-Keep this repair in development. It has one recorded positive case
-and still needs evaluation on fresh conversations.
+
+The native parser requires an explicit, uniquely identified instruction
+and matching standalone endings in at least two earlier replies. Among
+all 451 archived conversations, only `g9oj0tzsws3aojxy` met these
+conditions. If the first transcript drops or respells the repeated
+word, both excerpts must confirm the full sign-off inside the
+instruction. The model's draft must also record the ending as an
+active constraint before the router appends it.
+
+Replay `g9oj0tzsws3aojxy`, `iu1v19w7ve7f2mqh`, `q03ksua811tml1k7`, and
+`rav7fvve523fnnzy` through the CLI before and after the change. Start a
+fresh compact server for each arm with SOV Mixed offline. Use the original
+WAVs and ordered conversation history, `--release-transcription`, Gemma 4
+Unified 12B at 4 bits and zero temperature, a 32,768-token context, a
+512-token reply budget, and one active request. Use shared Gemma
+projections, Parakeet encoder groups of four, and a zero buffer cache.
+Disable prefix reuse and MTP.
+
+With 6-bit Parakeet, the full recording transcribed the sign-off as
+“Ai ai, Captain.” Both excerpts recovered “Aye aye, Captain.” All four
+conversations stayed compact, with identical full transcripts and route
+decisions. The first reply gained the sign-off, and the other three
+replies matched exactly. The first case passed all four rubric items,
+matching the recorded always-SOV grade. Its command time rose from
+10.78 to 12.88 seconds. The median across the four commands was 12.37
+seconds before and 13.74 seconds after. The compact server process,
+including Parakeet, peaked at 7.84 GiB before and 7.78 GiB after on a
+128 GiB M5 Max. These are single-run development measurements.
+
+With stock Parakeet, the full recording transcribed “Aye, Captain.”
+Both excerpts restored the repeated word. The same reply gained only
+its sign-off, the other three replies matched exactly, and all four
+stayed compact. The repaired case took 13.05 seconds, up from 10.85.
+The compact server peaked at 8.33 GiB with the repair on the same host.
+These runs measure the serving process and leave behavior on an 8 GiB
+Mac unverified.
 
 ### Rewrite replies with an explicit pronoun restriction
 

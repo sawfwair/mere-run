@@ -388,7 +388,7 @@ struct SpokenCorrectionPolicy {
         }
     }
 
-    private static func normalizedWords(in text: some StringProtocol) -> [String] {
+    static func normalizedWords(in text: some StringProtocol) -> [String] {
         String(text).precomposedStringWithCanonicalMapping.lowercased()
             .matches(of: /[\p{L}\p{N}]+/).map { String($0.output) }
     }

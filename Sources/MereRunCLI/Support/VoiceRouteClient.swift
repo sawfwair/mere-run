@@ -146,8 +146,19 @@ struct VoiceRouteClient {
     func transcribe(
         _ audio: URL, releaseAfterUse: Bool, includeSegments: Bool
     ) async throws -> OpenAIAudioTranscriptionResponse {
+        try await transcribe(Data(contentsOf: audio, options: .mappedIfSafe),
+                             format: audio.pathExtension.lowercased(), releaseAfterUse: releaseAfterUse,
+                             includeSegments: includeSegments)
+    }
+
+    func transcribeWAV(_ bytes: Data, releaseAfterUse: Bool) async throws -> String {
+        try await transcribe(bytes, format: "wav", releaseAfterUse: releaseAfterUse, includeSegments: false).text
+    }
+
+    private func transcribe(
+        _ bytes: Data, format: String, releaseAfterUse: Bool, includeSegments: Bool
+    ) async throws -> OpenAIAudioTranscriptionResponse {
         let boundary = UUID().uuidString
-        let format = audio.pathExtension.lowercased()
         let mime = format == "mp3" ? "audio/mpeg" : "audio/wav"
         var fields = [
             "--\(boundary)\r\n",
@@ -168,7 +179,7 @@ struct VoiceRouteClient {
             "Content-Type: \(mime)\r\n\r\n",
         ])
         var body = Data(fields.joined().utf8)
-        body.append(try Data(contentsOf: audio, options: .mappedIfSafe))
+        body.append(bytes)
         body.append(contentsOf: "\r\n--\(boundary)--\r\n".utf8)
         let data = try await post(
             compactEndpoint, "v1/audio/transcriptions", body: body,
