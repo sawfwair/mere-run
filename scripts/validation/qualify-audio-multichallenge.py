@@ -653,18 +653,23 @@ def hash_checkpoint_files(files):
 class NativeCheckpoints:
     """Observe the server processes and the checkpoint files they report."""
 
-    def __init__(self, args, warmup):
+    def __init__(self, args, warmup, *, include_compact=True, include_sov=True):
         self.args = args
+        self.locations = []
+        if include_compact:
+            self.locations.append((args.small_model, args.small_endpoint))
+        if include_sov:
+            self.locations.append((args.sov_model, args.sov_endpoint))
         processes, models = self.observe()
-        if args.asr_model not in models:
+        if include_compact and args.asr_model not in models:
             api.transcribe(args.small_endpoint, args.asr_model, warmup.read_bytes(), args.timeout)
             processes, models = self.observe()
-        if args.asr_model not in models:
+        if include_compact and args.asr_model not in models:
             raise ValueError(f"The compact server did not report a ready checkpoint for {args.asr_model}.")
         self.processes = processes
         self.models = models
         self.limits = {}
-        for identity, endpoint in ((args.small_model, args.small_endpoint), (args.sov_model, args.sov_endpoint)):
+        for identity, endpoint in self.locations:
             model = runtime_json(endpoint, f"/v1/models/{identity}", args.timeout)
             self.limits[identity] = {key: model[key] for key in ("max_input_tokens", "max_tokens")}
         self.files = {identity: checkpoint_files(identity, root) for identity, (root, _) in models.items()}
@@ -677,16 +682,20 @@ class NativeCheckpoints:
 
     def observe(self):
         args = self.args
-        compact = runtime_json(args.small_endpoint, "/runtime/status", args.timeout)
-        sov = compact if args.sov_endpoint == args.small_endpoint else runtime_json(args.sov_endpoint, "/runtime/status", args.timeout)
-        processes = tuple(runtime_process(status) for status in (compact, sov))
-        models = {args.small_model: chat_checkpoint(compact, args.small_model), args.sov_model: chat_checkpoint(sov, args.sov_model)}
-        for sidecar in compact["sidecars"]["residents"]:
-            if sidecar["kind"] == "transcription" and sidecar.get("ready") and sidecar.get("modelPath"):
-                if sidecar.get("modelID") != args.asr_model:
-                    raise ValueError(f"The compact server's ready transcription model is not {args.asr_model}.")
-                models[args.asr_model] = Path(sidecar["modelPath"]), {"variant": sidecar.get("variant")}
-        return processes, models
+        states, models, processes = {}, {}, []
+        for identity, endpoint in self.locations:
+            if endpoint not in states:
+                states[endpoint] = runtime_json(endpoint, "/runtime/status", args.timeout)
+            state = states[endpoint]
+            processes.append(runtime_process(state))
+            models[identity] = chat_checkpoint(state, identity)
+            if identity == args.small_model:
+                for sidecar in state["sidecars"]["residents"]:
+                    if sidecar["kind"] == "transcription" and sidecar.get("ready") and sidecar.get("modelPath"):
+                        if sidecar.get("modelID") != args.asr_model:
+                            raise ValueError(f"The compact server's ready transcription model is not {args.asr_model}.")
+                        models[args.asr_model] = Path(sidecar["modelPath"]), {"variant": sidecar.get("variant")}
+        return tuple(processes), models
 
     def verify(self):
         processes, models = self.observe()
@@ -719,9 +728,36 @@ def verify_checkpoint_rows(settings, generations):
     return digest
 
 
-def benchmark(args):
-    fixture_path = args.directory / "fixtures.json"
-    fixtures = json.loads(fixture_path.read_text())["cases"]
+def verify_sequential_evidence(directory, settings, generations):
+    if settings.get("native_evaluation_mode") != "sequential":
+        return
+    evidence = directory / "serial-evidence"
+
+    def checked_file(path, expected):
+        data = path.read_bytes()
+        if hashlib.sha256(data).hexdigest() != expected:
+            raise ValueError(f"Sequential evaluation evidence changed: {path.name}.")
+        return json.loads(data)
+
+    receipt = json.loads((evidence / "replay-receipt.json").read_bytes())
+    sealed = checked_file(evidence / "compact-receipt.json", receipt["capture_sha256"])
+    final = checked_file(evidence / "final-settings.json", receipt["settings_sha256"])
+    initial = checked_file(evidence / "compact.json", sealed["settings_sha256"])
+    frozen = {key: value for key, value in settings.items() if key != "checkpoints"}
+    if final != settings or initial["settings"] != frozen:
+        raise ValueError("The sequential evaluation used different frozen settings.")
+    for index, (row, capture_sha, replay_sha) in enumerate(zip(
+        generations, sealed["captures_sha256"], receipt["replays_sha256"], strict=True,
+    ), 1):
+        name = f"{index:06}.json"
+        captured = checked_file(evidence / "compact" / name, capture_sha)
+        replayed = checked_file(evidence / "replay" / name, replay_sha)
+        if (captured["id"] != row["id"] or replayed["id"] != row["id"]
+                or replayed["capture_sha256"] != capture_sha or replayed["result"] != row):
+            raise ValueError(f"The sequential capture and final reply do not match for {row['id']}.")
+
+
+def benchmark_settings(args, fixture_path):
     sources = [Path(module) for module in (__file__, api.__file__, correction.__file__)]
     settings = {
         "fixtures_sha256": hashlib.sha256(fixture_path.read_bytes()).hexdigest(),
@@ -734,9 +770,7 @@ def benchmark(args):
         settings.update(policy=args.policy, prompts=[PRIMARY, correction.DETECTOR_PROMPT],
                         detector_sha256=hashlib.sha256(Path(correction.__file__).read_bytes()).hexdigest(),
                         policy_sha256=hashlib.sha256(correction.POLICY_PATH.read_bytes()).hexdigest())
-    settings_path = args.directory / "settings.json"
-    saved = json.loads(settings_path.read_text()) if settings_path.exists() else None
-    router = checkpoints = digest = None
+    router = None
     if args.router_binary is not None:
         router = NativeRouterSnapshot(args.router_binary)
         args.native_policy = json.loads(router.policy.read_text()) if router.policy.is_file() else correction.POLICY
@@ -746,6 +780,16 @@ def benchmark(args):
         settings["native_harness_version"] = NATIVE_HARNESS_VERSION
         settings["release_transcription"] = getattr(args, "release_transcription", False)
         settings["verify_bystanders"] = getattr(args, "verify_bystanders", False)
+    return settings, router
+
+
+def benchmark(args):
+    fixture_path = args.directory / "fixtures.json"
+    fixtures = json.loads(fixture_path.read_text())["cases"]
+    settings, router = benchmark_settings(args, fixture_path)
+    settings_path = args.directory / "settings.json"
+    saved = json.loads(settings_path.read_text()) if settings_path.exists() else None
+    checkpoints = digest = None
     if saved is not None and {key: value for key, value in saved.items() if key != "checkpoints"} != settings:
         raise ValueError("The saved run uses different harness code, fixtures, prompts, or model settings.")
     verify_recordings(args.directory, fixtures)
@@ -940,7 +984,7 @@ def scoring_report(fixture_data, generations, grades, key, settings):
         "known_voice_edits": replay(["sov" if row["axis"] == "VOICE_EDITING" else "primary" for row in rows]),
     }
     timing = {}
-    if "native_router_sha256" in settings:
+    if "native_router_sha256" in settings and settings.get("native_evaluation_mode") != "sequential":
         for route in ("small", "sov"):
             cases = [row for row in rows if row["route"] == route]
             if not cases:
@@ -971,6 +1015,7 @@ def scoring_report(fixture_data, generations, grades, key, settings):
 def score(directory):
     manifest, generations, grades, key, settings = load_scoring_inputs(directory)
     verify_checkpoint_rows(settings, generations)
+    verify_sequential_evidence(directory, settings, generations)
     report = scoring_report(json.loads(manifest), generations, grades, key, settings)
     write_json(directory / "report.json", report)
     print(json.dumps(report["summary"], indent=2))
@@ -1100,6 +1145,7 @@ def qualify(directory, router_binary, earlier_fixtures, minimum_conversations, *
     api.verify_native_router(router_binary, fingerprint)
     verify_grading_packet(directory, fixtures, generations, grades, key)
     checkpoints_sha256 = verify_checkpoint_rows(settings, generations)
+    verify_sequential_evidence(directory, settings, generations)
     if independent_source is not None and checkpoints_sha256 is None:
         raise ValueError("Independent qualification needs the frozen native checkpoint manifest.")
     earlier_manifest = earlier_fixtures.read_bytes()

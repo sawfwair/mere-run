@@ -527,6 +527,40 @@ four voice tags. Preparation checks for reused audio and dialogue
 against the exclusion manifest. The benchmark custodian verifies speaker
 and recording provenance.
 
+#### Run the quality comparison with one server at a time
+
+When the machine admits only one model server at a time, start the
+compact server and run `capture` against the prepared benchmark. Stop
+that server, start the SOV Mixed server, and run `replay` with the same
+paths and options.
+
+```bash
+python3 scripts/validation/qualify-audio-multichallenge-serial.py capture .build/voice-independent \
+  --router-binary .build/release/mere.run --release-transcription
+python3 scripts/validation/qualify-audio-multichallenge-serial.py replay .build/voice-independent \
+  --router-binary .build/release/mere.run --release-transcription
+```
+
+Capture saves the compact model responses. Replay verifies each compact
+request against that record, runs the independent SOV baseline, and
+passes the original recordings and prior assistant replies to SOV on
+every escalation. The final grading packet is available after replay.
+Both phases can resume with the same frozen inputs. Keep `serial-evidence`
+with the run so `score` and `qualify` can verify the results. Use the
+compact-only device profile to measure peak memory and end-to-end latency.
+
+An archived development replay covered 12 audio-cue conversations and one
+spoken interruption. Both router builds kept 9 of 13 compact, passed 4
+complete conversations, and met 14 of 24 rubric items. The archived
+always-compact baseline passed 3 conversations and 13 items. The archived
+always-SOV baseline passed 4 conversations and 15 items. Both routers sent
+all four direct audio requests to SOV. Across the five indirect references,
+always-SOV met one additional rubric item and no additional conversation
+passed. SOV also retained one more guest in the interrupted recap. The
+replay verified the 162 ordered transcription inputs and all eight
+logical fallback histories. It used one forwarded SOV request for each
+pair with an identical fallback payload.
+
 HoloAssist provides real conversations between people completing
 physical tasks and their remote instructors. Of its 1,673 annotated
 training and validation sessions, 160 have an annotated participant

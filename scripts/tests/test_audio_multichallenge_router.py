@@ -685,6 +685,52 @@ class AudioMultiChallengeRouterTests(unittest.TestCase):
                 self.assertEqual(journal.read_bytes(), original)
                 evaluate.assert_called_once()
 
+    def test_checkpoint_capture_can_use_one_model_server_at_a_time(self):
+        with TemporaryDirectory() as temporary:
+            directory = Path(temporary)
+            args, _ = self.native_benchmark_fixture(directory)
+            _, _, status, warmup = self.mock_checkpoint_runtime(args)
+            with patch.object(runner, "runtime_json", side_effect=status) as request, patch.object(
+                runner.api, "transcribe", side_effect=warmup
+            ) as transcribe:
+                compact = runner.NativeCheckpoints(args, directory / "clips/case-0.wav", include_sov=False)
+                self.assertEqual(set(compact.manifest), {args.small_model, args.asr_model})
+                self.assertTrue(all(call.args[0] == args.small_endpoint for call in request.call_args_list))
+                transcribe.assert_called_once()
+                request.reset_mock()
+                transcribe.reset_mock()
+                sov = runner.NativeCheckpoints(args, None, include_compact=False)
+                self.assertEqual(set(sov.manifest), {args.sov_model})
+                self.assertTrue(all(call.args[0] == args.sov_endpoint for call in request.call_args_list))
+                transcribe.assert_not_called()
+
+    def test_sequential_score_requires_the_exact_capture_and_replay_evidence(self):
+        with TemporaryDirectory() as temporary:
+            directory = Path(temporary)
+            evidence = directory / "serial-evidence"
+            (evidence / "compact").mkdir(parents=True)
+            (evidence / "replay").mkdir()
+            settings = {"native_evaluation_mode": "sequential", "fixtures_sha256": "one", "checkpoints": {}}
+            row = {"id": "voice-id", "route": "sov", "router": {"answer": "Genuine replay"}}
+
+            def record(name, value):
+                path = evidence / name
+                path.write_text(json.dumps(value))
+                return hashlib.sha256(path.read_bytes()).hexdigest()
+
+            initial = record("compact.json", {"settings": {key: value for key, value in settings.items() if key != "checkpoints"}})
+            capture = record("compact/000001.json", {"id": row["id"], "compact_requests": []})
+            sealed = record("compact-receipt.json", {"settings_sha256": initial, "captures_sha256": [capture]})
+            final = record("final-settings.json", settings)
+            replay = record("replay/000001.json", {"id": row["id"], "capture_sha256": capture, "result": row})
+            record("replay-receipt.json", {"capture_sha256": sealed, "settings_sha256": final, "replays_sha256": [replay]})
+            runner.verify_sequential_evidence(directory, settings, [row])
+            with self.assertRaisesRegex(ValueError, "capture and final reply do not match"):
+                runner.verify_sequential_evidence(directory, settings, [{**row, "route": "small"}])
+            record("compact/000001.json", {"id": row["id"], "compact_requests": ["changed"]})
+            with self.assertRaisesRegex(ValueError, "evidence changed"):
+                runner.verify_sequential_evidence(directory, settings, [row])
+
     def test_native_router_and_compact_baseline_use_separate_generations(self):
         fixture = {"id": "case-0", "axis": "VOICE_EDITING", "rubric": ["Use the corrected choice"], "turns": [
             {"audio": "one.wav", "assistant_text": "Got it.", "reference_text": "A blue mug."},
