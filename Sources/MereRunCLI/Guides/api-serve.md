@@ -285,6 +285,7 @@ download route.
   Query parameters select Nemotron 3 `latency` (`1.04`, `0.64`, or `0.32`) and
   `threshold`; clients read the response while sending audio.
 - `vision-chat-gemma4-12b` accepts one OpenAI image content part per message through `/v1/chat/completions`; use a file path, `file://` URL, or base64 data URL because the local runtime does not fetch remote images.
+- `text-chat-gemma4-12b-4bit` accepts one inline `input_audio` part per message through `/v1/chat/completions`. Use base64 WAV or MP3, with at most 30 seconds per clip.
 - Use `stream_options.include_usage` when a client expects the OpenAI streaming usage chunk.
 
 ## Examples

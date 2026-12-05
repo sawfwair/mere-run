@@ -103,6 +103,8 @@ public struct ManagedModelAPIProfile: Hashable, Sendable {
     public let supportsPenalties: Bool
     public let supportsLogprobs: Bool
     public let supportsProviderThinkingControls: Bool
+    public let requiresInlineAudio: Bool
+    public let supportsTopK: Bool
 
     public var reasoning: Bool {
         !thinkingLevels.isEmpty
@@ -127,7 +129,9 @@ public struct ManagedModelAPIProfile: Hashable, Sendable {
         supportsSeed: Bool = false,
         supportsPenalties: Bool = false,
         supportsLogprobs: Bool = false,
-        supportsProviderThinkingControls: Bool = false
+        supportsProviderThinkingControls: Bool = false,
+        requiresInlineAudio: Bool = false,
+        supportsTopK: Bool = false
     ) {
         self.task = task
         self.servingEngine = servingEngine
@@ -148,6 +152,8 @@ public struct ManagedModelAPIProfile: Hashable, Sendable {
         self.supportsPenalties = supportsPenalties
         self.supportsLogprobs = supportsLogprobs
         self.supportsProviderThinkingControls = supportsProviderThinkingControls
+        self.requiresInlineAudio = requiresInlineAudio
+        self.supportsTopK = supportsTopK
     }
 }
 
@@ -187,6 +193,14 @@ public extension ManagedModelAPIProfile {
         )
     }
 
+    static func gemma4UnifiedAudio() -> ManagedModelAPIProfile {
+        chat(
+            servingEngine: .textChatGemma4, inputModalities: [.text, .audio],
+            contextWindow: Gemma4Resources.defaultContextLength, maximumOutputTokens: 4_096,
+            toolCall: true, structuredOutput: true, requiresInlineAudio: true
+        )
+    }
+
     static func sovOmni() -> ManagedModelAPIProfile {
         chat(
             servingEngine: .textChatGemma4, inputModalities: [.text, .audio],
@@ -194,7 +208,7 @@ public extension ManagedModelAPIProfile {
             thinkingLevels: [.off, .high], thinkingLevelMap: [.high: .high],
             reasoningEffortStrengths: [.high: 1],
             toolCall: true, structuredOutput: true,
-            compatibility: .init(supportsReasoningEffort: true), supportsProviderThinkingControls: true
+            compatibility: .init(supportsReasoningEffort: true), supportsProviderThinkingControls: true, supportsTopK: true
         )
     }
 
@@ -512,7 +526,9 @@ public extension ManagedModelAPIProfile {
         supportsSeed: Bool = false,
         supportsPenalties: Bool = false,
         supportsLogprobs: Bool = false,
-        supportsProviderThinkingControls: Bool = false
+        supportsProviderThinkingControls: Bool = false,
+        requiresInlineAudio: Bool = false,
+        supportsTopK: Bool = false
     ) -> ManagedModelAPIProfile {
         ManagedModelAPIProfile(
             task: .chatCompletions,
@@ -533,7 +549,9 @@ public extension ManagedModelAPIProfile {
             supportsSeed: supportsSeed,
             supportsPenalties: supportsPenalties,
             supportsLogprobs: supportsLogprobs,
-            supportsProviderThinkingControls: supportsProviderThinkingControls
+            supportsProviderThinkingControls: supportsProviderThinkingControls,
+            requiresInlineAudio: requiresInlineAudio,
+            supportsTopK: supportsTopK
         )
     }
 }

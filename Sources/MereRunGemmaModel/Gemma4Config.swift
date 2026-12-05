@@ -181,6 +181,7 @@ public struct Gemma4Config: Decodable, Sendable, Hashable {
     public let eosTokenIds: [Int]
     public let textConfig: Gemma4TextConfig
     public let visionConfig: Gemma4UnifiedVisionConfig?
+    package let unifiedAudioConfig: Gemma4UnifiedAudioConfig?
     public let imageTokenId: Int?
     public let audioTokenId: Int?
     public let videoTokenId: Int?
@@ -196,6 +197,7 @@ public struct Gemma4Config: Decodable, Sendable, Hashable {
         case eosTokenId = "eos_token_id"
         case textConfig = "text_config"
         case visionConfig = "vision_config"
+        case audioConfig = "audio_config"
         case imageTokenId = "image_token_id"
         case audioTokenId = "audio_token_id"
         case videoTokenId = "video_token_id"
@@ -213,6 +215,9 @@ public struct Gemma4Config: Decodable, Sendable, Hashable {
         self.tieWordEmbeddings = try container.decodeIfPresent(Bool.self, forKey: .tieWordEmbeddings) ?? true
         self.textConfig = try container.decode(Gemma4TextConfig.self, forKey: .textConfig)
         self.visionConfig = try container.decodeIfPresent(Gemma4UnifiedVisionConfig.self, forKey: .visionConfig)
+        self.unifiedAudioConfig = modelType == "gemma4_unified"
+            ? try container.decodeIfPresent(Gemma4UnifiedAudioConfig.self, forKey: .audioConfig)
+            : nil
         self.imageTokenId = try container.decodeIfPresent(Int.self, forKey: .imageTokenId)
         self.audioTokenId = try container.decodeIfPresent(Int.self, forKey: .audioTokenId)
         self.videoTokenId = try container.decodeIfPresent(Int.self, forKey: .videoTokenId)

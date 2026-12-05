@@ -363,7 +363,7 @@ extension ManagedModelCatalog {
             estimatedDownloadBytes: 6_773_374_762,
             defaultCLICommands: ["text chat", "text train-lora", "api serve"],
             companionModelIDs: [Gemma4MTPResources.modelId],
-            apiProfile: .gemma4(),
+            apiProfile: .gemma4UnifiedAudio(),
             manifestTemplate: .init(
                 engine: .gemma4,
                 family: .gemma,
@@ -376,7 +376,7 @@ extension ManagedModelCatalog {
             ),
             capability: .init(
                 "Gemma 4 12B 4-bit chat",
-                "Installs the MLX 4-bit Gemma 4 12B instruction snapshot for faster native Swift text chat.",
+                "Runs the MLX 4-bit Gemma 4 12B checkpoint for native text chat and short audio prompts through the API.",
                 minimum: 16,
                 recommended: 24,
                 setup: true

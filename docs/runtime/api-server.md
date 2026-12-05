@@ -553,6 +553,13 @@ swift run mere.run api serve \
 - Inkling 2 chat accepts several images in one message and reads each image
   after the first as its own message. `reasoning_effort: "none"` selects
   effort level 0.
+- `text-chat-gemma4-12b-4bit` accepts short audio through `/v1/chat/completions`
+  when served with `--engine text-chat-gemma4`. Send at most one `input_audio`
+  part per message with base64 WAV or MP3 data. Each clip can be up to 30
+  seconds and must fit within the request's context limit. Include earlier
+  clips and replies in chronological order to continue a conversation. The
+  server returns HTTP 400 for clips over 30 seconds or with unreadable
+  audio metadata.
 - Managed Gemma4 12B text and vision installs include the
   `text-chat-gemma4-12b-mtp` assistant companion. The API server uses it only
   for greedy serial decode-tail speculation after prefill; sampled requests,

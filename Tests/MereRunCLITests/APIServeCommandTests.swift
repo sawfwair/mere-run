@@ -2720,6 +2720,61 @@ final class APIServeCommandTests: XCTestCase {
         _ = try APIModelScope.chat(request, resolved: chat, modelID: SOVOmniResources.modelID)
     }
 
+    func testGemma4UnifiedAudioProfileAcceptsInlineAudioAndRejectsFileReferences() throws {
+        let modelID = Gemma4Resources.twelveB4BitModelId
+        let profile = try XCTUnwrap(ManagedModelCatalog.apiProfile(for: modelID))
+        let capabilities = APIEngineCapabilities.catalog(profile)
+        XCTAssertEqual(profile.inputModalities, [.text, .audio])
+        XCTAssertFalse(capabilities.supportsTopK)
+        XCTAssertTrue(APIEngineCapabilities.catalog(.sovOmni()).supportsTopK)
+
+        let url = FileManager.default.temporaryDirectory.appending(path: "\(UUID()).wav")
+        defer { try? FileManager.default.removeItem(at: url) }
+        try MediaAudioIO.writeFloatWAV(samples: Array(repeating: 0.25, count: 640), sampleRate: 16_000, channels: 1, to: url)
+        let encoded = try Data(contentsOf: url).base64EncodedString()
+        let inline = Data("""
+        {"model":"\(modelID)","messages":[{"role":"user","content":[
+          {"type":"input_audio","input_audio":{"data":"\(encoded)","format":"wav"}}
+        ]}]}
+        """.utf8)
+        let request = try JSONDecoder().decode(OpenAIChatRequest.self, from: inline)
+        let chat = try APIServerContract.chatRequest(from: request, fallbackLoraPath: nil, contextSize: 32768,
+                                                     capabilities: capabilities, servedModelID: modelID)
+        XCTAssertEqual(chat.messages[0].audioUrl, "data:audio/wav;base64," + encoded)
+        _ = try APIModelScope.chat(request, resolved: chat, modelID: modelID)
+
+        let file = Data("""
+        {"model":"\(modelID)","messages":[{"role":"user","content":[
+          {"type":"audio_url","audio_url":{"url":"file:///tmp/recording.wav"}}
+        ]}]}
+        """.utf8)
+        let fileRequest = try JSONDecoder().decode(OpenAIChatRequest.self, from: file)
+        XCTAssertThrowsError(try APIServerContract.chatRequest(from: fileRequest, fallbackLoraPath: nil, contextSize: 32768,
+                                                                capabilities: capabilities, servedModelID: modelID)) {
+            XCTAssertTrue($0.localizedDescription.contains("inline input_audio"))
+        }
+    }
+
+    func testGemma4UnifiedAudioRejectsOverlengthAndUnreadableClipsDuringRequestValidation() throws {
+        let modelID = Gemma4Resources.twelveB4BitModelId
+        let profile = try XCTUnwrap(ManagedModelCatalog.apiProfile(for: modelID))
+        let capabilities = APIEngineCapabilities.catalog(profile)
+        let url = FileManager.default.temporaryDirectory.appending(path: "\(UUID()).wav")
+        defer { try? FileManager.default.removeItem(at: url) }
+        try MediaAudioIO.writeFloatWAV(samples: Array(repeating: 0.25, count: 480_001), sampleRate: 16_000, channels: 1, to: url)
+        let overlength = try Data(contentsOf: url).base64EncodedString()
+        for (base64, expectedMessage) in [(overlength, "up to 30 seconds"), ("AA==", "could not read this recording")] {
+            let request = OpenAIChatRequest(model: modelID, messages: [
+                .init(role: "user", audioURLs: ["data:audio/wav;base64," + base64])
+            ])
+            XCTAssertThrowsError(try APIServerContract.chatRequest(from: request, fallbackLoraPath: nil, contextSize: 32_768,
+                                                                    capabilities: capabilities, servedModelID: modelID)) {
+                XCTAssertTrue($0 is APIRequestValidationError)
+                XCTAssertTrue($0.localizedDescription.hasSuffix(expectedMessage + "."), $0.localizedDescription)
+            }
+        }
+    }
+
     func testSOVOmniAPIServeResolvesTheRequestedManagedVariant() throws {
         for (modelID, repository) in [(SOVOmniResources.modelID, SOVOmniResources.repository),
                                       (SOVOmniResources.mixedModelID, SOVOmniResources.mixedRepository)] {

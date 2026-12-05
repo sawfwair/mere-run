@@ -11,6 +11,7 @@ public final class Gemma4TokenizerAndTemplate: @unchecked Sendable {
     let canonicalChatTemplateVariant: Gemma4CanonicalChatTemplate.Variant?
 
     private let chatTemplateOverride: String?
+    private let audioChatTemplateOverride: String?
 
     public convenience init(
         tokenizer: any Tokenizer,
@@ -26,6 +27,7 @@ public final class Gemma4TokenizerAndTemplate: @unchecked Sendable {
             turnTokenId: turnTokenId,
             toolCallEndTokenId: toolCallEndTokenId,
             chatTemplateOverride: nil,
+            audioChatTemplateOverride: nil,
             canonicalChatTemplateVariant: nil
         )
     }
@@ -37,6 +39,7 @@ public final class Gemma4TokenizerAndTemplate: @unchecked Sendable {
         turnTokenId: Int?,
         toolCallEndTokenId: Int?,
         chatTemplateOverride: String?,
+        audioChatTemplateOverride: String?,
         canonicalChatTemplateVariant: Gemma4CanonicalChatTemplate.Variant?
     ) {
         self.tokenizer = tokenizer
@@ -45,6 +48,7 @@ public final class Gemma4TokenizerAndTemplate: @unchecked Sendable {
         self.turnTokenId = turnTokenId
         self.toolCallEndTokenId = toolCallEndTokenId
         self.chatTemplateOverride = chatTemplateOverride
+        self.audioChatTemplateOverride = audioChatTemplateOverride
         self.canonicalChatTemplateVariant = canonicalChatTemplateVariant
     }
 
@@ -52,7 +56,8 @@ public final class Gemma4TokenizerAndTemplate: @unchecked Sendable {
         from rootURL: URL,
         maxLengthOverride: Int? = nil,
         hubApi: HubApi = .shared,
-        useCheckpointTemplate: Bool = false
+        useCheckpointTemplate: Bool = false,
+        useCheckpointAudioTemplate: Bool = false
     ) async throws -> Gemma4TokenizerAndTemplate {
         let canonicalTemplate = try Gemma4CanonicalChatTemplate.override(for: rootURL)
         let tokenizer = try await AutoTokenizer.from(modelFolder: rootURL, hubApi: hubApi)
@@ -69,6 +74,9 @@ public final class Gemma4TokenizerAndTemplate: @unchecked Sendable {
             maxLength = maxLengthOverride ?? 131_072
         }
 
+        let templateFile = rootURL.appending(path: "chat_template.jinja")
+        let audioTemplate = useCheckpointAudioTemplate && FileManager.default.fileExists(atPath: templateFile.path)
+            ? try String(contentsOf: templateFile, encoding: .utf8) : nil
         return Gemma4TokenizerAndTemplate(
             tokenizer: tokenizer,
             maxLength: maxLength,
@@ -76,8 +84,9 @@ public final class Gemma4TokenizerAndTemplate: @unchecked Sendable {
             turnTokenId: tokenizer.convertTokenToId("<turn|>"),
             toolCallEndTokenId: tokenizer.convertTokenToId("<tool_call|>"),
             chatTemplateOverride: useCheckpointTemplate
-                ? try String(contentsOf: rootURL.appending(path: "chat_template.jinja"), encoding: .utf8)
+                ? try String(contentsOf: templateFile, encoding: .utf8)
                 : canonicalTemplate?.template,
+            audioChatTemplateOverride: audioTemplate,
             canonicalChatTemplateVariant: canonicalTemplate?.variant
         )
     }
@@ -92,12 +101,13 @@ public final class Gemma4TokenizerAndTemplate: @unchecked Sendable {
         renderAudio: Bool = false
     ) throws -> [Int] {
         let renderedMessages = Self.renderMessages(messages, renderAudio: renderAudio)
+        let template = renderAudio ? audioChatTemplateOverride ?? chatTemplateOverride : chatTemplateOverride
 
         let toolSpecs: [ToolSpec]? = tools?.isEmpty == false ? tools!.map { $0.toToolSpec() } : nil
 
         var encoded = try tokenizer.applyChatTemplate(
             messages: renderedMessages,
-            chatTemplate: chatTemplateOverride.map { .literal($0) },
+            chatTemplate: template.map { .literal($0) },
             addGenerationPrompt: addGenerationPrompt,
             truncation: false,
             maxLength: nil,

@@ -38,7 +38,8 @@ extension Gemma4Generator {
         let tokenizer = try await Gemma4TokenizerAndTemplate.load(
             from: normalizedRoot,
             maxLengthOverride: min(Gemma4Resources.defaultContextLength, config.textConfig.maxPositionEmbeddings),
-            useCheckpointTemplate: isSOVOmni
+            useCheckpointTemplate: isSOVOmni,
+            useCheckpointAudioTemplate: config.unifiedAudioConfig != nil
         )
 
         progressHandler?(ChatProgress(stage: .loadingModel, message: "Loading Gemma4 weights"))
@@ -77,6 +78,7 @@ extension Gemma4Generator {
         loadedConfig = config
         sovOmniCheckpoint = audioCheckpoint
         sovOmniConfig = audioConfig
+        loadedUnifiedAudioProjection = nil
         loadedModelPath = normalizedRoot.path
     }
 

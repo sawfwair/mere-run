@@ -13,7 +13,7 @@ struct SOVOmniAudio {
 
     init(reference: String, context: Int, stackFactor: Int) throws {
         let maximumSamples = context * 2 * stackFactor * Self.hopLength
-        let decoded = try Self.withLocalAudioFile(reference) { url in
+        let decoded = try Gemma4ChatAudio.withLocalFile(reference, model: "SOV-Omni") { url in
             let duration = try MediaAudioIO.probe(url).durationSeconds
             guard context > 0, duration <= Double(maximumSamples) / Double(Self.sampleRate) else {
                 throw ChatRequestIssue("audio", "The audio exceeds the remaining model context.")
@@ -25,35 +25,6 @@ struct SOVOmniAudio {
             throw ChatRequestIssue("audio", "SOV-Omni requires finite audio that fits in the model context.")
         }
         samples = decoded.samples
-    }
-
-    private static func withLocalAudioFile<Result>(
-        _ reference: String, _ body: (URL) throws -> Result
-    ) throws -> Result {
-        if reference.hasPrefix("data:") {
-            let parts = reference.split(separator: ",", maxSplits: 1, omittingEmptySubsequences: false)
-            let types: [Substring: String] = ["data:audio/wav;base64": "wav", "data:audio/mpeg;base64": "mp3"]
-            guard parts.count == 2, let ext = types[parts[0]],
-                  let bytes = Data(base64Encoded: String(parts[1])), !bytes.isEmpty else {
-                throw ChatRequestIssue("audio", "Inline audio must contain base64-encoded WAV or MP3 data.")
-            }
-            let fileManager = FileManager.default
-            let directory = fileManager.temporaryDirectory.appending(path: UUID().uuidString, directoryHint: .isDirectory)
-            try fileManager.createDirectory(at: directory, withIntermediateDirectories: false,
-                                            attributes: [.posixPermissions: 0o700])
-            defer { try? fileManager.removeItem(at: directory) }
-            let url = directory.appending(path: "audio.\(ext)")
-            try bytes.write(to: url)
-            return try body(url)
-        }
-        let url: URL
-        if let location = URL(string: reference), location.scheme != nil {
-            guard location.isFileURL else { throw ChatRequestIssue("audio", "SOV-Omni expects a local audio file.") }
-            url = location
-        } else {
-            url = URL(fileURLWithPath: reference)
-        }
-        return try body(url)
     }
 
     static func tokenCount(samples: Int, stackFactor: Int) -> Int {
@@ -93,51 +64,17 @@ struct SOVOmniAudio {
     }
 }
 
-struct SOVOmniPrompt {
-    let tokens: [Int]
-    let audio: [SOVOmniAudio]
+typealias SOVOmniPrompt = Gemma4AudioPrompt<SOVOmniAudio>
 
+extension Gemma4AudioPrompt where Clip == SOVOmniAudio {
     init(
         messages: [ChatMessage], request: ChatRequest, tokenizer: Gemma4TokenizerAndTemplate,
         config: SOVOmniConfig, context: Int
     ) throws {
-        guard messages.allSatisfy({ $0.imageUrl == nil && $0.videoUrl == nil }) else {
-            throw ChatRequestIssue("messages", "SOV-Omni supports text and audio inputs.")
-        }
-        var clips: [SOVOmniAudio] = []
-        var remaining = context
-        for message in messages {
-            guard let reference = message.audioUrl else { continue }
+        try self.init(messages: messages, request: request, tokenizer: tokenizer, model: "SOV-Omni",
+                      markers: .init(soft: config.audioTokenIndex), context: context) { reference, remaining in
             let clip = try SOVOmniAudio(reference: reference, context: remaining, stackFactor: config.stackFactor)
-            remaining -= SOVOmniAudio.tokenCount(samples: clip.samples.count, stackFactor: config.stackFactor)
-            clips.append(clip)
+            return (clip, SOVOmniAudio.tokenCount(samples: clip.samples.count, stackFactor: config.stackFactor))
         }
-        let base = try tokenizer.encodeForGeneration(
-            messages: messages, tools: NativeChatToolPolicy.templateTools(request), includeThinking: request.showThinking,
-            maxLength: context, truncate: false, renderAudio: true
-        )
-        let counts = clips.map { SOVOmniAudio.tokenCount(samples: $0.samples.count, stackFactor: config.stackFactor) }
-        tokens = try Self.expand(base, marker: config.audioTokenIndex, counts: counts, context: context)
-        audio = clips
-    }
-
-    static func expand(_ tokens: [Int], marker: Int, counts: [Int], context: Int) throws -> [Int] {
-        let markers = tokens.count(where: { $0 == marker })
-        guard markers == counts.count else {
-            throw ChatRequestIssue("audio", "The chat template must emit one audio marker per clip.")
-        }
-        guard counts.reduce(0, +) + tokens.count - markers < context else {
-            throw ChatRequestIssue("messages", "SOV-Omni needs room for the complete prompt and at least one output token.")
-        }
-        var result: [Int] = []
-        var next = counts.makeIterator()
-        for token in tokens {
-            if token == marker, let count = next.next() {
-                result.append(contentsOf: repeatElement(marker, count: count))
-            } else {
-                result.append(token)
-            }
-        }
-        return result
     }
 }
