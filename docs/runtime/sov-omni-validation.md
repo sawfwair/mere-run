@@ -474,6 +474,12 @@ The person assembling the benchmark keeps the recordings and rubrics
 held out from tuning. Freeze the benchmark, router, models, and grading
 rules before generating answers. Prepare reference transcripts and
 individual pass-or-fail criteria for the final reply from the recordings.
+For an audio-cue case, identify which earlier recording carries the
+cue and which rubric item depends on it. Give one reviewer the
+transcript and another the original audio. Check that the answer
+depends on what can be heard and that the transcript alone leaves it
+undetermined. Ordinary noise and overlapping speech can appear in
+cases scored on other axes.
 This replay measures how the router handles interruptions present in the
 recording. Live interruption timing requires a separate streaming test.
 Give graders the shuffled grading packet, `fixtures.json`, and the
@@ -587,6 +593,21 @@ instruction retention, and self-coherence. Establishing an audio-only
 cue still requires a review of the recording and its transcript.
 Each candidate keeps the recorded next answer as a grading reference
 outside the model conversation.
+
+Select 192 calls for source review from 72 customer speakers across
+16 domains. Start with six calls for each of the four text-screened
+axes, each from a different customer. Compare the 72 extracted clips
+with the exact PCM samples in the original recordings and check them
+against the 608 previously seen conversations. The timing
+annotations include speaker overlap in 21 of the 24 calls.
+
+Review the transcripts before writing rubrics. Eight calls yielded
+draft rubrics. Thirteen had an ambiguous request or needed facts
+absent from the three-turn window, such as a deposit amount or
+tracking number. Three offered little to test beyond acknowledging
+the speaker. Verify the eight drafts against the recordings before
+admitting them to a holdout. Audio-only cues and model scores remain
+pending.
 
 #### Recover an empty final transcript
 
@@ -3376,6 +3397,56 @@ server set its high-water mark during the third reply. All 20
 transcripts, three decisions, and three replies matched the control.
 The longest recording in each conversation also matched the control's
 segment timestamps. These measurements are from a 128 GiB M5 Max.
+
+#### Trace the compact server by model request
+
+Replay the same three conversations with the empty-transcript retry
+build and the same compact server settings. Send the router's requests
+through a loopback relay to record server memory and chat token usage
+for each request. All 20 transcripts, three route decisions, and three
+replies matched the previous replay. The server's lifetime peak was
+8.14 GiB. In this run it first occurred in the structured reply for
+`54c5knij20cu8mm2`, after Parakeet had been released.
+
+| Gemma request | Prompt tokens | Completion tokens | Request time |
+| --- | ---: | ---: | ---: |
+| Route check for `54c5knij20cu8mm2` | 4,550 | 1 | 8.95 s |
+| Structured reply for `54c5knij20cu8mm2` | 3,732 | 426 | 21.20 s |
+| Structured reply for `y6jqr3jgkfw972gc` | 3,690 | 512 | 20.09 s |
+| Plain reply for `y6jqr3jgkfw972gc` | 3,523 | 410 | 15.60 s |
+
+The last conversation reached its 512-token budget on the structured
+request and completed on the plain-text retry. The attention cache
+for the 3,732-token request has about 378 MiB of BF16 tensor payload
+before decode. The estimate sums 320 MiB for the sliding layers and
+16 KiB per token across the full-attention layers, before allocator
+overhead. The Q4 checkpoint files total 6.28 GiB.
+
+On a fresh server, replay the two captured structured requests twice
+each with streaming enabled and Parakeet unloaded. The replies and
+token usage matched between repeats. The process reached its
+7.87 to 7.88 GiB peak by the first nonempty output token in all four
+requests. Later output tokens did not raise that high-water mark.
+
+#### Compare reuse of sliding attention storage
+
+Run the same two streamed prompts on three fresh Gemma servers.
+Warm each server with the same route check and leave Parakeet
+unloaded. The middle run retains a view of the attention buffer at
+each sliding layer during prefill. The two controls use the default
+allocation.
+
+| Sliding attention storage | First reply | Second reply | Lifetime peak |
+| --- | ---: | ---: | ---: |
+| Default, before | 17.02 s | 19.08 s | 7.93 GiB |
+| Reuse the attention buffer | 17.25 s | 19.73 s | 7.85 GiB |
+| Default, after | 18.60 s | 23.77 s | 8.33 GiB |
+
+All six replies, stop reasons, and token counts matched the captured
+replies. The trial saved 84 MiB against the lower control. The two
+controls differed by about 410 MiB across fresh processes. Keep the
+default allocation after this Gemma-only probe. The full pipeline
+still needs to be measured on an 8 GiB machine.
 
 ### Compare smaller Gemma prefill chunks
 
