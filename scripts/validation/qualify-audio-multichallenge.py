@@ -1195,9 +1195,19 @@ def check_compact_device_profile(path, settings, generations):
             or any(type(peak) is not int or peak <= 0 for peak in peaks) or peaks != sorted(peaks)):
         raise ValueError("The hardware profile needs ordered lifetime memory peaks from the compact server PID.")
 
+    warmup = device.get("warmup_route", {})
+    client_peaks = [warmup.get(api.ROUTER_CLIENT_PEAK), *(row["routed"].get(api.ROUTER_CLIENT_PEAK) for row in rows)]
+    client_peak = path_peak = None
+    if any(peak is not None for peak in client_peaks):
+        if warmup.get("route") != "small" or any(type(peak) is not int or peak <= 0 for peak in client_peaks):
+            raise ValueError("The hardware profile needs router client memory for warmup and every measured route.")
+        client_peak = max(client_peaks)
+        path_peak = peaks[-1] + client_peak
+
     return {"profile_sha256": hashlib.sha256(data).hexdigest(),
             "hardware_model": device["host_memory"]["hardware_model"], "machine_bytes": device["machine_bytes"],
             "peak_physical_footprint_bytes": peaks[-1], "output_mismatch_ids": sorted(output_mismatches),
+            api.ROUTER_CLIENT_PEAK: client_peak, "compact_path_peak_upper_bound_bytes": path_peak,
             "workload_ids": workload_ids, "warmup_id": device["warmup_id"],
             "measured_routes": len(rows), "median_end_to_end_seconds": statistics.median(latencies),
             "p95_end_to_end_seconds": sorted(latencies)[math.ceil(0.95 * len(latencies)) - 1]}
@@ -1279,9 +1289,11 @@ def qualify(directory, router_binary, earlier_fixtures, minimum_conversations, *
         if checkpoints_sha256 is None:
             raise ValueError("Device qualification needs the frozen native checkpoint manifest.")
         device_report = check_compact_device_profile(compact_device_profile, settings, generations)
+        path_peak = device_report["compact_path_peak_upper_bound_bytes"]
         checks.update(
             compact_device_hardware=device_report["machine_bytes"] == COMPACT_DEVICE_BYTES,
             compact_device_peak=device_report["peak_physical_footprint_bytes"] <= COMPACT_DEVICE_BYTES,
+            compact_device_path_peak=path_peak is not None and path_peak <= COMPACT_DEVICE_BYTES,
         )
     return {"qualified": all(checks.values()), "checks": checks, "dataset_revision": fixture_data["revision"],
             **({"dataset": INDEPENDENT_DATASET} if independent_source is not None else {}),
@@ -1374,7 +1386,8 @@ def profile(args):
         router.verify()
         started = time.perf_counter()
         try:
-            reply = api.native_voice_route(args, fixture["id"], recorded_turns(args.directory, fixture))
+            reply = api.native_voice_route(args, fixture["id"], recorded_turns(args.directory, fixture),
+                                          profile_memory=compact_only)
         except RuntimeError as error:
             if compact_only:
                 raise ValueError(str(error)) from error
@@ -1389,6 +1402,7 @@ def profile(args):
                         "reply_seconds": reply["reply"]["seconds"]}
         if compact_only:
             measurements.update(compact_reply_signature(reply["transcripts"], reply["reply"]))
+            measurements[api.ROUTER_CLIENT_PEAK] = reply[api.ROUTER_CLIENT_PEAK]
         return measurements
 
     def direct(fixture):
@@ -1416,8 +1430,7 @@ def profile(args):
         before = memory(sampler)
         if compact_only:
             host_memory["vm_stat_before_warmup"] = subprocess.check_output(["vm_stat"], text=True)
-        for measure in measures:
-            measure(fixtures[0])
+        warmup = {measure.__name__: measure(fixtures[0]) for measure in measures}
         verify_servers(after_route=True)
         for iteration in range(args.profile_repeats):
             for fixture in fixtures:
@@ -1462,6 +1475,7 @@ def profile(args):
             for identity, checkpoint in checkpoints.items()
         }
         report["host_memory"] = host_memory
+        report["warmup_route"] = warmup["routed"]
         verify_servers(after_route=True)
     write_json(args.directory / ("profile-compact.json" if compact_only else "profile.json"), report)
 

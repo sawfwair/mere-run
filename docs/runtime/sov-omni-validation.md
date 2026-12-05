@@ -3082,10 +3082,11 @@ memory and hardware model, host virtual memory counters around the
 workload, and the compact server's lifetime physical footprint. The
 report identifies both checkpoints by their file digests and records
 Gemma’s effective input and output token limits so you can pair the
-profile with the quality run. Each row records process memory after
-the route and wall time from the start of
-the command to its completed reply. Transcript and reply digests let
-you check output equality across devices. A request that requires fallback,
+profile with the quality run. It records the router client's peak
+physical footprint for warmup and every measured conversation. Each
+measured row also records server memory after the route and elapsed
+time from command start through the completed reply. Use the transcript
+and reply digests to check output equality across devices. A request that requires fallback,
 uses a different checkpoint, or leaves Parakeet resident when release
 was requested stops the profile. Run the two-server comparison on a
 machine that can serve SOV-Omni to measure the quality and latency of
@@ -3098,10 +3099,12 @@ and options. Set `--profile-id` to the compact conversations in your declared
 workload. Pass the resulting `profile-compact.json` to `qualify` with
 `--compact-device-profile`.
 
-The combined report checks installed memory and the compact server's peak
-physical footprint, including Parakeet. It includes workload IDs, median and
-p95 end-to-end latency, and the IDs of any replies or transcripts that differ
-from the quality run.
+The combined report checks installed memory and the compact path's peak
+footprint. It adds the server's lifetime peak, including Parakeet, to
+the largest router client peak. The sum is a conservative upper bound
+because the two peaks can occur at different times. The report also
+includes workload IDs, median and p95 end-to-end latency, and the IDs
+of any replies or transcripts that differ from the quality run.
 
 The profiler completed all three routes on the 128 GiB M5 Max.
 The transcript and reply digests match the archived reference on

@@ -649,7 +649,8 @@ class AudioMultiChallengeRouterTests(unittest.TestCase):
                 row["router"]["finish_reason"] = "stop"
             journal.write_text("".join(json.dumps(row) + "\n" for row in generations))
             cap = runner.COMPACT_DEVICE_BYTES
-            sample = {"pid": 42, "lifetime_peak_physical_footprint_bytes": cap - 1}
+            sample = {"pid": 42, "lifetime_peak_physical_footprint_bytes": cap - 100}
+            client_peak = runner.api.ROUTER_CLIENT_PEAK
             device = {field: settings[field] for field in (
                 "native_router_sha256", "native_policy_sha256", "fixtures_sha256", "max_tokens",
                 "release_transcription", "verify_bystanders",
@@ -659,9 +660,9 @@ class AudioMultiChallengeRouterTests(unittest.TestCase):
                 server_processes={"compact": {"pid": 42, "model": runner.COMPACT_MODEL}},
                 host_memory={"hardware_model": "Mac"}, machine_bytes=cap,
                 memory_before_warmup={"compact": sample.copy()}, memory_after={"compact": sample.copy()},
-                warmup_id="case-0",
+                warmup_id="case-0", warmup_route={"route": "small", client_peak: 95},
                 runs=[{"id": row["id"], "memory_after": sample.copy(), "routed": {
-                    "route": "small", "end_to_end_seconds": index + 1.0,
+                    "route": "small", "end_to_end_seconds": index + 1.0, client_peak: 50 + index,
                     **runner.compact_reply_signature(row["transcripts"], row["router"]),
                 }} for index, row in enumerate(generations[:2])],
             )
@@ -673,11 +674,29 @@ class AudioMultiChallengeRouterTests(unittest.TestCase):
 
             report = qualify()
             self.assertTrue(report["qualified"])
-            self.assertEqual(report["compact_device"]["peak_physical_footprint_bytes"], cap - 1)
+            self.assertEqual(report["compact_device"]["peak_physical_footprint_bytes"], cap - 100)
+            self.assertEqual(report["compact_device"][client_peak], 95)
+            self.assertEqual(report["compact_device"]["compact_path_peak_upper_bound_bytes"], cap - 5)
             self.assertEqual(report["compact_device"]["median_end_to_end_seconds"], 1.5)
             self.assertEqual(report["compact_device"]["p95_end_to_end_seconds"], 2.0)
             self.assertEqual(report["compact_device"]["workload_ids"], ["case-0", "case-1"])
             self.assertEqual(report["compact_device"]["output_mismatch_ids"], [])
+
+            warmup = device.pop("warmup_route")
+            with self.assertRaisesRegex(ValueError, "needs router client memory for warmup and every measured route"):
+                qualify()
+            measured = [row["routed"].pop(client_peak) for row in device["runs"]]
+            report = qualify()
+            self.assertFalse(report["qualified"])
+            self.assertIsNone(report["compact_device"]["compact_path_peak_upper_bound_bytes"])
+            for row, value in zip(device["runs"], measured, strict=True):
+                row["routed"][client_peak] = value
+            device["warmup_route"] = {**warmup, client_peak: 101}
+            report = qualify()
+            self.assertTrue(report["checks"]["compact_device_peak"])
+            self.assertFalse(report["checks"]["compact_device_path_peak"])
+            self.assertFalse(report["qualified"])
+            device["warmup_route"] = warmup
 
             device["runs"][0]["routed"]["answer_sha256"] = "a" * 64
             self.assertEqual(qualify()["compact_device"]["output_mismatch_ids"], ["case-0"])
@@ -690,7 +709,7 @@ class AudioMultiChallengeRouterTests(unittest.TestCase):
             report = qualify()
             self.assertFalse(report["qualified"])
             self.assertFalse(report["checks"]["compact_device_peak"])
-            device["memory_after"]["compact"]["lifetime_peak_physical_footprint_bytes"] = cap - 2
+            device["memory_after"]["compact"]["lifetime_peak_physical_footprint_bytes"] = cap - 101
             with self.assertRaisesRegex(ValueError, "ordered lifetime memory peaks"):
                 qualify()
             device["memory_after"]["compact"] = sample.copy()
@@ -986,6 +1005,24 @@ class AudioMultiChallengeRouterTests(unittest.TestCase):
         models, _, status, _ = self.mock_checkpoint_runtime(args)
         return args, models, status
 
+    def test_native_route_measures_client_footprint_only_when_requested(self):
+        args = SimpleNamespace(router_binary=Path("/native/mere.run"), max_tokens=64, timeout=10,
+                               small_endpoint="http://localhost:1", sov_endpoint="http://localhost:2")
+        stdout = '{"route":"small"}'
+        stderr = "note from router\n  200  maximum resident set size\n  300  peak memory footprint\n"
+        with patch.object(runner.api.subprocess, "run", return_value=SimpleNamespace(
+            returncode=0, stdout=stdout, stderr=stderr,
+        )) as execute:
+            plain = runner.api.native_voice_route(args, "case-0", [])
+            self.assertEqual(plain, {"route": "small"})
+            self.assertEqual(execute.call_args.args[0][0], str(args.router_binary))
+            timed = runner.api.native_voice_route(args, "case-0", [], profile_memory=True)
+            self.assertEqual(timed[runner.api.ROUTER_CLIENT_PEAK], 300)
+            self.assertEqual(execute.call_args.args[0][:3], ["/usr/bin/time", "-l", str(args.router_binary)])
+            execute.return_value.stderr = "  200  maximum resident set size\n"
+            with self.assertRaisesRegex(RuntimeError, "Missing router client peak physical footprint"):
+                runner.api.native_voice_route(args, "case-0", [], profile_memory=True)
+
     def test_profile_discovers_server_pids_and_labels_samples_by_identity(self):
         with TemporaryDirectory() as temporary:
             directory = Path(temporary)
@@ -1041,12 +1078,15 @@ class AudioMultiChallengeRouterTests(unittest.TestCase):
                      "reply": {"seconds": .5, "answer": "A reply", "finish_reason": "stop"}}
             del models[args.sov_endpoint]
 
-            def routed(*_):
+            peaks = iter((120, 90))
+
+            def routed(*_, profile_memory):
+                self.assertTrue(profile_memory)
                 models[args.small_endpoint]["sidecars"]["residents"][0].update(
                     ready=True, modelID=args.asr_model, modelPath=str(directory / args.asr_model),
                     variant="parakeet", loaded=False, lastEvictionReason="request_completed",
                 )
-                return reply
+                return {**reply, runner.api.ROUTER_CLIENT_PEAK: next(peaks)}
 
             def sample(command, *, text):
                 if command == ["vm_stat"]:
@@ -1078,6 +1118,8 @@ class AudioMultiChallengeRouterTests(unittest.TestCase):
             self.assertEqual(set(report["server_processes"]), {"compact"})
             self.assertEqual(report["runs"][0]["memory_after"]["lifetime_peak_physical_footprint_bytes"], 20)
             self.assertEqual(report["runs"][0]["routed"]["answer_sha256"], hashlib.sha256(b"A reply").hexdigest())
+            self.assertEqual(report["runs"][0]["routed"][runner.api.ROUTER_CLIENT_PEAK], 90)
+            self.assertEqual(report["warmup_route"][runner.api.ROUTER_CLIENT_PEAK], 120)
             self.assertEqual(set(report["medians"]["case-0"]), {"routed"})
             settings = {field: report[field] for field in (
                 "native_router_sha256", "native_policy_sha256", "fixtures_sha256", "max_tokens",
@@ -1102,7 +1144,8 @@ class AudioMultiChallengeRouterTests(unittest.TestCase):
                 report = directory / "profile-compact.json"
                 report.write_text('{"earlier":true}')
 
-                def routed(*_):
+                def routed(*_, profile_memory):
+                    self.assertTrue(profile_memory)
                     models[args.small_endpoint]["sidecars"]["residents"][0].update(
                         modelID=args.asr_model, modelPath=str(directory / args.asr_model), variant="parakeet",
                         loaded=problem == "resident", lastEvictionReason="request_completed",
@@ -1113,7 +1156,7 @@ class AudioMultiChallengeRouterTests(unittest.TestCase):
                         status(args.small_endpoint, f"/v1/models/{args.small_model}", args.timeout)["max_input_tokens"] = 8192
                     return {"route": "sov" if problem == "escalated" else "small", "reason": "routine",
                             "total_seconds": 1, "transcription_seconds": .2, "detection_seconds": .3,
-                            "transcripts": ["A recording"],
+                            "transcripts": ["A recording"], runner.api.ROUTER_CLIENT_PEAK: 120,
                             "reply": {"seconds": .5, "answer": "A reply", "finish_reason": "stop"}}
 
                 def sample(command, *, text):
@@ -1146,7 +1189,8 @@ class AudioMultiChallengeRouterTests(unittest.TestCase):
                 original_report = directory / "profile.json"
                 original_report.write_text('{"earlier":true}')
 
-                def routed(*_):
+                def routed(*_, profile_memory):
+                    self.assertFalse(profile_memory)
                     model = models[args.sov_endpoint]
                     if problem == "restart":
                         model["process"]["startedAt"] += 1

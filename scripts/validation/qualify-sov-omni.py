@@ -13,6 +13,7 @@ import os
 from pathlib import Path
 import platform
 import random
+import re
 import statistics
 import subprocess
 import sys
@@ -30,6 +31,7 @@ class NoInferenceRedirects(request.HTTPRedirectHandler):
 
 
 LOCAL_INFERENCE = request.build_opener(request.ProxyHandler({}), NoInferenceRedirects())
+ROUTER_CLIENT_PEAK = "router_client_peak_physical_footprint_bytes"
 
 
 def open_inference(endpoint, route, timeout, *, data=None, headers=None):
@@ -79,7 +81,7 @@ def verify_native_router(binary, fingerprint):
         raise ValueError("The native executable or its bundled routing policy changed during evaluation.")
 
 
-def native_voice_route(args, case_id, turns, tools=None, tool_choice=None):
+def native_voice_route(args, case_id, turns, tools=None, tool_choice=None, *, profile_memory=False):
     payload = {"turns": turns}
     if tools:
         payload["tools"] = tools
@@ -98,11 +100,19 @@ def native_voice_route(args, case_id, turns, tools=None, tool_choice=None):
         verifier_requests = int(getattr(args, "verify_bystanders", False))
         if verifier_requests:
             argv.append("--verify-bystanders")
+        if profile_memory:
+            argv = ["/usr/bin/time", "-l", *argv]
         run = subprocess.run(argv, capture_output=True, text=True,
                              timeout=args.timeout * (len(turns) + 4 + verifier_requests))
     if run.returncode:
         raise RuntimeError(f"Native route failed for {case_id}: {run.stderr.strip()}")
-    return json.loads(run.stdout)
+    reply = json.loads(run.stdout)
+    if profile_memory:
+        peaks = re.findall(r"^[ \t]*(\d+)[ \t]+peak memory footprint[ \t]*$", run.stderr, re.MULTILINE)
+        if len(peaks) != 1 or int(peaks[0]) <= 0:
+            raise RuntimeError(f"Missing router client peak physical footprint for {case_id}.")
+        reply[ROUTER_CLIENT_PEAK] = int(peaks[0])
+    return reply
 
 
 def audio_message(wav, instruction=None):
