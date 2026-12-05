@@ -402,8 +402,58 @@ class AudioMultiChallengeRouterTests(unittest.TestCase):
                 with self.assertRaisesRegex(ValueError, "needs the frozen native checkpoint manifest"):
                     runner.qualify(directory, binary, earlier, 1, independent_source=source)
                 digest = self.bind_qualification_checkpoints(directory)
-                result = runner.qualify(directory, binary, earlier, 1, independent_source=source)
+                legacy = runner.qualify(directory, binary, earlier, 1, independent_source=source)
+                self.assertFalse(legacy["checks"]["frozen_evaluation_plan"])
+                self.assertFalse(legacy["qualified"])
+                manifest, generations, _, _, checkpoint_reference = runner.load_scoring_inputs(directory)
+                reference = root / "observed-settings.json"
+                runner.write_json(reference, checkpoint_reference)
+                flags = SimpleNamespace(directory=directory, router_binary=binary, checkpoint_reference=reference,
+                                        policy="corrections", small_model=runner.COMPACT_MODEL, asr_model=runner.ASR_MODEL,
+                                        sov_model=runner.SOV_MODEL, timeout=30, max_tokens=512, sequential=False)
+                with self.assertRaisesRegex(ValueError, "before calibration or generation"):
+                    runner.freeze_evaluation(flags)
+                for name in ("settings.json", "generations.jsonl", "grading-packet.json", "grading-key.json", "grades.json"):
+                    (directory / name).unlink()
+                plan_sha = runner.freeze_evaluation(flags)
+                plan = json.loads((directory / runner.EVALUATION_PLAN).read_bytes())
+                self.assertEqual(plan["grading_rules"], list(runner.BLIND_GRADING_RULES))
+                with self.assertRaises(FileExistsError):
+                    runner.freeze_evaluation(flags)
+                rows = {row["id"]: {**row, "axis": fixture["axis"], "reason": row["detector"]["reason"]}
+                        for row, fixture in zip(generations, json.loads(manifest)["cases"], strict=True)}
+                checkpoints = Mock(manifest=checkpoint_reference["checkpoints"])
+                with patch.object(runner, "NativeCheckpoints", return_value=checkpoints) as observe, patch.object(
+                    runner, "evaluate_native", side_effect=lambda _, fixture, pool: rows[fixture["id"]]
+                ) as generate, redirect_stdout(StringIO()):
+                    flags.max_tokens = 128
+                    with self.assertRaisesRegex(ValueError, "runtime options differ"):
+                        runner.benchmark(flags)
+                    observe.assert_not_called()
+                    flags.max_tokens = 512
+                    observed = checkpoints.manifest[flags.small_model]["runtime"]
+                    observed["max_input_tokens"] = 8192
+                    with self.assertRaisesRegex(ValueError, "observed checkpoints"):
+                        runner.benchmark(flags)
+                    generate.assert_not_called()
+                    observed.clear()
+                    runner.benchmark(flags)
+                    self.assertEqual(generate.call_count, count)
+                    runner.benchmark(flags)
+                    self.assertEqual(generate.call_count, count)
+                key = json.loads((directory / "grading-key.json").read_bytes())
+                self.assertTrue(any(key[identity] != runner.grading_labels(row) for identity, row in rows.items()))
+                self.assertEqual(key, {identity: runner.grading_labels(row, plan["grading_seed"])
+                                       for identity, row in rows.items()})
+                runner.write_json(directory / "grades.json", {identity: {label: [True, True] for label in labels}
+                                                              for identity, labels in key.items()})
+                with self.assertRaisesRegex(ValueError, "checksum recorded before the run"):
+                    runner.qualify(directory, binary, earlier, 1, independent_source=source,
+                                   evaluation_plan_sha256="0" * 64)
+                result = runner.qualify(directory, binary, earlier, 1, independent_source=source,
+                                        evaluation_plan_sha256=plan_sha)
                 self.assertEqual(result["qualified"], count == 150)
+                self.assertEqual(result["evaluation_plan_sha256"], plan_sha)
                 self.assertEqual(result["dataset"], runner.INDEPENDENT_DATASET)
                 self.assertEqual(result["dataset_revision"], hashlib.sha256(source.read_bytes()).hexdigest())
                 self.assertEqual(result["checkpoints_sha256"], digest)

@@ -488,7 +488,8 @@ cases scored on other axes.
 This replay measures how the router handles interruptions present in the
 recording. Live interruption timing requires a separate streaming test.
 Give graders the shuffled grading packet, `fixtures.json`, and the
-matching WAVs. Keep the answer key private until grades are submitted.
+matching WAVs. Keep `evaluation-plan.json` and the answer key private
+until grades are submitted.
 Identical replies to the same recording must receive the same grade on
 each rubric item. The harness rejects conflicting grades.
 
@@ -505,9 +506,20 @@ WAV and set `assistant_text` to `null` on the final turn.
 ```bash
 python3 scripts/validation/qualify-audio-multichallenge.py prepare .build/voice-independent \
   --independent-manifest /path/to/held-out/manifest.json --exclude-fixtures .build/audiomc-exclusions.json
+python3 scripts/validation/qualify-audio-multichallenge.py freeze .build/voice-independent \
+  --policy corrections --router-binary .build/release/mere.run --release-transcription \
+  --checkpoint-reference /path/to/development-run/settings.json
+export EVALUATION_PLAN_SHA256=CHECKSUM_FROM_FREEZE
 python3 scripts/validation/qualify-audio-multichallenge.py run .build/voice-independent \
   --policy corrections --router-binary .build/release/mere.run --release-transcription
 ```
+
+Choose the checkpoint reference from a completed native development run
+with the checkpoints and server settings you intend to use. The custodian
+records the checksum printed by `freeze` before either server generates
+holdout replies. It pins the prepared fixtures and rubrics, native router
+and policy, effective model settings and checkpoint files, and blind
+grading rules and shuffle. Pass the recorded checksum to `qualify`.
 
 After the blind grades are saved as `grades.json`, run `score` for the
 paired comparison and `qualify` to check release thresholds.
@@ -516,7 +528,8 @@ paired comparison and `qualify` to check release thresholds.
 python3 scripts/validation/qualify-audio-multichallenge.py score .build/voice-independent
 python3 scripts/validation/qualify-audio-multichallenge.py qualify .build/voice-independent \
   --independent-manifest /path/to/held-out/manifest.json --exclude-fixtures .build/audiomc-exclusions.json \
-  --router-binary .build/release/mere.run --minimum-conversations 150
+  --router-binary .build/release/mere.run --minimum-conversations 150 \
+  --evaluation-plan-sha256 "$EVALUATION_PLAN_SHA256"
 ```
 
 The independent report compares the models across the five evaluation
@@ -529,9 +542,10 @@ and recording provenance.
 
 #### Run the quality comparison with one server at a time
 
-When the machine admits only one model server at a time, start the
-compact server and run `capture` against the prepared benchmark. Stop
-that server, start the SOV Mixed server, and run `replay` with the same
+When the machine admits only one model server at a time, add
+`--sequential` to `freeze` and record that checksum. Start the compact
+server and run `capture` against the prepared benchmark. Stop that
+server, start the SOV Mixed server, and run `replay` with the same
 paths and options.
 
 ```bash

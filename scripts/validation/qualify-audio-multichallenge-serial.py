@@ -305,6 +305,7 @@ def replay(evaluator, args, cases, settings, checkpoints, router, evidence):
             or read(capture_seal) != {"settings_sha256": path_hash(compact), "captures_sha256": pins}):
         raise ValueError("The compact capture and SOV replay must use the same frozen inputs and harness.")
     settings = settings | {"checkpoints": saved["checkpoints"] | checkpoints.manifest}
+    plan = evaluator.evaluation_plan(args.directory, settings)
     combined = evidence / "final-settings.json"
     write_once(combined, settings)
     checkpoint_digest = evaluator.checkpoint_digest(settings["checkpoints"])
@@ -337,7 +338,7 @@ def replay(evaluator, args, cases, settings, checkpoints, router, evidence):
     stored, replay_hashes = collect_rows(replies, cases)
     result = [line["result"] for line in stored]
     evaluator.verify_checkpoint_rows(settings, result)
-    labels = {row["id"]: evaluator.grading_labels(row) for row in result}
+    labels = {row["id"]: evaluator.grading_labels(row, plan[1] if plan is not None else None) for row in result}
     packet = [evaluator.grading_entry(fixture, row, labels[row["id"]]) for fixture, row in zip(cases, result, strict=True)]
     args_directory = args.directory
     for name, data in {
@@ -378,10 +379,14 @@ def execute(evaluator, args):
         settings, router = evaluator.benchmark_settings(args, args_path)
         if settings["fixtures_sha256"] != freeze_hash(manifest) or "native_policy_sha256" not in settings:
             raise ValueError("Sequential qualification needs a frozen manifest and bundled native policy.")
-        settings["native_evaluation_mode"] = "sequential"
-        settings["harness_sha256"][Path(__file__).name] = path_hash(Path(__file__))
+        evaluator.use_sequential_evaluation(settings, Path(__file__))
+        plan = evaluator.evaluation_plan(args.directory, settings)
+        if plan is not None:
+            settings["evaluation_plan_sha256"] = plan[0]
         warmup = args.directory / "clips" / cases[0]["turns"][0]["audio"]
         checkpoints = evaluator.NativeCheckpoints(args, warmup, include_compact=role == "compact", include_sov=role == "sov")
+        if plan is not None:
+            evaluator.evaluation_plan(args.directory, settings | {"checkpoints": checkpoints.manifest})
         operation = capture if role == "compact" else replay
         operation(evaluator, args, cases, settings, checkpoints, router, evidence)
         evaluator.require_offline_profile_fallback(offline)

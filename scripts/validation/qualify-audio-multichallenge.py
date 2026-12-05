@@ -13,6 +13,7 @@ import json
 import math
 from pathlib import Path
 import re
+import secrets
 from shutil import copyfile
 import socket
 import statistics
@@ -47,6 +48,12 @@ AXES = ("INFERENCE_MEMORY", "INSTRUCTION_RETENTION", "SELF_COHERENCE", "VOICE_ED
 INDEPENDENT_DATASET = "independent-human-voice"
 INDEPENDENT_MINIMUM = 150
 INDEPENDENT_TAGS = {"open_ended_question", "spoken_command", "interruption", "background_audio"}
+EVALUATION_PLAN = "evaluation-plan.json"
+BLIND_GRADING_RULES = (
+    "Use the original recordings, ordered conversation history, and fixed binary rubric.",
+    "Grade the shuffled answers with the model identities and answer key withheld.",
+    "Assign identical answers identical marks for the same conversation.",
+)
 COMPACT_DEVICE_BYTES = 8 * 1024**3
 ENVIRONMENT = re.compile(r"\b(?:background|noise|jackhammer|rain|barking|siren|music|birdsong|thunder)\b", re.I)
 EXPLICIT_CUE = re.compile(
@@ -562,9 +569,10 @@ def router_answer_key(row):
     return "router"
 
 
-def grading_labels(row):
+def grading_labels(row, seed=None):
     models = {"primary", "sov", router_answer_key(row)}
-    order = sorted(models, key=lambda model: hashlib.sha256(f"{row['id']}:{model}".encode()).digest())
+    prefix = f"{seed}:{row['id']}" if seed is not None else row["id"]
+    order = sorted(models, key=lambda model: hashlib.sha256(f"{prefix}:{model}".encode()).digest())
     return dict(zip("ABC", order))
 
 
@@ -785,10 +793,68 @@ def benchmark_settings(args, fixture_path):
     return settings, router
 
 
+def use_sequential_evaluation(settings, source):
+    settings["native_evaluation_mode"] = "sequential"
+    settings["harness_sha256"][source.name] = hashlib.sha256(source.read_bytes()).hexdigest()
+
+
+def freeze_evaluation(args):
+    directory = args.directory
+    fixture_path = directory / "fixtures.json"
+    fixtures = json.loads(fixture_path.read_bytes())
+    if fixtures.get("dataset") != INDEPENDENT_DATASET:
+        raise ValueError("Prepare the independent human recordings before freezing the evaluation.")
+    if any((directory / name).exists() for name in ("settings.json", "generations.jsonl", "serial-evidence")):
+        raise ValueError("Freeze the evaluation in a prepared directory before calibration or generation begins.")
+    verify_recordings(directory, fixtures["cases"], compare_pcm=True)
+    settings, router = benchmark_settings(args, fixture_path)
+    if router is None or "native_policy_sha256" not in settings:
+        raise ValueError("Freeze the evaluation with the native router and its bundled policy.")
+    router.verify()
+    if args.sequential:
+        use_sequential_evaluation(settings, Path(__file__).with_name("qualify-audio-multichallenge-serial.py"))
+    settings["checkpoints"] = json.loads(args.checkpoint_reference.read_bytes())["checkpoints"]
+    verify_checkpoint_rows(settings, [])
+    plan = {"settings": settings, "grading_rules": list(BLIND_GRADING_RULES), "grading_seed": secrets.token_hex(32)}
+    with TemporaryDirectory(dir=directory) as temporary:
+        staged = Path(temporary) / EVALUATION_PLAN
+        write_json(staged, plan)
+        staged.chmod(0o600)
+        (directory / EVALUATION_PLAN).hardlink_to(staged)
+        return hashlib.sha256(staged.read_bytes()).hexdigest()
+
+
+def evaluation_plan(directory, settings):
+    file = directory / EVALUATION_PLAN
+    if not file.is_file():
+        if "evaluation_plan_sha256" in settings:
+            raise ValueError("The run's frozen evaluation plan is missing.")
+        return None
+    data = file.read_bytes()
+    digest = hashlib.sha256(data).hexdigest()
+    plan = json.loads(data)
+    if (settings.get("evaluation_plan_sha256", digest) != digest
+            or plan["grading_rules"] != list(BLIND_GRADING_RULES)
+            or not re.fullmatch(r"[0-9a-f]{64}", plan["grading_seed"])):
+        raise ValueError("The frozen evaluation plan or grading rules changed.")
+    expected = dict(plan["settings"])
+    checkpoints = expected.pop("checkpoints")
+    observed = {name: value for name, value in settings.items() if name not in {"checkpoints", "evaluation_plan_sha256"}}
+    if observed != expected:
+        raise ValueError("The fixtures, router, harness, or runtime options differ from the frozen evaluation plan.")
+    if any(checkpoints.get(identity) != manifest for identity, manifest in settings.get("checkpoints", {}).items()):
+        raise ValueError("The observed checkpoints or runtime settings differ from the frozen evaluation plan.")
+    return digest, plan["grading_seed"]
+
+
 def benchmark(args):
     fixture_path = args.directory / "fixtures.json"
     fixtures = json.loads(fixture_path.read_text())["cases"]
     settings, router = benchmark_settings(args, fixture_path)
+    plan = evaluation_plan(args.directory, settings)
+    seed = None
+    if plan is not None:
+        settings["evaluation_plan_sha256"], seed = plan
     settings_path = args.directory / "settings.json"
     saved = json.loads(settings_path.read_text()) if settings_path.exists() else None
     checkpoints = digest = None
@@ -801,6 +867,8 @@ def benchmark(args):
         warmup = args.directory / "clips" / fixtures[0]["turns"][0]["audio"]
         checkpoints = NativeCheckpoints(args, warmup)
         settings["checkpoints"] = checkpoints.manifest
+        if plan is not None:
+            evaluation_plan(args.directory, settings)
         if saved is not None and saved.get("checkpoints") != checkpoints.manifest:
             raise ValueError("The saved run uses different checkpoint files or runtime options.")
     journal = args.directory / "generations.jsonl"
@@ -836,7 +904,7 @@ def benchmark(args):
     packet, answer_map = [], {}
     for fixture in fixtures:
         row = done[fixture["id"]]
-        labels = grading_labels(row)
+        labels = grading_labels(row, seed)
         packet.append(grading_entry(fixture, row, labels))
         answer_map[fixture["id"]] = labels
     write_json(args.directory / "grading-packet.json", packet)
@@ -1023,7 +1091,7 @@ def score(directory):
     print(json.dumps(report["summary"], indent=2))
 
 
-def verify_grading_packet(directory, fixtures, generations, grades, key):
+def verify_grading_packet(directory, fixtures, generations, grades, key, seed=None):
     picked_ids = {fixture["id"] for fixture in fixtures}
     packet = json.loads((directory / "grading-packet.json").read_text())
     packets = {row["id"]: row for row in packet}
@@ -1036,7 +1104,7 @@ def verify_grading_packet(directory, fixtures, generations, grades, key):
         row = raw[identity]
         if row["route"] not in ("small", "sov") or "router" not in row:
             raise ValueError(f"Missing native routing result for {identity}.")
-        labels = grading_labels(row)
+        labels = grading_labels(row, seed)
         if (key[identity] != labels or grades[identity].keys() != labels.keys()
                 or packets[identity] != grading_entry(fixture, row, labels)):
             raise ValueError(f"The grading files do not match the generated replies and prepared fixture for {identity}.")
@@ -1122,7 +1190,7 @@ def check_compact_device_profile(path, settings, generations):
 
 
 def qualify(directory, router_binary, earlier_fixtures, minimum_conversations, *, revision=REVISION,
-            independent_source=None, compact_device_profile=None):
+            independent_source=None, compact_device_profile=None, evaluation_plan_sha256=None):
     manifest, generations, grades, key, settings = load_scoring_inputs(directory)
     fixture_data = json.loads(manifest)
     fixtures = fixture_data["cases"]
@@ -1145,7 +1213,12 @@ def qualify(directory, router_binary, earlier_fixtures, minimum_conversations, *
         raise ValueError("Qualification requires the native compact router and the independent SOV-Omni Mixed baseline.")
     fingerprint = {name: settings[name] for name in ("native_router_sha256", "native_policy_sha256")}
     api.verify_native_router(router_binary, fingerprint)
-    verify_grading_packet(directory, fixtures, generations, grades, key)
+    plan = evaluation_plan(directory, settings)
+    if plan is not None and settings.get("evaluation_plan_sha256") != plan[0]:
+        raise ValueError("The saved run did not start with the frozen evaluation plan.")
+    if evaluation_plan_sha256 is not None and (plan is None or plan[0] != evaluation_plan_sha256):
+        raise ValueError("The evaluation plan does not match the checksum recorded before the run.")
+    verify_grading_packet(directory, fixtures, generations, grades, key, plan[1] if plan is not None else None)
     checkpoints_sha256 = verify_checkpoint_rows(settings, generations)
     verify_sequential_evidence(directory, settings, generations)
     if independent_source is not None and checkpoints_sha256 is None:
@@ -1183,6 +1256,7 @@ def qualify(directory, router_binary, earlier_fixtures, minimum_conversations, *
         "rubric_item_parity": summary["router_items"] >= summary["sov_items"],
     }
     if independent_source is not None:
+        checks["frozen_evaluation_plan"] = evaluation_plan_sha256 is not None
         checks["unique_recording_samples"] = len(checked_pcm_hashes) == sum(len(case["turns"]) for case in fixtures)
         checks["axis_and_voice_coverage"] = (
             {case["axis"] for case in fixtures} == set(AXES)
@@ -1199,6 +1273,7 @@ def qualify(directory, router_binary, earlier_fixtures, minimum_conversations, *
         )
     return {"qualified": all(checks.values()), "checks": checks, "dataset_revision": fixture_data["revision"],
             **({"dataset": INDEPENDENT_DATASET} if independent_source is not None else {}),
+            **({"evaluation_plan_sha256": plan[0]} if plan is not None else {}),
             **({"checkpoints_sha256": checkpoints_sha256} if checkpoints_sha256 else {}),
             "conversations": {"observed": observed, "minimum": minimum_conversations},
             "compact_routes": {"observed": summary["kept_small"], "required": required_compact},
@@ -1381,7 +1456,7 @@ def profile(args):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("stage", choices=["prepare", "run", "score", "route", "profile", "qualify", "archive"])
+    parser.add_argument("stage", choices=["prepare", "freeze", "run", "score", "route", "profile", "qualify", "archive"])
     parser.add_argument("directory", type=Path,
                         help="Evaluation directory, conversation JSON for route, or output manifest for archive")
     sample = parser.add_mutually_exclusive_group()
@@ -1399,6 +1474,11 @@ def main():
     parser.add_argument("--minimum-conversations", type=int, help="Minimum cohort size to require for qualify")
     parser.add_argument("--compact-device-profile", type=Path,
                         help="Require a matching compact-only profile from an 8 GiB Mac when qualifying")
+    parser.add_argument("--checkpoint-reference", type=Path,
+                        help="Pin the checkpoints and effective settings recorded in a previous native settings.json")
+    parser.add_argument("--sequential", action="store_true", help="Freeze a plan for the one-server-at-a-time workflow")
+    parser.add_argument("--evaluation-plan-sha256",
+                        help="Checksum recorded before running the independent evaluation")
     dataset = parser.add_mutually_exclusive_group()
     dataset.add_argument("--dataset-revision", type=dataset_revision, default=REVISION,
                          help="Pinned revision of ScaleAI/audiomc for prepare and qualify")
@@ -1426,12 +1506,19 @@ def main():
     args = parser.parse_args()
     for flag, enabled in [("--release-transcription", args.release_transcription),
                           ("--verify-bystanders", args.verify_bystanders)]:
-        if enabled and (args.router_binary is None or args.stage not in {"run", "route", "profile"}):
-            parser.error(f"{flag} requires --router-binary and a run, route, or profile stage.")
+        if enabled and (args.router_binary is None or args.stage not in {"freeze", "run", "route", "profile"}):
+            parser.error(f"{flag} requires --router-binary and a freeze, run, route, or profile stage.")
     if args.independent_manifest is not None and args.stage not in {"prepare", "qualify"}:
         parser.error("--independent-manifest applies to prepare and qualify.")
     if args.compact_device_profile is not None and args.stage != "qualify":
         parser.error("--compact-device-profile applies to qualify.")
+    if (args.sequential or args.checkpoint_reference is not None) and args.stage != "freeze":
+        parser.error("--sequential and --checkpoint-reference apply to freeze.")
+    if args.evaluation_plan_sha256 is not None and (
+        args.stage != "qualify" or args.independent_manifest is None
+        or not re.fullmatch(r"[0-9a-f]{64}", args.evaluation_plan_sha256)
+    ):
+        parser.error("--evaluation-plan-sha256 needs the recorded SHA-256 and --independent-manifest for qualify.")
     if args.stage == "archive":
         if not args.prior_run:
             parser.error("Archive needs at least one --prior-run.")
@@ -1449,7 +1536,8 @@ def main():
         try:
             result = qualify(args.directory, args.router_binary, args.exclude_fixtures, args.minimum_conversations,
                              revision=args.dataset_revision, independent_source=args.independent_manifest,
-                             compact_device_profile=args.compact_device_profile)
+                             compact_device_profile=args.compact_device_profile,
+                             evaluation_plan_sha256=args.evaluation_plan_sha256)
         except (OSError, ValueError, TypeError, KeyError, wave.Error, EOFError) as error:
             parser.error(str(error))
         print(json.dumps(result, indent=2))
@@ -1471,7 +1559,14 @@ def main():
     for endpoint in (args.small_endpoint, args.sov_endpoint):
         if urlsplit(endpoint).hostname not in {"localhost", "127.0.0.1", "::1"}:
             parser.error("Use loopback endpoints for both audio models.")
-    if args.stage == "prepare":
+    if args.stage == "freeze":
+        if args.router_binary is None or args.checkpoint_reference is None or min(args.timeout, args.max_tokens) <= 0:
+            parser.error("Freeze needs --router-binary, --checkpoint-reference, and positive timeout and token settings.")
+        try:
+            print(freeze_evaluation(args))
+        except (OSError, ValueError, TypeError, KeyError, wave.Error, EOFError) as error:
+            parser.error(str(error))
+    elif args.stage == "prepare":
         if args.independent_manifest is not None:
             if args.exclude_fixtures is None:
                 parser.error("Independent preparation needs --exclude-fixtures.")
