@@ -3758,6 +3758,24 @@ The process footprint includes transcription and reply generation.
 The measurement uses single recordings and leaves memory behavior on an
 8 GiB Mac unverified.
 
+Replay the same 14 clips through `speech route --release-transcription`
+on a fresh compact server per arm, adding `--verify-bystanders` in the
+second arm. Send the clips in this order in each arm.
+
+```text
+0006_0007 0003_0027 0010_0054 0009_0048 0004_0056 0003_0058 0005_0045
+0004_0046 0008_0003 0008_0013 0007_0029 0002_0012 0002_0028 0005_0003
+```
+
+Both arms kept all 14 on compact with identical ASR
+transcripts and reproduced their respective pilot replies exactly. The
+flag applied the same seven cuts. The median command time rose from 7.96 s
+to 8.89 s, and the physical footprint peaked at 7.67 GiB and 7.61 GiB,
+respectively. The timings include the correction detector and the final
+reply. Replaying the three-turn archive case `nzsakwf5w9ca61ra` after each
+14-clip run also kept it compact. Both runs produced the same transcripts
+and answer.
+
 ### Review spoken corrections against the compact draft
 
 Use the 18 spoken-correction fallbacks from the 97-conversation qualification
