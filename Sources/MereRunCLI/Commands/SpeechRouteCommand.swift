@@ -175,7 +175,9 @@ struct SpeechRoute: AsyncParsableCommand {
                 OpenAIChatMessage(role: "user", content: transcripts[$0])
             }
             do {
-                detector = try await policy.assess(Array(compactMessages.dropFirst())) { instruction, payload, budget in
+                detector = try await policy.assess(
+                    Array(compactMessages.dropFirst()), useCandidateRouting: conversational
+                ) { instruction, payload, budget in
                     let reply = try await client.complete([
                         OpenAIChatMessage(role: "system", content: instruction),
                         OpenAIChatMessage(role: "user", content: payload),
@@ -216,7 +218,10 @@ struct SpeechRoute: AsyncParsableCommand {
                     replyMessages[latest].content = edit.transcript
                     replyMessages[0].content = policy.compactReplyInstruction(for: edit.transcript, turnCount: transcripts.count)
                 }
-                let reply = try await compactReply(replyMessages, manifest: manifest, client: client, policy: policy, closing: closing)
+                let reply = try await compactReply(
+                    replyMessages, manifest: manifest, client: client, policy: policy, closing: closing,
+                    repairTranscripts: conversational && edit == nil ? transcripts : nil
+                )
                 if reply.incomplete {
                     reason = "incomplete_answer"
                 } else if let toolCorrection, !reply.supportsCorrection(toolCorrection, argumentNames: correctionArguments) {
@@ -274,7 +279,7 @@ struct SpeechRoute: AsyncParsableCommand {
 
     private func compactReply(
         _ messages: [OpenAIChatMessage], manifest: Manifest, client: VoiceRouteClient, policy: SpokenCorrectionPolicy,
-        closing: VoiceReplyEnding?
+        closing: VoiceReplyEnding?, repairTranscripts: [String]?
     ) async throws -> VoiceRouteClient.Reply {
         let conversational = manifest.tools?.isEmpty != false && manifest.toolChoice == nil
         var messages = messages
@@ -285,7 +290,7 @@ struct SpeechRoute: AsyncParsableCommand {
             let dialogue = Array(messages.dropFirst())
             let structured = try await VoiceRouteClient.attemptOptionalReply {
                 try await client.complete(
-                    policy.structuredReplyMessages(for: dialogue), maxTokens: maxTokens,
+                    policy.structuredReplyMessages(for: dialogue, retainFoodRestrictions: true), maxTokens: maxTokens,
                     responseFormat: OpenAIResponseFormat(type: "json_object")
                 )
             }
@@ -294,6 +299,23 @@ struct SpeechRoute: AsyncParsableCommand {
                 let reply = try await repairReplyLength(answer.reply, count: count, request: dialogue.last?.content,
                                                         client: client, policy: policy)
                 let restrictsPronouns = policy.verifiedPronounRule(constraints: answer.constraints, dialogue: dialogue)
+                if let spoken = repairTranscripts, let latest = spoken.last, closing == nil, !restrictsPronouns,
+                   reply.finishReason == "stop", reply.toolCalls?.isEmpty != false,
+                   !policy.hasSpokenWordLimit(constraints: answer.constraints, dialogue: dialogue) {
+                    let history = manifest.turns.dropLast().map(\.assistantText)
+                    let checked = [
+                        policy.quantityEdits.repairingOrder(reply.answer, with: latest),
+                        policy.quantityEdits.repairingRelativeQuantity(reply.answer, with: spoken),
+                        policy.scopedVoiceEdits.correctingElapsedTime(reply.answer, with: spoken),
+                        policy.checkedHistoryEdits.restoringAssignment(reply.answer, transcripts: spoken, history: history),
+                        policy.checkedHistoryEdits.correctingReturnItinerary(reply.answer, transcripts: spoken),
+                        policy.packingListCheck.removingFootwear(from: reply.answer, latest: latest)?.after,
+                    ].compactMap { $0 }
+                    if checked.count == 1, let answer = checked.first {
+                        return VoiceRouteClient.Reply(answer: answer, finishReason: reply.finishReason,
+                                                      seconds: reply.seconds, toolCalls: reply.toolCalls)
+                    }
+                }
                 if let closing, count == nil, !restrictsPronouns {
                     return closing.restoring(reply, constraints: answer.constraints)
                 }

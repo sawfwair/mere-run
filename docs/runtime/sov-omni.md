@@ -166,11 +166,12 @@ goes to SOV-Omni without a compact chat request. The same applies to
 direct questions such as “Did I sound nervous or confident?” or “Which
 word did I say louder?” “Do I sound confident in this draft?” and
 “Did you hear about the venue?” go through the normal detector. The
-router also escalates when a conversation revises an order and asks for the new
-totals. When the detector cites an earlier edit and the final request
-gives no exact values, a second check can keep the answer compact. If
-the detector cites repairs from several
-turns, the latest cited repair determines whether that second check runs.
+router also escalates when a conversation revises an order and asks for
+the new totals. A long conversation that asks for an exact recap can
+also go to SOV-Omni. For a conversational reply with one identified
+correction, a second check can keep the answer compact when the transcript
+contains enough information. A change that applies to an entire group
+can still require SOV-Omni.
 When a spoken correction sends a conversational reply to SOV-Omni, the
 router asks it to apply the latest edit and carry forward earlier details
 that still apply. SOV-Omni receives the original recordings and replies.
@@ -193,6 +194,12 @@ exact word count.
 If the counts match and the draft misses the count, the router tries a
 local rewrite. If the rewrite attempts fail, it returns the first
 complete reply.
+
+The router can correct a completed compact draft when exactly one
+supported edit matches both the conversation and the draft. For example,
+it can remove footwear from a packing list or correct a total
+when the user says two steps can run at the same time. Quoted instructions
+and quoted details from earlier turns cannot establish these edits.
 
 The compact router also checks explicit instructions to write the reply
 without personal pronouns. When a user turn and the draft's recorded

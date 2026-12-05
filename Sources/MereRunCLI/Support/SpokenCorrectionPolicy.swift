@@ -7,7 +7,8 @@ struct SpokenCorrectionDecision: Codable, Equatable, Sendable {
     var evidence: String?
 
     var keepsCompact: Bool {
-        reason == "no_correction_detected" || reason == "settled_earlier_edit" || reason == "tentative_alternative"
+        reason == "no_correction_detected" || reason == "settled_earlier_edit"
+            || reason == "settled_spoken_edit" || reason == "tentative_alternative"
     }
 }
 
@@ -82,6 +83,11 @@ struct SpokenCorrectionPolicy {
         let exactValuesPattern: String
         let recapPattern: String
         let recapInstruction: String
+        let audioNecessityInstruction: String
+        let exactRecapRequestPatterns: [String]
+        let foodRequestPattern: String
+        let foodRestrictionPattern: String
+        let foodRestrictionInstruction: String
     }
 
     private struct Passage: Encodable {
@@ -94,6 +100,16 @@ struct SpokenCorrectionPolicy {
         var content: String?
         var user_turn: Int?
         var passages: [Passage]?
+    }
+
+    private struct FoodPassage: Encodable {
+        let text: String
+        let user_turn: Int
+    }
+
+    private struct FoodDialogue: Encodable {
+        let dialogue: [OpenAIChatMessage]
+        let food_passages: [FoodPassage]
     }
 
     private struct LengthRewrite: Encodable {
@@ -113,6 +129,10 @@ struct SpokenCorrectionPolicy {
     }
 
     private let configuration: Configuration
+    let scopedVoiceEdits: ScopedVoiceEdits
+    let quantityEdits: VoiceQuantityCorrections
+    let checkedHistoryEdits: CheckedVoiceHistoryRepairs
+    let packingListCheck: PackingListCheck
     private let repair: NSRegularExpression
     private let reversal: NSRegularExpression
     private let recall: NSRegularExpression
@@ -121,6 +141,9 @@ struct SpokenCorrectionPolicy {
     private let orderTotals: NSRegularExpression
     private let exactValues: NSRegularExpression
     private let recap: NSRegularExpression
+    private let exactRecapRequests: [NSRegularExpression]
+    private let foodRequest: NSRegularExpression
+    private let foodRestriction: NSRegularExpression
     private let exactWordCount: NSRegularExpression
     private let notedPronounRule: NSRegularExpression
     private let spokenPronounRule: NSRegularExpression
@@ -153,6 +176,13 @@ struct SpokenCorrectionPolicy {
         guard let file else { throw CocoaError(.fileNoSuchFile) }
         let config = try JSONDecoder().decode(Configuration.self, from: Data(contentsOf: file))
         configuration = config
+        let withdrawal = config.resolvedWithdrawalPatterns
+        let quotation = try NSRegularExpression(pattern: withdrawal.quoted, options: .caseInsensitive)
+        quotedText = quotation
+        scopedVoiceEdits = try ScopedVoiceEdits(quotation: quotation)
+        quantityEdits = try VoiceQuantityCorrections(quotation: quotation)
+        checkedHistoryEdits = try CheckedVoiceHistoryRepairs(quotation: quotation)
+        packingListCheck = try PackingListCheck(quotation: quotation)
         repair = try NSRegularExpression(pattern: config.repairPattern, options: .caseInsensitive)
         reversal = try NSRegularExpression(pattern: config.reversalPattern, options: .caseInsensitive)
         recall = try NSRegularExpression(pattern: config.recallPattern, options: .caseInsensitive)
@@ -163,6 +193,11 @@ struct SpokenCorrectionPolicy {
         orderTotals = try NSRegularExpression(pattern: config.orderTotalsPattern, options: .caseInsensitive)
         exactValues = try NSRegularExpression(pattern: config.exactValuesPattern, options: .caseInsensitive)
         recap = try NSRegularExpression(pattern: config.recapPattern, options: .caseInsensitive)
+        exactRecapRequests = try config.exactRecapRequestPatterns.map {
+            try NSRegularExpression(pattern: $0, options: .caseInsensitive)
+        }
+        foodRequest = try NSRegularExpression(pattern: config.foodRequestPattern, options: .caseInsensitive)
+        foodRestriction = try NSRegularExpression(pattern: config.foodRestrictionPattern, options: .caseInsensitive)
         exactWordCount = try NSRegularExpression(pattern: config.exactWordCountPattern, options: .caseInsensitive)
         let pronouns = config.pronounRule
         notedPronounRule = try NSRegularExpression(pattern: pronouns.noted, options: .caseInsensitive)
@@ -171,11 +206,9 @@ struct SpokenCorrectionPolicy {
         personalPronouns = Set(pronouns.words)
         tentativeAlternative = try NSRegularExpression(pattern: config.tentativeAlternativePattern, options: .caseInsensitive)
         sentenceBreak = try NSRegularExpression(pattern: #"(?<=[.!?])\s+"#)
-        let withdrawal = config.resolvedWithdrawalPatterns
         withdrawnExchange = try NSRegularExpression(pattern: withdrawal.exchange, options: .caseInsensitive)
         standaloneWithdrawal = try NSRegularExpression(pattern: withdrawal.withdrawal, options: .caseInsensitive)
         resumedChange = try NSRegularExpression(pattern: withdrawal.resume, options: .caseInsensitive)
-        quotedText = try NSRegularExpression(pattern: withdrawal.quoted, options: .caseInsensitive)
         let numberWords = (["zero"] + config.shortWordCountNames).joined(separator: "|")
         let count = config.resolvedCountPatterns
         countFrame = try NSRegularExpression(
@@ -246,14 +279,38 @@ struct SpokenCorrectionPolicy {
         return replyInstruction + configuration.recapInstruction
     }
 
-    func structuredReplyMessages(for dialogue: [OpenAIChatMessage]) throws -> [OpenAIChatMessage] {
+    func structuredReplyMessages(
+        for dialogue: [OpenAIChatMessage], retainFoodRestrictions: Bool = false
+    ) throws -> [OpenAIChatMessage] {
         let encoder = JSONEncoder()
         encoder.outputFormatting = [.sortedKeys, .withoutEscapingSlashes]
-        let payload = String(decoding: try encoder.encode(dialogue), as: UTF8.self)
+        let foodPassages = retainFoodRestrictions ? foodRestrictionPassages(in: dialogue) : []
+        let payload: Data
+        var prompt = configuration.structuredReplyInstruction
+        if foodPassages.isEmpty {
+            payload = try encoder.encode(dialogue)
+        } else {
+            payload = try encoder.encode(FoodDialogue(dialogue: dialogue, food_passages: foodPassages))
+            prompt += configuration.foodRestrictionInstruction
+        }
         return [
-            OpenAIChatMessage(role: "system", content: configuration.structuredReplyInstruction),
-            OpenAIChatMessage(role: "user", content: payload),
+            OpenAIChatMessage(role: "system", content: prompt),
+            OpenAIChatMessage(role: "user", content: String(decoding: payload, as: UTF8.self)),
         ]
+    }
+
+    private func foodRestrictionPassages(in dialogue: [OpenAIChatMessage]) -> [FoodPassage] {
+        guard let final = dialogue.last?.content,
+              foodRequest.firstMatch(in: final, range: NSRange(final.startIndex..., in: final)) != nil else { return [] }
+        let transcripts = dialogue.filter { $0.role == "user" }.map(\.content)
+        return transcripts.enumerated().flatMap { index, original -> [FoodPassage] in
+            let text = original.trimmingCharacters(in: .whitespacesAndNewlines)
+            return passageRanges(in: text).compactMap { span -> FoodPassage? in
+                let range = NSRange(span, in: text)
+                guard foodRestriction.firstMatch(in: text, range: range) != nil else { return nil }
+                return FoodPassage(text: String(text[span]), user_turn: index + 1)
+            }
+        }
     }
 
     func verifiedReplyLength(constraints: [String], dialogue: [OpenAIChatMessage]) -> Int? {
@@ -265,6 +322,11 @@ struct SpokenCorrectionPolicy {
             if !spoken.isEmpty { return spoken == requested ? count : nil }
         }
         return nil
+    }
+
+    func hasSpokenWordLimit(constraints: [String], dialogue: [OpenAIChatMessage]) -> Bool {
+        !constraints.flatMap(wordCounts).isEmpty
+            || dialogue.contains { $0.role == "user" && !wordCounts(in: $0.content).isEmpty }
     }
 
     private func wordCounts(in text: String) -> [Int?] {
@@ -403,7 +465,8 @@ struct SpokenCorrectionPolicy {
     }
 
     func assess(
-        _ dialogue: [OpenAIChatMessage], classify: (String, String, Int) async throws -> String?
+        _ dialogue: [OpenAIChatMessage], useCandidateRouting: Bool = false,
+        classify: (String, String, Int) async throws -> String?
     ) async throws -> SpokenCorrectionDecision {
         let transcripts = dialogue.filter { $0.role == "user" }.map(\.content)
         if let decision = preflight(transcripts) { return decision }
@@ -415,6 +478,24 @@ struct SpokenCorrectionPolicy {
             classified = verdict(retry, evidence: evidence)
         }
         guard let decision = classified else { return SpokenCorrectionDecision(reason: "invalid_detector_output") }
+        if useCandidateRouting, decision.keepsCompact || decision.reason == "spoken_correction",
+           let recap = exactRecapEscalation(transcripts) {
+            return recap
+        }
+        if useCandidateRouting, decision.reason == "spoken_correction", let turn = decision.turn {
+            if let latest = transcripts.last, scopedVoiceEdits.changesWholeGroup(latest),
+               packingListCheck.verifiedRemoval(in: latest) == nil {
+                return decision
+            }
+            do {
+                if try await classify(configuration.audioNecessityInstruction, payload, 32) == "TEXT" {
+                    return SpokenCorrectionDecision(reason: "settled_spoken_edit", turn: turn, evidence: decision.evidence)
+                }
+            } catch {
+                try Task.checkCancellation()
+            }
+            return decision
+        }
         guard decision.reason == "spoken_correction", let turn = decision.turn, turn < transcripts.count, let final = transcripts.last,
               exactValues.firstMatch(in: final, range: NSRange(final.startIndex..., in: final)) == nil else { return decision }
         do {
@@ -425,6 +506,19 @@ struct SpokenCorrectionPolicy {
             try Task.checkCancellation()
         }
         return decision
+    }
+
+    private func exactRecapEscalation(_ transcripts: [String]) -> SpokenCorrectionDecision? {
+        guard transcripts.count >= 3, let final = transcripts.last,
+              transcripts.dropLast().reduce(0, { $0 + $1.split(whereSeparator: \.isWhitespace).count }) >= 75 else { return nil }
+        let range = NSRange(final.startIndex..., in: final)
+        guard quotedText.firstMatch(in: final, range: range) == nil else { return nil }
+        for pattern in exactRecapRequests {
+            guard let match = pattern.firstMatch(in: final, range: range),
+                  let span = Range(match.range, in: final) else { continue }
+            return SpokenCorrectionDecision(reason: "exact_recap", turn: transcripts.count, evidence: String(final[span]))
+        }
+        return nil
     }
 
     private func preflight(_ transcripts: [String]) -> SpokenCorrectionDecision? {
