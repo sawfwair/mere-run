@@ -7,9 +7,11 @@ from email import policy
 from email.parser import BytesParser
 import fcntl
 import hashlib
+from hmac import compare_digest
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from importlib.util import module_from_spec, spec_from_file_location
 import json
+import os
 from pathlib import Path
 import sys
 from tempfile import NamedTemporaryFile
@@ -85,11 +87,18 @@ def request_hash(path, mime, body):
 
 @contextmanager
 def endpoint(handler, errors):
+    configured_key = os.environ.get("MERERUN_API_KEY")
+    expected = f"Bearer {configured_key}".encode() if configured_key else None
+
     class Proxy(BaseHTTPRequestHandler):
         def log_message(self, *_):
             pass
 
         def do_POST(self):
+            supplied = self.headers.get("Authorization", "").encode()
+            if expected is not None and not compare_digest(supplied, expected):
+                self.respond(401, encode({"error": {"message": "Invalid local API key.", "type": "authentication_error"}}))
+                return
             try:
                 body = self.rfile.read(int(self.headers["Content-Length"]))
                 status, response = handler(self.path, self.headers["Content-Type"], body)
@@ -97,6 +106,9 @@ def endpoint(handler, errors):
                 errors.append(error)
                 status, response = 502, encode({"error": {"message": "Local qualification relay rejected a request.",
                                                           "type": "invalid_request_error"}})
+            self.respond(status, response)
+
+        def respond(self, status, response):
             self.send_response(status)
             self.send_header("Content-Length", str(len(response)))
             self.send_header("Content-Type", "application/json")

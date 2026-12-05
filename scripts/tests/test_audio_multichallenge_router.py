@@ -73,6 +73,40 @@ class AudioMultiChallengeRouterTests(unittest.TestCase):
                     with error.exception as response:
                         self.assertEqual(response.code, 302)
 
+    def test_sequential_relay_requires_the_local_key_before_forwarding(self):
+        serial_spec = spec_from_file_location("serial_voice_qualification", validation / "qualify-audio-multichallenge-serial.py")
+        serial = module_from_spec(serial_spec)
+        serial_spec.loader.exec_module(serial)
+        cases = [
+            ("local-test-key", None, 401),
+            ("local-test-key", "Bearer wrong-key", 401),
+            ("local-test-key", "Bearer local-test-key", 200),
+            ("", None, 200),
+        ]
+        body = b'{"messages":[]}'
+        for configured, supplied, status in cases:
+            with self.subTest(supplied=supplied, status=status), patch.dict(os.environ, {"MERERUN_API_KEY": configured}):
+                handler = Mock(return_value=(200, b'{"ok":true}'))
+                errors = []
+                with patch.object(serial, "ThreadingHTTPServer") as listener, serial.endpoint(handler, errors):
+                    proxy = object.__new__(listener.call_args.args[1])
+                    proxy.headers = {"Content-Type": "application/json", "Content-Length": str(len(body))}
+                    if supplied is not None:
+                        proxy.headers["Authorization"] = supplied
+                    proxy.path = "/v1/chat/completions"
+                    proxy.rfile, proxy.wfile = BytesIO(body), BytesIO()
+                    proxy.send_response, proxy.send_header, proxy.end_headers = Mock(), Mock(), Mock()
+                    proxy.do_POST()
+                proxy.send_response.assert_called_once_with(status)
+                self.assertEqual(errors, [])
+                if status == 200:
+                    handler.assert_called_once_with(proxy.path, "application/json", body)
+                    self.assertEqual(json.loads(proxy.wfile.getvalue()), {"ok": True})
+                else:
+                    handler.assert_not_called()
+                    self.assertEqual(proxy.rfile.tell(), 0)
+                    self.assertEqual(json.loads(proxy.wfile.getvalue())["error"]["type"], "authentication_error")
+
     @staticmethod
     def write_recording(path, frames):
         with wave.open(str(path), "wb") as file:

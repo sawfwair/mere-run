@@ -548,6 +548,9 @@ every escalation. The final grading packet is available after replay.
 Both phases can resume with the same frozen inputs. Keep `serial-evidence`
 with the run so `score` and `qualify` can verify the results. Use the
 compact-only device profile to measure peak memory and end-to-end latency.
+If the local model servers require authentication, set `MERERUN_API_KEY`
+to their shared key for both phases. The qualification relay checks the
+key before forwarding model requests.
 
 An archived development replay covered 12 audio-cue conversations and one
 spoken interruption. Both router builds kept 9 of 13 compact, passed 4
@@ -3467,6 +3470,34 @@ each conversation in the first arm. In that arm, samples taken every
 detection for two conversations and during reply generation for one.
 These runs include the entire pipeline on the 128 GiB M5 Max. The
 longer workload exceeded 8 GiB of serving-process memory in both arms.
+
+#### Unload Gemma between conversations
+
+The final-recording release control keeps Gemma loaded for the next
+conversation. In the experimental arm, unload idle Gemma before each
+conversation with `POST /runtime/models/text-chat-gemma4-12b-4bit/unload`.
+Check `/runtime/status` to confirm the unload. Transcribe all recordings
+and release Parakeet after the final recording. The first chat request
+loads Gemma again.
+
+Run each arm on a fresh process with the same checkpoints and settings
+as the final-recording release control. Start with `eou76nrp7b8ekrbb` as
+a warmup, then replay these archived conversations in order.
+`cs2jsqtv7kv1jn4l`, `vory13372pvhjt0b`, `wththwzic6olrvpf`,
+`nm84f2sbef1za7o6`, `x5qkt9b1ifful6h6`, and `r9e6ac38fpg2napu`.
+Selection used recording length, total recorded speech, and turn count.
+The lifetime peak includes the warmup. Median end-to-end time covers
+the six measured conversations, including any unload and reload time.
+
+| Gemma during transcription | Median end-to-end time | Server process peak |
+| --- | ---: | ---: |
+| Kept loaded between conversations | 23.99 s | 8.10 GiB |
+| Unloaded before each conversation | 26.33 s | 8.06 GiB |
+
+All seven replies and 49 transcription results matched between arms.
+Both processes reached their highest footprint by the end of the first
+Gemma request in `wththwzic6olrvpf`. Peak memory fell by 41 MiB on the
+128 GiB M5 Max. Memory fit on an 8 GiB Mac remains open.
 
 #### Evaluate Gemma decoder layers during prefill
 
