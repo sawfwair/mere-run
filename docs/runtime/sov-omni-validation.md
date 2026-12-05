@@ -3727,7 +3727,17 @@ check selected seven correct cuts. Both checks preserved all 14 legitimate
 turns. Direct SOV Mixed gained rubric items on two clips, lost items on
 three, and tied on five against plain compact. In a replay that switches
 to SOV Mixed only when the checks disagree, one call gains an item and
-one loses an item. This verifier remains a development experiment.
+one loses an item. These results measure bystander handling on a small
+development set.
+
+For a native router replay, add `--verify-bystanders` to `speech route` or
+to the harness's `run` or `profile` stage with `--router-binary`. The harness
+records the flag with the other frozen settings. The command checks only
+the final turn of compact conversations without tools. It requires two to
+six timestamped segments that account for the full transcript and sends a
+verification request only if at least one cut passes the text checks.
+It uses the full transcript when the recording or verifier response
+cannot be used.
 
 Replay the ten bystander clips and four legitimate controls (`0010_0054`,
 `0003_0027`, `0005_0045`, and `0004_0046`) in the same order on two fresh

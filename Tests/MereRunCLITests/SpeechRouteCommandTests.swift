@@ -250,15 +250,52 @@ final class SpeechRouteCommandTests: XCTestCase {
         XCTAssertEqual(command.compactEndpoint, "http://127.0.0.1:18970")
         XCTAssertEqual(command.fallbackEndpoint, "http://127.0.0.1:18971")
         XCTAssertFalse(command.releaseTranscription)
+        XCTAssertFalse(command.verifyBystanders)
         XCTAssertTrue(try SpeechRoute.parse(["conversation.json", "--release-transcription"]).releaseTranscription)
+        XCTAssertTrue(try SpeechRoute.parse(["conversation.json", "--verify-bystanders"]).verifyBystanders)
         XCTAssertEqual(
             MereRunCapabilityCatalog.speechRoute.options.map(\.flag),
-            ["--compact-endpoint", "--fallback-endpoint", "--max-tokens", "--timeout", "--release-transcription"]
+            ["--compact-endpoint", "--fallback-endpoint", "--max-tokens", "--timeout", "--release-transcription", "--verify-bystanders"]
         )
         XCTAssertNil(CLIInferenceAdmissionClassifier.request(arguments: ["mere.run", "speech", "route", "conversation.json"]))
         XCTAssertThrowsError(try SpeechRoute.parse(["conversation.json", "--fallback-endpoint", "http://example.test:18971"]))
         XCTAssertThrowsError(try SpeechRoute.parse(["conversation.json", "--compact-endpoint", "http://127.0.0.1:18970/api"]))
         XCTAssertThrowsError(try SpeechRoute.parse(["conversation.json", "--timeout", "0"]))
+    }
+
+    func testBystanderCheckKeepsCorrectionsAndRelatedStatements() {
+        XCTAssertEqual(
+            VoiceBystanderCheck.edit(selection: "B", parts: ["I left your coat outside.", "When does the museum open?"]),
+            .init(cut: .init(edge: .start, segmentCount: 1), transcript: "When does the museum open?")
+        )
+        XCTAssertEqual(
+            VoiceBystanderCheck.edit(selection: "E", parts: ["When does the museum open?", "Your coat is outside.", "I'll grab it."]),
+            .init(cut: .init(edge: .end, segmentCount: 2), transcript: "When does the museum open?")
+        )
+        for selection in ["A", "D", "AA", "b", "X"] {
+            XCTAssertNil(VoiceBystanderCheck.edit(selection: selection, parts: ["Coat.", "Museum."]))
+        }
+        XCTAssertNil(VoiceBystanderCheck.edit(selection: "C", parts: ["Book Monday.", "Actually, make that Tuesday."]))
+        XCTAssertNil(VoiceBystanderCheck.edit(selection: "C", parts: ["Book Monday.", "Can you repeat that?"]))
+        XCTAssertNil(VoiceBystanderCheck.edit(selection: "C", parts: ["Tell me about museums.", "Will the museum be open?"]))
+    }
+
+    func testBystanderCheckClipsOnlySilentWaveTailWithASRHeadroom() throws {
+        var recording = Data("RIFF".utf8)
+        recording.append(contentsOf: [0x26, 0xa6, 0x0e, 0x00])
+        recording.append(contentsOf: "WAVEfmt ".utf8)
+        recording.append(contentsOf: [16, 0, 0, 0, 1, 0, 1, 0, 128, 62, 0, 0, 0, 125, 0, 0, 2, 0, 16, 0])
+        recording.append(contentsOf: "data".utf8)
+        recording.append(contentsOf: [0x02, 0xa6, 0x0e, 0x00])
+        let clippedCount = recording.count + 30 * 16_000 * 2
+        recording.append(Data(repeating: 0, count: 30 * 16_000 * 2 + 2))
+        let clipped = try XCTUnwrap(VoiceBystanderCheck.clipSilentWaveTail(recording, lastSegmentEnd: 28))
+        XCTAssertEqual(clipped.count, clippedCount)
+        XCTAssertEqual(Array(clipped[4..<8]), [0x24, 0xa6, 0x0e, 0x00])
+        XCTAssertEqual(Array(clipped[40..<44]), [0x00, 0xa6, 0x0e, 0x00])
+        XCTAssertNil(VoiceBystanderCheck.clipSilentWaveTail(recording, lastSegmentEnd: 29.5))
+        recording[clippedCount] = 1
+        XCTAssertNil(VoiceBystanderCheck.clipSilentWaveTail(recording, lastSegmentEnd: 28))
     }
 
     func testSourceEvidenceUsesRegisteredPassages() async throws {

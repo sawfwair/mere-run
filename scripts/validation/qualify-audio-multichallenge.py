@@ -737,6 +737,7 @@ def benchmark(args):
             settings["policy_sha256"] = router.fingerprint["native_policy_sha256"]
         settings["native_harness_version"] = NATIVE_HARNESS_VERSION
         settings["release_transcription"] = getattr(args, "release_transcription", False)
+        settings["verify_bystanders"] = getattr(args, "verify_bystanders", False)
     if saved is not None and {key: value for key, value in saved.items() if key != "checkpoints"} != settings:
         raise ValueError("The saved run uses different harness code, fixtures, prompts, or model settings.")
     verify_recordings(args.directory, fixtures)
@@ -1160,6 +1161,7 @@ def profile(args):
         "fixtures_sha256": hashlib.sha256(fixture_data).hexdigest(),
         "warmup_id": fixtures[0]["id"], "max_tokens": args.max_tokens,
         "release_transcription": args.release_transcription,
+        "verify_bystanders": getattr(args, "verify_bystanders", False),
         "machine_bytes": int(subprocess.check_output(["sysctl", "-n", "hw.memsize"], text=True)),
         "server_processes": server_processes,
         "memory_before_warmup": before, "memory_after": after, "medians": medians, "runs": rows,
@@ -1194,6 +1196,8 @@ def main():
                         help="Evaluate the native speech route command using this mere.run binary")
     parser.add_argument("--release-transcription", action="store_true",
                         help="Request Parakeet release after the final turn in native run, route, or profile")
+    parser.add_argument("--verify-bystanders", action="store_true",
+                        help="Check the final recording for bystander speech in native run, route, or profile")
     parser.add_argument("--small-endpoint", default="http://127.0.0.1:18970")
     parser.add_argument("--sov-endpoint", default="http://127.0.0.1:18971")
     parser.add_argument("--small-model", default=COMPACT_MODEL)
@@ -1206,8 +1210,10 @@ def main():
                         help="Check these PIDs against the servers, which the profiler discovers automatically")
     parser.add_argument("--profile-repeats", type=int, default=2)
     args = parser.parse_args()
-    if args.release_transcription and (args.router_binary is None or args.stage not in {"run", "route", "profile"}):
-        parser.error("--release-transcription requires --router-binary and a run, route, or profile stage.")
+    for flag, enabled in [("--release-transcription", args.release_transcription),
+                          ("--verify-bystanders", args.verify_bystanders)]:
+        if enabled and (args.router_binary is None or args.stage not in {"run", "route", "profile"}):
+            parser.error(f"{flag} requires --router-binary and a run, route, or profile stage.")
     if args.independent_manifest is not None and args.stage not in {"prepare", "qualify"}:
         parser.error("--independent-manifest applies to prepare and qualify.")
     if args.stage == "archive":

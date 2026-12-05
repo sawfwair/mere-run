@@ -143,7 +143,9 @@ struct VoiceRouteClient {
         return parts.url
     }
 
-    func transcribe(_ audio: URL, releaseAfterUse: Bool = false) async throws -> String {
+    func transcribe(
+        _ audio: URL, releaseAfterUse: Bool, includeSegments: Bool
+    ) async throws -> OpenAIAudioTranscriptionResponse {
         let boundary = UUID().uuidString
         let format = audio.pathExtension.lowercased()
         let mime = format == "mp3" ? "audio/mpeg" : "audio/wav"
@@ -155,6 +157,10 @@ struct VoiceRouteClient {
             fields.append("--\(boundary)\r\n")
             let field = APIServerContract.releaseTranscriptionField
             fields.append("Content-Disposition: form-data; name=\"\(field)\"\r\n\r\ntrue\r\n")
+        }
+        if includeSegments {
+            fields.append("--\(boundary)\r\n")
+            fields.append("Content-Disposition: form-data; name=\"response_format\"\r\n\r\nverbose_json\r\n")
         }
         fields.append(contentsOf: [
             "--\(boundary)\r\n",
@@ -168,8 +174,9 @@ struct VoiceRouteClient {
             compactEndpoint, "v1/audio/transcriptions", body: body,
             type: "multipart/form-data; boundary=\(boundary)", stage: "Parakeet transcription"
         )
-        let response = try JSONDecoder().decode(OpenAIAudioTranscriptionResponse.self, from: data)
-        return response.text.trimmingCharacters(in: .whitespacesAndNewlines)
+        var response = try JSONDecoder().decode(OpenAIAudioTranscriptionResponse.self, from: data)
+        response.text = response.text.trimmingCharacters(in: .whitespacesAndNewlines)
+        return response
     }
 
     func complete(

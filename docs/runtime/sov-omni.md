@@ -138,6 +138,17 @@ the final recording. The server keeps Parakeet loaded when its runtime is
 pinned or has another queued request. Later conversations may have to reload
 Parakeet. Older servers can ignore this request.
 
+Use `--verify-bystanders` to try an experimental waveform check on the final
+recording when the router has already selected the compact path for a
+conversation without tools. If the verifier identifies bystander speech at
+either end of the turn, the compact reply can use the remaining transcript.
+The result reports a `bystander_cut` with the edge and number of segments
+removed from the reply input. The returned transcripts and any later SOV
+fallback still use the complete conversation. If the verifier is unavailable
+or cannot make a usable selection, the compact reply uses the full transcript.
+See the [bystander evaluation](./sov-omni-validation.md#check-bystanders-with-the-original-recording)
+for the measured accuracy and latency on the pilot recordings.
+
 The JSON reply contains the selected path, the answer, transcripts, any
 evidence, and timings in seconds. The router checks each evidence ID
 against the original transcript passages and reports a cited passage.

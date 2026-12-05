@@ -26,6 +26,9 @@ struct SpeechRoute: AsyncParsableCommand {
     @Flag(help: "Ask the compact server to release Parakeet after the final transcription.")
     var releaseTranscription = false
 
+    @Flag(help: "Experimentally check the final recording for bystander speech before a compact conversational reply.")
+    var verifyBystanders = false
+
     struct Manifest: Decodable {
         struct Turn: Decodable {
             let audio: String
@@ -87,6 +90,7 @@ struct SpeechRoute: AsyncParsableCommand {
         let reason: String
         let detector: SpokenCorrectionDecision
         let transcripts: [String]
+        let bystanderCut: VoiceBystanderCheck.Cut?
         let reply: VoiceRouteClient.Reply
         let transcriptionSeconds: Double
         let detectionSeconds: Double
@@ -127,13 +131,20 @@ struct SpeechRoute: AsyncParsableCommand {
     ) async throws -> Result {
         let started = ContinuousClock.now
         var transcripts: [String] = []
+        var finalTranscription: OpenAIAudioTranscriptionResponse?
         let detector: SpokenCorrectionDecision
         var reason: String
         var transcriptionFailed = false
+        let conversational = manifest.tools?.isEmpty != false && manifest.toolChoice == nil
         do {
             for (index, path) in audio.enumerated() {
-                let releaseAfterUse = releaseTranscription && index == audio.count - 1
-                transcripts.append(try await client.transcribe(path, releaseAfterUse: releaseAfterUse))
+                let final = index == audio.count - 1
+                let includeSegments = final && verifyBystanders && conversational
+                let response = try await client.transcribe(
+                    path, releaseAfterUse: final && releaseTranscription, includeSegments: includeSegments
+                )
+                transcripts.append(response.text)
+                if includeSegments { finalTranscription = response }
             }
         } catch {
             try Task.checkCancellation()
@@ -145,7 +156,8 @@ struct SpeechRoute: AsyncParsableCommand {
         if !transcriptionFailed, !tools.isEmpty,
            let cancellation = try await policy.toolCancellation(in: transcripts, confirm: client.confirmToolCancellation) {
             let reply = VoiceRouteClient.Reply(answer: "Okay, request withdrawn.", finishReason: "stop", seconds: 0, toolCalls: nil)
-            return Result(route: "small", reason: cancellation.reason, detector: cancellation, transcripts: transcripts, reply: reply,
+            return Result(route: "small", reason: cancellation.reason, detector: cancellation, transcripts: transcripts,
+                          bystanderCut: nil, reply: reply,
                           transcriptionSeconds: transcriptionSeconds, detectionSeconds: VoiceRouteClient.elapsed(since: detecting),
                           totalSeconds: VoiceRouteClient.elapsed(since: started))
         }
@@ -178,7 +190,19 @@ struct SpeechRoute: AsyncParsableCommand {
         let toolCorrection = correctionArguments.isEmpty ? nil : policy.toolCorrectionEvidence(for: detector, transcripts: transcripts)
         if detector.keepsCompact || toolCorrection != nil {
             do {
-                let reply = try await compactReply(compactMessages, manifest: manifest, client: client, policy: policy)
+                var replyMessages = compactMessages
+                let edit: VoiceBystanderCheck.Edit?
+                if let response = finalTranscription, let recording = audio.last {
+                    edit = try? await VoiceBystanderCheck.review(recording, transcription: response, client: client)
+                    try Task.checkCancellation()
+                } else {
+                    edit = nil
+                }
+                if let edit, let latest = replyMessages.indices.last {
+                    replyMessages[latest].content = edit.transcript
+                    replyMessages[0].content = policy.compactReplyInstruction(for: edit.transcript, turnCount: transcripts.count)
+                }
+                let reply = try await compactReply(replyMessages, manifest: manifest, client: client, policy: policy)
                 if reply.incomplete {
                     reason = "incomplete_answer"
                 } else if let toolCorrection, !reply.supportsCorrection(toolCorrection, argumentNames: correctionArguments) {
@@ -187,7 +211,8 @@ struct SpeechRoute: AsyncParsableCommand {
                     reply, choice: manifest.toolChoice, history: Array(compactMessages.dropFirst()), tools: tools
                 ) {
                     let compactReason = toolCorrection == nil ? reason : "verified_tool_correction"
-                    return Result(route: "small", reason: compactReason, detector: detector, transcripts: transcripts, reply: reply,
+                    return Result(route: "small", reason: compactReason, detector: detector, transcripts: transcripts,
+                                  bystanderCut: edit?.cut, reply: reply,
                                   transcriptionSeconds: transcriptionSeconds, detectionSeconds: detectionSeconds,
                                   totalSeconds: VoiceRouteClient.elapsed(since: started))
                 } else {
@@ -225,7 +250,7 @@ struct SpeechRoute: AsyncParsableCommand {
         guard reply.includesRequiredTool(manifest.toolChoice) else {
             throw VoiceRouteClient.ServiceError(stage: "SOV Mixed", detail: "The reply did not include the required tool call.")
         }
-        return Result(route: "sov", reason: reason, detector: detector, transcripts: transcripts, reply: reply,
+        return Result(route: "sov", reason: reason, detector: detector, transcripts: transcripts, bystanderCut: nil, reply: reply,
                       transcriptionSeconds: transcriptionSeconds, detectionSeconds: detectionSeconds,
                       totalSeconds: VoiceRouteClient.elapsed(since: started))
     }

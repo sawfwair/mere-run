@@ -2771,6 +2771,7 @@ extension CommandFlags {
         package static let maxTokens = "--max-tokens"
         package static let timeout = "--timeout"
         package static let releaseTranscription = "--release-transcription"
+        package static let verifyBystanders = "--verify-bystanders"
     }
 }
 

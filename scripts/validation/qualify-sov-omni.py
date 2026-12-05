@@ -95,7 +95,11 @@ def native_voice_route(args, case_id, turns, tools=None, tool_choice=None):
         ]
         if getattr(args, "release_transcription", False):
             argv.append("--release-transcription")
-        run = subprocess.run(argv, capture_output=True, text=True, timeout=args.timeout * (len(turns) + 4))
+        verifier_requests = int(getattr(args, "verify_bystanders", False))
+        if verifier_requests:
+            argv.append("--verify-bystanders")
+        run = subprocess.run(argv, capture_output=True, text=True,
+                             timeout=args.timeout * (len(turns) + 4 + verifier_requests))
     if run.returncode:
         raise RuntimeError(f"Native route failed for {case_id}: {run.stderr.strip()}")
     return json.loads(run.stdout)

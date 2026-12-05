@@ -308,6 +308,8 @@ extension MereRunCapabilityCatalog {
                   defaultValue: "180", group: Group.inputs, tier: .standard),
             .init(flag: "--release-transcription", label: "Release Parakeet after transcription", kind: .boolean,
                   group: Group.inputs, tier: .expert),
+            .init(flag: "--verify-bystanders", label: "Verify bystander speech experimentally", kind: .boolean,
+                  group: Group.inputs, tier: .expert),
         ],
         output: .init(kind: .text)
     )

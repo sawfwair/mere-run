@@ -6,7 +6,7 @@ import MLXNN
 typealias Gemma4UnifiedAudioPrompt = Gemma4AudioPrompt<[Float]>
 
 package enum Gemma4UnifiedAudioInput {
-    static let maximumSeconds = 30
+    package static let maximumSeconds = 30
 
     package static func validateInline(_ reference: String) throws {
         guard reference.hasPrefix("data:audio/wav;base64,") || reference.hasPrefix("data:audio/mpeg;base64,") else {

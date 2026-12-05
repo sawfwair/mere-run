@@ -570,6 +570,10 @@ class AudioMultiChallengeRouterTests(unittest.TestCase):
                 with self.assertRaisesRegex(ValueError, "different harness code, fixtures, prompts, or model settings"):
                     runner.benchmark(args)
                 args.release_transcription = False
+                args.verify_bystanders = True
+                with self.assertRaisesRegex(ValueError, "different harness code, fixtures, prompts, or model settings"):
+                    runner.benchmark(args)
+                args.verify_bystanders = False
                 target.write_bytes(b"modified")
                 with self.assertRaisesRegex(ValueError, "different checkpoint files or runtime options"):
                     runner.benchmark(args)
