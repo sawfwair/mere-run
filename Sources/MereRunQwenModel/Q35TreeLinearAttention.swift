@@ -31,17 +31,18 @@ func q35TreeDeltaUpdate(
     q: MLXArray, k: MLXArray, v: MLXArray, a: MLXArray, b: MLXArray,
     aLog: MLXArray, dtBias: MLXArray, state: MLXArray?,
     numKeyHeads: Int, numValueHeads: Int, valueHeadDim: Int, tree: Q35VerificationTree?,
-    saveGatesIn cache: Q35LinearCache? = nil
+    preserveDecayProjectionDType: Bool = false, saveGatesIn cache: Q35LinearCache? = nil
 ) -> (MLXArray, MLXArray) {
     guard let tree else {
         return q35GatedDeltaUpdate(q: q, k: k, v: v, a: a, b: b, aLog: aLog, dtBias: dtBias,
-            state: state, numKeyHeads: numKeyHeads, numValueHeads: numValueHeads, valueHeadDim: valueHeadDim)
+            state: state, numKeyHeads: numKeyHeads, numValueHeads: numValueHeads, valueHeadDim: valueHeadDim,
+            preserveDecayProjectionDType: preserveDecayProjectionDType)
     }
     let base = state?.asType(.float32)
         ?? MLXArray.zeros([1, numValueHeads, valueHeadDim, q.dim(3)], dtype: .float32)
     #if os(macOS)
     if Device.defaultDevice().deviceType == .gpu, q.dim(3).isMultiple(of: 32) {
-        let g = Q35CompiledOperations.current.computeG(aLog, a, dtBias)
+        let g = q35ComputeG(aLog: aLog, a: a, dtBias: dtBias, preserveProjectionDType: preserveDecayProjectionDType)
         let beta = MLX.sigmoid(b).asType(.float32)
         if Q35TreePipeline.enabled { cache?.verificationGates = (g, beta) }
         let output: MLXArray
@@ -60,7 +61,8 @@ func q35TreeDeltaUpdate(
             q: Q35VerificationTree.take(q, rows: path), k: Q35VerificationTree.take(k, rows: path),
             v: Q35VerificationTree.take(v, rows: path), a: Q35VerificationTree.take(a, rows: path),
             b: Q35VerificationTree.take(b, rows: path), aLog: aLog, dtBias: dtBias,
-            state: base, numKeyHeads: numKeyHeads, numValueHeads: numValueHeads, valueHeadDim: valueHeadDim
+            state: base, numKeyHeads: numKeyHeads, numValueHeads: numValueHeads, valueHeadDim: valueHeadDim,
+            preserveDecayProjectionDType: preserveDecayProjectionDType
         ).0
         return output[0..., (path.count - 1)..., 0..., 0...]
     }

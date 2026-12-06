@@ -30,7 +30,7 @@ public final class Q35VisionTower: Module {
         let spatialMerge = max(1, vision.spatialMergeSize ?? 2)
         let useLearnedPosEmbed = (vision.numPositionEmbeddings ?? 0) > 0
         let inferredPatchEmbedBias = config.modelType.hasPrefix("qwen3_5")
-            || config.modelType == "prism_hadamard_qwen35" || config.textConfig.isQwen4Exp
+            || config.modelType == "prism_hadamard_qwen35" || config.textConfig.usesQwen4Architecture
         let qwenVisionConfig = QwenVisionConfiguration(
             depth: vision.depth,
             embedDim: vision.hiddenSize,
@@ -55,6 +55,9 @@ public final class Q35VisionTower: Module {
         self.temporalPatchSize = qwenVisionConfig.temporalPatchSize
         self.spatialMergeSize = qwenVisionConfig.spatialMergeSize
         let tower = QwenVisionTower(configuration: qwenVisionConfig)
+        if config.usesReleasedQwen4 {
+            tower.useFusedPatchProjectionBias()
+        }
         if config.modelType == "prism_hadamard_qwen35" {
             // Preserve rounding in the published FP16 vision operations.
             tower.positionEmbeddingArithmetic = .embeddingDType
@@ -74,6 +77,16 @@ public final class Q35VisionTower: Module {
     }
 
     package func installMappedWeights(_ mapped: [String: MLXArray]) throws {
+        var mapped = mapped
+        let patchWeight = "visionTower.patch_embed.proj.weight"
+        let channels = visionTower.configuration.inChannels
+        let patchVolume = channels * temporalPatchSize * patchSize * patchSize
+        if let flat = mapped[patchWeight], flat.ndim == 2, flat.dim(1) == patchVolume {
+            // MLX-LM flattens the patch kernel in channels-first order.
+            mapped[patchWeight] = flat
+                .reshaped(flat.dim(0), channels, temporalPatchSize, patchSize, patchSize)
+                .transposed(0, 2, 3, 4, 1)
+        }
         if HFSafetensorsWeightsLoader.isQuantized(mapped) {
             try HFSafetensorsWeightsLoader.applyQuantizedWeightsFromArrays(mapped, to: self)
         } else {

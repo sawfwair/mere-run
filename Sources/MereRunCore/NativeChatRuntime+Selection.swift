@@ -133,7 +133,7 @@ extension NativeChatRuntime {
             engine = .textChatNemotronH
         case .lfm2, .lfm2A2B, .lfm2A1B, .lfm2VL:
             engine = .textChatLFM2
-        case .q35, .q35VL, .q38, .bonsai25:
+        case .q35, .q35VL, .q38, .qwen4, .bonsai25:
             engine = .textChatQ35
         }
         // Gemma4 claims an empty spec, so an empty ID must fall back to the selected

@@ -1,10 +1,10 @@
-# Qwen 3.5, 3.6, and 3.8 (Qwen)
+# Qwen 3.5, 3.6, 3.8, and 4 (Qwen)
 
 ## Purpose
 
 This guide is for mere.run Studio and command-line users.
 
-Prepare chat, coding, and image tasks for Qwen 3.5, 3.6, and 3.8.
+Prepare chat, coding, and image tasks for Qwen 3.5, 3.6, 3.8, and 4.
 
 ## Start here
 
@@ -30,6 +30,10 @@ Treat the Qwen release, size, and quantization as part of the recipe. Use
 reasoning-effort and history handling only where the local profile exposes them.
 Flash-Next and 27B are different checkpoints; their speed and settings don't
 establish interchangeable prompt behavior.
+
+Use `vision-chat-qwen4-35b-4bit` for Qwen4 text and image prompts on Apple
+Silicon. For a direct answer, pass `--no-thinking`. To ask about a local image,
+pass its path with `--image`.
 
 ## Iterate and review
 
@@ -77,6 +81,7 @@ This guide covers the following managed model IDs:
 - `text-chat-q36-nano`
 - `vision-chat-q38-27b`
 - `vision-chat-q38-27b-4bit`
+- `vision-chat-qwen4-35b-4bit`
 - `vision-chat-q38-flash-next-mixed`
 - `vision-chat-q38-flash-next-3bit`
 - `vision-chat-q38-flash-next-3bit-native-ple`
@@ -97,6 +102,7 @@ results before relying on a recipe.
 For model and runtime details, see the following sources:
 
 - [Official series repository](https://github.com/QwenLM/Qwen3.8)
+- [Qwen4 model card](https://huggingface.co/Qwen/Qwen4-35B-A3B)
 - [Qwen cookbook](https://github.com/QwenLM/Qwen-Cookbook)
 - [Text runtime documentation](https://github.com/sawfwair/mere-run/blob/main/docs/runtime/text.md)
 

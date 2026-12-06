@@ -129,7 +129,8 @@ final class Q35DecoderLayer: Module {
         config: Q35Config,
         layerIndex: Int,
         layerTypeOverride: Q35AttentionLayerType? = nil,
-        includesPLE: Bool = true
+        includesPLE: Bool = true,
+        mergedQwen4Residuals: Bool = false
     ) {
         let text = config.textConfig
         self.layerType = layerTypeOverride ?? Q35AttentionLayerType(text.layerTypes[layerIndex])
@@ -148,11 +149,11 @@ final class Q35DecoderLayer: Module {
             zeroCenteredWeight: config.modelType != "prism_hadamard_qwen35",
             useFloat32Scale: config.modelType == "haru"
         )
-        self._attentionHyperConnection.wrappedValue = text.isQwen4Exp
-            ? Q38GatedResidual(config: config)
+        self._attentionHyperConnection.wrappedValue = text.usesQwen4Architecture
+            ? Q38GatedResidual(config: config, mergedInjection: mergedQwen4Residuals)
             : nil
-        self._mlpHyperConnection.wrappedValue = text.isQwen4Exp
-            ? Q38GatedResidual(config: config)
+        self._mlpHyperConnection.wrappedValue = text.usesQwen4Architecture
+            ? Q38GatedResidual(config: config, mergedInjection: mergedQwen4Residuals)
             : nil
         let pleLayerIndex = includesPLE
             ? text.pleLayerIds.firstIndex(of: layerIndex + 1)
@@ -192,6 +193,7 @@ final class Q35DecoderLayer: Module {
             }
 
             let attentionMix = attentionHyperConnection.mix(hyper)
+            Q35VerificationAttribution.observer?(.attentionNorm, [attentionMix.mixed, attentionMix.injectionWeights])
             let attentionOut: MLXArray
             switch layerType {
             case .linear:
@@ -226,14 +228,19 @@ final class Q35DecoderLayer: Module {
                 residual: attentionMix.residual,
                 injectionWeights: attentionMix.injectionWeights
             )
+            Q35VerificationAttribution.observer?(.attentionResidual, [hyper])
 
             let mlpMix = mlpHyperConnection.mix(hyper)
+            Q35VerificationAttribution.observer?(.feedForwardNorm, [mlpMix.mixed, mlpMix.injectionWeights])
             let mlpOut = mlp(mlpMix.mixed, targetVerify: targetVerify)
-            return mlpHyperConnection.inject(
+            Q35VerificationAttribution.observer?(.feedForwardDown, [mlpOut])
+            let result = mlpHyperConnection.inject(
                 blockOutput: mlpOut,
                 residual: mlpMix.residual,
                 injectionWeights: mlpMix.injectionWeights
             )
+            Q35VerificationAttribution.observer?(.feedForwardResidual, [result])
+            return result
         }
 
         var h = x
@@ -321,17 +328,17 @@ final class Q35Transformer: Module {
     private let nativeVerificationGeometry: Bool
     private let nativeVerificationEpsilon: Float
     #endif
-    private let isQwen4Exp: Bool
+    private let usesQwen4Architecture: Bool
     private let usesMoE: Bool
     private let hyperConnectionCount: Int
     private let supportsAsynchronousDecodeBlocks: Bool
     private let asynchronousDecodeBlocks: Bool
 
-    init(config: Q35Config, asynchronousDecodeBlocks: Bool) {
+    init(config: Q35Config, asynchronousDecodeBlocks: Bool, mergedQwen4Residuals: Bool) {
         self.asynchronousDecodeBlocks = asynchronousDecodeBlocks
         let text = config.textConfig
         #if os(macOS)
-        self.nativeVerificationGeometry = !text.isQwen4Exp && !text.usesMoE
+        self.nativeVerificationGeometry = !text.usesQwen4Architecture && !text.usesMoE
             && text.hiddenSize == 5120 && text.intermediateSize == 17408 && text.numHiddenLayers == 64
             && text.linearNumKeyHeads == 16 && text.linearNumValueHeads == 48
             && text.linearKeyHeadDim == 128 && text.linearValueHeadDim == 128 && text.linearConvKernelDim == 4
@@ -341,28 +348,29 @@ final class Q35Transformer: Module {
             && config.quantization?.bits == 4 && config.quantization?.groupSize == 64
         self.nativeVerificationEpsilon = text.rmsNormEps
         #endif
-        self.isQwen4Exp = text.isQwen4Exp
+        self.usesQwen4Architecture = text.usesQwen4Architecture
         self.usesMoE = text.usesMoE
         self.hyperConnectionCount = text.hyperConnectionCount
         let ornithGeometry = text.hiddenSize == 2_048 && text.moeIntermediateSize == 512
             && text.numExperts == 256 && text.numExpertsPerTok == 8
         let qwen27BGeometry = !text.usesMoE && text.hiddenSize == 5_120
             && text.intermediateSize == 17_408 && text.numHiddenLayers == 64
-        self.supportsAsynchronousDecodeBlocks = !text.isQwen4Exp && (ornithGeometry || qwen27BGeometry)
+        self.supportsAsynchronousDecodeBlocks = (mergedQwen4Residuals
+            || (!text.usesQwen4Architecture && (ornithGeometry || qwen27BGeometry)))
             && config.quantization?.bits == 4 && config.quantization?.groupSize == 64
         self._embedTokens.wrappedValue = Embedding(
             embeddingCount: text.vocabSize,
             dimensions: text.hiddenSize
         )
         self._layers.wrappedValue = (0..<text.numHiddenLayers).map { index in
-            Q35DecoderLayer(config: config, layerIndex: index)
+            Q35DecoderLayer(config: config, layerIndex: index, mergedQwen4Residuals: mergedQwen4Residuals)
         }
         self._norm.wrappedValue = Q35RMSNorm(
             dimensions: text.hiddenSize, eps: text.rmsNormEps,
             zeroCenteredWeight: config.modelType != "prism_hadamard_qwen35",
             useFloat32Scale: config.modelType == "haru"
         )
-        self._hyperConnectionMixer.wrappedValue = text.isQwen4Exp
+        self._hyperConnectionMixer.wrappedValue = text.usesQwen4Architecture
             ? Q38GatedResidual(config: config, combinesBlockOutput: false)
             : nil
         super.init()
@@ -397,7 +405,7 @@ final class Q35Transformer: Module {
         verificationTokens: [Int]? = nil
     ) -> Q35TransformerOutput {
         var preparedPLEInputs: [Int: Q38PLELayer.PreparedInput] = [:]
-        if isQwen4Exp {
+        if usesQwen4Architecture {
             for (index, layer) in layers.enumerated() {
                 let layerCache = cache?[index] ?? nil
                 let linearCache: Q35LinearCache?
@@ -417,7 +425,7 @@ final class Q35Transformer: Module {
         }
 
         var hidden = inputEmbeddings ?? embeddings(for: inputIds)
-        if isQwen4Exp {
+        if usesQwen4Architecture {
             hidden = MLX.tiled(hidden, repetitions: [1, 1, hyperConnectionCount])
         }
 
@@ -455,7 +463,7 @@ final class Q35Transformer: Module {
                 hidden,
                 fullMask: fullMask,
                 cache: layerCache,
-                inputIds: isQwen4Exp ? inputIds : nil,
+                inputIds: usesQwen4Architecture ? inputIds : nil,
                 positionIds: positionIds,
                 targetVerify: targetVerify,
                 preparedPLEInput: preparedPLEInputs[index]
@@ -468,7 +476,7 @@ final class Q35Transformer: Module {
                 // is absent during decode and does not retain dense copies.
                 MLX.eval(hidden)
             }
-            if !isQwen4Exp, !usesMoE, index + 1 < layers.count {
+            if !usesQwen4Architecture, !usesMoE, index + 1 < layers.count {
                 let decode = hidden.dim(0) == 1 && (hidden.dim(1) == 1 || (targetVerify && hidden.dim(1) <= max(9, QuantizedVerificationContext.maximumM5Rows)))
                 let stride = decode ? (asynchronousDecodeBlocks ? Q35DenseSubmissionPolicy.decodeStride : 0)
                     : Q35DenseSubmissionPolicy.prefillStride
@@ -481,7 +489,7 @@ final class Q35Transformer: Module {
                 // the exact dequantized embeddings.
                 MLX.asyncEval(hidden)
             }
-            if (isQwen4Exp || usesMoE),
+            if (usesQwen4Architecture || usesMoE),
                (index + 1).isMultiple(of: 4) || index + 1 == layers.count {
                 // Materialize each four-layer hybrid block so a deep MoE
                 // prefill is not submitted as one watchdog-sized lazy graph.
@@ -505,7 +513,7 @@ final class Q35Transformer: Module {
         Q35DebugLayerDump.flush()
         return Q35TransformerOutput(
             hidden: normed,
-            mtpHidden: isQwen4Exp ? hidden : nil,
+            mtpHidden: usesQwen4Architecture ? hidden : nil,
             capturedHiddenStates: capturedHiddenStates
         )
     }
@@ -630,12 +638,23 @@ public final class Q35Model: Module, @unchecked Sendable {
         + compactDraftControlEnd - compactDraftControlStart
     static let compactDraftPaddedCount = 98_336
 
-    public init(
+    public convenience init(
         config: Q35Config,
         asynchronousDecodeBlocks: Bool = MereRunEnvironmentSwitch.isEnabled("MERERUN_Q35_ASYNC_DECODE_BLOCKS", default: false)
     ) {
+        self.init(config: config, asynchronousDecodeBlocks: asynchronousDecodeBlocks, mergedQwen4Residuals: false)
+    }
+
+    package init(
+        config: Q35Config,
+        asynchronousDecodeBlocks: Bool,
+        mergedQwen4Residuals: Bool
+    ) {
         self.config = config
-        self._model.wrappedValue = Q35Transformer(config: config, asynchronousDecodeBlocks: asynchronousDecodeBlocks)
+        self._model.wrappedValue = Q35Transformer(
+            config: config, asynchronousDecodeBlocks: asynchronousDecodeBlocks,
+            mergedQwen4Residuals: mergedQwen4Residuals
+        )
         self._lmHead.wrappedValue = config.tieWordEmbeddings
             ? nil
             : Linear(
@@ -700,7 +719,7 @@ public final class Q35Model: Module, @unchecked Sendable {
     }
 
     package func logits(from hidden: MLXArray) -> MLXArray {
-        if config.textConfig.isQwen4Exp, let lmHead {
+        if config.textConfig.usesQwen4Architecture, let lmHead {
             return q38SmallBatchProjection(lmHead, hidden)
         }
         return lmHead?(hidden) ?? model.embedTokens.asLinear(hidden)

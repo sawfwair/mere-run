@@ -22,6 +22,9 @@ enum Q35RuntimeTuning {
         if feature == .scopedCompilation, Q35Resources.isBonsai2SmallModelId(modelID) {
             return true
         }
+        if modelID == Q35Resources.qwen4ThirtyFiveB4BitModelId {
+            return feature == .asynchronousDecode
+        }
         return modelID == Q35Resources.q38TwentySevenB4BitModelId
             || modelID == Q35Resources.ornith35BMLX4BitModelId
     }

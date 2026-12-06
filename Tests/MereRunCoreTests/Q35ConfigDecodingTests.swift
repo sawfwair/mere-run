@@ -2,6 +2,7 @@ import Foundation
 import XCTest
 import MLX
 import MLXFast
+import MLXNN
 import MLXRandom
 @testable import MereRunCore
 @testable import MereRunQwenModel
@@ -96,6 +97,38 @@ final class Q35ConfigDecodingTests: MereRunCoreTestCase {
         XCTAssertEqual(config.quantization?.groupSize, 64)
     }
 
+    func testQwen4MergedResidualMatchesSeparateProjections() throws {
+        var object = makeBaseConfig()
+        object["model_type"] = "qwen4_moe"
+        var text = try XCTUnwrap(object["text_config"] as? [String: Any])
+        text["model_type"] = "qwen4_moe_text"
+        text["layer_types"] = ["linear_attention", "indexed_attention"]
+        text["hc_count"] = 4
+        text["hc_lowrank"] = 8
+        text.removeValue(forKey: "attn_output_gate")
+        object["text_config"] = text
+        let config = try decodeConfig(object)
+        XCTAssertTrue(config.textConfig.usesQwen4Architecture)
+        XCTAssertTrue(config.textConfig.attnOutputGate)
+        XCTAssertEqual(config.textConfig.layerTypes, ["linear_attention", "full_attention"])
+
+        let separate = Q38GatedResidual(config: config)
+        let merged = Q38GatedResidual(config: config, mergedInjection: true)
+        let injection = try XCTUnwrap(separate.blockInjectWeight)
+        let weights = MLX.concatenated([separate.inputMixDown.weight, injection.weight], axis: 0)
+        try merged.update(parameters: ModuleParameters.unflattened([
+            ("input_mix_weight_down.weight", weights),
+            ("input_mix_weight_up.weight", separate.inputMixUp.weight),
+            ("hc_norm.weight", separate.norm.weight),
+        ]), verify: .all)
+
+        let input = MLXRandom.normal([1, 2, 4 * config.textConfig.hiddenSize])
+        let expected = separate.mix(input)
+        let actual = merged.mix(input)
+        XCTAssertLessThan((actual.mixed - expected.mixed).abs().max().item(Float.self), 1e-5)
+        XCTAssertLessThan((actual.injectionWeights - expected.injectionWeights).abs().max().item(Float.self), 1e-5)
+    }
+
     func testQwen4ExpNGramHashesMatchPublishedReferenceAndIncrementalCache() throws {
         var object = makeBaseConfig()
         object["model_type"] = "qwen4_exp"
@@ -163,6 +196,21 @@ final class Q35ConfigDecodingTests: MereRunCoreTestCase {
         )
 
         XCTAssertEqual(mapped.1.shape, [1_152, 2, 16, 16, 3])
+    }
+
+    func testQwen4MLXVisionPatchKernelRestoresChannelOrder() throws {
+        var object = makeBaseConfig()
+        object["vision_config"] = [
+            "depth": 1, "hidden_size": 8, "intermediate_size": 16, "num_heads": 2,
+            "out_hidden_size": 8, "patch_size": 2, "temporal_patch_size": 2, "in_channels": 3,
+        ]
+        let tower = Q35VisionTower(config: try decodeConfig(object))
+        let path = "visionTower.patch_embed.proj.weight"
+        let flat = MLXArray(0..<192).asType(.float32).reshaped(8, 24)
+        try tower.installMappedWeights([path: flat])
+        let kernel = try XCTUnwrap(tower.parameters().flattened().first { $0.0 == path }?.1)
+        XCTAssertEqual(kernel.shape, [8, 2, 2, 2, 3])
+        XCTAssertEqual(kernel[0, 0, 0, 0].asArray(Float.self), [0, 8, 16])
     }
 
     func testBonsai27BDenseOneBitConfigDecodesPublishedShape() throws {

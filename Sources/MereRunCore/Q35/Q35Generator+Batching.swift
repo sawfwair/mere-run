@@ -70,7 +70,7 @@ extension Q35Generator {
                 failRows(rows, with: error)
             }
             finishCompletedDecodeRows()
-            if model.config.textConfig.isQwen4Exp {
+            if model.config.textConfig.usesQwen4Architecture {
                 clearMLXCacheUnderPressureIfNeeded()
             }
             await Task.yield()

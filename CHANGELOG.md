@@ -6,6 +6,8 @@ The format is based on Keep a Changelog.
 
 ## Unreleased
 
+- Add native Qwen4 35B-A3B text and image inference on Apple Silicon.
+  The managed 4-bit MLX checkpoint uses asynchronous target decoding.
 - Run MedGemma 2 E4B and 26B-A4B locally through the native Gemma 4 runtime.
   Both checkpoints accept text, images, and video. E4B also accepts audio.
   [MedGemma 2 model sources](docs/model-sources.md#medgemma-2)

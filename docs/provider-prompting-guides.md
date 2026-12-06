@@ -256,11 +256,11 @@ Table 3 lists provider sources and local recipes for text and multimodal models.
       <td>2026-09-04</td>
     </tr>
     <tr>
-      <td>Qwen 3.5, 3.6, and 3.8 (Qwen)</td>
-      <td><code>text-chat-q36-nano</code>, <code>vision-chat-q38-27b</code>, <code>vision-chat-q38-27b-4bit</code>, <code>vision-chat-q38-flash-next-mixed</code>, <code>vision-chat-q38-flash-next-3bit</code>, <code>vision-chat-q38-flash-next-3bit-native-ple</code>, <code>vision-chat-q38-flash-next-4bit</code>, <code>text-agent-qwen35-9b</code>, <code>text-chat-q36-nano-gguf</code></td>
+      <td>Qwen 3.5, 3.6, 3.8, and 4 (Qwen)</td>
+      <td><code>text-chat-q36-nano</code>, <code>vision-chat-q38-27b</code>, <code>vision-chat-q38-27b-4bit</code>, <code>vision-chat-qwen4-35b-4bit</code>, <code>vision-chat-q38-flash-next-mixed</code>, <code>vision-chat-q38-flash-next-3bit</code>, <code>vision-chat-q38-flash-next-3bit-native-ple</code>, <code>vision-chat-q38-flash-next-4bit</code>, <code>text-agent-qwen35-9b</code>, <code>text-chat-q36-nano-gguf</code></td>
       <td>Reference. <a href="https://github.com/QwenLM/Qwen3.8">Official series repository</a>; <a href="https://github.com/QwenLM/Qwen-Cookbook">Qwen cookbook</a></td>
       <td>Series entry point; follow each exact model card. Track 3.8 Flash-Next separately from 27B when writing recipes.</td>
-      <td><a href="https://github.com/sawfwair/mere-run/blob/main/Sources/MereRunCLI/Guides/handbook-qwen-chat.md">Qwen 3.5, 3.6, and 3.8 (Qwen) guide (draft)</a></td>
+      <td><a href="https://github.com/sawfwair/mere-run/blob/main/Sources/MereRunCLI/Guides/handbook-qwen-chat.md">Qwen 3.5, 3.6, 3.8, and 4 (Qwen) guide (draft)</a></td>
       <td>2026-09-04</td>
     </tr>
     <tr>

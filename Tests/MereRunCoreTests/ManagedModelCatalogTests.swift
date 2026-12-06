@@ -1142,6 +1142,19 @@ final class ManagedModelCatalogTests: XCTestCase {
         XCTAssertEqual(spec.apiProfile?.thinkingLevelMap[.max], .xhigh)
     }
 
+    func testQwen4UsesPinnedMLXWeightsAndNativeChat() throws {
+        let id = Q35Resources.qwen4ThirtyFiveB4BitModelId
+        let spec = try XCTUnwrap(ManagedModelCatalog.spec(for: id))
+        XCTAssertEqual(ModelResolver.ModelID(rawValue: id), .qwen4ThirtyFiveB4Bit)
+        XCTAssertEqual(spec.hubFallback?.repoId, "mlx-community/Qwen4-35B-A3B-4bit")
+        XCTAssertEqual(spec.hubFallback?.revision, "8f55c0174eea7d6ee46ccaefdc1b59b219800209")
+        XCTAssertEqual(spec.validationKind, .q35)
+        XCTAssertEqual(spec.defaultRuntimeServingEngine, .textChatQ36)
+        XCTAssertEqual(spec.apiProfile?.inputModalities, [.text, .image])
+        XCTAssertEqual(spec.apiProfile?.thinkingLevels, [.off, .low, .high, .xhigh])
+        XCTAssertEqual(Q35Resources.nativeReasoningEffort(for: 0.5, modelId: id), "high")
+    }
+
     func testQ38FlashNextProfilesUsePinnedSawfwairArtifactsAndLicenseAcceptance() throws {
         let mixed = try XCTUnwrap(
             ManagedModelCatalog.spec(for: Q35Resources.q38FlashNextMixedModelId)

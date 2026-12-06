@@ -840,7 +840,7 @@ struct TextChat: AsyncParsableCommand {
     /// without a width is the one cross-option mistake left to catch here.
     func resolveKVCacheMode(for family: MereRunCapabilityCatalog.TextChatFamily) throws -> RuntimeKVCacheMode? {
         switch family {
-        case .q35, .q35VL, .q38, .bonsai25:
+        case .q35, .q35VL, .q38, .qwen4, .bonsai25:
             guard let kvBits else {
                 if kvQuantScheme != nil {
                     throw ValidationError("Qwen-family KV cache options require --kv-bits 4 or --kv-bits 8.")

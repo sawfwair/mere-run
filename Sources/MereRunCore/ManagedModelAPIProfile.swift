@@ -266,6 +266,24 @@ public extension ManagedModelAPIProfile {
         )
     }
 
+    static func qwen4(contextWindow: Int) -> ManagedModelAPIProfile {
+        chat(
+            servingEngine: .textChatQ36,
+            inputModalities: [.text, .image],
+            contextWindow: contextWindow,
+            maximumOutputTokens: 4_096,
+            thinkingLevels: [.off, .low, .high, .xhigh],
+            thinkingLevelMap: [.minimal: .low, .medium: .high, .max: .xhigh],
+            reasoningEffortStrengths: [.minimal: 0.2, .low: 0.2, .medium: 0.5, .high: 0.5, .xhigh: 1, .max: 1],
+            toolCall: true,
+            structuredOutput: true,
+            compatibility: ManagedModelOpenAICompatibilityProfile(supportsReasoningEffort: true),
+            supportsSeed: true,
+            supportsPenalties: true,
+            supportsLogprobs: true
+        )
+    }
+
     static func lfm2(
         inputModalities: [ManagedModelAPIModality] = [.text],
         contextWindow: Int = LFM2Resources.defaultContextLength,

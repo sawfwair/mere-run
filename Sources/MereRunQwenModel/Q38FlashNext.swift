@@ -60,21 +60,27 @@ final class Q38GatedResidual: Module {
 
     private let streamCount: Int
     private let hiddenSize: Int
+    private let mergedInjection: Bool
+    private let lowRank: Int
 
-    init(config: Q35Config, combinesBlockOutput: Bool = true) {
+    init(config: Q35Config, combinesBlockOutput: Bool = true, mergedInjection: Bool = false) {
         let text = config.textConfig
         let hyperDimensions = text.hyperConnectionCount * text.hiddenSize
         self.streamCount = text.hyperConnectionCount
         self.hiddenSize = text.hiddenSize
+        self.lowRank = text.hyperConnectionLowRank
+        let usesMergedInjection = combinesBlockOutput && mergedInjection
+        self.mergedInjection = usesMergedInjection
         self._norm.wrappedValue = Q35RMSNorm(
             dimensions: hyperDimensions,
             eps: text.rmsNormEps,
             groupSize: text.hiddenSize,
-            zeroCenteredWeight: false
+            zeroCenteredWeight: false,
+            scaleAfterGroupNormalization: config.usesReleasedQwen4
         )
         self._inputMixDown.wrappedValue = Linear(
             hyperDimensions,
-            text.hyperConnectionLowRank,
+            text.hyperConnectionLowRank + (usesMergedInjection ? text.hyperConnectionCount : 0),
             bias: false
         )
         self._inputMixUp.wrappedValue = Linear(
@@ -82,7 +88,7 @@ final class Q38GatedResidual: Module {
             hyperDimensions,
             bias: false
         )
-        self._blockInjectWeight.wrappedValue = combinesBlockOutput
+        self._blockInjectWeight.wrappedValue = combinesBlockOutput && !usesMergedInjection
             ? Linear(hyperDimensions, text.hyperConnectionCount, bias: false)
             : nil
         super.init()
@@ -94,9 +100,10 @@ final class Q38GatedResidual: Module {
         injectionWeights: MLXArray
     ) {
         let normalized = norm(hyperInput)
+        let down = q38SmallBatchProjection(inputMixDown, normalized)
+        let mix = mergedInjection ? down[.ellipsis, 0..<lowRank] : down
         var inputWeights = q35Silu(
-            q38SmallBatchProjection(inputMixDown, normalized)
-                / MLXArray(Float(streamCount)).asType(normalized.dtype)
+            mix / MLXArray(Float(streamCount)).asType(normalized.dtype)
         )
         inputWeights = MLX.sigmoid(q38SmallBatchProjection(inputMixUp, inputWeights))
             .reshaped(Array(hyperInput.shape.dropLast()) + [streamCount, hiddenSize])
@@ -104,11 +111,16 @@ final class Q38GatedResidual: Module {
             Array(hyperInput.shape.dropLast()) + [streamCount, hiddenSize]
         )
         let mixed = (inputWeights * streams).mean(axis: -2)
-        let rawInjection = blockInjectWeight.map { q38SmallBatchProjection($0, normalized) }
-            ?? MLXArray.zeros(
-                Array(hyperInput.shape.dropLast()) + [streamCount],
-                dtype: normalized.dtype
-            )
+        let rawInjection: MLXArray
+        if mergedInjection {
+            rawInjection = down[.ellipsis, lowRank...]
+        } else {
+            rawInjection = blockInjectWeight.map { q38SmallBatchProjection($0, normalized) }
+                ?? MLXArray.zeros(
+                    Array(hyperInput.shape.dropLast()) + [streamCount],
+                    dtype: normalized.dtype
+                )
+        }
         let injectionWeights = MLXArray(2.0).asType(normalized.dtype) * MLX.sigmoid(
             rawInjection / MLXArray(Float(streamCount)).asType(normalized.dtype)
         )
@@ -213,6 +225,7 @@ package final class Q38NGramEmbedding: Module {
 
     var isLoaded: Bool { diskTable != nil || !shards.isEmpty }
     package var minimumRowCount: Int { Int((headOffsets.last ?? 0) + (headVocabSizes.last ?? 0)) }
+    package var headRowCounts: [Int] { headVocabSizes.map(Int.init) }
 
     package func installDiskTable(_ table: Q38DiskNGramTable) {
         diskTable = table
@@ -470,19 +483,22 @@ final class Q38PLELayer: Module {
             dimensions: hyperDimensions,
             eps: text.rmsNormEps,
             groupSize: text.hiddenSize,
-            zeroCenteredWeight: false
+            zeroCenteredWeight: false,
+            scaleAfterGroupNormalization: config.usesReleasedQwen4
         )
         self._queryNorm.wrappedValue = Q35RMSNorm(
             dimensions: hyperDimensions,
             eps: text.rmsNormEps,
             groupSize: text.hiddenSize,
-            zeroCenteredWeight: false
+            zeroCenteredWeight: false,
+            scaleAfterGroupNormalization: config.usesReleasedQwen4
         )
         self._convolutionNorm.wrappedValue = Q35RMSNorm(
             dimensions: hyperDimensions,
             eps: text.rmsNormEps,
             groupSize: text.hiddenSize,
-            zeroCenteredWeight: false
+            zeroCenteredWeight: false,
+            scaleAfterGroupNormalization: config.usesReleasedQwen4
         )
         self._convolution.wrappedValue = Conv1d(
             inputChannels: hyperDimensions,

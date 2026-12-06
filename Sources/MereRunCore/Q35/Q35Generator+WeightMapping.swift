@@ -104,7 +104,7 @@ extension Q35Generator {
         return updates
     }
 
-    static func mapTextWeightKey(_ key: String) -> String? {
+    static func mapTextWeightKey(_ key: String, usesMLXLMLayout: Bool = false) -> String? {
         // PLE tables are mapped separately and never installed as MLX weights.
         if key.contains(".ple.ple_embedding.ngram_embedding.") { return nil }
         if key.hasPrefix("lm_head.") {
@@ -116,7 +116,19 @@ extension Q35Generator {
         if key.hasPrefix("language_model.") {
             return mapLanguageModelWeightSuffix(String(key.dropFirst("language_model.".count)))
         }
+        if usesMLXLMLayout,
+           ["model.layers.", "model.embed_tokens.", "model.hyper_connection_mixer."].contains(where: key.hasPrefix) {
+            return key
+        }
         return nil
+    }
+
+    static func usesQwen4MLXLMLayout(config: Q35Config, resources: Q35Resources) throws -> Bool {
+        guard config.modelType == "qwen4_moe",
+              FileManager.default.fileExists(atPath: resources.modelIndexURL.path) else { return false }
+        let index = try JSONDecoder().decode(HFSafetensorsIndex.self, from: Data(contentsOf: resources.modelIndexURL))
+        return index.weightMap["model.layers.0.attn_hyper_connection.input_mix_weight_down.weight"] != nil
+            && index.weightMap["model.layers.0.attn_hyper_connection.block_inject_weight.weight"] == nil
     }
 
     private static func mapLanguageModelWeightSuffix(_ suffix: String) -> String {

@@ -16,7 +16,7 @@ package enum Q35DFlash2VerificationPolicy {
         let text = config.textConfig
         guard backend == .m5Matrix, QuantizedVerificationBackend.m5Supported,
               PortableQuantizedLinear.m5TiledWeightsEnabled,
-              !text.usesMoE, !text.isQwen4Exp, text.hiddenSize == 5120,
+              !text.usesMoE, !text.usesQwen4Architecture, text.hiddenSize == 5120,
               text.intermediateSize == 17_408, text.numHiddenLayers == 64,
               config.quantization?.bits == 4, config.quantization?.groupSize == 64 else { return 8 }
         return maximumRows

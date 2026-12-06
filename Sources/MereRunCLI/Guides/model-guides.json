@@ -269,12 +269,13 @@
   },
   {
     "topic": "handbook-qwen-chat",
-    "title": "Qwen 3.5, 3.6, and 3.8 (Qwen)",
+    "title": "Qwen 3.5, 3.6, 3.8, and 4 (Qwen)",
     "category": "Text and multimodal",
     "models": [
       "text-chat-q36-nano",
       "vision-chat-q38-27b",
       "vision-chat-q38-27b-4bit",
+      "vision-chat-qwen4-35b-4bit",
       "vision-chat-q38-flash-next-mixed",
       "vision-chat-q38-flash-next-3bit",
       "vision-chat-q38-flash-next-3bit-native-ple",
