@@ -175,6 +175,8 @@ final class StudioComposerSchemaTests: XCTestCase {
             // Vision families read an image only.
             ("vision-chat-gemma4-12b", ["image"]),
             ("vision-chat-lfm25-3b-8bit", ["image"]),
+            ("vision-chat-medgemma-2-e4b-4bit", ["image", "chatAudio", "chatVideo"]),
+            ("vision-chat-medgemma-2-26b-a4b-4bit", ["image", "chatVideo"]),
             // Nemotron 3 Nano Omni reads all three.
             ("omni-chat-nemotron3-nano-30b-a3b-bf16", ["image", "chatAudio", "chatVideo"]),
         ]

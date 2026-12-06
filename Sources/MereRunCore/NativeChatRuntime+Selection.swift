@@ -109,7 +109,7 @@ extension NativeChatRuntime {
                 modelPath: modelPath ?? local?.path,
                 gemma4KVCacheQuantization: gemma4KVCacheQuantization
             )
-        case .gemma4, .gemma4Unified:
+        case .gemma4, .gemma4Unified, .medGemma2E4B, .medGemma2A4B:
             engine = .textChatGemma4
         case .inkling2, .inkling2Mini:
             engine = .textChatInkling2

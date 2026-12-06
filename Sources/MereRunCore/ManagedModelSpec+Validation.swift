@@ -183,10 +183,15 @@ public extension ManagedModelSpec {
                 requireVision: true
             )
         case .gemma4Unified:
-            return Gemma4Resources(rootURL: rootURL).validate(
-                fileManager: fileManager,
-                requireUnifiedProcessor: true
-            )
+            let resources = Gemma4Resources(rootURL: rootURL)
+            var missing = resources.validate(fileManager: fileManager, requireUnifiedProcessor: true)
+            if Gemma4Resources.isMedGemma2(id) {
+                for url in [resources.modelIndexURL, resources.processorConfigURL, resources.chatTemplateURL]
+                    where !missing.contains(url) && !fileManager.fileExists(atPath: url.path) {
+                    missing.append(url)
+                }
+            }
+            return missing
         case .gemma4MTPAssistant:
             return Gemma4MTPResources(rootURL: rootURL).validate(fileManager: fileManager)
         case .laguna:

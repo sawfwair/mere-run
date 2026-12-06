@@ -6,6 +6,10 @@ The format is based on Keep a Changelog.
 
 ## Unreleased
 
+- Run MedGemma 2 E4B and 26B-A4B locally through the native Gemma 4 runtime.
+  Both checkpoints accept text, images, and video. E4B also accepts audio.
+  [MedGemma 2 model sources](docs/model-sources.md#medgemma-2)
+
 - Answer spoken questions and return tool calls locally with
   `omni-chat-sov-omni-1-mini-mixed` or the original BF16
   `omni-chat-sov-omni-1-mini`. Use `text chat --audio` or send audio to

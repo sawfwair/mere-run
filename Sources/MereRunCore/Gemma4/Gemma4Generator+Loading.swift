@@ -45,17 +45,26 @@ extension Gemma4Generator {
         try Task.checkCancellation()
         let preparedModel: any Gemma4CausalModel
         let audioCheckpoint: SOVOmniCheckpoint?
+        let medGemma2: MedGemma2Checkpoint?
         if let audioConfig {
             let checkpoint = SOVOmniCheckpoint(config: audioConfig, text: config.textConfig)
             try checkpoint.load(root: normalizedRoot, progress: progressHandler)
             preparedModel = checkpoint.decoder
             audioCheckpoint = checkpoint
+            medGemma2 = nil
+        } else if Gemma4Resources.isMedGemma2(modelId) {
+            let textModel = Gemma4TextCausalLM(config: config.textConfig)
+            medGemma2 = try MedGemma2Checkpoint(textModel: textModel, config: config, configData: configData, resources: resources)
+            preparedModel = textModel
+            audioCheckpoint = nil
         } else if Gemma4Resources.supportsVision(modelSpec: modelId) {
+            medGemma2 = nil
             let unifiedModel = try Gemma4UnifiedCausalLM(config: config)
             try Gemma4UnifiedModelLoader.loadWeights(into: unifiedModel, from: resources)
             preparedModel = unifiedModel
             audioCheckpoint = nil
         } else {
+            medGemma2 = nil
             let textModel = Gemma4TextCausalLM(config: config.textConfig)
             try loadWeights(into: textModel, from: resources, config: config)
             preparedModel = textModel
@@ -74,6 +83,7 @@ extension Gemma4Generator {
         loadedConfig = config
         sovOmniCheckpoint = audioCheckpoint
         sovOmniConfig = audioConfig
+        self.medGemma2 = medGemma2
         loadedModelPath = normalizedRoot.path
     }
 
@@ -171,7 +181,10 @@ extension Gemma4Generator {
         _ location: String,
         progressHandler: (@Sendable (ChatProgress) -> Void)?
     ) async throws -> URL {
-        if let modelID = ModelResolver.ModelID(rawValue: location),
+        let managedID = Gemma4Resources.isMedGemma2(location)
+            ? ManagedModelCatalog.spec(for: location)?.id ?? location
+            : location
+        if let modelID = ModelResolver.ModelID(rawValue: managedID),
            Gemma4Resources.handles(modelSpec: modelID.rawValue) {
             if let resolved = ModelResolver().resolveIfPresent(modelID) {
                 return resolved.rootURL

@@ -187,7 +187,9 @@
       "text-chat-gemma4-12b-4bit",
       "vision-chat-gemma4-12b",
       "text-chat-gemma4-nano",
-      "text-chat-gemma4-max"
+      "text-chat-gemma4-max",
+      "vision-chat-medgemma-2-e4b-4bit",
+      "vision-chat-medgemma-2-26b-a4b-4bit"
     ],
     "resourceName": "handbook-gemma4.md"
   },
