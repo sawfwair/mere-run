@@ -7,6 +7,7 @@ package class ParakeetBaseModel: Module, ParakeetDecodingModel {
     package let config: ParakeetModelConfig
     @ModuleInfo(key: "encoder") var encoder: ParakeetConformer?
     package var externalEncoder: (any ParakeetExternalEncoder)?
+    package var encoderEvaluationInterval = 0
 
     package var preferredWindowBatchSize: Int { 1 }
 
@@ -48,7 +49,7 @@ package class ParakeetBaseModel: Module, ParakeetDecodingModel {
         guard let encoder else {
             throw ParakeetError.missingMLXEncoder
         }
-        let (features, lengths) = encoder(mel)
+        let (features, lengths) = encoder(mel, evaluationInterval: encoderEvaluationInterval)
         return ParakeetEncoderOutput(features: features, lengths: lengths)
     }
 

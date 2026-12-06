@@ -7,11 +7,10 @@ import Metal
 /// A fused view over several `QuantizedLinear` projections that share one input,
 /// so decode issues a single quantized matmul instead of N and splits the output.
 ///
-/// Quantized weights pack each output row independently (both affine and nvfp4),
-/// so row-wise concatenation of `weight`/`scales`/`biases` is exact — the fused
-/// reference matmul produces bit-identical results to separate matmuls. An
-/// alternate backend qualifies the fused geometry under its own arithmetic
-/// contract; source identity and backend policy both invalidate this cache.
+/// Quantized weights pack each output row independently. Row-wise concatenation
+/// preserves the packed values. Fused and separate matmuls can dispatch
+/// different kernels, so their outputs can differ in rounding. Source identity
+/// and backend policy both invalidate this cache.
 ///
 /// The fusion lives outside the module tree: LoRA injection, weight export, and
 /// re-quantization keep operating on the original modules. `matches(_:)` compares
@@ -61,7 +60,9 @@ package final class FusedQuantizedProjection {
     /// Builds a fusion over the given projections, or nil when any projection is
     /// missing, biased, not an exactly-fusable quantized class, or when the
     /// quantization layouts disagree.
-    package static func fuse(_ projections: [Linear?]) -> FusedQuantizedProjection? {
+    /// Share source storage only during inference model preparation, before any
+    /// forward pass or adapter attachment can retain the original arrays.
+    package static func fuse(_ projections: [Linear?], shareSourceStorage: Bool = false) -> FusedQuantizedProjection? {
         var quantized: [QuantizedLinear] = []
         quantized.reserveCapacity(projections.count)
         for module in projections {
@@ -94,6 +95,17 @@ package final class FusedQuantizedProjection {
         let biasesAbsent = quantized.allSatisfy { $0.biases == nil }
         guard biasesPresent || biasesAbsent else { return nil }
 
+        let sourceIDs = quantized.map(ObjectIdentifier.init)
+        if shareSourceStorage {
+            guard first.mode == .affine, first.bits == 4, first.groupSize == 64,
+                  backend == .reference, biasesPresent, Set(sourceIDs).count == quantized.count,
+                  quantized.allSatisfy({
+                      $0.scales.shape == [$0.weight.dim(0), scaleWidth] && $0.scales.dtype == first.scales.dtype
+                          && $0.biases?.shape == $0.scales.shape && $0.biases?.dtype == first.biases?.dtype
+                          && $0.globalScale == nil
+                  }) else { return nil }
+        }
+
         let outputDims = quantized.map { $0.weight.dim(0) }
         var splitIndices: [Int] = []
         var runningTotal = 0
@@ -112,6 +124,9 @@ package final class FusedQuantizedProjection {
             toEvaluate.append(biases)
         }
         MLX.eval(toEvaluate)
+        if shareSourceStorage, let biases {
+            shareRows(weight: weight, scales: scales, biases: biases, at: splitIndices, with: quantized)
+        }
 
         return FusedQuantizedProjection(
             weight: weight,
@@ -121,9 +136,23 @@ package final class FusedQuantizedProjection {
             bits: first.bits,
             mode: first.mode,
             splitIndices: splitIndices,
-            sourceIDs: quantized.map(ObjectIdentifier.init),
+            sourceIDs: sourceIDs,
             backend: backend
         )
+    }
+
+    private static func shareRows(
+        weight: MLXArray, scales: MLXArray, biases: MLXArray, at boundaries: [Int], with sources: [QuantizedLinear]
+    ) {
+        let weights = split(weight, indices: boundaries, axis: 0)
+        let scales = split(scales, indices: boundaries, axis: 0)
+        let biases = split(biases, indices: boundaries, axis: 0)
+        MLX.eval(weights + scales + biases)
+        for (index, source) in sources.enumerated() {
+            source.update(parameters: ModuleParameters.unflattened([
+                ("weight", weights[index]), ("scales", scales[index]), ("biases", biases[index]),
+            ]))
+        }
     }
 
     /// True while the fusion still mirrors exactly these module instances.

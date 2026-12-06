@@ -2753,6 +2753,28 @@ extension CommandFlags {
     }
 }
 
+// MARK: - speech route
+
+extension CommandFlags {
+    /// `mere.run speech route` — Route a recorded conversation
+    package enum SpeechRoute: CommandFlagNamespace {
+        package static let command = ["speech", "route"]
+        package static let defaultValues = [
+            "--compact-endpoint": "http://127.0.0.1:18970",
+            "--fallback-endpoint": "http://127.0.0.1:18971",
+            "--max-tokens": "512",
+            "--timeout": "180"
+        ]
+
+        package static let compactEndpoint = "--compact-endpoint"
+        package static let fallbackEndpoint = "--fallback-endpoint"
+        package static let maxTokens = "--max-tokens"
+        package static let timeout = "--timeout"
+        package static let releaseTranscription = "--release-transcription"
+        package static let verifyBystanders = "--verify-bystanders"
+    }
+}
+
 // MARK: - sfx generate
 
 extension CommandFlags {
@@ -2987,6 +3009,7 @@ extension CommandFlags {
         package static let maxActiveRequests = "--max-active-requests"
         package static let memoryGuard = "--memory-guard"
         package static let memoryGuardCustomCeilingGb = "--memory-guard-custom-ceiling-gb"
+        package static let mlxBufferCacheMib = "--mlx-buffer-cache-mib"
         package static let contextSize = "--context-size"
         package static let kvBits = "--kv-bits"
         package static let kvQuantScheme = "--kv-quant-scheme"

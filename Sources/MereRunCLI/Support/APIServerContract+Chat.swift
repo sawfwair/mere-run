@@ -294,13 +294,21 @@ extension APIServerContract {
                 "audio content parts are not supported by this engine"
             )
         }
-        guard msg.audioURLs.count == 1 else {
+        guard msg.audioURLs.count == 1, let reference = msg.audioURLs.first else {
             throw APIRequestValidationError.invalidField(
                 "messages.content",
                 "only one audio content part per message is currently supported"
             )
         }
-        return msg.audioURLs.first
+        if capabilities.requiresInlineAudio {
+            do {
+                try Gemma4UnifiedAudioInput.validateInline(reference)
+            } catch let issue as ChatRequestIssue {
+                let detail = issue.message.trimmingCharacters(in: CharacterSet(charactersIn: "."))
+                throw APIRequestValidationError.invalidField("messages.content", detail)
+            }
+        }
+        return reference
     }
 
     private static func firstVideoURL(

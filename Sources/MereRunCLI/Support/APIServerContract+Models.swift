@@ -13,6 +13,7 @@ struct APIEngineCapabilities: Equatable, Sendable {
     var supportsUsageInStreaming: Bool = true
     var supportsVisionContentParts: Bool = false
     var supportsAudioContentParts: Bool = false
+    var requiresInlineAudio: Bool = false
     var supportsVideoContentParts: Bool = false
     var supportsStrictMode: Bool = false
     var supportsStopSequences: Bool = false
@@ -41,6 +42,7 @@ struct APIEngineCapabilities: Equatable, Sendable {
             supportsUsageInStreaming: profile.compatibility.supportsUsageInStreaming,
             supportsVisionContentParts: profile.inputModalities.contains(.image),
             supportsAudioContentParts: profile.inputModalities.contains(.audio),
+            requiresInlineAudio: profile.requiresInlineAudio,
             supportsVideoContentParts: profile.inputModalities.contains(.video),
             supportsStrictMode: profile.compatibility.supportsStrictMode,
             supportsStopSequences: profile.supportsStopSequences,
@@ -49,7 +51,7 @@ struct APIEngineCapabilities: Equatable, Sendable {
             supportsTopK: [.textChatQ35, .textChatQ36, .textChatLaguna, .textChatLFM2, .textChatInkling2, .textChatFlint, .textChatKolibri,
                           .textChatMuseGlimmer, .textChatNemotronH, .textChatNemotronOmni,
                           .textChatDiffusionGemma].contains(profile.servingEngine)
-                || (profile.servingEngine == .textChatGemma4 && profile.inputModalities.contains(.audio)),
+                || profile.supportsTopK,
             supportsRepetitionPenalty: [.textChatQ35, .textChatQ36, .textChatInkling2, .textChatFlint, .textChatKolibri].contains(profile.servingEngine),
             supportsLogprobs: profile.supportsLogprobs,
             supportsProviderThinkingControls: profile.supportsProviderThinkingControls,

@@ -7,6 +7,13 @@ enum MachineInferencePreflight {
         host: MachineInferenceHostSnapshot = MachineInferenceCoordinator.currentHostSnapshot()
     ) -> [PreflightDiagnostic] {
         guard let request = CLIInferenceAdmissionClassifier.request(arguments: arguments) else { return [] }
+        return diagnostics(request: request, host: host)
+    }
+
+    static func diagnostics(
+        request: MachineInferenceRequest,
+        host: MachineInferenceHostSnapshot
+    ) -> [PreflightDiagnostic] {
         var diagnostics: [PreflightDiagnostic] = []
         let minimumDisk = MachineInferenceCoordinator.minimumDiskBytes(physicalMemoryBytes: host.physicalMemoryBytes)
         if let available = host.availableDiskBytes, available < minimumDisk {

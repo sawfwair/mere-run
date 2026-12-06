@@ -289,6 +289,31 @@ extension MereRunCapabilityCatalog {
         )
     )
 
+    public static let speechRoute = MereRunCommandCapability(
+        id: "speech.route",
+        command: ["speech", "route"],
+        title: "Route a recorded conversation",
+        summary: "Route a recorded conversation between compact speech models and SOV Mixed.",
+        arguments: [
+            .init(name: "conversation", label: "Conversation JSON manifest", kind: .file, required: true)
+        ],
+        options: [
+            .init(flag: "--compact-endpoint", label: "Compact endpoint", kind: .string,
+                  defaultValue: "http://127.0.0.1:18970", group: Group.inputs, tier: .standard),
+            .init(flag: "--fallback-endpoint", label: "Fallback endpoint", kind: .string,
+                  defaultValue: "http://127.0.0.1:18971", group: Group.inputs, tier: .standard),
+            .init(flag: "--max-tokens", label: "Maximum reply tokens", kind: .integer,
+                  defaultValue: "512", group: Group.sampling, tier: .standard),
+            .init(flag: "--timeout", label: "Request timeout in seconds", kind: .integer,
+                  defaultValue: "180", group: Group.inputs, tier: .standard),
+            .init(flag: "--release-transcription", label: "Release Parakeet after transcription", kind: .boolean,
+                  group: Group.inputs, tier: .expert),
+            .init(flag: "--verify-bystanders", label: "Verify bystander speech experimentally", kind: .boolean,
+                  group: Group.inputs, tier: .expert),
+        ],
+        output: .init(kind: .text)
+    )
+
     public static let speechListen = MereRunCommandCapability(
         id: "speech.listen",
         command: ["speech", "listen"],

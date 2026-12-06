@@ -11,6 +11,11 @@ final class Gemma4AdapterBoundaryTests: MLXTestCase {
         guard Gemma4FusedProjectionPolicy.enabled else {
             throw XCTSkip("Projection fusion is disabled by MERERUN_GEMMA4_FUSED_PROJ.")
         }
+        try verifyAdapterReplacement(sharedStorage: false)
+        try verifyAdapterReplacement(sharedStorage: true)
+    }
+
+    private func verifyAdapterReplacement(sharedStorage: Bool) throws {
         let configJSON = """
             {
               "model_type": "gemma4_text", "hidden_size": 64,
@@ -28,6 +33,9 @@ final class Gemma4AdapterBoundaryTests: MLXTestCase {
         layer.update(modules: ModuleChildren.unflattened([
             ("gate_proj", gate as Module), ("up_proj", up as Module)
         ]))
+        if sharedStorage {
+            layer.prepareSharedProjectionStorage()
+        }
         let input = MLXRandom.normal([1, 1, 64])
         let original = layer(input)
         MLX.eval(original)

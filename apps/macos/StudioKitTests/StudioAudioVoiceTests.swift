@@ -10,6 +10,19 @@ import XCTest
 /// run through the task runner.
 @MainActor
 final class StudioAudioVoiceTests: XCTestCase {
+    func testRecordedVoiceRouteKeepsTheManifestPathAsOneArgument() throws {
+        let template = try XCTUnwrap(CommandCatalog.template(id: .speechRoute))
+        var draft = StudioTaskDraft(templateID: .speechRoute)
+        draft.setArgument(0, "/tmp/voice examples/conversation.json")
+        XCTAssertEqual(draft.arguments(source: .contract), ["speech", "route", "/tmp/voice examples/conversation.json"])
+        XCTAssertEqual(draft.primaryInputPath, "/tmp/voice examples/conversation.json")
+        XCTAssertTrue(StudioTask.audioTranscribe.commandTemplates.contains { $0.id == template.id })
+        let analyze = try XCTUnwrap(StudioTask.audioTranscribe.analyzeArchetype)
+        XCTAssertEqual(analyze.inputKind(for: template.id), .file)
+        XCTAssertEqual(analyze.views(for: template.id), [.json])
+        XCTAssertTrue(analyze.nextActions(for: template.id).isEmpty)
+    }
+
     // MARK: - Argv parity with the retired pages
 
     private func fixedOutput(_ path: String, in draft: inout StudioTaskDraft, flag: String) {

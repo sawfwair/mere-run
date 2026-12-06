@@ -121,7 +121,7 @@ final class ParakeetJointNetwork: Module {
 
     @ModuleInfo(key: "pred") var pred: Linear
     @ModuleInfo(key: "enc") var enc: Linear
-    let joint_net: (Activation, Identity, Linear)
+    @ModuleInfo(key: "joint_net") var jointNet: (Activation, Identity, Linear)
 
     init(config: ParakeetJointConfig) {
         self._pred.wrappedValue = Linear(
@@ -134,7 +134,7 @@ final class ParakeetJointNetwork: Module {
             config.jointnet.jointHidden,
             bias: true
         )
-        self.joint_net = (
+        self._jointNet.wrappedValue = (
             Activation(kind: config.jointnet.activation),
             Identity(),
             Linear(
@@ -149,7 +149,7 @@ final class ParakeetJointNetwork: Module {
         let encProj = enc(encInput)
         let predProj = pred(predInput)
         let hidden = encProj.expandedDimensions(axis: 2) + predProj.expandedDimensions(axis: 1)
-        return joint_net.2(joint_net.1(joint_net.0(hidden)))
+        return jointNet.2(jointNet.1(jointNet.0(hidden)))
     }
 }
 

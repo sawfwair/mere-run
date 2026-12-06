@@ -48,6 +48,20 @@ final class ManagedModelCatalogTests: XCTestCase {
         XCTAssertThrowsError(try MedGemma2Checkpoint.expand([10, 3, 10], marker: 10, start: 11, end: 12, counts: [2]))
     }
 
+    func testMedGemmaAudioTokenCountingRejectsMediaBeforeLoading() async {
+        let generator = Gemma4Generator(modelId: ModelResolver.ModelID.medGemma2E4B.rawValue)
+        let request = ChatRequest(messages: [.init(role: .user, content: "Listen.", audioUrl: "clip.wav")])
+        do {
+            _ = try await generator.preparePrompt(request, modelPath: FileManager.default.temporaryDirectory.path)
+            XCTFail("Expected token counting to reject MedGemma audio.")
+        } catch {
+            XCTAssertEqual(
+                error as? ChatRequestIssue,
+                ChatRequestIssue("count_tokens", "Gemma media expansion is not qualified for Messages counting")
+            )
+        }
+    }
+
     func testMountedOnlyModelHasManagedDownloadSource() {
         let spec = ManagedModelSpec(
             id: "mounted-only-fixture",

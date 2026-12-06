@@ -1,5 +1,6 @@
 import Foundation
 import MereRunContract
+import UniformTypeIdentifiers
 
 // MARK: - Speech templates
 
@@ -73,6 +74,14 @@ extension CommandCatalog {
             inputKind: .audio,
             outputKind: .file("wav"),
             defaultModel: "speech-haru-4b"
+        ),
+        CommandTemplate(
+            id: .speechRoute,
+            category: .speech,
+            title: "Route recorded conversation",
+            subtitle: "Choose the compact path or SOV Mixed",
+            systemImage: "arrow.triangle.branch",
+            inputKind: .file([.json])
         ),
         CommandTemplate(
             id: .speechDiarizeLive,
@@ -228,6 +237,12 @@ extension CommandArguments {
         if !draft.outputPath.isBlank { args.option(F.output, draft.outputPath) }
         if !draft.refAudioPath.isBlank { args.option(F.referenceAudio, draft.refAudioPath) }
         if !draft.seed.isBlank { args.option(F.seed, draft.seed) }
+        return args.arguments
+    }
+
+    package static func speechRoute(_ draft: CommandDraft) -> [String] {
+        var args = ArgumentBuilder(CommandFlags.SpeechRoute.self)
+        args.value(draft.inputPath)
         return args.arguments
     }
 

@@ -162,6 +162,8 @@ struct APISidecarEmbeddingResult: Sendable {
 /// runtime may be resident at a time. This bounds memory even when callers
 /// provide different local model paths, while repeated requests avoid reloads.
 struct APISidecarModelPool: Sendable, CLIASRTranscriptionExecutor {
+    @TaskLocal static var releaseTranscriptionAfterUse = false
+
     static let defaultIdleTTLSeconds = 300
 
     private let imageSlot: APISidecarResidentSlot<APISidecarImageKey, APISidecarImageGenerator>
@@ -465,6 +467,7 @@ struct APISidecarModelPool: Sendable, CLIASRTranscriptionExecutor {
                 for: key,
                 idleTTL: .seconds(lifecycle.ttlSeconds),
                 pinned: lifecycle.pinned,
+                releaseAfterUse: key.backend == .parakeet && Self.releaseTranscriptionAfterUse,
                 currentIdlePolicy: { key in
                     let current = lifecycleSettings(
                         modelID: key.modelID,

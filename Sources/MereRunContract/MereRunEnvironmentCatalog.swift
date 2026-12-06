@@ -100,6 +100,7 @@ enum MereRunEnvironmentCatalog {
         .init(name: "MERERUN_GEMMA4_DECODE_TRACE", category: .diagnostics, valueKind: .bool, owner: "gemma4", summary: "Diagnostics toggle for gemma4 (Gemma4GeneratorState)."),
         .init(name: "MERERUN_GEMMA4_FUSED_DECODE_KERNELS", category: .runtimeTuning, valueKind: .bool, owner: "gemma4", summary: "Runtime tuning knob for gemma4 (Gemma4FusedProjections)."),
         .init(name: "MERERUN_GEMMA4_FUSED_PROJ", category: .runtimeTuning, valueKind: .bool, owner: "gemma4", summary: "Runtime tuning knob for gemma4 (Gemma4FusedProjections)."),
+        .init(name: "MERERUN_GEMMA4_SHARED_PROJECTION_STORAGE", category: .runtimeTuning, valueKind: .bool, owner: "gemma4", summary: "Share eligible fused projection storage with their source weights in the managed Gemma 4 12B 4-bit model."),
         .init(name: "MERERUN_GEMMA4_MTP", category: .runtimeTuning, valueKind: .bool, owner: "gemma4", summary: "Runtime tuning knob for gemma4 (ModelBenchmarkCommand)."),
         .init(name: "MERERUN_GEMMA4_MTP_BLOCK_SIZE", category: .runtimeTuning, valueKind: .integer, owner: "gemma4", summary: "Runtime tuning knob for gemma4 (ModelBenchmarkCommand)."),
         .init(name: "MERERUN_GEMMA4_MTP_MIN_PROMPT_TOKENS", category: .runtimeTuning, valueKind: .integer, owner: "gemma4", summary: "Runtime tuning knob for gemma4 (ModelBenchmarkCommand)."),
@@ -171,6 +172,7 @@ enum MereRunEnvironmentCatalog {
 
     static let mediaAndSpecializedRuntimes: [MereRunEnvironmentVariable] = [
         .init(name: "MERERUN_ASR_DEBUG", category: .diagnostics, valueKind: .bool, owner: "audio", summary: "Diagnostics toggle for audio (Qwen3ASRGenerator)."),
+        .init(name: "MERERUN_PARAKEET_ENCODER_EVALUATION_INTERVAL", category: .experimental, valueKind: .integer, owner: "audio", summary: "Evaluate MLX Parakeet encoder layers in groups of this size. Zero disables grouped evaluation."),
         .init(name: "MERERUN_ASR_USE_MROPE", category: .runtimeTuning, valueKind: .bool, owner: "audio", summary: "Runtime tuning knob for audio (Qwen3ASRGenerator+Generation)."),
         .init(name: "MERERUN_DYNAMIC_SPARSE_ATTENTION", category: .runtimeTuning, valueKind: .string, owner: "image", summary: "Runtime tuning knob for image (DynamicSparseAttentionRuntime)."),
         .init(name: "MERERUN_DYNAMIC_SPARSE_LOG", category: .diagnostics, valueKind: .string, owner: "image", summary: "Diagnostics toggle for image (DynamicSparseAttentionRuntime)."),

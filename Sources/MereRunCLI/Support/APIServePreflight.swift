@@ -14,6 +14,7 @@ struct APIServePreflightRequest: Codable, Equatable {
     let maxActiveRequests: Int
     let memoryGuard: String
     let memoryGuardCustomCeilingGB: Double?
+    let mlxBufferCacheMib: Int?
     let contextSize: Int
     let kvBits: Double?
     let kvQuantScheme: String?
@@ -32,6 +33,7 @@ struct APIServePreflightRequest: Codable, Equatable {
         case maxActiveRequests = "max_active_requests"
         case memoryGuard = "memory_guard"
         case memoryGuardCustomCeilingGB = "memory_guard_custom_ceiling_gb"
+        case mlxBufferCacheMib = "mlx_buffer_cache_mib"
         case contextSize = "context_size"
         case kvBits = "kv_bits"
         case kvQuantScheme = "kv_quant_scheme"
@@ -203,17 +205,20 @@ struct APIServePreflightAnalyzer {
     let command: APIServe
     let fileManager: FileManager
     let environment: [String: String]
+    let machineHost: MachineInferenceHostSnapshot
     let now: () -> Date
 
     init(
         command: APIServe,
         fileManager: FileManager = .default,
         environment: [String: String] = ProcessInfo.processInfo.environment,
+        machineHost: MachineInferenceHostSnapshot,
         now: @escaping () -> Date = Date.init
     ) {
         self.command = command
         self.fileManager = fileManager
         self.environment = environment
+        self.machineHost = machineHost
         self.now = now
     }
 
@@ -235,6 +240,11 @@ struct APIServePreflightAnalyzer {
             resolvedModelPath: resolvedModelPath,
             diagnostics: &diagnostics
         )
+        let admission = CLIInferenceAdmissionClassifier.apiServerRequest(
+            engine: command.engine,
+            modelID: model.defaultModelID
+        )
+        diagnostics.append(contentsOf: MachineInferencePreflight.diagnostics(request: admission, host: machineHost))
         let runtime = runtimeSummary(
             kvQuantization: kvQuantization,
             memoryPolicy: memoryPolicy
@@ -284,6 +294,7 @@ struct APIServePreflightAnalyzer {
             maxActiveRequests: command.maxActiveRequests,
             memoryGuard: command.memoryGuard.rawValue,
             memoryGuardCustomCeilingGB: command.memoryGuardCustomCeilingGB,
+            mlxBufferCacheMib: command.mlxBufferCacheMib,
             contextSize: command.contextSize,
             kvBits: command.kvBits,
             kvQuantScheme: command.kvQuantScheme,
@@ -619,6 +630,16 @@ struct APIServePreflightAnalyzer {
                 )
             )
         }
+        if let mib = command.mlxBufferCacheMib, !APIServe.isValidMLXBufferCache(mib) {
+            diagnostics.append(
+                PreflightDiagnostic(
+                    id: "mlx_buffer_cache_invalid",
+                    severity: .blocker,
+                    title: "MLX buffer cache size is invalid",
+                    message: APIServe.invalidMLXBufferCacheMessage
+                )
+            )
+        }
         if !(1...Int(Int32.max)).contains(command.contextSize) {
             diagnostics.append(
                 PreflightDiagnostic(
@@ -785,6 +806,9 @@ struct APIServePreflightAnalyzer {
         ]
         if let memoryGuardCustomCeilingGB = command.memoryGuardCustomCeilingGB {
             args += ["--memory-guard-custom-ceiling-gb", String(memoryGuardCustomCeilingGB)]
+        }
+        if let mib = command.mlxBufferCacheMib {
+            args += ["--mlx-buffer-cache-mib", String(mib)]
         }
         if let kvBits = command.kvBits {
             args += ["--kv-bits", String(kvBits)]

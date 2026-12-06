@@ -142,10 +142,15 @@ package struct StudioAnalyzeArchetype: Equatable {
     package struct Variant: Equatable {
         package let inputKind: StudioAnalyzeInputKind
         package let views: [StudioAnalyzeResultView]
+        package let nextActions: [StudioAnalyzeNextAction]?
 
-        package init(inputKind: StudioAnalyzeInputKind, views: [StudioAnalyzeResultView]) {
+        package init(
+            inputKind: StudioAnalyzeInputKind, views: [StudioAnalyzeResultView],
+            nextActions: [StudioAnalyzeNextAction]? = nil
+        ) {
             self.inputKind = inputKind
             self.views = views
+            self.nextActions = nextActions
         }
     }
 
@@ -183,6 +188,10 @@ package struct StudioAnalyzeArchetype: Equatable {
     /// The views the chosen variant offers: its own declaration, else the task's.
     package func views(for templateID: CommandTemplateID?) -> [StudioAnalyzeResultView] {
         templateID.flatMap { variants[$0]?.views } ?? views
+    }
+
+    package func nextActions(for templateID: CommandTemplateID?) -> [StudioAnalyzeNextAction] {
+        templateID.flatMap { variants[$0]?.nextActions } ?? nextActions
     }
 
     /// The tasks this archetype's next steps can hand off to.
@@ -282,6 +291,8 @@ extension StudioAnalyzeArchetype {
             .open("Who spoke", .audioWhoSpoke),
             .open("Enhance audio", .audioEnhance),
             .save("Save transcript", .text)
+        ], variants: [
+            .speechRoute: Variant(inputKind: .file, views: [.json], nextActions: [])
         ])
         add(.audioWhoSpoke, .audio, [.transcript, .timeline, .json], [
             .open("Transcribe", .audioTranscribe),

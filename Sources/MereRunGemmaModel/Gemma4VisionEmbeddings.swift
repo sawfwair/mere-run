@@ -54,20 +54,20 @@ final class Gemma4UnifiedVisionEmbedder: Module {
     }
 }
 
-final class Gemma4UnifiedMultimodalEmbedder: Module {
+package final class Gemma4UnifiedMultimodalEmbedder: Module {
     @ModuleInfo(key: "embedding_projection") var embeddingProjection: Linear
 
     private let eps: Float
     private let normWeight: MLXArray
 
-    init(embeddingDim: Int, textHiddenSize: Int, eps: Float) {
+    package init(embeddingDim: Int, textHiddenSize: Int, eps: Float) {
         self.eps = eps
         self.normWeight = MLXArray.ones([embeddingDim])
         self._embeddingProjection.wrappedValue = Linear(embeddingDim, textHiddenSize, bias: false)
         super.init()
     }
 
-    func callAsFunction(_ inputsEmbeds: MLXArray) -> MLXArray {
+    package func callAsFunction(_ inputsEmbeds: MLXArray) -> MLXArray {
         embeddingProjection(gemma4RMSNormNoScale(inputsEmbeds, weight: normWeight, eps: eps))
     }
 }

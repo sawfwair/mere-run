@@ -38,7 +38,8 @@ extension Gemma4Generator {
         let tokenizer = try await Gemma4TokenizerAndTemplate.load(
             from: normalizedRoot,
             maxLengthOverride: min(Gemma4Resources.defaultContextLength, config.textConfig.maxPositionEmbeddings),
-            useCheckpointTemplate: isSOVOmni
+            useCheckpointTemplate: isSOVOmni,
+            useCheckpointAudioTemplate: config.unifiedAudioConfig != nil
         )
 
         progressHandler?(ChatProgress(stage: .loadingModel, message: "Loading Gemma4 weights"))
@@ -67,6 +68,9 @@ extension Gemma4Generator {
             medGemma2 = nil
             let textModel = Gemma4TextCausalLM(config: config.textConfig)
             try loadWeights(into: textModel, from: resources, config: config)
+            if modelId == Gemma4Resources.twelveB4BitModelId {
+                try textModel.prepareSharedProjectionStorageIfEnabled()
+            }
             preparedModel = textModel
             audioCheckpoint = nil
         }
@@ -84,6 +88,7 @@ extension Gemma4Generator {
         sovOmniCheckpoint = audioCheckpoint
         sovOmniConfig = audioConfig
         self.medGemma2 = medGemma2
+        loadedUnifiedAudioProjection = nil
         loadedModelPath = normalizedRoot.path
     }
 

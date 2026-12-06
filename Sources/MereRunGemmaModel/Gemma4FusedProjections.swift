@@ -7,6 +7,8 @@ enum Gemma4FusedProjectionPolicy {
     /// Kill switch: MERERUN_GEMMA4_FUSED_PROJ=0 disables fused projections.
     static let enabled: Bool = MereRunEnvironmentSwitch.isEnabled("MERERUN_GEMMA4_FUSED_PROJ", default: true)
 
+    static let sharedStorageEnabled = MereRunEnvironmentSwitch.isEnabled("MERERUN_GEMMA4_SHARED_PROJECTION_STORAGE", default: false)
+
     /// Opt-in: MERERUN_GEMMA4_COMPILED_SEGMENTS=1 enables MLX-compiled per-layer
     /// decode segments. Off by default: mlx-swift 0.31.4 routes every compiled
     /// call through the global evalLock plus a fresh closure trampoline, which

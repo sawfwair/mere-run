@@ -8,6 +8,7 @@ import AudioSTT
 import AudioTTS
 import MediaIO
 import MereRunCore
+import MLX
 
 struct APIServe: AsyncParsableCommand {
     @Option(name: [.customLong("image-run-records")], help: "Keep durable image run directories under this root.")
@@ -18,6 +19,8 @@ struct APIServe: AsyncParsableCommand {
 
     static let apiKeyEnvironmentKey = "MERERUN_API_KEY"
     static let defaultContextSize = 32_768
+    private static let bytesPerMiB = 1_048_576
+    static let invalidMLXBufferCacheMessage = "--mlx-buffer-cache-mib must be a nonnegative size that fits in bytes."
 
     static let configuration = CommandConfiguration(
         commandName: "serve",
@@ -195,6 +198,9 @@ struct APIServe: AsyncParsableCommand {
     @Option(name: [.long], help: "Custom memory guard ceiling in GiB. Requires --memory-guard custom.")
     var memoryGuardCustomCeilingGB: Double?
 
+    @Option(name: .customLong("mlx-buffer-cache-mib"), help: "Limit MLX's cache of freed buffers in MiB. Use 0 to disable that cache.")
+    var mlxBufferCacheMib: Int?
+
     @Option(name: [.long], help: "Context size (default: 32768).")
     var contextSize: Int = APIServe.defaultContextSize
 
@@ -252,6 +258,9 @@ struct APIServe: AsyncParsableCommand {
             }
         ) {
             CLIStderr.write("\(PiAgentIntegration.serverAdmissionMarker)\n")
+            if let mlxBufferCacheMib {
+                Memory.cacheLimit = mlxBufferCacheMib * Self.bytesPerMiB
+            }
             let server = try await CodeGenServer(
                 defaultModelID: defaultModelID,
                 modelPath: resolvedModelPath,
@@ -540,12 +549,19 @@ struct APIServe: AsyncParsableCommand {
                 throw ValidationError("--memory-guard-custom-ceiling-gb must be greater than zero.")
             }
         }
+        if let mlxBufferCacheMib, !Self.isValidMLXBufferCache(mlxBufferCacheMib) {
+            throw ValidationError(Self.invalidMLXBufferCacheMessage)
+        }
         guard (1...Int(Int32.max)).contains(contextSize) else {
             throw ValidationError("--context-size must be between 1 and \(Int(Int32.max)).")
         }
         guard Self.isLoopbackHost(host) || apiKey != nil else {
             throw ValidationError("Binding to non-loopback hosts requires --api-key or MERERUN_API_KEY.")
         }
+    }
+
+    static func isValidMLXBufferCache(_ mib: Int) -> Bool {
+        (0...(Int.max / bytesPerMiB)).contains(mib)
     }
 
     func resolveMemoryPressurePolicy() throws -> RuntimeMemoryPressurePolicy {
@@ -568,12 +584,14 @@ struct APIServe: AsyncParsableCommand {
     func makePreflightEnvelope(
         fileManager: FileManager = .default,
         environment: [String: String] = ProcessInfo.processInfo.environment,
+        machineHost: MachineInferenceHostSnapshot = MachineInferenceCoordinator.currentHostSnapshot(),
         now: @escaping () -> Date = Date.init
     ) -> APIServePreflightEnvelope {
         APIServePreflightAnalyzer(
             command: self,
             fileManager: fileManager,
             environment: environment,
+            machineHost: machineHost,
             now: now
         ).envelope()
     }

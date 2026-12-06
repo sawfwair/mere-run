@@ -39,7 +39,7 @@ extension CommandTemplateID {
         case .visionFlow: return .visionFlow
         case .visionGeometry, .visionGeometryMultiview: return .visionGeometry
         case .visionTrackLive: return .visionLive
-        case .speechTranscribe: return .audioTranscribe
+        case .speechTranscribe, .speechRoute: return .audioTranscribe
         case .speechDiarize: return .audioWhoSpoke
         case .speechDiarizeLive: return .audioLive
         case .audioEnhance: return .audioEnhance

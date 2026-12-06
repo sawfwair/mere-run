@@ -119,6 +119,7 @@ import Testing
         "speech.profile.delete",
         "speech.listen",
         "speech.converse",
+        "speech.route",
         "sfx.generate",
         "sfx.video.generate",
         "sfx.ae.encode",
@@ -157,7 +158,7 @@ import Testing
         "music.yue2.cover",
         "music.yue2.serve"
     ])
-    #expect(document.commands.count == 150)
+    #expect(document.commands.count == 151)
 
     let data = try JSONEncoder().encode(document)
     let decoded = try JSONDecoder().decode(MereRunCapabilityDocument.self, from: data)
@@ -356,7 +357,7 @@ private let selfLocatingOutputCapabilityIDs: [String: String] = [
 @Test func stdoutOnlyCapabilitiesDeclareNoDestination() {
     for id in [
         "text.chat", "text.code", "vision.inspect", "music.analyze", "sfx.clap.score",
-        "image.dataset.discover", "eval.pack.validate", "speech.listen",
+        "image.dataset.discover", "eval.pack.validate", "speech.listen", "speech.route",
         "model.benchmark.chat", "model.benchmark.code", "model.benchmark.fused",
         "model.benchmark.tool-calls", "model.benchmark.tool-continuations",
         "model.benchmark.api-workload"

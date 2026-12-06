@@ -57,6 +57,7 @@ against the CLI and fails if they disagree.
   - `mere.run speech diarize-live` — Stream Nemotron 3 speaker activity from a microphone or raw PCM stdin.
   - `mere.run speech listen` — Transcribe a macOS microphone with live Qwen, Parakeet, Whistle, or Nemotron ASR.
   - `mere.run speech converse` — Run a full-duplex spoken conversation with Haru-4B.
+  - `mere.run speech route` — Route a recorded conversation between compact speech models and SOV Mixed.
   - `mere.run speech profile` — Manage saved voice clone profiles.
     - `mere.run speech profile list` — List saved speech voice profiles.
     - `mere.run speech profile create` — Create a speech profile from reference audio.
@@ -4558,6 +4559,8 @@ Key options:
 - `--max-active-requests`: defaults to `1`
 - `--memory-guard off|safe|balanced|aggressive|custom`: defaults to
   `balanced`; `custom` requires `--memory-guard-custom-ceiling-gb`
+- Use `--mlx-buffer-cache-mib` to limit how much memory MLX keeps for
+  reusing freed buffers. Use `0` to disable buffer reuse.
 - `--context-size`: defaults to `32768`
 - `--warmup` / `--no-warmup`: warm supported default-model graphs before the
   server reports healthy; on by default

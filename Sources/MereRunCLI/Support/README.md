@@ -72,6 +72,8 @@ Shared helpers and runtime adapters for the public command surface.
 - `APITranscription.swift` and `CLIASRRouting.swift`: API policy and CLI
   presentation adapters over the shared speech resolver, operation, and optional
   durable records.
+- `VoiceRouteClient.swift` and `SpokenCorrectionPolicy.swift`: loopback
+  inference client and transcript-based routing for recorded conversations.
 - `RecordedOperationRun.swift`: typed image/transcription history presentation
   shared by local run inspection and listing.
 

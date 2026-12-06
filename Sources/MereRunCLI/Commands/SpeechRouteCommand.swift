@@ -1,0 +1,367 @@
+import ArgumentParser
+import Foundation
+import MereRunCore
+
+struct SpeechRoute: AsyncParsableCommand {
+    static let configuration = CommandConfiguration(
+        commandName: "route",
+        abstract: "Route a recorded conversation between compact speech models and SOV Mixed."
+    )
+
+    @Argument(help: "JSON manifest with recorded user turns and prior assistant replies.")
+    var conversation: String
+
+    @Option(help: "Loopback mere.run API serving Gemma 4 12B and Parakeet.")
+    var compactEndpoint = VoiceRouteClient.compactAddress
+
+    @Option(help: "Loopback mere.run API serving SOV Mixed.")
+    var fallbackEndpoint = VoiceRouteClient.fallbackAddress
+
+    @Option(help: "Maximum tokens for the final reply.")
+    var maxTokens = VoiceRouteClient.defaultMaxTokens
+
+    @Option(help: "Timeout in seconds for each model request.")
+    var timeout = VoiceRouteClient.defaultTimeout
+
+    @Flag(help: "Ask the compact server to release Parakeet after the final transcription.")
+    var releaseTranscription = false
+
+    @Flag(help: "Experimentally check the final recording for bystander speech before a compact conversational reply.")
+    var verifyBystanders = false
+
+    struct Manifest: Decodable {
+        struct Turn: Decodable {
+            let audio: String
+            let assistantText: String?
+
+            enum CodingKeys: String, CodingKey {
+                case audio
+                case assistantText = "assistant_text"
+            }
+        }
+
+        let turns: [Turn]
+        let tools: [OpenAIChatTool]?
+        let toolChoice: OpenAIChatToolChoice?
+
+        enum CodingKeys: String, CodingKey {
+            case turns, tools
+            case toolChoice = "tool_choice"
+        }
+
+        static func read(at url: URL) throws -> Manifest {
+            let manifest = try JSONDecoder().decode(Manifest.self, from: Data(contentsOf: url))
+            guard !manifest.turns.isEmpty,
+                  manifest.turns.dropLast().allSatisfy({
+                      $0.assistantText?.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty == false
+                  }) else {
+                throw ValidationError("Provide at least one user recording and assistant_text after each prior turn.")
+            }
+            return manifest
+        }
+
+        func audioURLs(relativeTo manifest: URL) throws -> [URL] {
+            try turns.map { turn in
+                let parent = manifest.deletingLastPathComponent()
+                let path = (turn.audio as NSString).expandingTildeInPath
+                let audio = URL(fileURLWithPath: path, relativeTo: parent).standardizedFileURL
+                guard ["wav", "mp3"].contains(audio.pathExtension.lowercased()),
+                      try audio.resourceValues(forKeys: [.isRegularFileKey]).isRegularFile == true else {
+                    throw ValidationError("Audio must be a WAV or MP3 file: \(audio.path)")
+                }
+                return audio
+            }
+        }
+
+        func history(prompt: String, user: (Int) -> OpenAIChatMessage) -> [OpenAIChatMessage] {
+            var messages = [OpenAIChatMessage(role: "system", content: prompt)]
+            for (index, turn) in turns.enumerated() {
+                messages.append(user(index))
+                if index < turns.count - 1, let reply = turn.assistantText {
+                    messages.append(OpenAIChatMessage(role: "assistant", content: reply))
+                }
+            }
+            return messages
+        }
+    }
+
+    struct Result: Encodable {
+        let route: String
+        let reason: String
+        let fallbackRequests: Int
+        let detector: SpokenCorrectionDecision
+        let transcripts: [String]
+        let bystanderCut: VoiceBystanderCheck.Cut?
+        let reply: VoiceRouteClient.Reply
+        let transcriptionSeconds: Double
+        let detectionSeconds: Double
+        let totalSeconds: Double
+    }
+
+    func validate() throws {
+        guard VoiceRouteClient.localEndpoint(compactEndpoint) != nil,
+              VoiceRouteClient.localEndpoint(fallbackEndpoint) != nil else {
+            throw ValidationError("Both model endpoints must be loopback HTTP origins.")
+        }
+        guard maxTokens > 0, timeout > 0 else {
+            throw ValidationError("--max-tokens and --timeout must be positive.")
+        }
+    }
+
+    func run() async throws {
+        guard let compact = VoiceRouteClient.localEndpoint(compactEndpoint),
+              let fallback = VoiceRouteClient.localEndpoint(fallbackEndpoint) else {
+            throw ValidationError("Both model endpoints must be loopback HTTP origins.")
+        }
+        let path = URL(fileURLWithPath: (conversation as NSString).expandingTildeInPath)
+        let manifest = try Manifest.read(at: path)
+        let audio = try manifest.audioURLs(relativeTo: path)
+        let client = VoiceRouteClient(
+            compactEndpoint: compact, fallbackEndpoint: fallback, timeout: timeout,
+            apiKey: ProcessInfo.processInfo.environment["MERERUN_API_KEY"]
+        )
+        let result = try await route(manifest: manifest, audio: audio, client: client, policy: SpokenCorrectionPolicy())
+        let encoder = JSONEncoder()
+        encoder.outputFormatting = [.sortedKeys, .withoutEscapingSlashes]
+        encoder.keyEncodingStrategy = .convertToSnakeCase
+        print(String(decoding: try encoder.encode(result), as: UTF8.self))
+    }
+
+    private func route(
+        manifest: Manifest, audio: [URL], client: VoiceRouteClient, policy: SpokenCorrectionPolicy
+    ) async throws -> Result {
+        let started = ContinuousClock.now
+        var transcripts: [String] = []
+        var finalTranscription: OpenAIAudioTranscriptionResponse?
+        let detector: SpokenCorrectionDecision
+        var reason: String
+        var transcriptionFailed = false
+        let conversational = manifest.tools?.isEmpty != false && manifest.toolChoice == nil
+        do {
+            for (index, path) in audio.enumerated() {
+                let final = index == audio.count - 1
+                let includeSegments = final && verifyBystanders && conversational
+                let response = try await client.transcribe(
+                    path, releaseAfterUse: final && releaseTranscription, includeSegments: includeSegments,
+                    retryEmptyTranscript: final && conversational && transcripts.allSatisfy { !$0.isEmpty }
+                )
+                transcripts.append(response.text)
+                if includeSegments { finalTranscription = response }
+            }
+        } catch {
+            try Task.checkCancellation()
+            transcriptionFailed = true
+        }
+        let transcriptionSeconds = VoiceRouteClient.elapsed(since: started)
+        var detecting = ContinuousClock.now
+        let tools = manifest.tools ?? []
+        if !transcriptionFailed, !tools.isEmpty,
+           let cancellation = try await policy.toolCancellation(in: transcripts, confirm: client.confirmToolCancellation) {
+            let reply = VoiceRouteClient.Reply(answer: "Okay, request withdrawn.", finishReason: "stop", seconds: 0, toolCalls: nil)
+            return Result(route: "small", reason: cancellation.reason, fallbackRequests: 0, detector: cancellation,
+                          transcripts: transcripts,
+                          bystanderCut: nil, reply: reply,
+                          transcriptionSeconds: transcriptionSeconds, detectionSeconds: VoiceRouteClient.elapsed(since: detecting),
+                          totalSeconds: VoiceRouteClient.elapsed(since: started))
+        }
+        let earlyEndingCheck = releaseTranscription && !verifyBystanders && conversational
+            && maxTokens >= VoiceRouteClient.defaultMaxTokens
+        var earlyEnding: VoiceReplyEnding?
+        let compactMessages: [OpenAIChatMessage]
+        if transcriptionFailed {
+            compactMessages = []
+            detector = SpokenCorrectionDecision(reason: "transcription_unavailable")
+        } else {
+            let prompt = !tools.isEmpty ? policy.replyInstruction
+                : policy.compactReplyInstruction(for: transcripts.last, turnCount: transcripts.count)
+            compactMessages = manifest.history(prompt: prompt) {
+                OpenAIChatMessage(role: "user", content: transcripts[$0])
+            }
+            if earlyEndingCheck {
+                earlyEnding = try await verifiedReplyEnding(in: compactMessages, audio: audio, client: client)
+                detecting = ContinuousClock.now
+            }
+            do {
+                detector = try await policy.assess(
+                    Array(compactMessages.dropFirst()), useCandidateRouting: conversational
+                ) { instruction, payload, budget in
+                    let reply = try await client.complete([
+                        OpenAIChatMessage(role: "system", content: instruction),
+                        OpenAIChatMessage(role: "user", content: payload),
+                    ], maxTokens: budget)
+                    return reply.incomplete ? nil : reply.answer
+                }
+            } catch {
+                try Task.checkCancellation()
+                detector = SpokenCorrectionDecision(reason: "detector_unavailable")
+            }
+        }
+        let detectionSeconds = VoiceRouteClient.elapsed(since: detecting)
+        reason = detector.reason
+        let correctionArguments = VoiceRouteClient.correctionToolArguments(for: tools, choice: manifest.toolChoice)
+        let toolCorrection = correctionArguments.isEmpty ? nil : policy.toolCorrectionEvidence(for: detector, transcripts: transcripts)
+        let triesStackedCorrection = conversational && detector.reason == "stacked_spoken_corrections"
+        if detector.keepsCompact || triesStackedCorrection || toolCorrection != nil {
+            do {
+                let closing: VoiceReplyEnding?
+                if earlyEndingCheck {
+                    closing = earlyEnding
+                } else if conversational, maxTokens >= VoiceRouteClient.defaultMaxTokens {
+                    closing = try await verifiedReplyEnding(in: compactMessages, audio: audio, client: client)
+                } else {
+                    closing = nil
+                }
+                var replyMessages = compactMessages
+                let edit: VoiceBystanderCheck.Edit?
+                if let response = finalTranscription, let recording = audio.last {
+                    edit = try? await VoiceBystanderCheck.review(recording, transcription: response, client: client)
+                    try Task.checkCancellation()
+                } else {
+                    edit = nil
+                }
+                if let edit, let latest = replyMessages.indices.last {
+                    replyMessages[latest].content = edit.transcript
+                    replyMessages[0].content = policy.compactReplyInstruction(for: edit.transcript, turnCount: transcripts.count)
+                }
+                let reply = try await compactReply(
+                    replyMessages, manifest: manifest, client: client, policy: policy, closing: closing,
+                    repairTranscripts: conversational && edit == nil ? transcripts : nil
+                )
+                if reply.incomplete || (conversational && reply.hasUnfinishedNumberedList) {
+                    reason = "incomplete_answer"
+                } else if let toolCorrection, !reply.supportsCorrection(toolCorrection, argumentNames: correctionArguments) {
+                    reason = "unverified_tool_call"
+                } else if try await client.verifyRequiredToolCalls(
+                    reply, choice: manifest.toolChoice, history: Array(compactMessages.dropFirst()), tools: tools
+                ) {
+                    let compactReason = toolCorrection == nil ? reason : "verified_tool_correction"
+                    return Result(route: "small", reason: compactReason, fallbackRequests: 0, detector: detector,
+                                  transcripts: transcripts,
+                                  bystanderCut: edit?.cut, reply: reply,
+                                  transcriptionSeconds: transcriptionSeconds, detectionSeconds: detectionSeconds,
+                                  totalSeconds: VoiceRouteClient.elapsed(since: started))
+                } else {
+                    reason = "unverified_tool_call"
+                }
+            } catch {
+                try Task.checkCancellation()
+                reason = "compact_reply_unavailable"
+            }
+        }
+        let correctionInstruction = conversational
+            ? policy.fallbackReplyInstruction(for: triesStackedCorrection ? detector.reason : reason) : nil
+        let audioMessages = manifest.history(prompt: policy.replyInstruction) {
+            OpenAIChatMessage(role: "user", audioURLs: [audio[$0].absoluteString])
+        }
+        let fallback: (reply: VoiceRouteClient.Reply, requests: Int)
+        do {
+            fallback = try await VoiceRouteClient.completeFallback(audioMessages, correctionInstruction: correctionInstruction) {
+                try await client.complete($0, maxTokens: maxTokens, fallback: true,
+                                          tools: manifest.tools, toolChoice: manifest.toolChoice)
+            }
+        } catch {
+            try Task.checkCancellation()
+            throw VoiceRouteClient.ServiceError(
+                stage: "SOV fallback required (\(reason))",
+                detail: "Check the SOV Mixed server at \(client.fallbackEndpoint.absoluteString). \(error.localizedDescription)"
+            )
+        }
+        let reply = fallback.reply
+        guard !reply.incomplete else {
+            let detail = reply.finishReason == "length"
+                ? "The reply reached the token limit. Increase --max-tokens and retry."
+                : "The server returned an empty reply."
+            throw VoiceRouteClient.ServiceError(stage: "SOV Mixed", detail: detail)
+        }
+        guard reply.includesRequiredTool(manifest.toolChoice) else {
+            throw VoiceRouteClient.ServiceError(stage: "SOV Mixed", detail: "The reply did not include the required tool call.")
+        }
+        return Result(route: "sov", reason: reason, fallbackRequests: fallback.requests, detector: detector,
+                      transcripts: transcripts, bystanderCut: nil, reply: reply,
+                      transcriptionSeconds: transcriptionSeconds, detectionSeconds: detectionSeconds,
+                      totalSeconds: VoiceRouteClient.elapsed(since: started))
+    }
+
+    private func verifiedReplyEnding(
+        in messages: [OpenAIChatMessage], audio: [URL], client: VoiceRouteClient
+    ) async throws -> VoiceReplyEnding? {
+        guard let candidate = VoiceReplyEnding.candidate(in: messages) else { return nil }
+        let verified = try? await candidate.verified(using: audio[candidate.recordingIndex]) {
+            try await client.transcribeWAV($0, releaseAfterUse: releaseTranscription)
+        }
+        try Task.checkCancellation()
+        return verified == true ? candidate : nil
+    }
+
+    private func compactReply(
+        _ messages: [OpenAIChatMessage], manifest: Manifest, client: VoiceRouteClient, policy: SpokenCorrectionPolicy,
+        closing: VoiceReplyEnding?, repairTranscripts: [String]?
+    ) async throws -> VoiceRouteClient.Reply {
+        let conversational = manifest.tools?.isEmpty != false && manifest.toolChoice == nil
+        var messages = messages
+        if conversational, let latest = messages.indices.last {
+            messages[latest].content = policy.transcriptForCompactReply(messages[latest].content)
+        }
+        if conversational, manifest.turns.count > 1, maxTokens >= VoiceRouteClient.defaultMaxTokens {
+            let dialogue = Array(messages.dropFirst())
+            let structured = try await VoiceRouteClient.attemptOptionalReply {
+                try await client.complete(
+                    policy.structuredReplyMessages(for: dialogue, retainFoodRestrictions: true), maxTokens: maxTokens,
+                    responseFormat: OpenAIResponseFormat(type: "json_object")
+                )
+            }
+            if let answer = structured?.unpackStructuredAnswer(), !answer.reply.hasUnfinishedNumberedList {
+                let count = policy.verifiedReplyLength(constraints: answer.constraints, dialogue: dialogue)
+                let reply = try await repairReplyLength(answer.reply, count: count, request: dialogue.last?.content,
+                                                        client: client, policy: policy)
+                let restrictsPronouns = policy.verifiedPronounRule(constraints: answer.constraints, dialogue: dialogue)
+                if let spoken = repairTranscripts, let latest = spoken.last, closing == nil, !restrictsPronouns,
+                   reply.finishReason == "stop", reply.toolCalls?.isEmpty != false,
+                   !policy.hasSpokenWordLimit(constraints: answer.constraints, dialogue: dialogue) {
+                    let history = manifest.turns.dropLast().map(\.assistantText)
+                    let checked = [
+                        policy.quantityEdits.repairingOrder(reply.answer, with: latest),
+                        policy.quantityEdits.repairingRelativeQuantity(reply.answer, with: spoken),
+                        policy.scopedVoiceEdits.correctingElapsedTime(reply.answer, with: spoken),
+                        policy.checkedHistoryEdits.restoringAssignment(reply.answer, transcripts: spoken, history: history),
+                        policy.checkedHistoryEdits.correctingReturnItinerary(reply.answer, transcripts: spoken),
+                        policy.packingListCheck.removingFootwear(from: reply.answer, latest: latest)?.after,
+                    ].compactMap { $0 }
+                    if checked.count == 1, let answer = checked.first {
+                        return VoiceRouteClient.Reply(answer: answer, finishReason: reply.finishReason,
+                                                      seconds: reply.seconds, toolCalls: reply.toolCalls)
+                    }
+                }
+                if let closing, count == nil, !restrictsPronouns {
+                    return closing.restoring(reply, constraints: answer.constraints)
+                }
+                guard restrictsPronouns, policy.containsPersonalPronouns(reply.answer) else { return reply }
+                let messages = try policy.pronounRewriteMessages(reply.answer, requiredWordCount: count)
+                let revision = try? await client.complete(messages, maxTokens: maxTokens)
+                try Task.checkCancellation()
+                guard let revision, !revision.incomplete,
+                      policy.acceptsPronounRewrite(revision.answer, of: reply.answer, requiredWordCount: count) else { return reply }
+                return revision
+            }
+        }
+        return try await client.complete(messages, maxTokens: maxTokens, tools: manifest.tools, toolChoice: manifest.toolChoice)
+    }
+
+    private func repairReplyLength(
+        _ reply: VoiceRouteClient.Reply, count: Int?, request: String?, client: VoiceRouteClient, policy: SpokenCorrectionPolicy
+    ) async throws -> VoiceRouteClient.Reply {
+        guard let count, SpokenCorrectionPolicy.wordCount(reply.answer) != count, let request else { return reply }
+        let messages = try policy.wordCountRewriteMessages(reply.answer, request: request, count: count, asList: false)
+        let rewritten = try? await client.complete(messages, maxTokens: 128)
+        try Task.checkCancellation()
+        guard let rewritten else { return reply }
+        if !rewritten.incomplete, SpokenCorrectionPolicy.wordCount(rewritten.answer) == count { return rewritten }
+        let listMessages = try policy.wordCountRewriteMessages(reply.answer, request: request, count: count, asList: true)
+        let revision = try? await client.complete(
+            listMessages, maxTokens: 128, responseFormat: OpenAIResponseFormat(type: "json_object")
+        ).unpackWordList()
+        try Task.checkCancellation()
+        guard let revision, SpokenCorrectionPolicy.wordCount(revision.answer) == count else { return reply }
+        return revision
+    }
+}

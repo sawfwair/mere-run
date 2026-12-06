@@ -47,4 +47,44 @@ final class Gemma4ProjectionAdapterTests: MereRunCoreTestCase {
             XCTAssertLessThan(maxAbsDifference(part, expected), 1e-4)
         }
     }
+
+    func testSharedProjectionStoragePreservesFusedAndSeparateArithmetic() throws {
+        MLXRandom.seed(73)
+        let sources = [192, 96, 96].map {
+            PortableQuantizedLinear(weight: MLXRandom.normal([$0, 256]).asType(.bfloat16), bias: nil, groupSize: 64, bits: 4)
+        }
+        let inputs = [1, 16, 32].map { MLXRandom.normal([$0, 256]).asType(.bfloat16) }
+        let baseline = try XCTUnwrap(FusedQuantizedProjection.fuse(sources))
+        let fusedOutputs = inputs.map { baseline.callFused($0) }
+        let splitOutputs = inputs.map { input in sources.map { $0(input) } }
+        MLX.eval(fusedOutputs + splitOutputs.flatMap { $0 })
+        let shared = try XCTUnwrap(FusedQuantizedProjection.fuse(sources, shareSourceStorage: true))
+
+        XCTAssertTrue(shared.matches(sources))
+        for (index, input) in inputs.enumerated() {
+            XCTAssertTrue(arrayEqual(fusedOutputs[index], shared.callFused(input)).item(Bool.self))
+            for (source, expected) in zip(sources, splitOutputs[index]) {
+                XCTAssertTrue(arrayEqual(expected, source(input)).item(Bool.self))
+            }
+        }
+        for (first, next) in zip(sources, sources.dropFirst()) {
+            assertAdjacent(first.weight, next.weight)
+            assertAdjacent(first.scales, next.scales)
+            assertAdjacent(try XCTUnwrap(first.biases), try XCTUnwrap(next.biases))
+        }
+
+        let adapted: [Linear?] = [LoRAQuantizedLinear(base: sources[0], rank: 2), sources[1], sources[2]]
+        XCTAssertFalse(shared.matches(adapted))
+        XCTAssertNil(FusedQuantizedProjection.fuse(adapted, shareSourceStorage: true))
+    }
+
+    private func assertAdjacent(_ first: MLXArray, _ next: MLXArray, file: StaticString = #filePath, line: UInt = #line) {
+        withExtendedLifetime((first, next)) {
+            first.asData(access: .noCopyIfContiguous).data.withUnsafeBytes { a in
+                next.asData(access: .noCopyIfContiguous).data.withUnsafeBytes { b in
+                    XCTAssertEqual(a.baseAddress?.advanced(by: first.nbytes), b.baseAddress, file: file, line: line)
+                }
+            }
+        }
+    }
 }

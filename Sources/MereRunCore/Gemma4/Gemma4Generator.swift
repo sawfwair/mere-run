@@ -70,6 +70,7 @@ public actor Gemma4Generator: ChatGenerator {
     var sovOmniCheckpoint: SOVOmniCheckpoint?
     var sovOmniConfig: SOVOmniConfig?
     var medGemma2: MedGemma2Checkpoint?
+    var loadedUnifiedAudioProjection: Gemma4UnifiedMultimodalEmbedder?
     var lastMTPStats = Gemma4MTPStats()
 
     let modelId: String
@@ -172,6 +173,7 @@ public actor Gemma4Generator: ChatGenerator {
         sovOmniCheckpoint = nil
         sovOmniConfig = nil
         medGemma2 = nil
+        loadedUnifiedAudioProjection = nil
         lastMTPStats = Gemma4MTPStats()
         Memory.clearCache()
     }
@@ -198,6 +200,7 @@ public actor Gemma4Generator: ChatGenerator {
         sovOmniCheckpoint = nil
         sovOmniConfig = nil
         medGemma2 = nil
+        loadedUnifiedAudioProjection = nil
         lastMTPStats = Gemma4MTPStats()
         Memory.clearCache()
     }

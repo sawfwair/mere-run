@@ -66,6 +66,9 @@ mere.run status
   values are `off`, `safe`, `balanced`, `aggressive`, and `custom`.
 - `--memory-guard-custom-ceiling-gb`: custom process-memory ceiling in GiB.
   Requires `--memory-guard custom`.
+- Use `--mlx-buffer-cache-mib` to limit the memory MLX retains for freed
+  buffers. Use `0` to disable buffer reuse. Omitting the option uses
+  MLX's default cache budget.
 - `--context-size`: context limit used for request validation and native prompt truncation.
 - `--kv-bits`, `--kv-quant-scheme`, `--kv-group-size`, `--quantized-kv-start`:
   Gemma4 KV cache controls. Serving `text-chat-gemma4-turbo` defaults to the
@@ -110,7 +113,8 @@ download route.
 - For non-loopback hosts, always set `MERERUN_API_KEY` or pass `--api-key`.
 - Use `mere.run api serve --preflight --json` to inspect host/port, auth,
   engine/model availability, LoRA paths, runtime limits, KV settings, companion
-  model ids, and redacted follow-up actions before starting the server.
+  model ids, current machine admission blockers, and redacted follow-up actions
+  before starting the server.
 - Choose the engine first, then the model path/id.
 - Use `mere.run status` as the quick `/health` plus `/v1/models` check.
 - Use `mere.run model runtime set` to configure aliases, pinning, TTL, and
@@ -282,6 +286,7 @@ download route.
   Query parameters select Nemotron 3 `latency` (`1.04`, `0.64`, or `0.32`) and
   `threshold`; clients read the response while sending audio.
 - `vision-chat-gemma4-12b` accepts one OpenAI image content part per message through `/v1/chat/completions`; use a file path, `file://` URL, or base64 data URL because the local runtime does not fetch remote images.
+- `text-chat-gemma4-12b-4bit` accepts one inline `input_audio` part per message through `/v1/chat/completions`. Use base64 WAV or MP3, with at most 30 seconds per clip.
 - Use `stream_options.include_usage` when a client expects the OpenAI streaming usage chunk.
 
 ## Examples

@@ -31,6 +31,13 @@ private enum VFXRequestAdmissionTestError: Error {
 }
 
 final class APIServeCommandTests: XCTestCase {
+    private let readyMachine = MachineInferenceHostSnapshot(
+        physicalMemoryBytes: 64 * 1024 * 1024 * 1024,
+        availableMemoryBytes: 48 * 1024 * 1024 * 1024,
+        memoryPressure: .nominal,
+        availableDiskBytes: 100 * 1024 * 1024 * 1024
+    )
+
     func testAPICommandExposesServeSubcommand() {
         let commandNames = Set(API.configuration.subcommands.map { $0.configuration.commandName })
         XCTAssertEqual(commandNames, Set(["serve", "connect"]))
@@ -60,6 +67,7 @@ final class APIServeCommandTests: XCTestCase {
         XCTAssertEqual(cmd.maxActiveRequests, 1)
         XCTAssertEqual(cmd.memoryGuard, .balanced)
         XCTAssertNil(cmd.memoryGuardCustomCeilingGB)
+        XCTAssertNil(cmd.mlxBufferCacheMib)
         XCTAssertEqual(cmd.contextSize, 32_768)
         XCTAssertTrue(cmd.warmup)
         XCTAssertNil(cmd.kvBits)
@@ -82,6 +90,7 @@ final class APIServeCommandTests: XCTestCase {
             "--max-active-requests", "2",
             "--memory-guard", "custom",
             "--memory-guard-custom-ceiling-gb", "42.5",
+            "--mlx-buffer-cache-mib", "512",
             "--context-size", "8192",
             "--no-warmup",
             "--kv-bits", "3.5",
@@ -100,12 +109,24 @@ final class APIServeCommandTests: XCTestCase {
         XCTAssertEqual(cmd.maxActiveRequests, 2)
         XCTAssertEqual(cmd.memoryGuard, .custom)
         XCTAssertEqual(cmd.memoryGuardCustomCeilingGB, 42.5)
+        XCTAssertEqual(cmd.mlxBufferCacheMib, 512)
         XCTAssertEqual(cmd.contextSize, 8192)
         XCTAssertFalse(cmd.warmup)
         XCTAssertEqual(cmd.kvBits, 3.5)
         XCTAssertEqual(cmd.kvQuantScheme, "turboquant")
         XCTAssertEqual(cmd.kvGroupSize, 32)
         XCTAssertEqual(cmd.quantizedKVStart, 2048)
+    }
+
+    func testAPIServeValidatesMLXBufferCacheSize() throws {
+        let disabled = try APIServe.parse(["--mlx-buffer-cache-mib", "0"])
+        XCTAssertNoThrow(try disabled.validateServerSecurity(apiKey: nil))
+        for size in [-1, Int.max] {
+            let invalid = try APIServe.parse(["--mlx-buffer-cache-mib=\(size)"])
+            XCTAssertThrowsError(try invalid.validateServerSecurity(apiKey: nil))
+            let envelope = invalid.makePreflightEnvelope(environment: [:])
+            XCTAssertTrue(envelope.diagnostics.contains { $0.id == "mlx_buffer_cache_invalid" })
+        }
     }
 
     func testAPIServeParsesMuseGlimmerVisionAgentEngine() throws {
@@ -200,6 +221,7 @@ final class APIServeCommandTests: XCTestCase {
         XCTAssertEqual(try command.resolveModelPath(), modelRoot.path)
         let envelope = command.makePreflightEnvelope(
             environment: [:],
+            machineHost: readyMachine,
             now: { Date(timeIntervalSince1970: 0) }
         )
         XCTAssertEqual(envelope.status, .ok)
@@ -243,11 +265,13 @@ final class APIServeCommandTests: XCTestCase {
             "--host", "127.0.0.1",
             "--port", "11434",
             "--engine", "text-chat-q36",
+            "--mlx-buffer-cache-mib", "512",
             "--preflight",
             "--json",
         ])
         let envelope = cmd.makePreflightEnvelope(
             environment: [:],
+            machineHost: readyMachine,
             now: { Date(timeIntervalSince1970: 0) }
         )
 
@@ -264,6 +288,8 @@ final class APIServeCommandTests: XCTestCase {
         XCTAssertEqual(envelope.result.model.kind, "managed_model")
         XCTAssertTrue(envelope.actions.contains { $0.id == "start-api-server" })
         XCTAssertTrue(envelope.actions.contains { $0.id == "check-status" })
+        let start = try XCTUnwrap(envelope.actions.first { $0.id == "start-api-server" }?.command?.argv)
+        XCTAssertTrue(start.indices.dropLast().contains { start[$0] == "--mlx-buffer-cache-mib" && start[$0 + 1] == "512" })
 
         let encoded = try StructuredRunOutput.encode(envelope)
         let decoder = JSONDecoder()
@@ -271,6 +297,7 @@ final class APIServeCommandTests: XCTestCase {
         let decoded = try decoder.decode(APIServePreflightEnvelope.self, from: Data(encoded.utf8))
         XCTAssertEqual(decoded.result.server.port, 11_434)
         XCTAssertEqual(decoded.request.apiKeySource, "none")
+        XCTAssertEqual(decoded.request.mlxBufferCacheMib, 512)
     }
 
     func testAPIServePreflightBlocksNonLoopbackWithoutAPIKey() throws {
@@ -289,6 +316,29 @@ final class APIServeCommandTests: XCTestCase {
         XCTAssertTrue(envelope.diagnostics.contains { $0.id == "api_key_required_for_non_loopback" })
         let startServer = try XCTUnwrap(envelope.actions.first { $0.id == "start-api-server" })
         XCTAssertFalse(startServer.enabled)
+    }
+
+    func testAPIServePreflightReportsCompactGemmaMachineAdmissionOnEightGiB() throws {
+        let cmd = try APIServe.parse([
+            "--engine", "text-chat-gemma4", "--model", "text-chat-gemma4-12b-4bit",
+            "--max-active-requests", "1", "--mlx-buffer-cache-mib", "0", "--preflight", "--json",
+        ])
+        let cap: UInt64 = 8 * 1024 * 1024 * 1024
+        let machine = MachineInferenceHostSnapshot(
+            physicalMemoryBytes: cap, availableMemoryBytes: cap, memoryPressure: .nominal,
+            availableDiskBytes: readyMachine.availableDiskBytes
+        )
+        let envelope = cmd.makePreflightEnvelope(environment: [:], machineHost: machine)
+        XCTAssertEqual(envelope.status, .blocked)
+        XCTAssertEqual(envelope.result.model.defaultModelID, "text-chat-gemma4-12b-4bit")
+        let memory = try XCTUnwrap(envelope.diagnostics.first { $0.id == "machine_insufficient_memory" })
+        XCTAssertEqual(memory.severity, .blocker)
+        XCTAssertEqual(memory.message, MachineInferenceAdmissionError.insufficientMemory(
+            available: cap, required: 2 * cap
+        ).localizedDescription)
+        XCTAssertEqual(envelope.actions.first { $0.id == "start-api-server" }?.enabled, false)
+        let adequate = cmd.makePreflightEnvelope(environment: [:], machineHost: readyMachine)
+        XCTAssertFalse(adequate.diagnostics.contains { $0.id == "machine_insufficient_memory" })
     }
 
     func testVFXArtifactRoutePolicyUsesPeerSocketAndFailsClosed() throws {
@@ -480,6 +530,7 @@ final class APIServeCommandTests: XCTestCase {
         ])
         let envelope = cmd.makePreflightEnvelope(
             environment: [:],
+            machineHost: readyMachine,
             now: { Date(timeIntervalSince1970: 0) }
         )
 
@@ -2268,6 +2319,17 @@ final class APIServeCommandTests: XCTestCase {
         XCTAssertEqual(form.file(named: "mask")?.body, Data("MASK".utf8))
     }
 
+    func testTranscriptionContractAcceptsReleaseRequest() throws {
+        let form = MultipartFormData(parts: [
+            MultipartFormData.Part(
+                name: "release_after_transcription", filename: nil, contentType: nil, body: Data("true".utf8)
+            ),
+        ])
+
+        let plan = try APIServerContract.transcriptionPlan(from: form)
+        XCTAssertTrue(plan.releaseAfterUse)
+    }
+
     func testTranscriptionContractMapsOpenAINamesAndVerboseResponse() throws {
         let form = MultipartFormData(parts: [
             MultipartFormData.Part(name: "model", filename: nil, contentType: nil, body: Data("whisper-1".utf8)),
@@ -2283,6 +2345,7 @@ final class APIServeCommandTests: XCTestCase {
         XCTAssertEqual(plan.responseFormat, "verbose_json")
         XCTAssertEqual(plan.task, .transcribe)
         XCTAssertEqual(plan.maxTokens, 448)
+        XCTAssertFalse(plan.releaseAfterUse)
 
         let oversizedMaxTokens = MultipartFormData(parts: [
             MultipartFormData.Part(
@@ -2688,6 +2751,61 @@ final class APIServeCommandTests: XCTestCase {
         XCTAssertEqual(chat.messages[0].audioUrl, "data:audio/wav;base64,AA==")
         XCTAssertTrue(chat.showThinking)
         _ = try APIModelScope.chat(request, resolved: chat, modelID: SOVOmniResources.modelID)
+    }
+
+    func testGemma4UnifiedAudioProfileAcceptsInlineAudioAndRejectsFileReferences() throws {
+        let modelID = Gemma4Resources.twelveB4BitModelId
+        let profile = try XCTUnwrap(ManagedModelCatalog.apiProfile(for: modelID))
+        let capabilities = APIEngineCapabilities.catalog(profile)
+        XCTAssertEqual(profile.inputModalities, [.text, .audio])
+        XCTAssertFalse(capabilities.supportsTopK)
+        XCTAssertTrue(APIEngineCapabilities.catalog(.sovOmni()).supportsTopK)
+
+        let url = FileManager.default.temporaryDirectory.appending(path: "\(UUID()).wav")
+        defer { try? FileManager.default.removeItem(at: url) }
+        try MediaAudioIO.writeFloatWAV(samples: Array(repeating: 0.25, count: 640), sampleRate: 16_000, channels: 1, to: url)
+        let encoded = try Data(contentsOf: url).base64EncodedString()
+        let inline = Data("""
+        {"model":"\(modelID)","messages":[{"role":"user","content":[
+          {"type":"input_audio","input_audio":{"data":"\(encoded)","format":"wav"}}
+        ]}]}
+        """.utf8)
+        let request = try JSONDecoder().decode(OpenAIChatRequest.self, from: inline)
+        let chat = try APIServerContract.chatRequest(from: request, fallbackLoraPath: nil, contextSize: 32768,
+                                                     capabilities: capabilities, servedModelID: modelID)
+        XCTAssertEqual(chat.messages[0].audioUrl, "data:audio/wav;base64," + encoded)
+        _ = try APIModelScope.chat(request, resolved: chat, modelID: modelID)
+
+        let file = Data("""
+        {"model":"\(modelID)","messages":[{"role":"user","content":[
+          {"type":"audio_url","audio_url":{"url":"file:///tmp/recording.wav"}}
+        ]}]}
+        """.utf8)
+        let fileRequest = try JSONDecoder().decode(OpenAIChatRequest.self, from: file)
+        XCTAssertThrowsError(try APIServerContract.chatRequest(from: fileRequest, fallbackLoraPath: nil, contextSize: 32768,
+                                                                capabilities: capabilities, servedModelID: modelID)) {
+            XCTAssertTrue($0.localizedDescription.contains("inline input_audio"))
+        }
+    }
+
+    func testGemma4UnifiedAudioRejectsOverlengthAndUnreadableClipsDuringRequestValidation() throws {
+        let modelID = Gemma4Resources.twelveB4BitModelId
+        let profile = try XCTUnwrap(ManagedModelCatalog.apiProfile(for: modelID))
+        let capabilities = APIEngineCapabilities.catalog(profile)
+        let url = FileManager.default.temporaryDirectory.appending(path: "\(UUID()).wav")
+        defer { try? FileManager.default.removeItem(at: url) }
+        try MediaAudioIO.writeFloatWAV(samples: Array(repeating: 0.25, count: 480_001), sampleRate: 16_000, channels: 1, to: url)
+        let overlength = try Data(contentsOf: url).base64EncodedString()
+        for (base64, expectedMessage) in [(overlength, "up to 30 seconds"), ("AA==", "could not read this recording")] {
+            let request = OpenAIChatRequest(model: modelID, messages: [
+                .init(role: "user", audioURLs: ["data:audio/wav;base64," + base64])
+            ])
+            XCTAssertThrowsError(try APIServerContract.chatRequest(from: request, fallbackLoraPath: nil, contextSize: 32_768,
+                                                                    capabilities: capabilities, servedModelID: modelID)) {
+                XCTAssertTrue($0 is APIRequestValidationError)
+                XCTAssertTrue($0.localizedDescription.hasSuffix(expectedMessage + "."), $0.localizedDescription)
+            }
+        }
     }
 
     func testSOVOmniAPIServeResolvesTheRequestedManagedVariant() throws {

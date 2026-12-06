@@ -59,7 +59,19 @@ extension Gemma4Generator {
             try SOVOmniPrompt(messages: messages, request: request, tokenizer: tokenizerAndTemplate,
                               config: $0, context: effectiveContext)
         }
-        var promptTokens = try audioPrompt?.tokens ?? tokenizerAndTemplate.encodeForGeneration(
+        let unifiedAudioPrompt: Gemma4UnifiedAudioPrompt?
+        if sovOmniConfig == nil, medGemma2 == nil, messages.contains(where: { $0.audioUrl != nil }) {
+            guard model is Gemma4TextCausalLM, let frontend = loadedConfig.unifiedAudioConfig else {
+                throw ChatRequestIssue("audio", "This Gemma4 checkpoint does not support direct audio inputs.")
+            }
+            unifiedAudioPrompt = try Gemma4UnifiedAudioPrompt(
+                messages: messages, request: request, tokenizer: tokenizerAndTemplate,
+                config: loadedConfig, frontend: frontend, context: effectiveContext
+            )
+        } else {
+            unifiedAudioPrompt = nil
+        }
+        var promptTokens = try audioPrompt?.tokens ?? unifiedAudioPrompt?.tokens ?? tokenizerAndTemplate.encodeForGeneration(
             messages: messages,
             tools: NativeChatToolPolicy.templateTools(request),
             addGenerationPrompt: true,
@@ -96,7 +108,9 @@ extension Gemma4Generator {
         if promptTokens.count > effectiveContext {
             promptTokens = Array(promptTokens.suffix(effectiveContext))
         }
-        if !hasMedGemmaMedia, let prepared = request.preparedPrompt, audioPrompt == nil { promptTokens = prepared.tokens }
+        if !hasMedGemmaMedia, audioPrompt == nil, unifiedAudioPrompt == nil, let prepared = request.preparedPrompt {
+            promptTokens = prepared.tokens
+        }
         let effectiveKVCacheMode = request.kvCacheMode ?? .default
         let kvCacheQuantization = try effectiveKVCacheMode.gemma4Quantization(
             fallback: fallbackKVCacheQuantization,
@@ -131,6 +145,7 @@ extension Gemma4Generator {
         )
 
         let usePrefixKVCache = imageBatch == nil && medGemmaAttachments.isEmpty && audioPrompt?.audio.isEmpty != false
+            && unifiedAudioPrompt == nil
         let prefixSeed = usePrefixKVCache ? prefixKVCacheSeed(
             modelPath: loadedModelPath ?? "",
             quantization: kvCacheQuantization,
@@ -161,6 +176,7 @@ extension Gemma4Generator {
         if request.noRepeatNgramSize != nil, mtpReason == nil {
             mtpReason = "no-repeat n-gram decoding"
         }
+        if unifiedAudioPrompt != nil, mtpReason == nil { mtpReason = "audio prefill" }
         let useMTP = mtpReason == nil
         let layerCaches = try prefixSeed?.caches ?? makeLayerCaches(
             model: model,
@@ -183,6 +199,17 @@ extension Gemma4Generator {
             )
             MLX.eval(logits)
             prefillResult = Gemma4PrefillResult(logits: logits, hidden: nil, sharedKVStates: [:])
+        } else if let unifiedAudioPrompt, let model = model as? Gemma4TextCausalLM,
+                  let frontend = loadedConfig.unifiedAudioConfig, let marker = loadedConfig.audioTokenId {
+            let projector = try unifiedAudioProjection(frontend: frontend, hiddenSize: loadedConfig.textConfig.hiddenSize)
+            let clips = try unifiedAudioPrompt.audio.map { samples in
+                try Task.checkCancellation()
+                return projector(frontend.frames(from: samples))
+            }
+            prefillResult = try await audioEmbeddingPrefill(
+                tokens: promptTokens, audio: concatenated(clips, axis: 1), marker: marker, model: model,
+                cache: layerCaches, maskPerLayerAudioIDs: true
+            )
         } else if let imageBatch {
             guard let unifiedModel = model as? Gemma4UnifiedCausalLM,
                   let imageTokenId = loadedConfig.imageTokenId else {

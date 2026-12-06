@@ -53,7 +53,7 @@ enum CLIInferenceAdmissionClassifier {
         // their --model argument here would make the parent hold permits while
         // waiting for the child to acquire the same permits.
         if ["api", "open-webui", "run", "graph", "executor", "gate", "setup", "agent", "plugin"]
-            .contains(topLevel) {
+            .contains(topLevel) || label == "speech route" {
             return nil
         }
 

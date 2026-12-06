@@ -78,20 +78,47 @@ final class ParakeetDwStridingSubsampling: Module {
         self._out.wrappedValue = Linear(convChannels * finalFreqDim, config.modelDim)
     }
 
-    func callAsFunction(_ x: MLXArray, lengths: [Int]) -> (MLXArray, [Int]) {
-        func convLayer(at index: Int) -> Conv2d {
-            guard let layer = conv[index] as? Conv2d else {
-                preconditionFailure("Expected Conv2d at conv[\(index)] in ParakeetDwStridingSubsampling.")
-            }
-            return layer
-        }
-
+    func callAsFunction(
+        _ x: MLXArray, lengths: [Int], outputBlockSize: Int? = nil
+    ) -> (MLXArray, [Int]) {
         var outLengths = lengths
         for _ in 0..<samplingNum {
             outLengths = outLengths.map { length in
                 let value = Int(floor(Double(length + 2 * padding - kernelSize) / Double(stride)) + 1)
                 return max(0, value)
             }
+        }
+
+        let inputFrames = x.dim(1)
+        guard let blockSize = outputBlockSize ?? (inputFrames >= 8_192 ? 256 : nil) else {
+            return (subsample(x), outLengths)
+        }
+
+        let frameStride = 1 << samplingNum
+        let outputFrames = (inputFrames + frameStride - 1) / frameStride
+        guard outputFrames > blockSize else { return (subsample(x), outLengths) }
+
+        let blocks = Swift.stride(from: 0, to: outputFrames, by: blockSize).map { start in
+            let end = min(start + blockSize, outputFrames)
+            // The cascaded convolutions have a radius of frameStride - 1.
+            // Keep their stride phase and one output frame of input overlap.
+            let inputStart = max(0, start - 1) * frameStride
+            let inputEnd = min(inputFrames, end * frameStride)
+            let firstOutput = start - inputStart / frameStride
+            let features = subsample(x[0..., inputStart..<inputEnd, 0...])
+            let block = features[0..., firstOutput..<(firstOutput + end - start), 0...]
+            MLX.eval(block)
+            return block
+        }
+        return (MLX.concatenated(blocks, axis: 1), outLengths)
+    }
+
+    private func subsample(_ x: MLXArray) -> MLXArray {
+        func convLayer(at index: Int) -> Conv2d {
+            guard let layer = conv[index] as? Conv2d else {
+                preconditionFailure("Expected Conv2d at conv[\(index)] in ParakeetDwStridingSubsampling.")
+            }
+            return layer
         }
 
         var hidden = x.expandedDimensions(axis: 1) // [B,1,T,F]
@@ -115,9 +142,7 @@ final class ParakeetDwStridingSubsampling: Module {
         let time = hidden.dim(2)
         let freq = hidden.dim(3)
         hidden = hidden.transposed(0, 2, 1, 3).reshaped(batch, time, channels * freq)
-        hidden = out(hidden)
-
-        return (hidden, outLengths)
+        return out(hidden)
     }
 }
 
@@ -144,9 +169,14 @@ final class ParakeetConformer: Module {
         }
     }
 
-    func callAsFunction(_ x: MLXArray, lengths: [Int]? = nil) -> (MLXArray, [Int]) {
+    func callAsFunction(_ x: MLXArray, lengths: [Int]? = nil, evaluationInterval: Int = 0) -> (MLXArray, [Int]) {
         let inLengths = lengths ?? Array(repeating: x.dim(1), count: x.dim(0))
         var (hidden, outLengths) = preEncode(x, lengths: inLengths)
+
+        // Finish the wide convolution intermediates before evaluating the attention stack.
+        if evaluationInterval > 0 {
+            MLX.eval(hidden)
+        }
 
         var posEmb: MLXArray?
         if let posEnc {
@@ -155,8 +185,12 @@ final class ParakeetConformer: Module {
             posEmb = output.1
         }
 
-        for layer in layers {
+        for (index, layer) in layers.enumerated() {
             hidden = layer(hidden, posEmb: posEmb)
+            let completed = index + 1
+            if evaluationInterval > 0, completed < layers.count, completed.isMultiple(of: evaluationInterval) {
+                MLX.eval(hidden)
+            }
         }
 
         return (hidden, outLengths)
