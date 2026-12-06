@@ -69,10 +69,14 @@ def native_router_policy_path(binary):
 
 
 def native_router_fingerprint(binary):
-    fingerprint = {"native_router_sha256": hashlib.sha256(binary.read_bytes()).hexdigest()}
+    files = {"native_router_sha256": binary}
     policy = native_router_policy_path(binary)
     if policy.is_file():
-        fingerprint["native_policy_sha256"] = hashlib.sha256(policy.read_bytes()).hexdigest()
+        files["native_policy_sha256"] = policy
+    fingerprint = {}
+    for key, path in files.items():
+        with path.open("rb") as stream:
+            fingerprint[key] = hashlib.file_digest(stream, "sha256").hexdigest()
     return fingerprint
 
 

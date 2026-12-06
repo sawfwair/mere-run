@@ -543,6 +543,66 @@ four voice tags. Preparation checks for reused audio and dialogue
 against the exclusion manifest. The benchmark custodian verifies speaker
 and recording provenance.
 
+#### Qualify the portable Gemma runtime
+
+Use the extracted compact voice device kit and the pinned 4-bit Gemma GGUF
+and 6-bit Parakeet checkpoints. Use the same kit on the benchmark host
+and the 8 GiB Mac. The portable run verifies the kit, model weights,
+router bundle, and linked decoder libraries. It uses separate Parakeet
+processes for the recorded turns and starts Gemma after transcription.
+Bystander verification is off for this profile.
+
+Start the SOV Mixed server to record the checkpoint reference. This
+step reads its settings and model files before generating benchmark
+answers. Use an unused output path for the reference.
+
+```bash
+voice_eval=.build/voice-independent
+voice_kit=/path/to/mere-compact-voice-device-test
+voice_serial=scripts/validation/qualify-audio-multichallenge-serial.py
+voice_qualify=scripts/validation/qualify-audio-multichallenge.py
+voice_common=(--router-binary "$voice_kit/router/mere.run" --release-transcription --timeout 165)
+voice_assets=(--portable-kit "$voice_kit" --portable-gguf /path/to/gemma.gguf --portable-parakeet /path/to/parakeet)
+voice_reference="$voice_eval/portable-checkpoints.json"
+
+python3 "$voice_serial" reference "$voice_eval" "${voice_common[@]}" "${voice_assets[@]}" \
+  --portable-reference "$voice_reference"
+python3 "$voice_qualify" freeze "$voice_eval" "${voice_common[@]}" --policy corrections --sequential \
+  --checkpoint-reference "$voice_reference"
+```
+
+Record the evaluation-plan checksum before generation. Stop the SOV
+server for compact capture, then restart it for replay. Capture runs
+the native router and always-compact comparison with the same GGUF.
+Replay uses the original recordings and ordered assistant history for
+SOV and checks every compact request against the capture.
+
+```bash
+python3 "$voice_serial" capture "$voice_eval" "${voice_common[@]}" "${voice_assets[@]}" \
+  --portable-reference "$voice_reference"
+python3 "$voice_serial" replay "$voice_eval" "${voice_common[@]}" \
+  --portable-reference "$voice_reference"
+```
+
+On a physical 8 GiB Mac, use the same frozen run directory and keep SOV
+offline. Set the paths on that Mac and select the declared workload
+from the compact routes in the quality run. Include long recordings
+and histories when choosing the workload. The device run checks exact
+transcript and reply parity, records peak memory for both serving
+phases plus the router and relay, and reports end-to-end latency.
+
+```bash
+python3 "$voice_serial" profile "$voice_eval" "${voice_common[@]}" "${voice_assets[@]}" \
+  --portable-reference "$voice_reference" --profile-id COMPACT_CASE_1 --profile-id COMPACT_CASE_2
+```
+
+Pass `--compact-device-profile "$voice_eval/profile-portable.json"` to the
+`qualify` command along with the independent manifest, exclusions, and
+recorded plan checksum. A lab profile from a larger Mac can check
+reproducibility. Release qualification requires evidence from the
+physical 8 GiB device and at least 150 independent conversations
+that satisfy both SOV parity checks and 80% compact coverage.
+
 #### Run the quality comparison with one server at a time
 
 When the machine admits only one model server at a time, add

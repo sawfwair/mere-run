@@ -20,6 +20,8 @@ from types import SimpleNamespace
 from urllib.error import HTTPError
 from urllib.parse import urlsplit
 
+import portable_voice_qualification as portable
+
 
 def freeze_hash(data):
     return hashlib.sha256(data).hexdigest()
@@ -262,7 +264,7 @@ def collect_rows(path, cases):
     return rows, [path_hash(name) for name in names]
 
 
-def capture(evaluator, args, cases, settings, checkpoints, router, evidence):
+def capture(evaluator, args, cases, settings, checkpoints, router, evidence, *, portable_compact=None):
     baseline = evidence / "compact.json"
     write_once(baseline, {"settings": settings, "checkpoints": checkpoints.manifest})
     captures = evidence / "compact"
@@ -281,7 +283,13 @@ def capture(evaluator, args, cases, settings, checkpoints, router, evidence):
             continue
         router.verify()
         evaluator.verify_recordings(args.directory, [fixture])
-        row = evaluate(evaluator, args, fixture)
+        stages = None
+        if portable_compact is None:
+            row = evaluate(evaluator, args, fixture)
+        else:
+            with portable_compact.endpoint(args.directory, fixture) as (origin, stages):
+                row = evaluate(evaluator, SimpleNamespace(**(vars(args) | {"small_endpoint": origin})), fixture)
+            portable.verify_stages(fixture, stages, row.response["transcripts"])
         evaluator.verify_recordings(args.directory, [fixture])
         checkpoints.verify()
         router.verify()
@@ -290,7 +298,8 @@ def capture(evaluator, args, cases, settings, checkpoints, router, evidence):
         if row.response["route"] == "small":
             timing["router_seconds"] = row.response["router"]["seconds"]
         write(path, encode({"id": fixture["id"], "expected": stable(row.response), "compact_timing": timing,
-                            "compact_requests": row.compact_requests, "sov_requests": row.sov_requests}))
+                            "compact_requests": row.compact_requests, "sov_requests": row.sov_requests,
+                            **({"portable_operations": stages} if stages is not None else {})}))
         print(f"compact {index}/{len(cases)} {fixture['id']}", flush=True)
     _, pins = collect_rows(captures, cases)
     write_once(capture_complete, {"settings_sha256": path_hash(baseline), "captures_sha256": pins})
@@ -354,6 +363,32 @@ def replay(evaluator, args, cases, settings, checkpoints, router, evidence):
     evaluator.verify_sequential_evidence(args_directory, settings, result)
 
 
+def profile(evaluator, args, settings, router, cases, reference_path, evidence):
+    evaluator.require_offline_profile_fallback(args.sov_endpoint)
+    reference_data = reference_path.read_bytes()
+    reference = json.loads(reference_data)
+    portable.reference_settings(settings, reference_data, reference)
+    directory = args.directory
+    saved = read(directory / "settings.json")
+    if settings != {key: value for key, value in saved.items() if key not in {"checkpoints", "evaluation_plan_sha256"}}:
+        raise ValueError("The portable hardware profile must match the frozen quality run settings.")
+    evaluator.evaluation_plan(directory, saved, require_started=True)
+    rows = [json.loads(line) for line in (directory / "generations.jsonl").read_bytes().splitlines()]
+    if [row["id"] for row in rows] != [case["id"] for case in cases]:
+        raise ValueError("Portable hardware profiling needs every frozen quality conversation.")
+    evaluator.verify_checkpoint_rows(saved, rows)
+    evaluator.verify_sequential_evidence(directory, saved, rows)
+    compact = portable.PortableCompact(evaluator, args, reference)
+    with (evidence / "phase.lock").open("a") as lock:
+        fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        output = directory / "profile-portable.json"
+        if output.exists():
+            raise ValueError("A sealed portable device profile already exists.")
+        result = portable.profile(directory, args, saved, compact, router, cases, rows)
+        evaluator.require_offline_profile_fallback(args.sov_endpoint)
+        write_once(output, result)
+
+
 def execute(evaluator, args):
     args.directory = args.directory.resolve(strict=True)
     args.router_binary = args.router_binary.resolve(strict=True)
@@ -361,41 +396,87 @@ def execute(evaluator, args):
     args.sov_endpoint = loopback(args.sov_endpoint)
     if args.small_endpoint == args.sov_endpoint or min(args.timeout, args.max_tokens) <= 0:
         raise ValueError("Use distinct model endpoints and positive timeout and token settings.")
+
+    reference_path = getattr(args, "portable_reference", None)
+    uses_kit = getattr(args, "portable_kit", None) is not None
+    is_reference = args.phase == "reference"
+    is_profile = args.phase == "profile"
+    if uses_kit != (is_reference or is_profile or (reference_path is not None and args.phase == "capture")):
+        raise ValueError("Portable reference, capture, and profile need the device kit and both compact model paths.")
+    if (is_reference or is_profile) and reference_path is None:
+        raise ValueError("Provide --portable-reference.")
+
+    fixture_path = args.directory / "fixtures.json"
+    manifest = fixture_path.read_bytes()
+    cases = json.loads(manifest)["cases"]
+    if not cases or len({case["id"] for case in cases}) != len(cases):
+        raise ValueError("Expected a nonempty set of uniquely identified prepared conversations.")
+    evaluator.verify_recordings(args.directory, cases, compare_pcm=True)
+    args.policy = "corrections"
+    args.small_model, args.asr_model, args.sov_model = evaluator.COMPACT_MODEL, evaluator.ASR_MODEL, evaluator.SOV_MODEL
+    settings, router = evaluator.benchmark_settings(args, fixture_path)
+    if settings["fixtures_sha256"] != freeze_hash(manifest) or "native_policy_sha256" not in settings:
+        raise ValueError("Sequential qualification needs a frozen manifest and bundled native policy.")
+    evaluator.use_sequential_evaluation(settings, Path(__file__))
+    warmup = args.directory / "clips" / cases[0]["turns"][0]["audio"]
+
+    if is_reference:
+        portable.check_options(settings)
+        evaluator.require_offline_profile_fallback(args.small_endpoint)
+        compact = portable.PortableCompact(evaluator, args)
+        sov = evaluator.NativeCheckpoints(args, warmup, include_compact=False)
+        reference = {"compact_runtime": portable.KIND, "adapter": compact.adapter,
+                     "checkpoints": compact.manifest | sov.manifest}
+        evaluator.verify_checkpoint_rows(settings | {"compact_runtime": portable.KIND,
+                                                     "checkpoints": reference["checkpoints"]}, [])
+        router.verify()
+        compact.verify()
+        sov.verify()
+        with reference_path.open("xb") as output:
+            output.write(encode(reference))
+        print(path_hash(reference_path))
+        return
+
     evidence = args.directory / "serial-evidence"
+    if is_profile:
+        profile(evaluator, args, settings, router, cases, reference_path, evidence)
+        return
     evidence.mkdir(exist_ok=True)
     with (evidence / "phase.lock").open("a") as lock:
         fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
-        args_path = args.directory / "fixtures.json"
-        manifest = args_path.read_bytes()
-        cases = json.loads(manifest)["cases"]
-        if not cases or len({case["id"] for case in cases}) != len(cases):
-            raise ValueError("Expected a nonempty set of uniquely identified prepared conversations.")
         role = "compact" if args.phase == "capture" else "sov"
         offline = args.sov_endpoint if role == "compact" else args.small_endpoint
         evaluator.require_offline_profile_fallback(offline)
-        evaluator.verify_recordings(args.directory, cases, compare_pcm=True)
-        args.policy = "corrections"
-        args.small_model, args.asr_model, args.sov_model = evaluator.COMPACT_MODEL, evaluator.ASR_MODEL, evaluator.SOV_MODEL
-        settings, router = evaluator.benchmark_settings(args, args_path)
-        if settings["fixtures_sha256"] != freeze_hash(manifest) or "native_policy_sha256" not in settings:
-            raise ValueError("Sequential qualification needs a frozen manifest and bundled native policy.")
-        evaluator.use_sequential_evaluation(settings, Path(__file__))
+        reference = None
+        if reference_path is not None:
+            reference_data = reference_path.read_bytes()
+            reference = json.loads(reference_data)
+            portable.reference_settings(settings, reference_data, reference)
+            if role == "compact":
+                evaluator.require_offline_profile_fallback(args.small_endpoint)
         plan = evaluator.evaluation_plan(args.directory, settings)
         if plan is not None:
             settings["evaluation_plan_sha256"] = plan[0]
-        warmup = args.directory / "clips" / cases[0]["turns"][0]["audio"]
-        checkpoints = evaluator.NativeCheckpoints(args, warmup, include_compact=role == "compact", include_sov=role == "sov")
+        portable_compact = None
+        if reference is not None and role == "compact":
+            checkpoints = portable_compact = portable.PortableCompact(evaluator, args, reference)
+        else:
+            checkpoints = evaluator.NativeCheckpoints(args, warmup, include_compact=role == "compact", include_sov=role == "sov")
+        if reference is not None and any(reference["checkpoints"].get(key) != value for key, value in checkpoints.manifest.items()):
+            raise ValueError("The observed checkpoints differ from the portable reference.")
         if plan is not None:
             evaluator.evaluation_plan(args.directory, settings | {"checkpoints": checkpoints.manifest})
-        operation = capture if role == "compact" else replay
-        operation(evaluator, args, cases, settings, checkpoints, router, evidence)
+        if role == "compact":
+            capture(evaluator, args, cases, settings, checkpoints, router, evidence, portable_compact=portable_compact)
+        else:
+            replay(evaluator, args, cases, settings, checkpoints, router, evidence)
         evaluator.require_offline_profile_fallback(offline)
         router.verify()
 
 
 def main():
     parser = ArgumentParser(description=__doc__)
-    parser.add_argument("phase", choices=("capture", "replay"))
+    parser.add_argument("phase", choices=("reference", "capture", "replay", "profile"))
     parser.add_argument("directory", type=Path, help="Prepared benchmark directory")
     parser.add_argument("--router-binary", required=True, type=Path)
     parser.add_argument("--small-endpoint", default="http://127.0.0.1:18970")
@@ -404,7 +485,18 @@ def main():
     parser.add_argument("--timeout", type=int, default=180)
     parser.add_argument("--release-transcription", action="store_true")
     parser.add_argument("--verify-bystanders", action="store_true")
+    parser.add_argument("--portable-reference", type=Path, help="Write or use the frozen portable checkpoint reference")
+    parser.add_argument("--portable-kit", type=Path, help="Extracted and trusted compact voice device kit")
+    parser.add_argument("--portable-gguf", type=Path, help="Pinned Gemma GGUF checkpoint")
+    parser.add_argument("--portable-parakeet", type=Path, help="Pinned Parakeet checkpoint directory")
+    parser.add_argument("--portable-prefix", type=Path, default=Path("/opt/homebrew"))
+    parser.add_argument("--profile-id", action="append", default=[], help="Compact quality-run case to profile")
     args = parser.parse_args()
+    if args.profile_id and args.phase != "profile":
+        parser.error("--profile-id applies to profile.")
+    local_assets = (args.portable_kit, args.portable_gguf, args.portable_parakeet)
+    if any(local_assets) and not all(local_assets):
+        parser.error("Specify --portable-kit, --portable-gguf, and --portable-parakeet together.")
     try:
         execute(load_harness(Path(__file__).with_name("qualify-audio-multichallenge.py")), args)
     except (KeyError, OSError, RuntimeError, ValueError) as error:

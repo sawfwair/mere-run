@@ -26,6 +26,7 @@ from urllib.parse import urlsplit
 import wave
 
 import spoken_correction_router as correction
+import portable_voice_qualification as portable
 
 
 spec = spec_from_file_location("qualify_sov_omni", Path(__file__).with_name("qualify-sov-omni.py"))
@@ -725,11 +726,18 @@ def verify_checkpoint_rows(settings, generations):
     models = {settings["small_model"], settings["asr_model"], settings["sov_model"]}
     if checkpoints.keys() != models:
         raise ValueError("The saved native run is missing its checkpoint manifest.")
+    portable_run = settings.get("compact_runtime") == portable.KIND
+    if "compact_runtime" in settings and (not portable_run or settings.get("native_evaluation_mode") != "sequential"):
+        raise ValueError("Portable checkpoints require the sequential qualification harness.")
     for identity, checkpoint in checkpoints.items():
         files = checkpoint["files"]
-        if ("config.json" not in files or not any(name.endswith(".safetensors") for name in files)
-                or any(type(record["bytes"]) is not int or record["bytes"] < 0
-                       or not re.fullmatch("[0-9a-f]{64}", record["sha256"]) for record in files.values())):
+        bad_files = any(type(record["bytes"]) is not int or record["bytes"] < 0
+                        or not re.fullmatch("[0-9a-f]{64}", record["sha256"]) for record in files.values())
+        if portable_run and identity == settings["small_model"]:
+            portable.verify_checkpoint(checkpoint)
+        elif "config.json" not in files or not any(name.endswith(".safetensors") for name in files):
+            bad_files = True
+        if bad_files:
             raise ValueError(f"Invalid checkpoint file manifest for {identity}.")
     digest = checkpoint_digest(checkpoints)
     for row in generations:
@@ -756,6 +764,8 @@ def verify_sequential_evidence(directory, settings, generations):
     frozen = {key: value for key, value in settings.items() if key != "checkpoints"}
     if final != settings or initial["settings"] != frozen:
         raise ValueError("The sequential evaluation used different frozen settings.")
+    portable_run = settings.get("compact_runtime") == portable.KIND
+    fixtures = {case["id"]: case for case in json.loads((directory / "fixtures.json").read_bytes())["cases"]} if portable_run else {}
     for index, (row, capture_sha, replay_sha) in enumerate(zip(
         generations, sealed["captures_sha256"], receipt["replays_sha256"], strict=True,
     ), 1):
@@ -765,6 +775,11 @@ def verify_sequential_evidence(directory, settings, generations):
         if (captured["id"] != row["id"] or replayed["id"] != row["id"]
                 or replayed["capture_sha256"] != capture_sha or replayed["result"] != row):
             raise ValueError(f"The sequential capture and final reply do not match for {row['id']}.")
+        if portable_run:
+            stages = captured["portable_operations"]
+            portable.verify_stages(fixtures[row["id"]], stages, row["transcripts"])
+            if len(stages) != len(captured["compact_requests"]):
+                raise ValueError(f"The portable stages and compact requests disagree for {row['id']}.")
 
 
 def benchmark_settings(args, fixture_path):
@@ -813,7 +828,11 @@ def freeze_evaluation(args):
     router.verify()
     if args.sequential:
         use_sequential_evaluation(settings, Path(__file__).with_name("qualify-audio-multichallenge-serial.py"))
-    settings["checkpoints"] = json.loads(args.checkpoint_reference.read_bytes())["checkpoints"]
+    reference_data = args.checkpoint_reference.read_bytes()
+    reference = json.loads(reference_data)
+    if "compact_runtime" in reference:
+        portable.reference_settings(settings, reference_data, reference)
+    settings["checkpoints"] = reference["checkpoints"]
     verify_checkpoint_rows(settings, [])
     plan = {"settings": settings, "grading_rules": list(BLIND_GRADING_RULES), "grading_seed": secrets.token_hex(32)}
     with TemporaryDirectory(dir=directory) as temporary:
@@ -1288,13 +1307,20 @@ def qualify(directory, router_binary, earlier_fixtures, minimum_conversations, *
     if compact_device_profile is not None:
         if checkpoints_sha256 is None:
             raise ValueError("Device qualification needs the frozen native checkpoint manifest.")
-        device_report = check_compact_device_profile(compact_device_profile, settings, generations)
+        if settings.get("compact_runtime") == portable.KIND:
+            profile_data = compact_device_profile.read_bytes()
+            device_report = portable.verify_profile(json.loads(profile_data), settings, fixtures, generations)
+            device_report["profile_sha256"] = hashlib.sha256(profile_data).hexdigest()
+        else:
+            device_report = check_compact_device_profile(compact_device_profile, settings, generations)
         path_peak = device_report["compact_path_peak_upper_bound_bytes"]
         checks.update(
             compact_device_hardware=device_report["machine_bytes"] == COMPACT_DEVICE_BYTES,
             compact_device_peak=device_report["peak_physical_footprint_bytes"] <= COMPACT_DEVICE_BYTES,
             compact_device_path_peak=path_peak is not None and path_peak <= COMPACT_DEVICE_BYTES,
         )
+    elif settings.get("compact_runtime") == portable.KIND:
+        checks["compact_device_profile"] = False
     return {"qualified": all(checks.values()), "checks": checks, "dataset_revision": fixture_data["revision"],
             **({"dataset": INDEPENDENT_DATASET} if independent_source is not None else {}),
             **({"evaluation_plan_sha256": plan[0]} if plan is not None else {}),
