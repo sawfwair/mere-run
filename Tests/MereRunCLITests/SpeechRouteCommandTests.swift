@@ -522,7 +522,7 @@ final class SpeechRouteCommandTests: XCTestCase {
         let reversal = try await policy.assess([
             OpenAIChatMessage(role: "user", content: "Wait, switch Ted for Bruno. Never mind. Add Alex and read the final list back."),
         ]) { _, _, _ in
-            XCTFail("An explicit stacked correction should route directly.")
+            XCTFail("An explicit stacked correction should be detected without a model call.")
             return "CLEAR"
         }
         XCTAssertEqual(reversal, SpokenCorrectionDecision(reason: "stacked_spoken_corrections", turn: 1, evidence: "Never mind"))
@@ -606,11 +606,15 @@ final class SpeechRouteCommandTests: XCTestCase {
     }
 
     func testCorrectionFallbackRetriesFailedGenerationWithTheOriginalRequest() async throws {
-        let original = [OpenAIChatMessage(role: "system", content: "Generic instruction"),
-                        OpenAIChatMessage(role: "user", audioURLs: ["file:///recording.wav"])]
+        let policy = try SpokenCorrectionPolicy()
+        let instruction = try XCTUnwrap(policy.fallbackReplyInstruction(for: "stacked_spoken_corrections"))
+        let original = [OpenAIChatMessage(role: "system", content: policy.replyInstruction),
+                        OpenAIChatMessage(role: "user", audioURLs: ["file:///first.wav"]),
+                        OpenAIChatMessage(role: "assistant", content: "I added those guests."),
+                        OpenAIChatMessage(role: "user", audioURLs: ["file:///correction.wav"])]
         for generationFailed in [true, false] {
             var requests: [[OpenAIChatMessage]] = []
-            let fallback = try await VoiceRouteClient.completeFallback(original, correctionInstruction: "Correction instruction") {
+            let fallback = try await VoiceRouteClient.completeFallback(original, correctionInstruction: instruction) {
                 requests.append($0)
                 if requests.count == 1 {
                     if generationFailed {
@@ -622,8 +626,13 @@ final class SpeechRouteCommandTests: XCTestCase {
             }
             XCTAssertEqual(fallback.reply.answer, "Complete")
             XCTAssertEqual(fallback.requests, 2)
-            XCTAssertEqual(requests.map { $0[0].content }, ["Correction instruction", "Generic instruction"])
-            XCTAssertEqual(requests.map { $0[1].audioURLs }, [["file:///recording.wav"], ["file:///recording.wav"]])
+            XCTAssertEqual(requests.map { $0[0].content }, [instruction, policy.replyInstruction])
+            for request in requests {
+                XCTAssertEqual(request.map(\.role), ["system", "user", "assistant", "user"])
+                XCTAssertEqual(request[1].audioURLs, original[1].audioURLs)
+                XCTAssertEqual(request[2].content, original[2].content)
+                XCTAssertEqual(request[3].audioURLs, original[3].audioURLs)
+            }
         }
     }
 

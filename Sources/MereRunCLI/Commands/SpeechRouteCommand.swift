@@ -193,7 +193,8 @@ struct SpeechRoute: AsyncParsableCommand {
         reason = detector.reason
         let correctionArguments = VoiceRouteClient.correctionToolArguments(for: tools, choice: manifest.toolChoice)
         let toolCorrection = correctionArguments.isEmpty ? nil : policy.toolCorrectionEvidence(for: detector, transcripts: transcripts)
-        if detector.keepsCompact || toolCorrection != nil {
+        let triesStackedCorrection = conversational && detector.reason == "stacked_spoken_corrections"
+        if detector.keepsCompact || triesStackedCorrection || toolCorrection != nil {
             do {
                 let closing: VoiceReplyEnding?
                 if conversational, maxTokens >= VoiceRouteClient.defaultMaxTokens,
@@ -243,8 +244,8 @@ struct SpeechRoute: AsyncParsableCommand {
                 reason = "compact_reply_unavailable"
             }
         }
-        let correctionInstruction = tools.isEmpty && manifest.toolChoice == nil
-            ? policy.fallbackReplyInstruction(for: reason) : nil
+        let correctionInstruction = conversational
+            ? policy.fallbackReplyInstruction(for: triesStackedCorrection ? detector.reason : reason) : nil
         let audioMessages = manifest.history(prompt: policy.replyInstruction) {
             OpenAIChatMessage(role: "user", audioURLs: [audio[$0].absoluteString])
         }

@@ -170,7 +170,10 @@ router also escalates when a conversation revises an order and asks for
 the new totals. A long conversation that asks for an exact recap can
 also go to SOV-Omni. For a conversational reply with one identified
 correction, a second check can keep the answer compact when the transcript
-contains enough information. A change that applies to an entire group
+contains enough information. When a speaker makes several revisions in a
+single turn with no tools configured, the router can try a compact reply.
+If that reply fails, SOV-Omni receives the original recordings in order
+with the earlier assistant replies. A change that applies to an entire group
 can still require SOV-Omni.
 When a spoken correction sends a conversational reply to SOV-Omni, the
 router asks it to apply the latest edit and carry forward earlier details

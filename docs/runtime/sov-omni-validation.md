@@ -2629,6 +2629,44 @@ for stacked corrections. A routine control returns the same reply before
 and after the change, and a question about a printer sound requires SOV
 in both runs. These are development checks on previously scored audio.
 
+#### Try a compact reply after stacked corrections
+
+Replay the six archived cases that went to SOV Mixed with the
+`stacked_spoken_corrections` verdict in the 97-conversation checked-reply
+run. Use the original recordings and assistant history, Parakeet and 4-bit
+Gemma 4 12B on the compact server, and the same 512-token reply budget.
+Try the existing compact reply checks before escalating a conversational
+stacked correction. Also replay the exact-recap control
+`m12f2amcucowsho4` and the settled-edit control `ojktinjz0blnmz1q`.
+
+| Case | Compact route | Change in passed rubric items |
+| --- | --- | ---: |
+| `qgfhsipq20m9j758` | Yes | -1 |
+| `w5ur5mi7fzxumj05` | Yes | +1 |
+| `9zw1t9gr7tg7xkqu` | Yes | 0 |
+| `xawsmlx3tjhd0rn9` | Yes | -1 |
+| `jxz5tkwma7iywbk4` | Yes | +1 |
+| `uwd01in2wsoob2w1` | Yes | 0 |
+
+All six replies matched previously graded answers exactly. Both policies
+passed two conversations and 30 of 37 rubric items across these cases.
+The exact-recap control stayed on SOV Mixed and the settled-edit control
+stayed compact. Both returned the same replies as before. Direct SOV Mixed
+replies also matched the recorded baseline on all eight cases.
+
+In controlled loopback checks, an incomplete compact answer sent SOV Mixed
+the same recording bytes and ordered dialogue as before. A failed compact
+server with SOV Mixed offline produced an error. Explicit sound questions
+and required tool calls went directly to SOV Mixed in these checks.
+
+Substitute the six measured replies into the archived 97-conversation
+result and carry forward the other 91 recorded results. This estimates
+85 of 97 compact conversations (87.6%), up from 79 (81.4%). SOV Mixed
+requests drop from 18 to 12. The estimated score stays at 39 full passes
+and 330 of 425 rubric items. Always SOV Mixed scored 38 and 326, and
+always compact scored 32 and 307. This is a development replay. Independent
+qualification uses fresh recordings.
+
 #### Carry a corrected count into the compact reply
 
 Replay conversation `t5ydukbsh9lajwkq` from the 97-case run. In the
