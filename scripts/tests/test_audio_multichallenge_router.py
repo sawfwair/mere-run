@@ -107,6 +107,44 @@ class AudioMultiChallengeRouterTests(unittest.TestCase):
                     self.assertEqual(proxy.rfile.tell(), 0)
                     self.assertEqual(json.loads(proxy.wfile.getvalue())["error"]["type"], "authentication_error")
 
+    def test_sequential_sov_replay_retries_only_with_the_unframed_request(self):
+        serial_spec = spec_from_file_location("serial_voice_qualification", validation / "qualify-audio-multichallenge-serial.py")
+        serial = module_from_spec(serial_spec)
+        serial_spec.loader.exec_module(serial)
+        args = SimpleNamespace(directory=Path("/local benchmark"), sov_model=runner.SOV_MODEL, max_tokens=512)
+        fixture = {"turns": [{"audio": "first.wav", "assistant_text": "What time?"},
+                             {"audio": "last.wav", "assistant_text": None}]}
+        last_audio = (args.directory / "clips" / "last.wav").as_uri()
+        messages = [{"role": "system", "content": runner.PRIMARY},
+                    {"role": "user", "content": [{"type": "audio_url", "audio_url": {
+                        "url": (args.directory / "clips" / "first.wav").as_uri(),
+                    }}]},
+                    {"role": "assistant", "content": "What time?"},
+                    {"role": "user", "content": [{"type": "audio_url", "audio_url": {"url": last_audio}}]}]
+        request = {"model": runner.SOV_MODEL, "messages": messages, "temperature": 0, "max_tokens": 512}
+        direct = serial.audit_original_history(runner, args, fixture, serial.encode(request))
+        self.assertEqual(direct, serial.unframed_sov_request_hash(runner, args, fixture))
+        framed = serial.audit_original_history(runner, args, fixture, serial.encode({
+            **request, "messages": [{"role": "system", "content": "Framed reply."}, *messages[1:]],
+        }))
+        changed_budget = serial.audit_original_history(runner, args, fixture, serial.encode({**request, "max_tokens": 64}))
+        compare = serial.comparable_sov_requests
+        self.assertTrue(compare([direct], [direct], 1, direct))
+        self.assertTrue(compare([direct, direct], [direct, direct], 2, direct))
+        self.assertTrue(compare([direct, framed], [framed, direct], 2, direct))
+        self.assertTrue(compare([direct, framed], [direct, framed, direct], 3, direct))
+        self.assertFalse(compare([framed], [framed], 1, direct))
+        self.assertFalse(compare([direct], [direct, direct], 2, direct))
+        self.assertFalse(compare([direct, direct], [direct, direct, direct], 3, direct))
+        self.assertFalse(compare([direct, framed], [direct, framed, framed], 3, direct))
+        self.assertFalse(compare([direct, framed], [direct, framed, changed_budget], 3, direct))
+        self.assertFalse(compare([direct, framed], [direct, direct, direct], 3, direct))
+        self.assertFalse(compare([direct, framed], [direct, framed, direct], 2, direct))
+        with self.assertRaisesRegex(ValueError, "original recordings and ordered assistant history"):
+            serial.audit_original_history(runner, args, fixture, serial.encode({
+                **request, "messages": [messages[0], messages[3], messages[2], messages[1]],
+            }))
+
     @staticmethod
     def write_recording(path, frames):
         with wave.open(str(path), "wb") as file:

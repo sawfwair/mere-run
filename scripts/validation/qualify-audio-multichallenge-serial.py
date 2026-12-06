@@ -161,15 +161,25 @@ class CompactRequests:
             raise ValueError("The native router did not use every captured compact request.")
 
 
+def original_audio_history(evaluator, args, fixture, prompt):
+    return evaluator.history(fixture, lambda _, turn: {
+        "role": "user", "content": [{"type": "audio_url", "audio_url": {
+            "url": (args.directory / "clips" / turn["audio"]).resolve().as_uri(),
+        }}],
+    }, prompt)
+
+
+def unframed_sov_request_hash(evaluator, args, fixture):
+    messages = original_audio_history(evaluator, args, fixture, evaluator.PRIMARY)
+    return freeze_hash(encode({"model": args.sov_model, "messages": messages,
+                               "temperature": 0, "max_tokens": args.max_tokens}))
+
+
 def audit_original_history(evaluator, args, fixture, payload):
     request = json.loads(payload)
     if request["model"] != args.sov_model:
         raise ValueError("SOV request changed its model ID.")
-    expected = evaluator.history(fixture, lambda _, turn: {
-        "role": "user", "content": [{"type": "audio_url", "audio_url": {
-            "url": (args.directory / "clips" / turn["audio"]).resolve().as_uri(),
-        }}],
-    }, "")
+    expected = original_audio_history(evaluator, args, fixture, "")
     prefix, *messages = request["messages"]
     if prefix["role"] != "system" or messages != expected[1:]:
         raise ValueError("SOV did not receive the original recordings and ordered assistant history.")
@@ -190,15 +200,17 @@ def stable(row):
     return result
 
 
-def comparable_sov_requests(first, second, expected_count):
+def comparable_sov_requests(first, second, expected_count, unframed):
     # Direct SOV and the first fallback can arrive in either order. A real failed
     # framed reply can add the one documented unframed fallback request.
+    if len(second) != expected_count or unframed not in first:
+        return False
     remaining = list(second)
     for request in first:
         if request not in remaining:
             return False
         remaining.remove(request)
-    return len(second) == expected_count and len(remaining) in (0, 1)
+    return not remaining or (len(first) == 2 and first.count(unframed) == 1 and remaining == [unframed])
 
 
 @dataclass(frozen=True)
@@ -214,11 +226,15 @@ def evaluate(evaluator, args, fixture, previous=None):
         evaluator, args.small_endpoint, args.timeout, path, mime, body),
         previous["compact_requests"] if previous is not None else None)
     sov_requests = []
+    unframed = unframed_sov_request_hash(evaluator, args, fixture)
 
     def sov(path, mime, body):
         if path != "/v1/chat/completions":
             raise ValueError("SOV qualification expects only chat requests.")
-        sov_requests.append(audit_original_history(evaluator, args, fixture, body))
+        signature = audit_original_history(evaluator, args, fixture, body)
+        if previous is not None and signature not in previous["sov_requests"]:
+            raise ValueError("The replay introduced a different SOV request.")
+        sov_requests.append(signature)
         if previous is None:
             return mock_sov()
         return forward(evaluator, args.sov_endpoint, args.timeout, path, mime, body)
@@ -232,13 +248,13 @@ def evaluate(evaluator, args, fixture, previous=None):
     compact.verify()
     expected = 1 + result["fallback_requests"]
     if previous is None:
-        if len(sov_requests) != expected:
-            raise ValueError("Capture did not see the expected SOV request count.")
+        if len(sov_requests) != expected or unframed not in sov_requests:
+            raise ValueError("Capture did not see the expected SOV requests.")
     else:
         if stable(result) != previous["expected"]:
             raise ValueError("Native routing or the compact reply changed during replay.")
-        if not comparable_sov_requests(previous["sov_requests"], sov_requests, expected):
-            raise ValueError("The initial native SOV request changed during replay.")
+        if not comparable_sov_requests(previous["sov_requests"], sov_requests, expected, unframed):
+            raise ValueError("SOV replay must preserve the captured requests and retry only without correction framing.")
     return CasePhase(result, compact.received, sorted(sov_requests))
 
 
