@@ -2698,6 +2698,46 @@ reported an incomplete-answer error. An offline pass over
 167 captured structured replies,
 found no additional matches. These are development checks on known cases.
 
+#### Verify spoken endings before text generation
+
+Replay 12 reviewed conversations with 46 original recordings on the
+128 GiB Mac. Use 6-bit Parakeet with one encoder layer evaluated at a
+time and the 4-bit Gemma 4 12B QAT GGUF. Use one all-GPU decoder slot,
+8,192 context tokens, 128-token microbatches, a 16-bit attention cache,
+and no saved prompt snapshots. Pass `--release-transcription` and keep
+bystander verification off. Use the original recording order and assistant
+history. Keep SOV offline during the compact measurement, then replay the
+two verified fallback requests through the same SOV Mixed checkpoint.
+
+| Archived panel | Compact routes | Full passes | Rubric items |
+| --- | ---: | ---: | ---: |
+| Router with portable Gemma | 10/12 | 3/12 | 73/84 |
+| Always compact | 12/12 | 2/12 | 66/84 |
+| Always SOV Mixed | 0/12 | 3/12 | 69/84 |
+
+All complete transcripts matched the archived transcripts. Both fallback
+replies matched on answer and finish. One fallback gained one item over
+always compact and the other tied. The compact median was 15.20 seconds.
+The highest sampled Gemma resident size was 7.96 GiB. The conservative
+sum of peak charged memory in overlapping phases reached 2.37 GiB.
+
+The sign-off case, `g9oj0tzsws3aojxy`, used two verified excerpts of
+six and ten seconds. In a before/after/before replay with the same
+checkpoints and recordings, running both checks before Gemma started
+changed the conservative charged bound from 2.37 GiB to
+1.43 GiB and back to 2.37 GiB. End-to-end times
+were 13.72, 15.18, and 13.75 seconds.
+The audio, transcripts, route, and reply matched across the memory
+comparison. The long-recording and exact-recap controls also matched.
+
+A separate replay used the same acoustic proof to fix the spelling in
+the final stand-alone sign-off. It replaced `Ai ai, Captain!` with
+`Aye aye, captain.` and preserved the rest of the reply. A change needs
+a compatible draft constraint, an unchanged instruction, and matching
+evidence from both excerpts. This archived panel and the staggered
+memory comparison ran on the lab Mac. Qualification still requires
+the independent human recordings and a physical 8 GiB Mac.
+
 #### Carry a corrected count into the compact reply
 
 Replay conversation `t5ydukbsh9lajwkq` from the 97-case run. In the

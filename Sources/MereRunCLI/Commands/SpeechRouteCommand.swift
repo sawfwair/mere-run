@@ -153,7 +153,7 @@ struct SpeechRoute: AsyncParsableCommand {
             transcriptionFailed = true
         }
         let transcriptionSeconds = VoiceRouteClient.elapsed(since: started)
-        let detecting = ContinuousClock.now
+        var detecting = ContinuousClock.now
         let tools = manifest.tools ?? []
         if !transcriptionFailed, !tools.isEmpty,
            let cancellation = try await policy.toolCancellation(in: transcripts, confirm: client.confirmToolCancellation) {
@@ -164,6 +164,9 @@ struct SpeechRoute: AsyncParsableCommand {
                           transcriptionSeconds: transcriptionSeconds, detectionSeconds: VoiceRouteClient.elapsed(since: detecting),
                           totalSeconds: VoiceRouteClient.elapsed(since: started))
         }
+        let earlyEndingCheck = releaseTranscription && !verifyBystanders && conversational
+            && maxTokens >= VoiceRouteClient.defaultMaxTokens
+        var earlyEnding: VoiceReplyEnding?
         let compactMessages: [OpenAIChatMessage]
         if transcriptionFailed {
             compactMessages = []
@@ -173,6 +176,10 @@ struct SpeechRoute: AsyncParsableCommand {
                 : policy.compactReplyInstruction(for: transcripts.last, turnCount: transcripts.count)
             compactMessages = manifest.history(prompt: prompt) {
                 OpenAIChatMessage(role: "user", content: transcripts[$0])
+            }
+            if earlyEndingCheck {
+                earlyEnding = try await verifiedReplyEnding(in: compactMessages, audio: audio, client: client)
+                detecting = ContinuousClock.now
             }
             do {
                 detector = try await policy.assess(
@@ -197,13 +204,10 @@ struct SpeechRoute: AsyncParsableCommand {
         if detector.keepsCompact || triesStackedCorrection || toolCorrection != nil {
             do {
                 let closing: VoiceReplyEnding?
-                if conversational, maxTokens >= VoiceRouteClient.defaultMaxTokens,
-                   let candidate = VoiceReplyEnding.candidate(in: compactMessages) {
-                    let verified = try? await candidate.verified(using: audio[candidate.recordingIndex]) {
-                        try await client.transcribeWAV($0, releaseAfterUse: releaseTranscription)
-                    }
-                    try Task.checkCancellation()
-                    closing = verified == true ? candidate : nil
+                if earlyEndingCheck {
+                    closing = earlyEnding
+                } else if conversational, maxTokens >= VoiceRouteClient.defaultMaxTokens {
+                    closing = try await verifiedReplyEnding(in: compactMessages, audio: audio, client: client)
                 } else {
                     closing = nil
                 }
@@ -276,6 +280,17 @@ struct SpeechRoute: AsyncParsableCommand {
                       transcripts: transcripts, bystanderCut: nil, reply: reply,
                       transcriptionSeconds: transcriptionSeconds, detectionSeconds: detectionSeconds,
                       totalSeconds: VoiceRouteClient.elapsed(since: started))
+    }
+
+    private func verifiedReplyEnding(
+        in messages: [OpenAIChatMessage], audio: [URL], client: VoiceRouteClient
+    ) async throws -> VoiceReplyEnding? {
+        guard let candidate = VoiceReplyEnding.candidate(in: messages) else { return nil }
+        let verified = try? await candidate.verified(using: audio[candidate.recordingIndex]) {
+            try await client.transcribeWAV($0, releaseAfterUse: releaseTranscription)
+        }
+        try Task.checkCancellation()
+        return verified == true ? candidate : nil
     }
 
     private func compactReply(

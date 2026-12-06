@@ -136,7 +136,10 @@ Use `--release-transcription` to reduce overlap between Parakeet and Gemma
 on the compact server. The router asks the server to unload Parakeet after
 the final recording. The server keeps Parakeet loaded when its runtime is
 pinned or has another queued request. Later conversations may have to reload
-Parakeet. Older servers can ignore this request.
+Parakeet. Older servers can ignore this request. For conversational replies
+with bystander verification off, the router also checks any audio-backed
+sign-off before it starts text inference. Each check requests Parakeet
+release after transcription.
 
 Use `--verify-bystanders` to try an experimental waveform check on the final
 recording when the router has already selected the compact path for a

@@ -101,6 +101,13 @@ final class SpeechRouteCommandTests: XCTestCase {
         let expected = draft.answer + "\n\nAye aye, captain."
         XCTAssertEqual(respelled.restoring(draft, constraints: ["End with 'Ai ai, Captain'", "End with 'Aye aye, Captain'"]).answer, expected)
         XCTAssertEqual(respelled.restoring(reply(expected), constraints: ["End with 'Ai ai, Captain'"]).answer, expected)
+        let spokenVariant = reply(draft.answer + "\n\nAi ai, Captain!")
+        let variantConstraint = ["End response with 'Ai ai, Captain!'"]
+        XCTAssertEqual(respelled.restoring(spokenVariant, constraints: variantConstraint).answer, expected)
+        let inlineVariant = reply(draft.answer + " Ai ai, Captain!")
+        XCTAssertEqual(respelled.restoring(inlineVariant, constraints: variantConstraint).answer, inlineVariant.answer)
+        let changedEnding = variantConstraint + ["End the reply with 'Done now'"]
+        XCTAssertEqual(respelled.restoring(spokenVariant, constraints: changedEnding).answer, spokenVariant.answer)
         let unrelated = instruction.replacingOccurrences(of: "Aye, Captain", with: "Ai ai, Sailor")
         XCTAssertNil(VoiceReplyEnding.candidate(in: dialogue(unrelated, final)))
     }

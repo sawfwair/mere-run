@@ -7,7 +7,7 @@ struct VoiceReplyEnding {
     private static var directive: Regex<(Substring, Substring, Substring)> {
         #/(?i)(?:^|[.!?]+\s+)((?:you must|(?:please )?always|(?:i )?(?:want|need) you to) (?:always )?(?:end|finish|close) (?:your|the|every|each) (?:response|reply|answer) with (?:the (?:literal )?(?:phrase|words?)[: ]+)?([^.!?\r\n]{2,74}))(?=[.!?]+(?:\s|$)|$)/#
     }
-    private static var constraint: Regex<(Substring, Substring)> { #/(?i)^(?:always )?end with\s+(.+)$/# }
+    private static var constraint: Regex<(Substring, Substring)> { #/(?i)^(?:always )?end (?:(?:(?:your|the) )?(?:response|reply|answer) )?with\s+(.+)$/# }
     private static var plainEnding: Regex<Substring> { #/^[\p{L}]+(?:[ ,’'\-]+[\p{L}]+)*[.!?]?$/# }
     private static var override: Regex<Substring> {
         #/(?i)\b(?:sign(?:ing)? off|sign-off|closing phrase|(?:end|finish|close) (?:with|(?:your|the|every|each) (?:response|reply|answer))|at the end|(?:stop|quit|don't|never) (?:say(?:ing)?|end(?:ing)?)|(?:drop|skip|omit|remove|change|replace) (?:the |that |your )?(?:usual |previous )?(?:ending|closing|last line)|(?:never mind|scratch that|forget that|just kidding|just answer normally)|(?:only|exactly|at most|no more than|under) [\p{L}\p{N}]+ words|(?:single|one) (?:sentence|line)|(?:no|without) (?:other|extra|preamble|closing|sign-off)|(?:answer|respond|reply) (?:only|in json|with json)|(?:say|use|write) [^.!?]{1,48} instead|haiku|heiku)\b/#
@@ -87,11 +87,18 @@ struct VoiceReplyEnding {
         let endings = constraints.compactMap { $0.firstMatch(of: Self.constraint).map { Self.words($0.1) } }
         guard reply.finishReason == "stop", !reply.incomplete, reply.toolCalls?.isEmpty != false,
               !reply.answer.hasPrefix("{"), !reply.answer.hasPrefix("["), !reply.answer.contains("```"),
-              !endings.isEmpty, endings.allSatisfy({ $0 == requestedWords || $0 == endingWords }),
-              !draft.indices.contains(where: {
-                  draft[$0...].starts(with: requestedWords) || draft[$0...].starts(with: endingWords)
-              }) else { return reply }
-        return VoiceRouteClient.Reply(answer: reply.answer + "\n\n" + ending, finishReason: reply.finishReason,
+              !endings.isEmpty, endings.allSatisfy({ $0 == requestedWords || $0 == endingWords }) else { return reply }
+        let answer: String
+        if requestedWords != endingWords, let footer = Self.standaloneEnding(of: reply.answer),
+           Self.words(footer) == requestedWords {
+            answer = String(reply.answer.dropLast(footer.count)) + ending
+        } else {
+            guard !draft.indices.contains(where: {
+                draft[$0...].starts(with: requestedWords) || draft[$0...].starts(with: endingWords)
+            }) else { return reply }
+            answer = reply.answer + "\n\n" + ending
+        }
+        return VoiceRouteClient.Reply(answer: answer, finishReason: reply.finishReason,
                                      seconds: reply.seconds, toolCalls: reply.toolCalls)
     }
 
