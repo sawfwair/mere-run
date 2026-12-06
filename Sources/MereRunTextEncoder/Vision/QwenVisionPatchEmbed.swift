@@ -8,6 +8,7 @@ final class QwenVisionPatchEmbed: Module {
   let inChannels: Int
   let embedDim: Int
   var useConvolution = false
+  var fuseProjectionBias = false
 
   @ModuleInfo(key: "proj") private var projection: Conv3d
 
@@ -54,7 +55,11 @@ final class QwenVisionPatchEmbed: Module {
     let reshapedWeight = projection.weight.transposed(0, 4, 1, 2, 3)
     let kernel = reshapedWeight.reshaped(embedDim, patchVolume)
     let transposed = kernel.transposed(1, 0)
-    var projected = MLX.matmul(patches.asType(targetType), transposed)
+    let input = patches.asType(targetType)
+    if fuseProjectionBias, let bias = projection.bias {
+      return MLX.addMM(bias, input, transposed).asType(targetType)
+    }
+    var projected = MLX.matmul(input, transposed)
 
     // Add bias if present
     if let bias = projection.bias {

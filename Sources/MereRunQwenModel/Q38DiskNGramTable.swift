@@ -143,7 +143,17 @@ package final class Q38DiskNGramTable: @unchecked Sendable {
     let dtype: DType
     let tableByteCount: Int
 
-    package init(indexURL: URL, base: String, shardCount: Int, dimensions: Int, minimumRowCount: Int) throws {
+    package enum Layout {
+        case rowShards(Int)
+        case headTables([Int])
+    }
+
+    package convenience init(indexURL: URL, base: String, shardCount: Int, dimensions: Int, minimumRowCount: Int) throws {
+        try self.init(indexURL: indexURL, base: base, layout: .rowShards(shardCount),
+                      dimensions: dimensions, minimumRowCount: minimumRowCount)
+    }
+
+    package init(indexURL: URL, base: String, layout: Layout, dimensions: Int, minimumRowCount: Int) throws {
         let index = try JSONDecoder().decode(HFSafetensorsIndex.self, from: Data(contentsOf: indexURL))
         let root = indexURL.deletingLastPathComponent()
         var files: [String: MappedFile] = [:]
@@ -160,8 +170,14 @@ package final class Q38DiskNGramTable: @unchecked Sendable {
         }
         var shards: [Shard] = []
         var rows = 0
+        let shardCount: Int
+        let headRows: [Int]?
+        switch layout {
+        case .rowShards(let count): (shardCount, headRows) = (count, nil)
+        case .headTables(let counts): (shardCount, headRows) = (counts.count, counts)
+        }
         for part in 0..<shardCount {
-            let key = "\(base).shard_\(part)"
+            let key = headRows == nil ? "\(base).shard_\(part)" : "\(base).\(part)"
             let weight = try tensor("\(key).weight")
             let scales = try tensor("\(key).scales")
             let biases = try tensor("\(key).biases")
@@ -169,7 +185,8 @@ package final class Q38DiskNGramTable: @unchecked Sendable {
                   [.bfloat16, .float16, .float32].contains(scales.metadata.dtype),
                   scales.metadata.dtype == biases.metadata.dtype,
                   scales.metadata.shape == biases.metadata.shape,
-                  weight.metadata.shape[0] == scales.metadata.shape[0] else {
+                  weight.metadata.shape[0] == scales.metadata.shape[0],
+                  headRows.map({ $0[part] == weight.metadata.shape[0] }) ?? true else {
                 throw LoadError.invalidLayout(key)
             }
             if let first = shards.first {

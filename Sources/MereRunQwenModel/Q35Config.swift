@@ -184,7 +184,8 @@ public struct Q35TextConfig: Codable, Sendable, Hashable {
     public init(from decoder: Decoder) throws {
         let container = try decoder.container(keyedBy: CodingKeys.self)
 
-        self.modelType = try container.decode(String.self, forKey: .modelType)
+        let modelType = try container.decode(String.self, forKey: .modelType)
+        self.modelType = modelType
         self.hiddenSize = try container.decode(Int.self, forKey: .hiddenSize)
         self.numHiddenLayers = try container.decode(Int.self, forKey: .numHiddenLayers)
 
@@ -216,7 +217,9 @@ public struct Q35TextConfig: Codable, Sendable, Hashable {
         // the residual stream a few percent per layer and compounds into
         // repetition-biased logits by mid-stack.
         self.normTopKProb = try container.decodeIfPresent(Bool.self, forKey: .normTopKProb) ?? true
-        self.layerTypes = try container.decode([String].self, forKey: .layerTypes)
+        self.layerTypes = try container.decode([String].self, forKey: .layerTypes).map {
+            $0 == "indexed_attention" && Self.usesQwen4Architecture(modelType) ? "full_attention" : $0
+        }
         self.mlpOnlyLayers = try container.decodeIfPresent([Int].self, forKey: .mlpOnlyLayers) ?? []
         self.linearNumValueHeads = try container.decode(Int.self, forKey: .linearNumValueHeads)
         self.linearNumKeyHeads = try container.decode(Int.self, forKey: .linearNumKeyHeads)
@@ -226,7 +229,7 @@ public struct Q35TextConfig: Codable, Sendable, Hashable {
         self.maxPositionEmbeddings = try container.decode(Int.self, forKey: .maxPositionEmbeddings)
         self.rmsNormEps = try container.decode(Float.self, forKey: .rmsNormEps)
         self.attnOutputGate = try container.decodeIfPresent(Bool.self, forKey: .attnOutputGate)
-            ?? self.modelType.hasPrefix("qwen4_exp")
+            ?? Self.usesQwen4Architecture(modelType)
         self.attentionBias = try container.decode(Bool.self, forKey: .attentionBias)
         self.attentionDropout = try container.decode(Float.self, forKey: .attentionDropout)
         self.fullAttentionInterval = try container.decodeIfPresent(Int.self, forKey: .fullAttentionInterval)
@@ -311,6 +314,14 @@ public struct Q35TextConfig: Codable, Sendable, Hashable {
     public var isQwen4Exp: Bool {
         modelType.hasPrefix("qwen4_exp")
     }
+
+    package var usesQwen4Architecture: Bool {
+        Self.usesQwen4Architecture(modelType)
+    }
+
+    private static func usesQwen4Architecture(_ modelType: String) -> Bool {
+        modelType == "qwen4_moe_text" || modelType == "qwen4_moe" || modelType.hasPrefix("qwen4_exp")
+    }
 }
 
 public struct Q35VisionConfig: Codable, Sendable, Hashable {
@@ -363,6 +374,10 @@ public struct Q35Config: Codable, Sendable, Hashable {
     public let quantization: Q35QuantizationConfig?
     public let textConfig: Q35TextConfig
     public let visionConfig: Q35VisionConfig?
+
+    package var usesReleasedQwen4: Bool {
+        modelType == "qwen4_moe" || textConfig.modelType == "qwen4_moe_text"
+    }
 
     private enum CodingKeys: String, CodingKey {
         case modelType = "model_type"

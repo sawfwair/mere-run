@@ -18,10 +18,46 @@ final class Q38MoERoutingTests: MLXTestCase {
         }
     }
 
-    private func qualifyExpertSelection(topK: Int) throws {
-        let config = try JSONDecoder().decode(Q35Config.self, from: Data(#"""
-        {"model_type":"qwen4_exp","text_config":{
-          "model_type":"qwen4_exp_text","hidden_size":64,"intermediate_size":64,
+    func testQwen4ProjectsSelectsAndCombinesExpertsInFP32() throws {
+        guard Device.defaultDevice().deviceType == .gpu else {
+            throw XCTSkip("BF16 expert routing parity requires MERERUN_TEST_MLX_DEVICE=gpu.")
+        }
+        let topK = 2
+        let config = try routingConfig(modelType: "qwen4_moe", topK: topK)
+        MLXRandom.seed(113)
+        let feedForward = Q35FeedForward(config: config)
+        feedForward.update(parameters: feedForward.parameters().mapValues { $0.asType(.bfloat16) })
+        let offsets = MLXArray((0..<512).map { -Float($0) / 524_288 }).asType(.bfloat16)
+        let gateWeight = MLX.concatenated([
+            MLXArray.ones([512, 1], dtype: .bfloat16), offsets.reshaped(512, 1),
+            MLXArray.zeros([512, 62], dtype: .bfloat16),
+        ], axis: 1)
+        feedForward.update(modules: ModuleChildren.unflattened([
+            ("gate", Linear(weight: gateWeight, bias: nil)),
+        ]))
+        let input = MLXArray([Float(1), 1] + [Float](repeating: 0, count: 62))
+            .reshaped(1, 1, 64).asType(.bfloat16)
+        let gate = try XCTUnwrap(feedForward.gate)
+        let experts = try XCTUnwrap(feedForward.switchMLP)
+        let shared = try XCTUnwrap(feedForward.sharedExpert)
+        let sharedGate = try XCTUnwrap(feedForward.sharedExpertGate)
+        let rounded = gate(input)
+        XCTAssertEqual((rounded.max() - rounded.min()).item(Float.self), 0)
+
+        let logits = gate(input.asType(.float32))
+        let indices = MLX.argPartition(-logits, kth: topK - 1, axis: -1)[.ellipsis, 0..<topK]
+        XCTAssertEqual(Set(indices.asArray(Int32.self)), [0, 1])
+        let scores = MLX.softmax(MLX.takeAlong(logits, indices, axis: -1), axis: -1)
+        let routed = (experts(input, indices: indices) * scores.expandedDimensions(axis: -1))
+            .sum(axis: -2).asType(input.dtype)
+        let expected = routed + MLX.sigmoid(sharedGate(input)) * shared(input)
+        XCTAssertEqual((feedForward(input) - expected).abs().max().item(Float.self), 0)
+    }
+
+    private func routingConfig(modelType: String, topK: Int) throws -> Q35Config {
+        try JSONDecoder().decode(Q35Config.self, from: Data(#"""
+        {"model_type":"\#(modelType)","text_config":{
+          "model_type":"\#(modelType)_text","hidden_size":64,"intermediate_size":64,
           "num_hidden_layers":1,"num_attention_heads":2,"num_key_value_heads":1,"head_dim":32,
           "layer_types":["linear_attention"],"num_experts":512,"num_experts_per_tok":\#(topK),
           "moe_intermediate_size":64,"shared_expert_intermediate_size":64,"norm_topk_prob":true,
@@ -31,6 +67,10 @@ final class Q38MoERoutingTests: MLXTestCase {
           "attention_bias":false,"attention_dropout":0,
           "rope_parameters":{"rope_theta":10000000,"partial_rotary_factor":0.25}}}
         """#.utf8))
+    }
+
+    private func qualifyExpertSelection(topK: Int) throws {
+        let config = try routingConfig(modelType: "qwen4_exp", topK: topK)
         MLXRandom.seed(113)
         let feedForward = Q35FeedForward(config: config)
         feedForward.update(parameters: feedForward.parameters().mapValues { $0.asType(.bfloat16) })

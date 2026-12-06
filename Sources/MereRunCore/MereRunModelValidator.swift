@@ -734,7 +734,8 @@ public enum MereRunModelValidator {
             || modelId == ModelResolver.ModelID.q38FlashNextMixed.rawValue
             || modelId == ModelResolver.ModelID.q38FlashNext3Bit.rawValue
             || modelId == ModelResolver.ModelID.q38FlashNext3BitNativePLE.rawValue
-            || modelId == ModelResolver.ModelID.q38FlashNext4Bit.rawValue {
+            || modelId == ModelResolver.ModelID.q38FlashNext4Bit.rawValue
+            || modelId == ModelResolver.ModelID.qwen4ThirtyFiveB4Bit.rawValue {
             return .qwen
         }
         return nil

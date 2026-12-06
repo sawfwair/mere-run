@@ -252,7 +252,7 @@ extension Q35Generator {
                 logprobRegion: logprobRegion
             ),
             stepForward: { token in
-                if model.config.textConfig.isQwen4Exp {
+                if model.config.textConfig.usesQwen4Architecture {
                     clearMLXCacheUnderPressureIfNeeded()
                 }
                 return model(

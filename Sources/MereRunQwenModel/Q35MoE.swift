@@ -594,15 +594,17 @@ final class Q35FeedForward: Module {
     private let topK: Int
     private let normTopKProb: Bool
     private let usesMoE: Bool
-    private let isQwen4Exp: Bool
+    private let usesQwen4Architecture: Bool
+    private let usesQwen4Routing: Bool
     private let usesQ4ExpertVerification: Bool
     private static let exactQ4Experts: Bool = MereRunEnvironmentSwitch.isEnabled("MERERUN_Q35_EXACT_Q4_EXPERTS", default: true)
 
     init(config: Q35Config) {
         let text = config.textConfig
         self.usesMoE = text.usesMoE
-        self.isQwen4Exp = text.isQwen4Exp
-        self.usesQ4ExpertVerification = !text.isQwen4Exp
+        self.usesQwen4Architecture = text.usesQwen4Architecture
+        self.usesQwen4Routing = config.usesReleasedQwen4
+        self.usesQ4ExpertVerification = !text.usesQwen4Architecture
             && text.hiddenSize == 2_048 && text.moeIntermediateSize == 512
             && text.numExperts == 256 && text.numExpertsPerTok == 8
             && config.quantization?.bits == 4 && config.quantization?.groupSize == 64
@@ -646,24 +648,30 @@ final class Q35FeedForward: Module {
            let sharedExpertGate {
             let exactQ4 = targetVerify && usesQ4ExpertVerification && Self.exactQ4Experts
                 && x.ndim == 3 && x.dim(0) == 1 && (2...9).contains(x.dim(1))
-            let routerLogits = exactQ4 ? serialProjection(gate, x)
-                : (isQwen4Exp ? q38SmallBatchProjection(gate, x) : gate(x))
-            // Flash-Next selects and normalizes experts in FP32. Rounding the
-            // softmax to BF16 first can turn distinct probabilities into ties.
-            var scores = softmax(
-                isQwen4Exp ? routerLogits.asType(.float32) : routerLogits,
-                axis: -1, precise: true
-            )
-
-            let indices = argPartition(scores, kth: -topK, axis: -1)[.ellipsis, (-topK)...]
-            scores = takeAlong(scores, indices, axis: -1)
-
-            if normTopKProb, topK > 1 || isQwen4Exp {
-                scores = scores / scores.sum(axis: -1, keepDims: true)
+            let indices: MLXArray
+            var scores: MLXArray
+            if usesQwen4Routing {
+                // Qwen4 projects the router in FP32 and normalizes only the selected logits.
+                let logits = gate(x.asType(.float32))
+                indices = argPartition(-logits, kth: topK - 1, axis: -1)[.ellipsis, 0..<topK]
+                scores = softmax(takeAlong(logits, indices, axis: -1), axis: -1)
+            } else {
+                let logits = exactQ4 ? serialProjection(gate, x)
+                    : (usesQwen4Architecture ? q38SmallBatchProjection(gate, x) : gate(x))
+                // Flash-Next selects and normalizes experts before rounding to BF16.
+                let probabilities = softmax(
+                    usesQwen4Architecture ? logits.asType(.float32) : logits,
+                    axis: -1, precise: true
+                )
+                indices = argPartition(probabilities, kth: -topK, axis: -1)[.ellipsis, (-topK)...]
+                scores = takeAlong(probabilities, indices, axis: -1)
+                if normTopKProb, topK > 1 || usesQwen4Architecture {
+                    scores = scores / scores.sum(axis: -1, keepDims: true)
+                }
+                if usesQwen4Architecture { scores = scores.asType(logits.dtype) }
             }
-            if isQwen4Exp { scores = scores.asType(routerLogits.dtype) }
 
-            let usesSerialRoutes = targetVerify && isQwen4Exp
+            let usesSerialRoutes = targetVerify && usesQwen4Architecture
                 && Q38WideVerificationPolicy.exactExpertRoutes
                 && x.ndim == 3 && x.dim(0) == 1 && (10...32).contains(x.dim(1))
             // Wide route batches change gather-QMV arithmetic. Keep only the
@@ -675,12 +683,12 @@ final class Q35FeedForward: Module {
                 ? switchMLP.exactWide(x, indices: indices)
                     ?? switchMLP.serialTokens(x, indices: indices)
                 : switchMLP(x, indices: indices)
-            var routed = switched * MLX.expandedDimensions(scores, axis: scores.ndim)
-            routed = routed.sum(axis: -2)
+            var routed = (switched * scores.expandedDimensions(axis: -1)).sum(axis: -2)
+            if usesQwen4Routing { routed = routed.asType(x.dtype) }
 
             let shared = sharedExpert(x)
             let sharedGate = exactQ4 ? serialProjection(sharedExpertGate, x)
-                : (isQwen4Exp ? q38SmallBatchProjection(sharedExpertGate, x) : sharedExpertGate(x))
+                : (usesQwen4Architecture ? q38SmallBatchProjection(sharedExpertGate, x) : sharedExpertGate(x))
             let gatedShared = MLX.sigmoid(sharedGate) * shared
             return routed + gatedShared
         }

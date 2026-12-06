@@ -289,8 +289,11 @@ func q35FusedPortableQuantizedLinear(_ lhs: Linear, _ rhs: Linear, layerIndex: I
 }
 
 @inline(__always)
-private func q35ComputeG(aLog: MLXArray, a: MLXArray, dtBias: MLXArray) -> MLXArray {
-    Q35CompiledOperations.current.computeG(aLog, a, dtBias)
+func q35ComputeG(aLog: MLXArray, a: MLXArray, dtBias: MLXArray, preserveProjectionDType: Bool) -> MLXArray {
+    let operations = Q35CompiledOperations.current
+    return preserveProjectionDType
+        ? operations.computeCheckpointG(aLog, a, dtBias)
+        : operations.computeG(aLog, a, dtBias)
 }
 
 #if os(macOS)
@@ -376,7 +379,8 @@ func q35GatedDeltaUpdateOps(
     state: MLXArray?,
     numKeyHeads: Int,
     numValueHeads: Int,
-    valueHeadDim: Int
+    valueHeadDim: Int,
+    preserveDecayProjectionDType: Bool = false
 ) -> (MLXArray, MLXArray) {
     let batch = q.dim(0)
     let sequence = q.dim(1)
@@ -384,7 +388,7 @@ func q35GatedDeltaUpdateOps(
     let outputDType = q.dtype
 
     let beta = MLX.sigmoid(b).asType(.float32)
-    let g = q35ComputeG(aLog: aLog, a: a, dtBias: dtBias)
+    let g = q35ComputeG(aLog: aLog, a: a, dtBias: dtBias, preserveProjectionDType: preserveDecayProjectionDType)
 
     var qExpanded = q.asType(.float32)
     var kExpanded = k.asType(.float32)
@@ -442,7 +446,8 @@ func q35GatedDeltaUpdate(
     state: MLXArray?,
     numKeyHeads: Int,
     numValueHeads: Int,
-    valueHeadDim: Int
+    valueHeadDim: Int,
+    preserveDecayProjectionDType: Bool = false
 ) -> (MLXArray, MLXArray) {
     #if os(macOS)
     if let fast = q35GatedDeltaUpdateMetal(
@@ -456,7 +461,8 @@ func q35GatedDeltaUpdate(
         state: state,
         numKeyHeads: numKeyHeads,
         numValueHeads: numValueHeads,
-        valueHeadDim: valueHeadDim
+        valueHeadDim: valueHeadDim,
+        preserveDecayProjectionDType: preserveDecayProjectionDType
     ) {
         return fast
     }
@@ -473,7 +479,8 @@ func q35GatedDeltaUpdate(
         state: state,
         numKeyHeads: numKeyHeads,
         numValueHeads: numValueHeads,
-        valueHeadDim: valueHeadDim
+        valueHeadDim: valueHeadDim,
+        preserveDecayProjectionDType: preserveDecayProjectionDType
     )
 }
 
@@ -489,7 +496,8 @@ func q35GatedDeltaUpdateMetal(
     state: MLXArray?,
     numKeyHeads: Int,
     numValueHeads: Int,
-    valueHeadDim: Int
+    valueHeadDim: Int,
+    preserveDecayProjectionDType: Bool = false
 ) -> (MLXArray, MLXArray)? {
     guard Device.defaultDevice().deviceType == .gpu else {
         return nil
@@ -506,7 +514,7 @@ func q35GatedDeltaUpdateMetal(
     }
 
     let beta = MLX.sigmoid(b).asType(.float32)
-    let g = q35ComputeG(aLog: aLog, a: a, dtBias: dtBias)
+    let g = q35ComputeG(aLog: aLog, a: a, dtBias: dtBias, preserveProjectionDType: preserveDecayProjectionDType)
     let recurrent = state
         .map { $0.asType(.float32) }
         ?? MLXArray.zeros([batch, numValueHeads, valueHeadDim, keyHeadDim], dtype: .float32)
@@ -551,6 +559,7 @@ struct Q35LinearVerificationReplay {
     let numValueHeads: Int
     let valueHeadDim: Int
     let convKeep: Int
+    var preserveDecayProjectionDType = false
 }
 
 public final class Q35LinearCache: @unchecked Sendable {
@@ -714,7 +723,8 @@ public final class Q35LinearCache: @unchecked Sendable {
             state: replay.baseRecurrentState,
             numKeyHeads: replay.numKeyHeads,
             numValueHeads: replay.numValueHeads,
-            valueHeadDim: replay.valueHeadDim
+            valueHeadDim: replay.valueHeadDim,
+            preserveDecayProjectionDType: replay.preserveDecayProjectionDType
         )
         convState = nextConvState
         recurrentState = nextRecurrentState
@@ -842,7 +852,8 @@ final class Q35LinearAttention: Module {
     private let convDim: Int
     private let convKernelSize: Int
     private let qkNormWeightBF16: MLXArray
-    private let isQwen4Exp: Bool
+    private let usesQwen4Architecture: Bool
+    private let usesReleasedQwen4: Bool
     private let usesHaruNormalization: Bool
     private let layerIndex: Int?
     private let prismQKVZ = Q35PrismFusion()
@@ -862,7 +873,8 @@ final class Q35LinearAttention: Module {
         self.convDim = self.keyDim * 2 + self.valueDim
         self.convKernelSize = max(1, text.linearConvKernelDim)
         self.qkNormWeightBF16 = MLXArray.ones([self.keyHeadDim], dtype: .bfloat16)
-        self.isQwen4Exp = text.isQwen4Exp
+        self.usesQwen4Architecture = text.usesQwen4Architecture
+        self.usesReleasedQwen4 = config.usesReleasedQwen4
         self.usesHaruNormalization = config.modelType == "haru"
 
         precondition(
@@ -973,7 +985,10 @@ final class Q35LinearAttention: Module {
             ?? MLXArray.zeros([batch, keep, convDim], dtype: x.dtype)
         let recurrentState = cache?.recurrentState
         let rmsNormWeight = qkv.dtype == .bfloat16 ? qkNormWeightBF16 : nil
-        let qkEpsilon: Float = usesHaruNormalization ? 1e-6 / Float(keyHeadDim) : 1e-6
+        // Released Qwen4 uses checkpoint-dtype RMSNorm with an epsilon scaled
+        // from a squared-sum L2 norm to the mean used by RMSNorm.
+        let qkEpsilon: Float = usesHaruNormalization || usesReleasedQwen4 ? 1e-6 / Float(keyHeadDim) : 1e-6
+        let normalizeInFloat32 = (usesQwen4Architecture && !usesReleasedQwen4) || normalizeQKInFloat32
         let prework: Q35GDNPreworkOutput
         #if os(macOS)
         if let tree = Q35TreeVerificationContext.current {
@@ -983,7 +998,7 @@ final class Q35LinearAttention: Module {
                 keyHeadDim: keyHeadDim, valueHeadDim: valueHeadDim,
                 rmsNormWeight: rmsNormWeight, tree: tree
             )
-        } else if !isQwen4Exp, !usesHaruNormalization, cache != nil,
+        } else if !usesQwen4Architecture, !usesHaruNormalization, cache != nil,
            let fused = q35GDNPreworkMetal(
                qkv: qkv,
                convState: convState,
@@ -1004,7 +1019,7 @@ final class Q35LinearAttention: Module {
                 keyHeadDim: keyHeadDim,
                 valueHeadDim: valueHeadDim,
                 rmsNormWeight: rmsNormWeight,
-                normalizeInFloat32: isQwen4Exp || normalizeQKInFloat32,
+                normalizeInFloat32: normalizeInFloat32,
                 rmsNormEpsilon: qkEpsilon
             )
         }
@@ -1026,7 +1041,7 @@ final class Q35LinearAttention: Module {
                 keyHeadDim: keyHeadDim,
                 valueHeadDim: valueHeadDim,
                 rmsNormWeight: rmsNormWeight,
-                normalizeInFloat32: isQwen4Exp || normalizeQKInFloat32,
+                normalizeInFloat32: normalizeInFloat32,
                 rmsNormEpsilon: qkEpsilon
             )
         }
@@ -1046,7 +1061,8 @@ final class Q35LinearAttention: Module {
             state: recurrentState,
             numKeyHeads: numKeyHeads,
             numValueHeads: numValueHeads,
-            valueHeadDim: valueHeadDim, tree: tree, saveGatesIn: cache
+            valueHeadDim: valueHeadDim, tree: tree,
+            preserveDecayProjectionDType: usesReleasedQwen4, saveGatesIn: cache
         )
         Q35VerificationAttribution.observer?(.linearRecurrent, [updated])
         cache?.recurrentState = state
@@ -1066,7 +1082,8 @@ final class Q35LinearAttention: Module {
                 numKeyHeads: numKeyHeads,
                 numValueHeads: numValueHeads,
                 valueHeadDim: valueHeadDim,
-                convKeep: keep
+                convKeep: keep,
+                preserveDecayProjectionDType: usesReleasedQwen4
             )
         } else {
             cache?.commitVerification()

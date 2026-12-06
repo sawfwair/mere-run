@@ -135,6 +135,7 @@ Use `mere.run guide --model text-chat-gemma4-26b-a4b-bf16` for its text workflow
 | `text-chat` | `text-chat-q36-nano` |
 | `vision-chat` | `vision-chat-q38-27b` |
 | `vision-chat` | `vision-chat-q38-27b-4bit` |
+| `vision-chat` | `vision-chat-qwen4-35b-4bit` |
 | `vision-chat` | `vision-chat-q38-flash-next-mixed` |
 | `vision-chat` | `vision-chat-q38-flash-next-3bit` |
 | `vision-chat` | `vision-chat-q38-flash-next-3bit-native-ple` |
@@ -518,6 +519,17 @@ snapshot. That Hugging Face repo includes an MTP head (`mtp.safetensors`) for
 OptiQ serving; mere.run loads that draft head when present, but only uses it for
 adaptive speculative decode when the effective prompt and context window are
 long enough. Short-context requests decode with the main chat weights.
+
+### Qwen4 35B-A3B
+
+`vision-chat-qwen4-35b-4bit` installs
+[`mlx-community/Qwen4-35B-A3B-4bit`](https://huggingface.co/mlx-community/Qwen4-35B-A3B-4bit/tree/8f55c0174eea7d6ee46ccaefdc1b59b219800209)
+at revision `8f55c0174eea7d6ee46ccaefdc1b59b219800209`. This Apache-2.0
+conversion of [Qwen4-35B-A3B](https://huggingface.co/Qwen/Qwen4-35B-A3B)
+uses affine 4-bit weights with group size 64 and keeps the router and vision
+encoder in BF16. The Swift loader reads packed n-gram rows from disk as needed.
+
+### Qwen3.8
 
 `vision-chat-q38-27b` installs Qwen's official `Qwen/Qwen3.8-27B` BF16
 checkpoint at immutable revision

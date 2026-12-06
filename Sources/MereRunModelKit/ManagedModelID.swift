@@ -69,6 +69,7 @@ public enum ManagedModelID: String, CaseIterable, Hashable, Sendable {
     case q38FlashNext3Bit = "vision-chat-q38-flash-next-3bit"
     case q38FlashNext3BitNativePLE = "vision-chat-q38-flash-next-3bit-native-ple"
     case q38FlashNext4Bit = "vision-chat-q38-flash-next-4bit"
+    case qwen4ThirtyFiveB4Bit = "vision-chat-qwen4-35b-4bit"
     case bonsai27B1Bit = "text-chat-bonsai-27b-1bit"
     case bonsai27B2Bit = "text-chat-bonsai-27b-2bit"
     case bonsai2TwoB = "text-chat-bonsai-2-2b-2bit"

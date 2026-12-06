@@ -237,11 +237,12 @@ extension Q35Generator {
             minPixels: min(visionMinPixels, contextMaximumPixels),
             maxPixels: contextMaximumPixels
         )
-        let usesPillowProcessor = Q35Resources.isBonsai2SmallModelId(modelId)
-        let resized = try usesPillowProcessor
+        let usesRescaleFactor = Q35Resources.isBonsai2SmallModelId(modelId)
+        let usesPillowResize = usesRescaleFactor || loadedConfig?.usesReleasedQwen4 == true
+        let resized = try usesPillowResize
             ? MediaImageIO.bicubicResizedRGB(image, width: target.width, height: target.height)
             : MediaImageIO.resized(image, width: target.width, height: target.height)
-        let floats = usesPillowProcessor
+        let floats = usesRescaleFactor
             ? MediaImageIO.rescaledRGBCHWFloat(resized, rescaleFactor: Float(1 / 255.0), normalizedToMinusOneToOne: true)
             : MediaImageIO.rgbCHWFloat(resized, normalizedToMinusOneToOne: true)
         let pixels = MLXArray(

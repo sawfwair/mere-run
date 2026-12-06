@@ -35,6 +35,7 @@ public struct Q35Resources: Sendable, Hashable {
     public static let q38FlashNext3BitModelId = "vision-chat-q38-flash-next-3bit"
     public static let q38FlashNext3BitNativePLEModelId = "vision-chat-q38-flash-next-3bit-native-ple"
     public static let q38FlashNext4BitModelId = "vision-chat-q38-flash-next-4bit"
+    public static let qwen4ThirtyFiveB4BitModelId = "vision-chat-qwen4-35b-4bit"
     public static let bonsai27B1BitModelId = "text-chat-bonsai-27b-1bit"
     public static let bonsai27B2BitModelId = "text-chat-bonsai-27b-2bit"
     public static let bonsai2ModelId = "text-chat-bonsai-2-27b-2bit"
@@ -60,6 +61,7 @@ public struct Q35Resources: Sendable, Hashable {
     /// model card), so these lanes default to thinking-enabled generation.
     public static func thinkingDefault(forModelId modelId: String) -> Bool {
         isQ38ModelId(modelId)
+            || modelId == qwen4ThirtyFiveB4BitModelId
             || isBonsai27BModelId(modelId)
             || isBonsai2SmallModelId(modelId)
             || modelId == ornith9BModelId
@@ -84,7 +86,14 @@ public struct Q35Resources: Sendable, Hashable {
         return "xhigh"
     }
 
-    static func nativeReasoningEffort(for strength: Double?, modelId: String) -> String? {
+    static func nativeReasoningEffort(
+        for strength: Double?, modelId: String, includeThinking: Bool = true
+    ) -> String? {
+        if modelId == qwen4ThirtyFiveB4BitModelId {
+            guard includeThinking else { return nil }
+            let effort = q38ReasoningEffortLabel(for: strength)
+            return effort == "medium" ? "high" : effort
+        }
         guard isQ38ModelId(modelId) || modelId == bonsai25ModelId else { return nil }
         return q38ReasoningEffortLabel(for: strength)
     }
@@ -110,7 +119,8 @@ public struct Q35Resources: Sendable, Hashable {
              q38FlashNextMixedModelId,
              q38FlashNext3BitModelId,
              q38FlashNext3BitNativePLEModelId,
-             q38FlashNext4BitModelId:
+             q38FlashNext4BitModelId,
+             qwen4ThirtyFiveB4BitModelId:
             return RecommendedSampling(temperature: 1.0, topP: 0.95, topK: 20)
         case bonsai27B1BitModelId, bonsai27B2BitModelId:
             return RecommendedSampling(temperature: 0.7, topP: 0.95, topK: 20)
@@ -155,6 +165,10 @@ public struct Q35Resources: Sendable, Hashable {
     public static let q38FlashNext4BitUpstreamRepoId = "Sawfwair/Qwen3.8-Flash-Next-MLX-4bit"
     public static let q38FlashNext4BitUpstreamRevision = "6cc9bbc0fae9ce26b7670b3ed1e26d557c154506"
     public static let q38FlashNext4BitEstimatedDownloadBytes: Int64 = 104_742_357_706
+    public static let qwen4ThirtyFiveB4BitUpstreamRepoId = "mlx-community/Qwen4-35B-A3B-4bit"
+    public static let qwen4ThirtyFiveB4BitUpstreamRevision = "8f55c0174eea7d6ee46ccaefdc1b59b219800209"
+    public static let qwen4ThirtyFiveB4BitEstimatedDownloadBytes: Int64 = 32_169_000_000
+    public static let qwen4ThirtyFiveBContextLength = 262_144
     public static let q38MTPComponentPath = "mtp"
     public static let q38MTP4BitUpstreamRepoId = "morgan/qwen38-27b-mtp-r20k-lr3-q4-g64-q2-rerank"
     public static let q38MTP4BitUpstreamRevision = "fd4a99c590dd6e468c0e2a28168c235e32151a4b"
@@ -299,6 +313,12 @@ public struct Q35Resources: Sendable, Hashable {
                 "video_preprocessor_config.json",
                 "vocab.json",
             ]
+        ),
+        qwen4ThirtyFiveB4BitModelId: Profile(
+            modelId: qwen4ThirtyFiveB4BitModelId,
+            upstreamRepoId: qwen4ThirtyFiveB4BitUpstreamRepoId,
+            upstreamRevision: qwen4ThirtyFiveB4BitUpstreamRevision,
+            snapshotPatterns: snapshotPatterns + ["generation_config.json", "preprocessor_config.json", "README.md"]
         ),
         q38FlashNextMixedModelId: Profile(
             modelId: q38FlashNextMixedModelId,
@@ -478,6 +498,8 @@ public struct Q35Resources: Sendable, Hashable {
              q38FlashNext3BitNativePLEModelId,
              q38FlashNext4BitModelId:
             q38TwentySevenBContextLength
+        case qwen4ThirtyFiveB4BitModelId:
+            qwen4ThirtyFiveBContextLength
         case bonsai27B1BitModelId:
             bonsai27B1BitContextLength
         case bonsai27B2BitModelId:
@@ -496,6 +518,9 @@ public struct Q35Resources: Sendable, Hashable {
     }
 
     public static func visionPixelBounds(forModelId modelId: String) -> (minimum: Int, maximum: Int) {
+        if modelId == qwen4ThirtyFiveB4BitModelId {
+            return (65_536, Q35Generator.qwen3VLMaxPixels)
+        }
         if modelId == ornith35BMLX4BitModelId || modelId == ornith35BVisionModelId {
             return (q38TwentySevenBVisionMinPixels, ornith35BVisionMaxPixels)
         }

@@ -6,6 +6,8 @@ The format is based on Keep a Changelog.
 
 ## Unreleased
 
+- Add native Qwen4 35B-A3B text and image inference on Apple Silicon.
+  The managed 4-bit MLX checkpoint uses asynchronous target decoding.
 - Answer spoken questions and return tool calls locally with
   `omni-chat-sov-omni-1-mini-mixed` or the original BF16
   `omni-chat-sov-omni-1-mini`. Use `text chat --audio` or send audio to

@@ -40,4 +40,14 @@ final class Q35RuntimeTuningTests: XCTestCase {
             ))
         }
     }
+
+    func testQwen4DefaultsToAsynchronousDecode() {
+        let model = Q35Resources.qwen4ThirtyFiveB4BitModelId
+        for feature in Q35RuntimeTuning.Feature.allCases {
+            XCTAssertEqual(Q35RuntimeTuning.isEnabled(feature, modelID: model, environment: [:]),
+                           feature == .asynchronousDecode)
+        }
+        XCTAssertFalse(Q35RuntimeTuning.isEnabled(.asynchronousDecode, modelID: model,
+                                                environment: ["MERERUN_Q35_ASYNC_DECODE_BLOCKS": "0"]))
+    }
 }

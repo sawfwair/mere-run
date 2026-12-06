@@ -44,7 +44,9 @@ extension Q35Generator {
         let messages = NativeChatToolPolicy.requestMessages(request)
         let jsonConstrained = request.requiresJSON
         let includeThinking = request.showThinking && !jsonConstrained
-        let nativeReasoningEffort = Q35Resources.nativeReasoningEffort(for: request.reasoningEffort, modelId: modelId)
+        let nativeReasoningEffort = Q35Resources.nativeReasoningEffort(
+            for: request.reasoningEffort, modelId: modelId, includeThinking: includeThinking
+        )
         let requestedContextLength = request.maxContextTokens ?? maxContextLength
         guard requestedContextLength > 0 else {
             throw Q35Error.generationFailed("maxContextTokens must be greater than zero.")
@@ -161,7 +163,7 @@ extension Q35Generator {
             && mtpModel != nil
         let historyMode = Self.mtpHistoryMode(
             modelId: modelId,
-            isQwen4Exp: loadedConfig.textConfig.isQwen4Exp,
+            isQwen4Exp: loadedConfig.textConfig.usesQwen4Architecture,
             usesMoE: loadedConfig.textConfig.usesMoE,
             speculationEligible: mtpSpeculationEligible,
             greedy: generationConfig.temperature == 0,
@@ -251,7 +253,7 @@ extension Q35Generator {
                 retainMTPHistory: retainMTPPromptHistory,
                 mtpSession: streamMTPHistory
                     ? (prefixSeed?.mtpSession ?? Q35MTPDraftSession(
-                        historyCache: loadedConfig.textConfig.isQwen4Exp ? Q38QSACache() : KVCacheSimple()
+                        historyCache: loadedConfig.textConfig.usesQwen4Architecture ? Q38QSACache() : KVCacheSimple()
                     )) : nil,
                 prefillMTPModel: streamMTPHistory ? mtpModel : nil,
                 progressHandler: progressHandler

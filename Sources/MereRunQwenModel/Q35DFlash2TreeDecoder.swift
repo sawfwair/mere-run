@@ -36,7 +36,7 @@ protocol Q35NativeDraftSession {
 extension Q35Model {
     package func forwardTree(_ tokens: [Int], tree: Q35VerificationTree, cache: [Q35LayerCache?],
                              captureLayerIndices: Set<Int> = []) -> Q35ForwardOutput {
-        precondition(tokens.count == tree.count && !config.textConfig.isQwen4Exp && !config.textConfig.usesMoE)
+        precondition(tokens.count == tree.count && !config.textConfig.usesQwen4Architecture && !config.textConfig.usesMoE)
         return Q35TreeVerificationContext.$current.withValue(tree) {
             forward(MLXArray(tokens.map(Int32.init)).reshaped(1, tokens.count), cache: cache,
                     targetVerify: true, captureLayerIndices: captureLayerIndices, verificationTokens: tokens)
@@ -46,7 +46,7 @@ extension Q35Model {
     package func forwardGreedyTree(_ tokens: [Int], tree: Q35VerificationTree, cache: [Q35LayerCache?],
                                    captureLayerIndices: Set<Int>, budget: Int, eos: Set<Int>,
                                    submitted: () -> Void = {}, completed: () -> Void = {}) -> Q35GreedyTreeOutput {
-        precondition(tokens.count == tree.count && budget > 0 && !config.textConfig.isQwen4Exp && !config.textConfig.usesMoE)
+        precondition(tokens.count == tree.count && budget > 0 && !config.textConfig.usesQwen4Architecture && !config.textConfig.usesMoE)
         let rows = Q35DFlash2VerificationPolicy.rowLimit(config: config,
             backend: (lmHead as? PortableQuantizedLinear)?.effectiveVerificationBackend)
         #if os(macOS)
@@ -115,7 +115,7 @@ package enum Q35DFlash2TreePolicy {
     }
 
     static func eligible(model: Q35Model, caches: [Q35LayerCache?], sampled: Bool) -> Bool {
-        guard enabled, !sampled, !model.config.textConfig.isQwen4Exp, !model.config.textConfig.usesMoE,
+        guard enabled, !sampled, !model.config.textConfig.usesQwen4Architecture, !model.config.textConfig.usesMoE,
               Q35DFlash2VerificationPolicy.rowLimit(config: model.config,
                 backend: (model.lmHead as? PortableQuantizedLinear)?.effectiveVerificationBackend) == 16 else { return false }
         return caches.allSatisfy { entry in

@@ -25,7 +25,8 @@ extension Q35LinearCache {
             b: Q35VerificationTree.take(replay.b, rows: path),
             aLog: replay.aLog, dtBias: replay.dtBias, state: replay.baseRecurrentState,
             numKeyHeads: replay.numKeyHeads, numValueHeads: replay.numValueHeads,
-            valueHeadDim: replay.valueHeadDim
+            valueHeadDim: replay.valueHeadDim,
+            preserveDecayProjectionDType: replay.preserveDecayProjectionDType
         )
         recurrentState = state
         commitVerification()
