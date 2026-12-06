@@ -10,6 +10,7 @@ import wave
 
 
 validation = Path(__file__).resolve().parents[1] / "validation"
+sys.path.insert(0, str(validation))
 spec = spec_from_file_location("qualify_human_voice", validation / "qualify-human-voice.py")
 runner = module_from_spec(spec)
 sys.modules[spec.name] = runner
