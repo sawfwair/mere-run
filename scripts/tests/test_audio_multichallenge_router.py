@@ -403,18 +403,18 @@ class AudioMultiChallengeRouterTests(unittest.TestCase):
             self.assertTrue(result["qualified"])
             self.assertEqual(result["dataset_revision"], revision)
 
-    def independent_source(self, directory, count):
+    def independent_source(self, directory, count, turn_count=3):
         cases = []
         for index in range(count):
             identity = f"independent-{index}"
             turns = []
-            for number in range(3):
+            for number in range(turn_count):
                 audio = f"{identity}-{number}.wav"
-                data = self.write_recording(directory / audio, (index * 3 + number).to_bytes(2, "little") * 16)
+                data = self.write_recording(directory / audio, (index * turn_count + number).to_bytes(2, "little") * 16)
                 turns.append({
                     "audio": audio, "sha256": hashlib.sha256(data).hexdigest(),
                     "reference_text": f"Conversation {index}, spoken turn {number}.",
-                    "assistant_text": "Earlier answer." if number < 2 else None,
+                    "assistant_text": f"Earlier answer {number}." if number + 1 < turn_count else None,
                 })
             cases.append({
                 "id": identity, "axis": runner.AXES[index % len(runner.AXES)], "speaker": f"speaker-{index % 10}",
@@ -425,6 +425,21 @@ class AudioMultiChallengeRouterTests(unittest.TestCase):
         earlier = directory / "earlier.json"
         runner.write_json(earlier, {"cases": [{"id": "old"}]})
         return source, earlier
+
+    def test_independent_prepare_preserves_all_turns_in_a_long_conversation(self):
+        with TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            source, earlier = self.independent_source(root, 1, turn_count=13)
+            output = root / "prepared"
+            runner.prepare_independent(output, source, earlier)
+            original, = json.loads(source.read_bytes())["cases"]
+            case, = json.loads((output / "fixtures.json").read_bytes())["cases"]
+            self.assertEqual(len(case["turns"]), 13)
+            expected = [(turn["reference_text"], turn["assistant_text"], turn["sha256"]) for turn in original["turns"]]
+            self.assertEqual([(turn["reference_text"], turn["assistant_text"], turn["sha256"])
+                              for turn in case["turns"]], expected)
+            self.assertEqual((output / "clips/0001-13.wav").read_bytes(),
+                             (root / "independent-0-12.wav").read_bytes())
 
     def test_independent_qualification_requires_a_separate_pinned_source_and_at_least_150_cases(self):
         for count in (149, 150):

@@ -467,9 +467,9 @@ when reproducing that run.
 ### Qualify an independent human-recorded holdout
 
 Use this path for a separately reported benchmark of at least 150 fresh
-conversations. Have participants speak naturally from scenario outlines,
-with three to eight recorded user turns and assistant replies that
-address each request. Keep those replies fixed across model runs.
+conversations. Use naturally spoken dialogue with at least three recorded
+user turns and assistant replies that address each request. Preserve the
+complete context and keep the earlier replies fixed across model runs.
 Include open-ended questions, spoken commands, interruptions, and real
 background sound. Cover the same five evaluation axes so the report can
 show where the router and the two baselines differ.

@@ -229,8 +229,8 @@ def independent_fixtures(source):
         ):
             raise ValueError(f"Expected a nonempty binary grading rubric: {identity}.")
         turns = case["turns"]
-        if not isinstance(turns, list) or not 3 <= len(turns) <= 8:
-            raise ValueError(f"Expected three to eight recorded user turns: {identity}.")
+        if not isinstance(turns, list) or len(turns) < 3:
+            raise ValueError(f"Expected at least three recorded user turns: {identity}.")
         prepared = []
         for offset, turn in enumerate(turns, 1):
             reference, reply, digest = (turn[key] for key in ("reference_text", "assistant_text", "sha256"))
