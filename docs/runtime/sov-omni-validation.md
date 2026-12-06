@@ -2667,6 +2667,37 @@ and 330 of 425 rubric items. Always SOV Mixed scored 38 and 326, and
 always compact scored 32 and 307. This is a development replay. Independent
 qualification uses fresh recordings.
 
+#### Recover a numbered list that stops mid-item
+
+Replay the archived `cs2jsqtv7kv1jn4l` console request and the
+`w9io0co4eb0bf7pq` menu control with the original eight recordings.
+Use the same 6-bit Parakeet and 4-bit Gemma 4 12B QAT GGUF.
+Evaluate Parakeet one layer at a time. Use one decoder slot, an
+8,192-token context, 128-token microbatches, and no saved prompt snapshots.
+Keep SOV offline. Compare the 16-bit and 8-bit decoder attention caches.
+
+Gemma's 8-bit run reported a normal stop with valid structured output.
+The reply announced five suggestions and ended partway through item one.
+The router checks for this pattern in conversational replies. It retries
+the draft in plain text using the same conversation history. The retry
+returned all five items and made no SOV request.
+The recovered reply still suggested an excluded Sony console.
+Both 16-bit replies and the 8-bit menu control matched their earlier
+outputs without a retry.
+
+A separate replay used a manually selected quote about the earlier
+product exclusion. The quote alone still led to a Sony recommendation.
+An explicit instruction to apply that quote returned five options that
+honored the exclusion.
+
+In a controlled endpoint replay, the router escalated when both drafts
+ended mid-item. The fallback received the original recordings and
+earlier assistant replies in order. With SOV offline, the router
+reported an incomplete-answer error. An offline pass over
+458 archived reply samples, including
+167 captured structured replies,
+found no additional matches. These are development checks on known cases.
+
 #### Carry a corrected count into the compact reply
 
 Replay conversation `t5ydukbsh9lajwkq` from the 97-case run. In the

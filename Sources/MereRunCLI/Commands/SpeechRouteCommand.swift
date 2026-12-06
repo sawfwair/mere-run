@@ -223,7 +223,7 @@ struct SpeechRoute: AsyncParsableCommand {
                     replyMessages, manifest: manifest, client: client, policy: policy, closing: closing,
                     repairTranscripts: conversational && edit == nil ? transcripts : nil
                 )
-                if reply.incomplete {
+                if reply.incomplete || (conversational && reply.hasUnfinishedNumberedList) {
                     reason = "incomplete_answer"
                 } else if let toolCorrection, !reply.supportsCorrection(toolCorrection, argumentNames: correctionArguments) {
                     reason = "unverified_tool_call"
@@ -295,7 +295,7 @@ struct SpeechRoute: AsyncParsableCommand {
                     responseFormat: OpenAIResponseFormat(type: "json_object")
                 )
             }
-            if let answer = structured?.unpackStructuredAnswer() {
+            if let answer = structured?.unpackStructuredAnswer(), !answer.reply.hasUnfinishedNumberedList {
                 let count = policy.verifiedReplyLength(constraints: answer.constraints, dialogue: dialogue)
                 let reply = try await repairReplyLength(answer.reply, count: count, request: dialogue.last?.content,
                                                         client: client, policy: policy)

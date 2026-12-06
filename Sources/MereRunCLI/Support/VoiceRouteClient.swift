@@ -37,6 +37,19 @@ struct VoiceRouteClient {
         var incomplete: Bool { finishReason == "length" || (answer.isEmpty && (toolCalls?.isEmpty ?? true)) }
         var functionCalls: [OpenAIChatToolCallFunction] { toolCalls?.compactMap(\.function) ?? [] }
 
+        var hasUnfinishedNumberedList: Bool {
+            guard answer.firstMatch(of: #/(?i)\b(?:and|for|from|of|or|the|to|with)$/#) != nil,
+                  let promise = answer.firstMatch(of: #/(?im)(?:^|[.!?,][ \t]+)here are[ \t]+([2-9]|10|two|three|four|five|six|seven|eight|nine|ten)[ \t]+[^:\r\n]+:[ \t]*(?:\r?\n[ \t]*)+/#)
+            else { return false }
+            let counts = ["two": 2, "three": 3, "four": 4, "five": 5, "six": 6, "seven": 7, "eight": 8, "nine": 9, "ten": 10]
+            guard let expected = Int(promise.1) ?? counts[promise.1.lowercased()] else { return false }
+            let list = answer[promise.range.upperBound...]
+            let items = list.matches(of: #/(?m)^[ \t]*([1-9][0-9]?)[.)][ \t]+\S/#)
+            return items.first?.range.lowerBound == list.startIndex
+                && items.count < expected
+                && items.enumerated().allSatisfy { Int($0.element.1) == $0.offset + 1 }
+        }
+
         func unpackStructuredAnswer() -> (reply: Reply, constraints: [String])? {
             guard !incomplete,
                   let payload = try? JSONDecoder().decode(StructuredAnswer.self, from: Data(answer.utf8)) else { return nil }

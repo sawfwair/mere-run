@@ -191,9 +191,13 @@ token budget, the model identifies active instructions and relevant facts
 before writing the reply in the same request. The command returns the reply
 text. If Gemma reports a generation error or the structured reply is
 incomplete or invalid, the router tries one plain text request on the
-compact server before escalating. For an explicit short word count, it
-checks the active requirement against the most recent user turn with an
-exact word count.
+compact server before escalating. A reply that ends on a connecting word
+before reaching the number of list items it announced can also trigger
+the retry. If the plain reply is also incomplete, SOV-Omni receives the
+original recordings and earlier assistant replies.
+
+For an explicit short word count, the router checks the active
+requirement against the most recent user turn with an exact word count.
 If the counts match and the draft misses the count, the router tries a
 local rewrite. If the rewrite attempts fail, it returns the first
 complete reply.

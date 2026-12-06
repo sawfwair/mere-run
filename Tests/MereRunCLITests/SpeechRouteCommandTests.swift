@@ -756,6 +756,36 @@ final class SpeechRouteCommandTests: XCTestCase {
             .unpackStructuredAnswer())
     }
 
+    func testNumberedListCheckDetectsAPrematureNormalStop() throws {
+        let payload = #"{"answer":"Here are five options:\n\n1. The blue case is great for"}"#
+        let structured = VoiceRouteClient.Reply(answer: payload, finishReason: "stop", seconds: 0, toolCalls: nil)
+        let reply = try XCTUnwrap(structured.unpackStructuredAnswer()).reply
+        XCTAssertFalse(reply.incomplete)
+        XCTAssertTrue(reply.hasUnfinishedNumberedList)
+
+        let draft = "Here are 3 options:\n1) A case with a zipper\n2) A sleeve made from"
+        XCTAssertTrue(VoiceRouteClient.Reply(answer: draft, finishReason: "stop", seconds: 0, toolCalls: nil)
+            .hasUnfinishedNumberedList)
+    }
+
+    func testNumberedListCheckRequiresAClearPromiseAndAnUnfinishedItem() {
+        let controls = [
+            "Here are two options:\n1. Cases to shop for\n2. Brands to look for",
+            "Here are two options:\n  1. Cases to shop for\n  2. Brands to look for",
+            "Here are three options:\n1. Buy a sleeve.\n2. Use your old case.",
+            "Here are some options:\n1. Cases to shop for",
+            "Here are three options:\n- Cases to shop for",
+            "Here are three options:\n2. Cases to shop for",
+            "Here are three options:\n1. A sleeve\n3. Cases to shop for",
+            "Here are three options:\nThe sale ends on August 1. Cases to shop for",
+            "> Here are three options:\n> 1. Cases to shop for",
+        ]
+        for answer in controls {
+            XCTAssertFalse(VoiceRouteClient.Reply(answer: answer, finishReason: "stop", seconds: 0, toolCalls: nil)
+                .hasUnfinishedNumberedList, answer)
+        }
+    }
+
     func testExactWordCountRequiresAnActiveRuleAndSpokenEvidence() throws {
         let policy = try SpokenCorrectionPolicy()
         let dialogue = [
