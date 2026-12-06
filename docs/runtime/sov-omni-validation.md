@@ -2712,7 +2712,7 @@ two verified fallback requests through the same SOV Mixed checkpoint.
 | Archived panel | Compact routes | Full passes | Rubric items |
 | --- | ---: | ---: | ---: |
 | Router with portable Gemma | 10/12 | 3/12 | 73/84 |
-| Always compact | 12/12 | 2/12 | 66/84 |
+| Always compact with catalog Gemma | 12/12 | 2/12 | 66/84 |
 | Always SOV Mixed | 0/12 | 3/12 | 69/84 |
 
 All complete transcripts matched the archived transcripts. Both fallback
@@ -2737,6 +2737,28 @@ a compatible draft constraint, an unchanged instruction, and matching
 evidence from both excerpts. This archived panel and the staggered
 memory comparison ran on the lab Mac. Qualification still requires
 the independent human recordings and a physical 8 GiB Mac.
+
+#### Compare routing with the same compact checkpoint
+
+Run the candidate benchmark's always-compact arm on the same 12 archived
+conversations. Reuse the exact transcripts verified from the 46 original
+recordings. Use the same 6-bit Parakeet checkpoint and the same 4-bit Gemma
+4 12B QAT GGUF with the preceding decoder settings. Reuse a grade only
+when the answer and finish reason match exactly and the earlier marks
+agree. Grade distinct answers with the model labels hidden.
+
+| Archived panel | Compact routes | Full passes | Rubric items |
+| --- | ---: | ---: | ---: |
+| Portable router with the verified sign-off | 10/12 | 4/12 | 74/84 |
+| Always compact with the same QAT checkpoint | 12/12 | 3/12 | 73/84 |
+| Always SOV Mixed | 0/12 | 3/12 | 69/84 |
+
+The verified literal sign-off accounts for the additional full pass and
+rubric item over the same-checkpoint compact baseline. Compared with
+that baseline, the exact-recap SOV call lost one item and the spoken
+correction SOV call gained two and lost one. The two SOV calls left the
+total number of rubric items and full passes unchanged. This panel uses
+reviewed development recordings.
 
 #### Carry a corrected count into the compact reply
 
