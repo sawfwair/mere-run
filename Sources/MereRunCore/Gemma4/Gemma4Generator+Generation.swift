@@ -35,7 +35,7 @@ extension Gemma4Generator {
             return imageURL
         }
         let imageBatch: Gemma4UnifiedImageBatch?
-        if imageReferences.isEmpty {
+        if imageReferences.isEmpty || medGemma2 != nil {
             imageBatch = nil
         } else {
             guard let visionConfig = loadedConfig.visionConfig,
@@ -52,6 +52,9 @@ extension Gemma4Generator {
                 visionConfig: visionConfig
             )
         }
+        let hasMedGemmaMedia = medGemma2 != nil && messages.contains {
+            $0.imageUrl != nil || $0.audioUrl != nil || $0.videoUrl != nil
+        }
         let audioPrompt = try sovOmniConfig.map {
             try SOVOmniPrompt(messages: messages, request: request, tokenizer: tokenizerAndTemplate,
                               config: $0, context: effectiveContext)
@@ -61,8 +64,21 @@ extension Gemma4Generator {
             tools: NativeChatToolPolicy.templateTools(request),
             addGenerationPrompt: true,
             includeThinking: request.showThinking,
-            maxLength: effectiveContext
+            maxLength: effectiveContext,
+            truncate: !hasMedGemmaMedia,
+            includeAudioVideo: hasMedGemmaMedia
         )
+        var medGemmaAttachments: [MedGemma2Checkpoint.Attachment] = []
+        if hasMedGemmaMedia, let medGemma2 {
+            let expanded = try medGemma2.expand(
+                prompt: promptTokens, messages: messages, config: loadedConfig, tokenizer: tokenizerAndTemplate
+            )
+            guard expanded.tokens.count <= effectiveContext else {
+                throw Gemma4Error.unsupportedConfiguration("The MedGemma prompt and media exceed the context limit of \(effectiveContext) tokens.")
+            }
+            promptTokens = expanded.tokens
+            medGemmaAttachments = expanded.attachments
+        }
         if let imageBatch {
             guard let imageTokenId = loadedConfig.imageTokenId,
                   let boiTokenId = loadedConfig.boiTokenId,
@@ -80,7 +96,7 @@ extension Gemma4Generator {
         if promptTokens.count > effectiveContext {
             promptTokens = Array(promptTokens.suffix(effectiveContext))
         }
-        if let prepared = request.preparedPrompt, audioPrompt == nil { promptTokens = prepared.tokens }
+        if !hasMedGemmaMedia, let prepared = request.preparedPrompt, audioPrompt == nil { promptTokens = prepared.tokens }
         let effectiveKVCacheMode = request.kvCacheMode ?? .default
         let kvCacheQuantization = try effectiveKVCacheMode.gemma4Quantization(
             fallback: fallbackKVCacheQuantization,
@@ -114,7 +130,7 @@ extension Gemma4Generator {
             excluding: eosSet
         )
 
-        let usePrefixKVCache = imageBatch == nil && audioPrompt?.audio.isEmpty != false
+        let usePrefixKVCache = imageBatch == nil && medGemmaAttachments.isEmpty && audioPrompt?.audio.isEmpty != false
         let prefixSeed = usePrefixKVCache ? prefixKVCacheSeed(
             modelPath: loadedModelPath ?? "",
             quantization: kvCacheQuantization,
@@ -156,6 +172,17 @@ extension Gemma4Generator {
                 prompt: audioPrompt, checkpoint: sovOmniCheckpoint, config: sovOmniConfig,
                 cache: layerCaches, progress: progressHandler
             )
+        } else if !medGemmaAttachments.isEmpty, let textModel = model as? Gemma4TextCausalLM {
+            try Task.checkCancellation()
+            progressHandler?(ChatProgress(stage: .encoding, message: "Prefilling \(promptTokens.count) multimodal tokens"))
+            let logits = try textModel.prefillMedia(
+                tokens: promptTokens,
+                media: medGemmaAttachments.map { ($0.tokenID, $0.embeddings) },
+                visionTokenIDs: Set([loadedConfig.imageTokenId, loadedConfig.videoTokenId].compactMap { $0 }),
+                cache: layerCaches
+            )
+            MLX.eval(logits)
+            prefillResult = Gemma4PrefillResult(logits: logits, hidden: nil, sharedKVStates: [:])
         } else if let imageBatch {
             guard let unifiedModel = model as? Gemma4UnifiedCausalLM,
                   let imageTokenId = loadedConfig.imageTokenId else {

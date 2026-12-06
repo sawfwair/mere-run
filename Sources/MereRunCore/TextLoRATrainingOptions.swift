@@ -175,6 +175,9 @@ public struct TextLoRATrainingOptions: Sendable {
     }
 
     public func resolvedTrainingFamily() throws -> TextLoRATrainingFamily {
+        if Gemma4Resources.isMedGemma2(model) {
+            throw TextLoRATrainingIssue("MedGemma 2 is available for inference only.")
+        }
         if Gemma4Resources.handles(modelSpec: model) {
             let family: TextLoRATrainingFamily = Gemma4Resources.supportsVision(modelSpec: model) ? .gemma4VLM : .gemma4
             if family == .gemma4VLM, batchSize != 1 {

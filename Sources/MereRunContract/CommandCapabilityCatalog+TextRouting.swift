@@ -34,6 +34,8 @@ extension MereRunCapabilityCatalog {
         case gemma4
         case gemma4Unified = "gemma4-unified"
         case sovOmni = "sov-omni"
+        case medGemma2E4B = "medgemma-2-e4b"
+        case medGemma2A4B = "medgemma-2-26b-a4b"
         case diffusionGemma = "diffusion-gemma"
         case flint
         case inkling2
@@ -58,6 +60,10 @@ extension MereRunCapabilityCatalog {
         case bonsai25
         case gguf
         case psi
+
+        package var usesGemma4: Bool {
+            [.gemma4, .gemma4Unified, .sovOmni, .medGemma2E4B, .medGemma2A4B].contains(self)
+        }
 
         /// The family that runs a managed model id, from the contract's exact ids; `nil` for an id
         /// the contract does not list.
@@ -115,6 +121,8 @@ extension MereRunCapabilityCatalog {
                 TextChatFamily.sovOmni, title: "Salesforce SOV-Omni-1-Mini",
                 models: ["omni-chat-sov-omni-1-mini", "omni-chat-sov-omni-1-mini-mixed"]
             ),
+            .init(TextChatFamily.medGemma2E4B, title: "MedGemma 2 E4B", models: ["vision-chat-medgemma-2-e4b-4bit"]),
+            .init(TextChatFamily.medGemma2A4B, title: "MedGemma 2 26B-A4B", models: ["vision-chat-medgemma-2-26b-a4b-4bit"]),
             .init(TextChatFamily.diffusionGemma, title: "DiffusionGemma", models: ["text-chat-diffusiongemma-26b-optiq-4bit"]),
             .init(TextChatFamily.inkling2, title: "Inkling 2 Small", models: ["vision-chat-inkling-2-small"]),
             .init(TextChatFamily.inkling2Mini, title: "Inkling 2 Mini", models: inkling2MiniModels),

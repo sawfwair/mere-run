@@ -89,9 +89,10 @@ public final class Gemma4TokenizerAndTemplate: @unchecked Sendable {
         includeThinking: Bool,
         maxLength: Int,
         truncate: Bool = true,
-        renderAudio: Bool = false
+        renderAudio: Bool = false,
+        includeAudioVideo: Bool = false
     ) throws -> [Int] {
-        let renderedMessages = Self.renderMessages(messages, renderAudio: renderAudio)
+        let renderedMessages = Self.renderMessages(messages, renderAudio: renderAudio, includeAudioVideo: includeAudioVideo)
 
         let toolSpecs: [ToolSpec]? = tools?.isEmpty == false ? tools!.map { $0.toToolSpec() } : nil
 
@@ -136,11 +137,11 @@ public final class Gemma4TokenizerAndTemplate: @unchecked Sendable {
         return ids
     }
 
-    static func renderMessages(_ messages: [ChatMessage], renderAudio: Bool = false) -> [Message] {
-        messages.map { renderMessage($0, renderAudio: renderAudio) }
+    static func renderMessages(_ messages: [ChatMessage], renderAudio: Bool = false, includeAudioVideo: Bool = false) -> [Message] {
+        messages.map { renderMessage($0, renderAudio: renderAudio, includeAudioVideo: includeAudioVideo) }
     }
 
-    private static func renderMessage(_ message: ChatMessage, renderAudio: Bool) -> Message {
+    private static func renderMessage(_ message: ChatMessage, renderAudio: Bool, includeAudioVideo: Bool) -> Message {
         var rendered: Message = [
             "role": message.role.rawValue,
         ]
@@ -181,14 +182,14 @@ public final class Gemma4TokenizerAndTemplate: @unchecked Sendable {
                         rendered["content"] = content
                     }
                 } else {
-                    rendered["content"] = renderContent(for: message, renderAudio: renderAudio)
+                    rendered["content"] = renderContent(for: message, renderAudio: renderAudio, includeAudioVideo: includeAudioVideo)
                 }
             }
             if let reasoningContent = message.reasoningContent, !reasoningContent.isEmpty {
                 rendered["reasoning_content"] = reasoningContent
             }
         case .tool:
-            rendered["content"] = renderContent(for: message, renderAudio: renderAudio)
+            rendered["content"] = renderContent(for: message, renderAudio: renderAudio, includeAudioVideo: includeAudioVideo)
             if let name = message.name, !name.isEmpty {
                 rendered["name"] = name
             }
@@ -196,26 +197,31 @@ public final class Gemma4TokenizerAndTemplate: @unchecked Sendable {
                 rendered["tool_call_id"] = toolCallID
             }
         default:
-            rendered["content"] = renderContent(for: message, renderAudio: renderAudio)
+            rendered["content"] = renderContent(for: message, renderAudio: renderAudio, includeAudioVideo: includeAudioVideo)
         }
 
         return rendered
     }
 
-    private static func renderContent(for message: ChatMessage, renderAudio: Bool) -> any Sendable {
+    private static func renderContent(for message: ChatMessage, renderAudio: Bool, includeAudioVideo: Bool) -> any Sendable {
         if renderAudio, message.audioUrl != nil {
             return [
                 ["type": "text", "text": NativeChatTextContent.render(message)],
                 ["type": "audio"],
             ] as [[String: String]]
         }
+        let text = NativeChatTextContent.render(message)
+        var parts = [["type": "text", "text": text]]
         if let imageURL = message.imageUrl, !imageURL.isEmpty {
-            return [
-                ["type": "text", "text": NativeChatTextContent.render(message)],
-                ["type": "image", "image_url": imageURL],
-            ] as [[String: String]]
+            parts.append(["type": "image", "image_url": imageURL])
         }
-        return NativeChatTextContent.render(message)
+        if includeAudioVideo, let audioURL = message.audioUrl, !audioURL.isEmpty {
+            parts.append(["type": "audio", "audio_url": audioURL])
+        }
+        if includeAudioVideo, let videoURL = message.videoUrl, !videoURL.isEmpty {
+            parts.append(["type": "video", "video_url": videoURL])
+        }
+        return parts.count == 1 ? text : parts
     }
 
     private static func stripToolCalls(from text: String) -> String {

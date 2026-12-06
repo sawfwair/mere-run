@@ -10,7 +10,7 @@ extension Gemma4TextCausalLM {
 
     /// Install lazy packed slots before loading any checkpoint tensors.
     package func preparePackedExpertWeights(groupSize: Int, layerBits: [Int], expandedPrefill: Bool = false,
-                                           metalVerification: Bool = false) throws {
+                                           metalVerification: Bool = false, fuseGateUp: Bool = true) throws {
         guard layerBits.count == languageModel.layers.count, [32, 64].contains(groupSize),
               layerBits.allSatisfy({ [4, 6, 8].contains($0) }),
               !expandedPrefill || (groupSize == 64 && layerBits.allSatisfy { $0 == 6 }) else {
@@ -21,7 +21,7 @@ extension Gemma4TextCausalLM {
         for (index, layer) in languageModel.layers.enumerated() {
             guard let experts = layer.experts else { continue }
             let packed = Gemma4SwitchGLU(packedConfig: languageModel.config, groupSize: groupSize,
-                bits: layerBits[index], prefillExpander: expander)
+                bits: layerBits[index], prefillExpander: expander, fuseGateUp: fuseGateUp)
             packed.gateUpProj?.metalVerification = metalVerification ? experimentalMetalExperts : nil
             packed.downProj.metalVerification = metalVerification ? experimentalMetalExperts : nil
             experts.update(modules: ModuleChildren.unflattened([("switch_glu", packed)]))

@@ -104,7 +104,14 @@ public struct Gemma4Resources: Sendable, Hashable {
         if normalized.isEmpty || normalized == defaultModelId {
             return true
         }
-        return normalized.contains("gemma-4") || normalized.contains("gemma4")
+        return normalized.contains("gemma-4") || normalized.contains("gemma4") || isMedGemma2(normalized)
+    }
+
+    static func isMedGemma2(_ modelSpec: String) -> Bool {
+        let normalized = modelSpec.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+        return ManagedModelCatalog.medGemma2Specs.contains {
+            $0.id == normalized || $0.upstreamRepoId?.lowercased() == normalized
+        }
     }
 
     public static func isLikelyHubRepoID(_ raw: String) -> Bool {
@@ -129,5 +136,6 @@ public struct Gemma4Resources: Sendable, Hashable {
             .lowercased()
         return normalized == visionTwelveBModelId
             || normalized == twelveBUpstreamModelId.lowercased()
+            || isMedGemma2(normalized)
     }
 }

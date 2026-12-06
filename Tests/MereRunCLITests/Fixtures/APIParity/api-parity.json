@@ -344,7 +344,7 @@
       "evidence": "The route accepts them for DiffusionGemma, whose generator reads neither.",
       "branch": "warns",
       "warnings": [
-        "--top-p has no effect with DiffusionGemma. It applies to Gemma 4, Gemma 4 12B vision, Salesforce SOV-Omni-1-Mini, Recursive Flint, Inkling 2 Small, Inkling 2 Mini, Kolibri 1, Laguna, Inkling-Small, Muse Glimmer, Nemotron 3.5 Bolt, Nemotron 3.5 Lightning, Nemotron 3 Nano Omni, LFM2.5, LFM2.5 24B-A2B, LFM2.5 A1B 8-bit, LFM2.5-VL, Qwen3.6 text, Qwen3.6 vision, Qwen3.8, Qwen4, Bonsai 2.5, llama.cpp GGUF and Psi.",
+        "--top-p has no effect with DiffusionGemma. It applies to Gemma 4, Gemma 4 12B vision, Salesforce SOV-Omni-1-Mini, MedGemma 2 E4B, MedGemma 2 26B-A4B, Recursive Flint, Inkling 2 Small, Inkling 2 Mini, Kolibri 1, Laguna, Inkling-Small, Muse Glimmer, Nemotron 3.5 Bolt, Nemotron 3.5 Lightning, Nemotron 3 Nano Omni, LFM2.5, LFM2.5 24B-A2B, LFM2.5 A1B 8-bit, LFM2.5-VL, Qwen3.6 text, Qwen3.6 vision, Qwen3.8, Qwen4, Bonsai 2.5, llama.cpp GGUF and Psi.",
         "--top-k has no effect with DiffusionGemma. It applies to Salesforce SOV-Omni-1-Mini, Recursive Flint, Inkling 2 Small, Inkling 2 Mini, Kolibri 1, Laguna, Inkling-Small, Muse Glimmer, Nemotron 3.5 Bolt, Nemotron 3.5 Lightning, Nemotron 3 Nano Omni, LFM2.5, LFM2.5 24B-A2B, LFM2.5 A1B 8-bit, LFM2.5-VL, Qwen3.6 text, Qwen3.6 vision, Qwen3.8, Qwen4 and Bonsai 2.5."
       ]
     },

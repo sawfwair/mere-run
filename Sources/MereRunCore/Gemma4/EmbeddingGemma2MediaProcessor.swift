@@ -1,25 +1,26 @@
 import Foundation
-import MereRunCore
 import MediaIO
 import MLX
 
-enum EmbeddingGemma2MediaProcessor {
-    struct Image {
-        let pixels: MLXArray
-        let positions: [[Int]]
-        let softTokens: Int
+package enum EmbeddingGemma2MediaProcessor {
+    package struct Image {
+        package let pixels: MLXArray
+        package let positions: [[Int]]
+        package let softTokens: Int
     }
-    struct Audio {
-        let features: MLXArray
-        let validFrames: [Bool]
-        var softTokens: Int { stride(from: 0, to: validFrames.count, by: 4).filter { validFrames[$0] }.count }
+    package struct Audio {
+        package let features: MLXArray
+        package let validFrames: [Bool]
+        package var softTokens: Int { stride(from: 0, to: validFrames.count, by: 4).filter { validFrames[$0] }.count }
     }
 
-    static func image(_ url: URL, config: EmbeddingGemma2ProcessorConfig.Vision) throws -> Image {
+    package static func image(_ url: URL, config: EmbeddingGemma2ProcessorConfig.Vision) throws -> Image {
         try image(MediaImageIO.decode(url), config: config)
     }
 
-    static func image(_ source: MediaImage, config: EmbeddingGemma2ProcessorConfig.Vision) throws -> Image {
+    package static func image(
+        _ source: MediaImage, config: EmbeddingGemma2ProcessorConfig.Vision, padToBudget: Bool = true
+    ) throws -> Image {
         let patch = config.patchSize, kernel = config.poolingKernelSize, multiple = patch * kernel
         let budget = config.maxSoftTokens * kernel * kernel
         let factor = sqrt(Double(budget * patch * patch) / Double(source.height * source.width))
@@ -37,8 +38,9 @@ enum EmbeddingGemma2MediaProcessor {
         }
         let resized = try MediaImageIO.bicubicResizedRGB(source, width: width, height: height)
         let rows = height / patch, columns = width / patch, patchDim = patch * patch * 3
-        var pixels = [Float](repeating: 0, count: budget * patchDim)
-        var positions = [[Int]](repeating: [-1, -1], count: budget)
+        let length = padToBudget ? budget : rows * columns
+        var pixels = [Float](repeating: 0, count: length * patchDim)
+        var positions = [[Int]](repeating: [-1, -1], count: length)
         for y in 0..<rows {
             for x in 0..<columns {
                 let index = y * columns + x
@@ -52,11 +54,11 @@ enum EmbeddingGemma2MediaProcessor {
                 }
             }
         }
-        return Image(pixels: MLXArray(pixels, [1, budget, patchDim]), positions: positions,
+        return Image(pixels: MLXArray(pixels, [1, length, patchDim]), positions: positions,
                      softTokens: rows * columns / (kernel * kernel))
     }
 
-    static func audio(_ url: URL, config: EmbeddingGemma2ProcessorConfig.Audio) throws -> Audio {
+    package static func audio(_ url: URL, config: EmbeddingGemma2ProcessorConfig.Audio) throws -> Audio {
         let metadata = try MediaAudioIO.probe(url)
         guard metadata.durationSeconds > 0, metadata.durationSeconds <= 30 else {
             throw EmbeddingGemma2Error.invalidInput("Each audio segment must contain at most 30 seconds. Split longer audio into ordered segments.")
@@ -65,7 +67,7 @@ enum EmbeddingGemma2MediaProcessor {
         return try audio(samples: decoded.samples, config: config)
     }
 
-    static func audio(samples: [Float], config: EmbeddingGemma2ProcessorConfig.Audio) throws -> Audio {
+    package static func audio(samples: [Float], config: EmbeddingGemma2ProcessorConfig.Audio) throws -> Audio {
         guard samples.count > config.frameLength / 2, samples.count <= config.samplingRate * 30,
               samples.allSatisfy(\.isFinite) else {
             throw EmbeddingGemma2Error.invalidInput("Audio must contain finite samples and be between 10 milliseconds and 30 seconds.")
