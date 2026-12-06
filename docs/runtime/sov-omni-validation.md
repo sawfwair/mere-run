@@ -3640,6 +3640,52 @@ conversation in every arm. Evaluating each layer reduced the peak by
 preliminary control stopped before the expected transcription count.
 The instrumented rerun completed all requests in each arm.
 
+#### Evaluate isolated Parakeet one layer at a time
+
+Use the same rebuilt 6-bit Parakeet checkpoint in each run. Transcribe
+the 182-second recording `w9io0co4eb0bf7pq-3.wav` and the 162-second
+recording `cs2jsqtv7kv1jn4l-3.wav` in fresh CLI processes. These recordings
+set the standalone transcription peaks in the two-conversation stress
+workload. Set `INTERVAL` to `4`, `1`, and `4` in that order. Use
+`WAV` for the original recording and `PARAKEET` for the checkpoint
+directory.
+
+```bash
+/usr/bin/time -l env MERERUN_PARAKEET_ENCODER_EVALUATION_INTERVAL="$INTERVAL" \
+  mere.run speech transcribe "$WAV" --backend parakeet --provider mlx \
+  --model "$PARAKEET" --max-tokens 448 --no-timestamps --quiet
+```
+
+| Layers per group | 182-second recording peak | 162-second recording peak | 182-second recording time | 162-second recording time |
+| --- | ---: | ---: | ---: | ---: |
+| Four, before | 4.22 GiB | 3.69 GiB | 4.86 s | 4.78 s |
+| One | 2.29 GiB | 2.10 GiB | 4.84 s | 4.75 s |
+| Four, after | 4.22 GiB | 3.69 GiB | 4.83 s | 4.83 s |
+
+All transcript bytes matched. The one-layer schedule evaluates each
+layer before moving to the next and keeps full-recording attention.
+The table reports the macOS process footprint high-water mark and
+elapsed time.
+
+For an end-to-end development replay, run the two original conversations
+with eight user recordings. Each Parakeet process exits before text
+generation starts. The compact decoder uses the Gemma 4 12B QAT Q4_0 GGUF
+with all layers on the GPU, one slot, an 8,192-token context, a 128-token
+microbatch, and saved prompt snapshots disabled with
+`--cache-ram 0`. Keep SOV Mixed offline. Compare four-layer and
+one-layer Parakeet using the same decoder and router.
+
+| Parakeet layers per group | Upper bound on charged footprint | Decoder peak resident size | Median end-to-end time |
+| --- | ---: | ---: | ---: |
+| Four | 4.26 GiB | 7.97 GiB | 26.23 s |
+| One | 2.33 GiB | 7.97 GiB | 25.75 s |
+
+Both conversations stayed compact. All transcripts, routing decisions,
+and replies matched. The upper bound adds the higher of the Parakeet and
+Gemma charged peaks to the router and relay peaks. Decoder resident size
+includes mapped weights. The 128 GiB lab runs measure this workload.
+Device qualification requires a physical 8 GiB Mac.
+
 #### Test removing the padded Parakeet score matrix
 
 Test a build that selects the relative-position scores directly from
