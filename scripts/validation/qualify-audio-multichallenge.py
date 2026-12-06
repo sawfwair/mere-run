@@ -1319,7 +1319,7 @@ def qualify(directory, router_binary, earlier_fixtures, minimum_conversations, *
             compact_device_peak=device_report["peak_physical_footprint_bytes"] <= COMPACT_DEVICE_BYTES,
             compact_device_path_peak=path_peak is not None and path_peak <= COMPACT_DEVICE_BYTES,
         )
-    elif settings.get("compact_runtime") == portable.KIND:
+    elif independent_source is not None or settings.get("compact_runtime") == portable.KIND:
         checks["compact_device_profile"] = False
     return {"qualified": all(checks.values()), "checks": checks, "dataset_revision": fixture_data["revision"],
             **({"dataset": INDEPENDENT_DATASET} if independent_source is not None else {}),
@@ -1525,7 +1525,7 @@ def main():
                         help="Known incomplete conversation ID to exclude in archive, repeat for each ID")
     parser.add_argument("--minimum-conversations", type=int, help="Minimum cohort size to require for qualify")
     parser.add_argument("--compact-device-profile", type=Path,
-                        help="Require a matching compact-only profile from an 8 GiB Mac when qualifying")
+                        help="Matching compact-only profile from an 8 GiB Mac, required for independent qualification")
     parser.add_argument("--checkpoint-reference", type=Path,
                         help="Pin the checkpoints and effective settings recorded in a previous native settings.json")
     parser.add_argument("--sequential", action="store_true", help="Freeze a plan for the one-server-at-a-time workflow")

@@ -526,12 +526,16 @@ paired comparison and `qualify` to check release thresholds. Scoring
 checks the recordings, frozen rubrics, and grading packet against the
 saved run before it writes the report. The report shows gains and losses
 against always-compact for both escalated and retained conversations.
+Independent release qualification requires a matching compact-only
+profile from a physical 8 GiB Mac. Use `score` for the quality comparison
+while the device profile is pending.
 
 ```bash
 python3 scripts/validation/qualify-audio-multichallenge.py score .build/voice-independent
 python3 scripts/validation/qualify-audio-multichallenge.py qualify .build/voice-independent \
   --independent-manifest /path/to/held-out/manifest.json --exclude-fixtures .build/audiomc-exclusions.json \
   --router-binary .build/release/mere.run --minimum-conversations 150 \
+  --compact-device-profile /path/to/device/profile-compact.json \
   --evaluation-plan-sha256 "$EVALUATION_PLAN_SHA256"
 ```
 

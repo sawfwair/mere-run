@@ -490,7 +490,12 @@ class AudioMultiChallengeRouterTests(unittest.TestCase):
                                    evaluation_plan_sha256="0" * 64)
                 result = runner.qualify(directory, binary, earlier, 1, independent_source=source,
                                         evaluation_plan_sha256=plan_sha)
-                self.assertEqual(result["qualified"], count == 150)
+                self.assertEqual(result["checks"]["minimum_conversations"], count == 150)
+                self.assertFalse(result["checks"]["compact_device_profile"])
+                self.assertFalse(result["qualified"])
+                self.assertEqual({name for name, passed in result["checks"].items() if not passed},
+                                 {"compact_device_profile"} if count == 150
+                                 else {"compact_device_profile", "minimum_conversations"})
                 self.assertEqual(result["evaluation_plan_sha256"], plan_sha)
                 self.assertEqual(result["dataset"], runner.INDEPENDENT_DATASET)
                 self.assertEqual(result["dataset_revision"], hashlib.sha256(source.read_bytes()).hexdigest())
