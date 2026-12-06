@@ -108,6 +108,15 @@ public final class QwenTokenizer {
     maxLengthOverride: Int? = nil,
     hubApi: HubApi = .shared
   ) throws -> QwenTokenizer {
+    try load(from: directory, maxLengthOverride: maxLengthOverride, hubApi: hubApi, chatTemplateTransform: { $0 })
+  }
+
+  static func load(
+    from directory: URL,
+    maxLengthOverride: Int?,
+    hubApi: HubApi = .shared,
+    chatTemplateTransform: (String) -> String
+  ) throws -> QwenTokenizer {
     let tokenizerDirectory = resolveTokenizerDirectory(directory)
     let tokenizerConfigURL = tokenizerDirectory.appending(path: "tokenizer_config.json")
     let tokenizerDataURL = tokenizerDirectory.appending(path: "tokenizer.json")
@@ -123,7 +132,8 @@ public final class QwenTokenizer {
     let tokenizerConfig = try normalizedTokenizerConfig(
       data: tokenizerConfigData,
       url: tokenizerConfigURL,
-      overrideTokenizerClass: "Qwen2Tokenizer"
+      overrideTokenizerClass: "Qwen2Tokenizer",
+      chatTemplateTransform: chatTemplateTransform
     )
     let addedTokensURL = tokenizerDirectory.appending(path: "added_tokens.json")
     var addedTokens: [String: Int] = [:]
@@ -194,7 +204,8 @@ public final class QwenTokenizer {
   static func normalizedTokenizerConfig(
     data: Data,
     url: URL,
-    overrideTokenizerClass: String
+    overrideTokenizerClass: String,
+    chatTemplateTransform: (String) -> String = { $0 }
   ) throws -> Config {
     let parsed = try JSONSerialization.jsonObject(with: data, options: [])
     guard var dict = parsed as? [String: Any] else {
@@ -206,10 +217,13 @@ public final class QwenTokenizer {
       dict["tokenizer_class"] = overrideTokenizerClass
     }
 
-    if dict["chat_template"] == nil {
+    if let template = dict["chat_template"] as? String {
+      dict["chat_template"] = chatTemplateTransform(template)
+    } else if dict["chat_template"] == nil {
       let chatTemplateURL = url.deletingLastPathComponent().appending(path: "chat_template.jinja")
       if FileManager.default.fileExists(atPath: chatTemplateURL.path) {
-        dict["chat_template"] = try String(contentsOf: chatTemplateURL, encoding: .utf8)
+        let template = try String(contentsOf: chatTemplateURL, encoding: .utf8)
+        dict["chat_template"] = chatTemplateTransform(template)
       }
     }
 

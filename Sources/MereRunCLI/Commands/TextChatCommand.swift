@@ -77,10 +77,10 @@ struct TextChat: AsyncParsableCommand {
     @Option(name: [.long], help: "Optional image path for vision-capable chat models such as Bonsai 27B or vision-chat-gemma4-12b.")
     var image: String?
 
-    @Option(name: [.long], help: "Optional local audio path for audio-capable Omni chat models.")
+    @Option(name: [.long], help: "Optional local audio path for audio-capable chat models.")
     var audio: String?
 
-    @Option(name: [.long], help: "Optional local video path for video-capable Omni chat models.")
+    @Option(name: [.long], help: "Optional local video path for video-capable chat models.")
     var video: String?
 
     @Option(name: [.customShort("s"), .customLong("system")], help: "System prompt.")
@@ -340,7 +340,7 @@ struct TextChat: AsyncParsableCommand {
             runtime = try NativeChatRuntime.command(
                 modelID: normalizedModelId,
                 modelPath: family == .laguna ? (modelRoot ?? installedModelPath) : runtimeModelRoot,
-                gemma4KVCacheQuantization: [.gemma4, .gemma4Unified, .sovOmni].contains(family)
+                gemma4KVCacheQuantization: family.usesGemma4
                     ? resolveGemma4KVCacheQuantization(for: normalizedModelId)
                     : Gemma4KVCacheQuantization()
             )
@@ -840,7 +840,7 @@ struct TextChat: AsyncParsableCommand {
     /// without a width is the one cross-option mistake left to catch here.
     func resolveKVCacheMode(for family: MereRunCapabilityCatalog.TextChatFamily) throws -> RuntimeKVCacheMode? {
         switch family {
-        case .q35, .q35VL, .q38, .bonsai25:
+        case .q35, .q35VL, .q38, .qwen4, .bonsai25:
             guard let kvBits else {
                 if kvQuantScheme != nil {
                     throw ValidationError("Qwen-family KV cache options require --kv-bits 4 or --kv-bits 8.")

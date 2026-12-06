@@ -16,6 +16,9 @@ templates, generation, and LoRA orchestration.
 - `Gemma4AssistantDraftModel+Loading.swift`: assistant checkpoint loading.
 - `Gemma4UnifiedImageProcessor.swift`: image preprocessing and visual-token
   metadata for unified inference and training.
+- `MedGemma2Checkpoint.swift` loads the MedGemma 2 affine checkpoints and
+  expands image and audio placeholders. Its full towers and the EmbeddingGemma 2
+  media preprocessors share the same Gemma 4 image and audio code.
 - `Gemma4ChatAudio.swift`: local audio input and prompt token placement shared
   by SOV-Omni and Gemma 4 Unified.
 - `Gemma4UnifiedAudio.swift`: clip preparation and lazy audio projection loading

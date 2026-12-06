@@ -711,7 +711,8 @@ public enum MereRunModelValidator {
             || modelId == ModelResolver.ModelID.gemma4TwelveB.rawValue
             || modelId == ModelResolver.ModelID.gemma4TwelveB4Bit.rawValue
             || modelId == ModelResolver.ModelID.ltxGemma3TwelveB4Bit.rawValue
-            || modelId == ModelResolver.ModelID.gemma4VisionTwelveB.rawValue {
+            || modelId == ModelResolver.ModelID.gemma4VisionTwelveB.rawValue
+            || Gemma4Resources.isMedGemma2(modelId) {
             return .gemma
         }
         if modelId == ModelResolver.ModelID.lfm25A1B8Bit.rawValue
@@ -734,7 +735,8 @@ public enum MereRunModelValidator {
             || modelId == ModelResolver.ModelID.q38FlashNextMixed.rawValue
             || modelId == ModelResolver.ModelID.q38FlashNext3Bit.rawValue
             || modelId == ModelResolver.ModelID.q38FlashNext3BitNativePLE.rawValue
-            || modelId == ModelResolver.ModelID.q38FlashNext4Bit.rawValue {
+            || modelId == ModelResolver.ModelID.q38FlashNext4Bit.rawValue
+            || modelId == ModelResolver.ModelID.qwen4ThirtyFiveB4Bit.rawValue {
             return .qwen
         }
         return nil

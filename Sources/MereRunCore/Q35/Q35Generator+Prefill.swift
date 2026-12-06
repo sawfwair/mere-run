@@ -77,7 +77,7 @@ extension Q35Generator {
                     mtpHistoryChunks.append(outputMTPHidden)
                 }
                 hidden = lastTokenHidden(outputMTPHidden)
-                let priority: RuntimePrefixCacheEntryPriority? = mtpSession != nil || model.config.textConfig.isQwen4Exp
+                let priority: RuntimePrefixCacheEntryPriority? = mtpSession != nil || model.config.textConfig.usesQwen4Architecture
                     ? RuntimePrefillCheckpointPlanner.storagePriority(
                         tokenCount: end, total: promptTokens.count,
                         semanticCheckpoints: checkpointTokenCounts

@@ -55,6 +55,11 @@ package final class QwenVisionTower: Module {
     patchEmbed.useConvolution = true
   }
 
+  /// Match checkpoints that use a flattened Linear patch projection with a bias.
+  package func useFusedPatchProjectionBias() {
+    patchEmbed.fuseProjectionBias = true
+  }
+
   private var checkpointRotaryFrequencies = false
 
   #if os(macOS)

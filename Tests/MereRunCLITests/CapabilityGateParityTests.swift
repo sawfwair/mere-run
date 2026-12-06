@@ -45,6 +45,14 @@ private func expectRuns(
     try expectRuns(["text", "chat", "-p", "hi", "--model", "text-chat-q36-nano", "--kv-bits", "3", "--kv-bits", "4"])
 }
 
+@Test func qwen4AcceptsImageAndReasoningOptions() throws {
+    try expectRuns(
+        ["text", "chat", "-p", "Describe this", "--image", "sample.png",
+         "--model", "vision-chat-qwen4-35b-4bit", "--reasoning-effort", "0.5", "--seed", "7"],
+        family: "qwen4", warnings: 0
+    )
+}
+
 /// A single-dash group is its short options, each taking the next value in order.
 @Test func aGroupOfShortOptionsReadsAsEachOfThem() throws {
     try expectRuns(["music", "generate", "a song", "-qm", "music-yue2", "--semantic-top-p", "0.9"], family: "yue2", warnings: 0)

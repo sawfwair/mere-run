@@ -27,7 +27,10 @@ extension Gemma4Generator {
                                           tokenizer: tokenizerAndTemplate, config: sovOmniConfig, context: context)
             return try ChatPreparedPrompt(tokens: prompt.tokens, contextLimit: context)
         }
-        guard request.messages.allSatisfy({ $0.imageUrl == nil && $0.videoUrl == nil }) else {
+        let isMedGemma2 = Gemma4Resources.isMedGemma2(modelId)
+        guard request.messages.allSatisfy({
+            $0.imageUrl == nil && $0.videoUrl == nil && (!isMedGemma2 || $0.audioUrl == nil)
+        }) else {
             throw ChatRequestIssue("count_tokens", "Gemma media expansion is not qualified for Messages counting")
         }
         try await prepare(modelPath: modelPath)

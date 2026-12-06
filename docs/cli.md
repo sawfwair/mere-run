@@ -1187,11 +1187,12 @@ Key options:
 - `--model-root`, `-m`: explicit local model root. It locates weights and
   skips auto-download; the runtime still comes from `--model` or the default
   model.
-- `--image`: for vision checkpoints only: `vision-chat-gemma4-12b`, Muse
-  Glimmer, Nemotron 3 Nano Omni, LFM2.5-VL, Bonsai 27B, the Ornith 1.5 35B
-  vision ids, and Qwen3.8
-- `--audio`, `--video`: local audio or video input for audio- and
-  video-capable Omni chat models
+- `--image` accepts a local image or image data URL for vision checkpoints,
+  including `vision-chat-gemma4-12b`, Muse Glimmer, Nemotron 3 Nano Omni,
+  LFM2.5-VL, Bonsai 27B, the Ornith 1.5 35B vision IDs, Qwen3.8, and both
+  [MedGemma 2 checkpoints](./model-sources.md#medgemma-2).
+- `--audio` accepts a local audio file for SOV-Omni, MedGemma 2 E4B, and Nemotron 3 Nano Omni.
+- `--video` accepts a local video file for both MedGemma 2 checkpoints and Nemotron 3 Nano Omni.
 - `--seed`: request seed for Qwen-family sampling and DiffusionGemma canvases
 - `--reasoning-effort`: 0 through 1 for Qwen3.8 and Muse Glimmer, 0 through
   0.99 for Inkling-Small

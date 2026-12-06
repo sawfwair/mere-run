@@ -3,7 +3,14 @@
 This library owns Qwen 3.5, 3.6, and 3.8 configurations, attention and expert
 layers, hybrid caches, MTP heads and committed draft history, Flash-Next PLE
 row lookup, and the vision tower. It depends on MLX and the shared tensor,
-attention-cache, and text-encoder libraries.
+attention-cache, and text-encoder libraries. Qwen4 35B-A3B reuses the
+Flash-Next architecture. Its MLX-LM pack stores the residual injection weights
+in the tail of each mix-down projection and partitions the n-gram table by head.
+Qwen4 uses FP32 for the router projection, selected-expert softmax, and routed
+expert sum. The sum returns to the activation dtype before adding the shared
+expert output.
+Its recurrent attention retains the activation dtype when normalizing queries
+and keys and scales the epsilon for MLX RMS normalization.
 
 Core owns managed-model selection, resource resolution, checkpoint policies,
 tokenizers, prompts, generation scheduling, and request cleanup. It re-exports

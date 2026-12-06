@@ -2155,7 +2155,7 @@ actor CodeGenServer {
             defer { heartbeatTask.cancel() }
             do {
                 let streamedContent = StreamingContentTracker()
-                let useChannels = Q35Resources.isQ38ModelId(modelID)
+                let useChannels = Q35Resources.isQ38ModelId(modelID) || modelID == Q35Resources.qwen4ThirtyFiveB4BitModelId
                 let shouldBufferForToolCalls = request.tools?.isEmpty == false
                 let result = try await session.chat { progress in
                     guard !shouldBufferForToolCalls else { return }

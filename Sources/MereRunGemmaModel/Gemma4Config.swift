@@ -34,6 +34,7 @@ public struct Gemma4TextConfig: Decodable, Sendable, Hashable {
     public let attentionBias: Bool
     public let attentionDropout: Float
     public let attentionKEqV: Bool
+    public let useBidirectionalAttention: String?
     public let finalLogitSoftcapping: Float?
     public let useDoubleWideMLP: Bool
     public let enableMoEBlock: Bool
@@ -65,6 +66,7 @@ public struct Gemma4TextConfig: Decodable, Sendable, Hashable {
         case attentionBias = "attention_bias"
         case attentionDropout = "attention_dropout"
         case attentionKEqV = "attention_k_eq_v"
+        case useBidirectionalAttention = "use_bidirectional_attention"
         case finalLogitSoftcapping = "final_logit_softcapping"
         case useDoubleWideMLP = "use_double_wide_mlp"
         case enableMoEBlock = "enable_moe_block"
@@ -102,6 +104,7 @@ public struct Gemma4TextConfig: Decodable, Sendable, Hashable {
         self.attentionBias = try container.decodeIfPresent(Bool.self, forKey: .attentionBias) ?? false
         self.attentionDropout = try container.decodeIfPresent(Float.self, forKey: .attentionDropout) ?? 0
         self.attentionKEqV = try container.decodeIfPresent(Bool.self, forKey: .attentionKEqV) ?? false
+        self.useBidirectionalAttention = try container.decodeIfPresent(String.self, forKey: .useBidirectionalAttention)
         self.finalLogitSoftcapping = try container.decodeIfPresent(Float.self, forKey: .finalLogitSoftcapping)
         self.useDoubleWideMLP = try container.decodeIfPresent(Bool.self, forKey: .useDoubleWideMLP) ?? false
         self.enableMoEBlock = try container.decodeIfPresent(Bool.self, forKey: .enableMoEBlock) ?? false

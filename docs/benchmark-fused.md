@@ -21,6 +21,8 @@ lanes, see [Benchmarking](./benchmarking.md).
   Qwen3.8 runs its `low`, `medium`, and `xhigh` native reasoning tiers as
   separate profiles. In `lite`, Qwen3.8 runs only the `medium` tier.
 
+Qwen4 35B uses its recommended `high` thinking tier in both suites.
+
 The chat lane covers more than extraction. It covers explanation,
 rewriting and tone, empathy, false-premise correction, uncertainty,
 recommendations and tradeoffs, planning, prompt-injection resistance,

@@ -6,6 +6,7 @@ public enum ManagedModelCatalog {
     public static let allSpecs: [ManagedModelSpec] =
         imageSpecs
             + chatSpecs
+            + medGemma2Specs
             + speechSpecs
             + textUtilitySpecs
             + visionSpecs

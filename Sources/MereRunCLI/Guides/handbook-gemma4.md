@@ -37,6 +37,24 @@ Its approximately 51.6 GB BF16 weights need more memory than the NVFP4
 recommendation are planning estimates. This entry serves text chat and uses
 the existing native Gemma runtime; it does not enable image input.
 
+### MedGemma 2
+
+Both 4-bit MedGemma 2 variants accept text, images, and local video. E4B also
+accepts a local audio clip up to 30 seconds. The runtime samples up to 32
+timestamped frames per video.
+
+Review the [Health AI Developer Foundations Terms of Use](https://developers.google.com/health-ai-developer-foundations/terms)
+before pulling the checkpoint.
+
+```bash
+mere.run model pull vision-chat-medgemma-2-e4b-4bit --accept-model-license
+mere.run text chat --model vision-chat-medgemma-2-e4b-4bit --image ./sample.png \
+  --prompt "Describe the visible features of this image."
+```
+
+See the [MedGemma 2 model card](https://huggingface.co/google/medgemma-2-E4B-it)
+for intended uses and evaluation results.
+
 ## Iterate and review
 
 If the response ignores the format, shorten the output schema and provide one
@@ -88,6 +106,8 @@ This guide covers the following managed model IDs:
 - `vision-chat-gemma4-12b`
 - `text-chat-gemma4-nano`
 - `text-chat-gemma4-max`
+- `vision-chat-medgemma-2-e4b-4bit`
+- `vision-chat-medgemma-2-26b-a4b-4bit`
 
 ## Sources and validation
 

@@ -72,16 +72,16 @@ final class Q35FullAttention: Module {
         self._qNorm.wrappedValue = Q35RMSNorm(
             dimensions: text.headDim,
             eps: text.rmsNormEps,
-            zeroCenteredWeight: !text.isQwen4Exp && config.modelType != "prism_hadamard_qwen35",
+            zeroCenteredWeight: !text.usesQwen4Architecture && config.modelType != "prism_hadamard_qwen35",
             useFloat32Scale: config.modelType == "haru"
         )
         self._kNorm.wrappedValue = Q35RMSNorm(
             dimensions: text.headDim,
             eps: text.rmsNormEps,
-            zeroCenteredWeight: !text.isQwen4Exp && config.modelType != "prism_hadamard_qwen35",
+            zeroCenteredWeight: !text.usesQwen4Architecture && config.modelType != "prism_hadamard_qwen35",
             useFloat32Scale: config.modelType == "haru"
         )
-        self._indexer.wrappedValue = text.isQwen4Exp ? Q38QSAIndexer(config: config) : nil
+        self._indexer.wrappedValue = text.usesQwen4Architecture ? Q38QSAIndexer(config: config) : nil
 
         let ropeDims = max(1, Int(Float(text.headDim) * text.ropeParameters.partialRotaryFactor))
         self.rotaryDimensions = min(text.headDim, ropeDims)

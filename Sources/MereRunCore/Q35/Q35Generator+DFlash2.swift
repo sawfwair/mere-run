@@ -38,7 +38,7 @@ extension Q35Generator {
             && Self.automaticDFlash2Enabled(modelID: modelId)
             && Self.shouldUseM5Verification(modelID: modelId, draftAvailable: true)
             && PortableQuantizedLinear.m5TiledWeightsEnabled
-            && !text.usesMoE && !text.isQwen4Exp && text.hiddenSize == 5_120
+            && !text.usesMoE && !text.usesQwen4Architecture && text.hiddenSize == 5_120
             && text.intermediateSize == 17_408 && text.numHiddenLayers == 64
             && config.quantization?.bits == 4 && config.quantization?.groupSize == 64
     }

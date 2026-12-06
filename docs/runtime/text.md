@@ -83,6 +83,7 @@ groups the chat model IDs by family:
 | Muse Glimmer | `vision-chat-muse-glimmer-30b` | [Muse Glimmer](#muse-glimmer) |
 | Qwen3.6 | `text-chat-q36-nano`, `text-chat-q36-nano-gguf` | MLX on Apple Silicon; the GGUF build runs through llama.cpp and is the Linux CUDA default. |
 | Qwen3.8 | `vision-chat-q38-27b`, `vision-chat-q38-27b-4bit`, `vision-chat-q38-flash-next-mixed`, `vision-chat-q38-flash-next-3bit`, `vision-chat-q38-flash-next-3bit-native-ple`, `vision-chat-q38-flash-next-4bit` | [Qwen3.8](#qwen3-8). The Flash Next builds are described in [Model sources](../model-sources.md). |
+| Qwen4 | `vision-chat-qwen4-35b-4bit` | [Qwen4 35B-A3B](#qwen4-35b-a3b) runs text and image prompts with MLX on Apple Silicon. |
 | Bonsai | `text-chat-bonsai-27b-1bit`, `text-chat-bonsai-27b-2bit`, `text-chat-bonsai-2-2b-2bit`, `text-chat-bonsai-2-4b-2bit`, `text-chat-bonsai-2-9b-2bit`, `text-chat-bonsai-2-27b-2bit`, `text-chat-bonsai-2-5-27b-2bit` | [Bonsai](#bonsai) |
 | Ornith | `text-agent-ornith-9b`, `text-agent-ornith-35b-mlx-4bit`, `text-agent-ornith-35b-mlx-6bit`, `text-agent-ornith-35b-mlx-8bit`, `text-agent-ornith-35b-mlx`, `vision-chat-ornith-35b` | [Ornith](#ornith) |
 | LFM2.5 | `text-chat-lfm25-1.2b-bf16`, `text-chat-lfm25-1.2b-qad-4bit`, `text-chat-lfm25-2.6b-4bit`, `text-chat-lfm25-2.6b-qad-4bit`, `text-chat-lfm25-2.6b-bf16`, `text-chat-lfm25-a1b-8bit`, `text-chat-lfm25-a1b-bf16`, `text-chat-lfm25-24b-a2b-bf16`, `vision-chat-lfm25-3b-8bit`, `vision-chat-lfm25-3b-bf16` | [LFM2.5](#lfm2-5) |
@@ -597,6 +598,24 @@ swift run mere.run text chat \
   --prompt "Design a recovery-safe migration plan for a large Swift service." \
   --stats
 ```
+
+### Qwen4 35B-A3B
+
+```bash
+mere.run model pull vision-chat-qwen4-35b-4bit
+mere.run text chat --model vision-chat-qwen4-35b-4bit \
+  --no-thinking --max-tokens 96 --stats \
+  --prompt "Write a four-line song about a Mac running a local model."
+```
+
+Pass `--image photo.jpg` with a prompt to ask about a local image. The managed
+pack uses about 32 GB of disk space, with 48 GB of unified memory recommended.
+mere.run defaults to a 262,144-token context for this model. The pinned pack
+uses autoregressive decoding and submits short decode blocks asynchronously.
+Local retrieval tests on an M5 Max exercised prompts up to about 31,000 tokens.
+When building from source for performance measurements, use
+`swift build -c release --product mere.run` and run `.build/release/mere.run`.
+See [Model sources](../model-sources.md#qwen4-35b-a3b) for the exact revision.
 
 ### Qwen3.8
 

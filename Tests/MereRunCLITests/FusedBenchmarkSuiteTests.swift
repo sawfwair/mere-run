@@ -386,6 +386,23 @@ final class FusedBenchmarkSuiteTests: XCTestCase {
         XCTAssertTrue(profiles.allSatisfy { $0.temperature == 1 && $0.topP == 0.95 && $0.topK == 20 })
     }
 
+    func testQwen4RecordsTheRecommendedHighThinkingProfile() {
+        let profiles = FusedBenchmarkSamplingProfile.nativeProfiles(
+            modelID: Q35Resources.qwen4ThirtyFiveB4BitModelId,
+            suite: .lite
+        )
+        XCTAssertEqual(profiles, [FusedBenchmarkSamplingProfile(
+            name: "qwen4-native-high",
+            temperature: 1,
+            topP: 0.95,
+            topK: 20,
+            minP: 0,
+            reasoningEffort: 0.5,
+            reasoningTier: "high",
+            showThinking: true
+        )])
+    }
+
     func testExternalFixtureRequiresMatchingContentHash() throws {
         let base = FusedExternalBenchmarkCase(
             id: "humaneval-plus.0",

@@ -22,6 +22,46 @@ final class ManagedModelCatalogTests: XCTestCase {
         XCTAssertNil(ManagedModelCatalog.spec(for: "unknown-catalog-model"))
     }
 
+    func testMedGemmaModelsResolveToPinnedNativeVisionCheckpoints() throws {
+        let models: [(ModelResolver.ModelID, String, Bool)] = [
+            (.medGemma2E4B, "nativ-community/medgemma-2-E4B-it-4bit", true),
+            (.medGemma2A4B, "nativ-community/medgemma-2-26B-A4B-it-4bit", false),
+        ]
+        for (id, repository, supportsAudio) in models {
+            let spec = try XCTUnwrap(ManagedModelCatalog.spec(for: repository))
+            XCTAssertEqual(spec.id, id.rawValue)
+            XCTAssertEqual(spec.hubFallback?.repoId, repository)
+            XCTAssertEqual(spec.upstreamRevision?.count, 40)
+            XCTAssertNotNil(spec.usageRestriction)
+            XCTAssertFalse(spec.runtimeAutoDownloadAllowed)
+            XCTAssertEqual(spec.apiProfile?.servingEngine, .textChatGemma4)
+            XCTAssertEqual(spec.apiProfile?.inputModalities, supportsAudio ? [.text, .image, .video, .audio] : [.text, .image, .video])
+            XCTAssertTrue(Gemma4Resources.supportsVision(modelSpec: id.rawValue))
+        }
+    }
+
+    func testMedGemmaMediaExpansionWrapsEvenOneTokenAndPreservesAttachmentOrder() throws {
+        XCTAssertEqual(
+            try MedGemma2Checkpoint.expand([2, 10, 3, 10, 4], marker: 10, start: 11, end: 12, counts: [1, 2]),
+            [2, 11, 10, 12, 3, 11, 10, 10, 12, 4]
+        )
+        XCTAssertThrowsError(try MedGemma2Checkpoint.expand([10, 3, 10], marker: 10, start: 11, end: 12, counts: [2]))
+    }
+
+    func testMedGemmaAudioTokenCountingRejectsMediaBeforeLoading() async {
+        let generator = Gemma4Generator(modelId: ModelResolver.ModelID.medGemma2E4B.rawValue)
+        let request = ChatRequest(messages: [.init(role: .user, content: "Listen.", audioUrl: "clip.wav")])
+        do {
+            _ = try await generator.preparePrompt(request, modelPath: FileManager.default.temporaryDirectory.path)
+            XCTFail("Expected token counting to reject MedGemma audio.")
+        } catch {
+            XCTAssertEqual(
+                error as? ChatRequestIssue,
+                ChatRequestIssue("count_tokens", "Gemma media expansion is not qualified for Messages counting")
+            )
+        }
+    }
+
     func testMountedOnlyModelHasManagedDownloadSource() {
         let spec = ManagedModelSpec(
             id: "mounted-only-fixture",
@@ -244,6 +284,8 @@ final class ManagedModelCatalogTests: XCTestCase {
 
     func testRestrictedModelInventoryIsCompleteAndCannotAutoDownload() throws {
         let expected = Set([
+            ModelResolver.ModelID.medGemma2E4B.rawValue,
+            ModelResolver.ModelID.medGemma2A4B.rawValue,
             D1Catalog.modelID,
             D1Catalog.omniModelID,
             "speech-tts-breeze-2",
@@ -1112,6 +1154,19 @@ final class ManagedModelCatalogTests: XCTestCase {
         XCTAssertEqual(spec.apiProfile?.supportsSeed, true)
         XCTAssertEqual(spec.apiProfile?.thinkingLevelMap[.minimal], .low)
         XCTAssertEqual(spec.apiProfile?.thinkingLevelMap[.max], .xhigh)
+    }
+
+    func testQwen4UsesPinnedMLXWeightsAndNativeChat() throws {
+        let id = Q35Resources.qwen4ThirtyFiveB4BitModelId
+        let spec = try XCTUnwrap(ManagedModelCatalog.spec(for: id))
+        XCTAssertEqual(ModelResolver.ModelID(rawValue: id), .qwen4ThirtyFiveB4Bit)
+        XCTAssertEqual(spec.hubFallback?.repoId, "mlx-community/Qwen4-35B-A3B-4bit")
+        XCTAssertEqual(spec.hubFallback?.revision, "8f55c0174eea7d6ee46ccaefdc1b59b219800209")
+        XCTAssertEqual(spec.validationKind, .q35)
+        XCTAssertEqual(spec.defaultRuntimeServingEngine, .textChatQ36)
+        XCTAssertEqual(spec.apiProfile?.inputModalities, [.text, .image])
+        XCTAssertEqual(spec.apiProfile?.thinkingLevels, [.off, .low, .high, .xhigh])
+        XCTAssertEqual(Q35Resources.nativeReasoningEffort(for: 0.5, modelId: id), "high")
     }
 
     func testQ38FlashNextProfilesUsePinnedSawfwairArtifactsAndLicenseAcceptance() throws {

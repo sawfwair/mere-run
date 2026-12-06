@@ -21,6 +21,7 @@ final class Gemma4Attention: Module {
     private let rmsNormEps: Float
     private let isKVSharedLayer: Bool
     private let useKeyEqualsValue: Bool
+    private let restrictVisionToSlidingLayers: Bool
     private var fusedQKV: FusedQuantizedProjection?
     private var fusedQKVAttempted = false
     private var compiledQKVSegment: Gemma4CompiledSegment?
@@ -48,6 +49,7 @@ final class Gemma4Attention: Module {
         self.numHeads = config.numAttentionHeads
         self.windowSize = config.slidingWindow
         self.rmsNormEps = config.rmsNormEps
+        self.restrictVisionToSlidingLayers = config.useBidirectionalAttention == "vision"
 
         let isFullAttention = layerType == "full_attention"
         self.headDim = isFullAttention ? (config.globalHeadDim ?? config.headDim) : config.headDim
@@ -362,13 +364,17 @@ final class Gemma4Attention: Module {
                 .&& (padding .> MLXArray(Int32(0)))
         }
         if let visionBlockIDs,
+           !restrictVisionToSlidingLayers || windowSize != nil,
            queryOffset == 0,
            keyStart == 0,
            visionBlockIDs.dim(0) == queryLength,
            keyLength == queryLength {
             let queryBlocks = visionBlockIDs.reshaped(queryLength, 1)
             let keyBlocks = visionBlockIDs.reshaped(1, keyLength)
-            let sameVisionBlock = (queryBlocks .>= MLXArray(Int32(0))) .&& (queryBlocks .== keyBlocks)
+            var sameVisionBlock = (queryBlocks .>= MLXArray(Int32(0))) .&& (queryBlocks .== keyBlocks)
+            if restrictVisionToSlidingLayers, let windowSize {
+                sameVisionBlock = sameVisionBlock .&& (keyPositions .> (queryPositions - Int32(windowSize)))
+            }
             allowed = (allowed.asType(.int32) + sameVisionBlock.asType(.int32)) .> MLXArray(Int32(0))
         }
 

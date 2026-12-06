@@ -79,17 +79,21 @@ extension Q35Generator {
         }
 
         progressHandler?(ChatProgress(stage: .loadingModel, message: "Loading Qwen-family tokenizer"))
-        let tokenizer = try Q35TokenizerAndTemplate.load(
-            from: normalizedRoot,
-            maxLengthOverride: config.textConfig.maxPositionEmbeddings
-        )
+        let maxPositionEmbeddings = config.textConfig.maxPositionEmbeddings
+        let tokenizer = if config.modelType == "qwen4_moe" {
+            try Q35TokenizerAndTemplate.loadQwen4(from: normalizedRoot, maxLengthOverride: maxPositionEmbeddings)
+        } else {
+            try Q35TokenizerAndTemplate.load(from: normalizedRoot, maxLengthOverride: maxPositionEmbeddings)
+        }
 
         progressHandler?(ChatProgress(stage: .loadingModel, message: "Loading Qwen-family weights"))
+        let resources = Q35Resources(rootURL: normalizedRoot)
+        let usesMLXLMLayout = try Self.usesQwen4MLXLMLayout(config: config, resources: resources)
         let q35Model = Q35Model(
             config: config,
-            asynchronousDecodeBlocks: Q35RuntimeTuning.isEnabled(.asynchronousDecode, modelID: modelId)
+            asynchronousDecodeBlocks: Q35RuntimeTuning.isEnabled(.asynchronousDecode, modelID: modelId),
+            mergedQwen4Residuals: usesMLXLMLayout
         )
-        let resources = Q35Resources(rootURL: normalizedRoot)
 
         let groupSize = config.quantization?.groupSize ?? 64
         let bits = config.quantization?.bits ?? 4
@@ -98,20 +102,22 @@ extension Q35Generator {
             into: q35Model,
             from: resources,
             groupSize: groupSize,
-            bits: bits
+            bits: bits,
+            usesMLXLMLayout: usesMLXLMLayout
         )
         if case .local(let path, let scale) = lora {
             progressHandler?(ChatProgress(stage: .loadingModel, message: "Loading Qwen3.8 LoRA"))
             try Q35PEFTLoRA.apply(from: URL(fileURLWithPath: path), scale: scale, to: q35Model)
         }
-        if config.textConfig.isQwen4Exp {
+        if config.textConfig.usesQwen4Architecture {
             progressHandler?(ChatProgress(
                 stage: .loadingModel,
-                message: "Loading Qwen4Exp n-gram embedding shards"
+                message: "Loading Qwen n-gram embedding shards"
             ))
             try loadQ38NGramEmbeddings(
                 into: q35Model,
                 from: resources,
+                usesMLXLMLayout: usesMLXLMLayout,
                 progressHandler: progressHandler
             )
         }
@@ -133,7 +139,6 @@ extension Q35Generator {
             ))
             _ = q35Model.prepareFusedSwitchGLU()
         }
-
         let primaryResources = Q35Resources(rootURL: normalizedRoot)
         let visionConfigAndResources: (Q35Config, Q35Resources)?
         if config.visionConfig != nil {
@@ -167,7 +172,9 @@ extension Q35Generator {
         let mtpExplicitlyDisabled = mtpPolicy == false
         let mtpExplicitlyEnabled = mtpPolicy == true
         let q38Q4 = modelId == Q35Resources.q38TwentySevenB4BitModelId
-        let shouldLoadMTP = lora == nil && dflash2 == nil && !mtpExplicitlyDisabled
+        // Qualify batched verification against the released Qwen4 arithmetic
+        // before loading its draft weights.
+        let shouldLoadMTP = !config.usesReleasedQwen4 && lora == nil && dflash2 == nil && !mtpExplicitlyDisabled
             && (config.textConfig.usesMoE || q38Q4 || mtpExplicitlyEnabled)
         let loadedMTP: (any Q35MTPDraftModel)?
         let ornithMTPCompanionRoot = Q35Resources.isOrnith35BMLXModelId(modelId)
@@ -185,7 +192,7 @@ extension Q35Generator {
                primary: resources,
                companionRootURL: ornithMTPCompanionRoot
            ) {
-            if config.textConfig.isQwen4Exp {
+            if config.textConfig.usesQwen4Architecture {
                 guard config.textConfig.mtp?.numHiddenLayers == 1 else {
                     throw Q35Error.generationFailed(
                         "Qwen4Exp MTP requires the published one-layer draft configuration."
@@ -315,7 +322,7 @@ extension Q35Generator {
                 } else {
                     attention = KVCacheSimple(step: 256)
                 }
-                return .full(text.isQwen4Exp ? Q38QSACache(attention: attention) : attention)
+                return .full(text.usesQwen4Architecture ? Q38QSACache(attention: attention) : attention)
             }
             return .linear(Q35LinearCache())
         }

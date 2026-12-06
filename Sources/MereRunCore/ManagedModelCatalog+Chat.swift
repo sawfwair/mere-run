@@ -906,6 +906,35 @@ extension ManagedModelCatalog {
             )
         ),
         ManagedModelSpec(
+            id: Q35Resources.qwen4ThirtyFiveB4BitModelId,
+            category: .visionChat,
+            installShape: .directoryRoot,
+            hubFallback: Q35Resources.profile(for: Q35Resources.qwen4ThirtyFiveB4BitModelId)?.hubFallbackConfig,
+            upstreamRepoId: Q35Resources.qwen4ThirtyFiveB4BitUpstreamRepoId,
+            upstreamRevision: Q35Resources.qwen4ThirtyFiveB4BitUpstreamRevision,
+            validationKind: .q35,
+            runtimeAutoDownloadAllowed: false,
+            estimatedDownloadBytes: Q35Resources.qwen4ThirtyFiveB4BitEstimatedDownloadBytes,
+            defaultCLICommands: ["text chat", "api serve", "model benchmark chat", "model benchmark code"],
+            apiProfile: .qwen4(contextWindow: Q35Resources.qwen4ThirtyFiveBContextLength),
+            manifestTemplate: .init(
+                engine: .qwen35HybridMoE,
+                family: .qwen,
+                tier: .latest,
+                variant: .standard,
+                precision: .int4,
+                quantization: .init(bits: 4, groupSize: 64, scheme: "mlx-affine"),
+                supports: [.chat, .codeGeneration, .visionChat],
+                components: .rootText
+            ),
+            capability: .init(
+                "Qwen4 35B-A3B Q4 chat",
+                "Runs Qwen4 text and image prompts through Swift and MLX with disk-backed n-gram embeddings.",
+                minimum: 32,
+                recommended: 48
+            )
+        ),
+        ManagedModelSpec(
             id: Q35Resources.q38FlashNextMixedModelId,
             category: .visionChat,
             installShape: .directoryRoot,

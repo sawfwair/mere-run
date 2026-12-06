@@ -11,15 +11,17 @@ extension Q35Generator {
         into q35Model: Q35Model,
         from resources: Q35Resources,
         groupSize: Int,
-        bits: Int
+        bits: Int,
+        usesMLXLMLayout: Bool = false
     ) throws {
         if q35Model.config.modelType == "prism_hadamard_qwen35" {
             try loadPrismTextWeights(into: q35Model, from: resources)
             return
         }
-        let checkpointUsesZeroCenteredNorms = try Self.checkpointUsesZeroCenteredRMSNorm(from: resources)
+        let checkpointUsesZeroCenteredNorms = try usesMLXLMLayout
+            || Self.checkpointUsesZeroCenteredRMSNorm(from: resources)
         let mapper: (String, MLXArray) -> [(String, MLXArray)] = { key, value in
-            guard let mapped = Self.mapTextWeightKey(key) else { return [] }
+            guard let mapped = Self.mapTextWeightKey(key, usesMLXLMLayout: usesMLXLMLayout) else { return [] }
             if q35Model.config.tieWordEmbeddings, mapped == "lm_head.weight" {
                 return []
             }
@@ -42,7 +44,9 @@ extension Q35Generator {
             return [(normalizedMapped, value)]
         }
         let keyMapper: (String) -> String = { key in
-            guard let mapped = Self.mapTextWeightKey(key) else { return "__unused__.\(key)" }
+            guard let mapped = Self.mapTextWeightKey(key, usesMLXLMLayout: usesMLXLMLayout) else {
+                return "__unused__.\(key)"
+            }
             if q35Model.config.tieWordEmbeddings, mapped == "lm_head.weight" {
                 return "__unused__.\(key)"
             }
@@ -103,7 +107,7 @@ extension Q35Generator {
                 to: q35Model,
                 dtype: .bfloat16,
                 verify: .none,
-                include: { Self.mapTextWeightKey($0) != nil },
+                include: { Self.mapTextWeightKey($0, usesMLXLMLayout: usesMLXLMLayout) != nil },
                 mapper: mapper,
                 batchSize: 32
             )
@@ -146,6 +150,7 @@ extension Q35Generator {
     func loadQ38NGramEmbeddings(
         into model: Q35Model,
         from resources: Q35Resources,
+        usesMLXLMLayout: Bool = false,
         progressHandler: (@Sendable (ChatProgress) -> Void)?
     ) throws {
         let targets = model.q38NGramEmbeddings
@@ -160,13 +165,17 @@ extension Q35Generator {
 
         for (pleLayerIndex, target) in targets.enumerated() {
             let layerIndex = model.config.textConfig.pleLayerIds[pleLayerIndex] - 1
-            let base = "language_model.model.layers.\(layerIndex).ple.ple_embedding.ngram_embedding"
+            let prefix = usesMLXLMLayout ? "model" : "language_model.model"
+            let base = "\(prefix).layers.\(layerIndex).ple.ple_embedding.ngram_embedding"
+            let layout: Q38DiskNGramTable.Layout = usesMLXLMLayout
+                ? .headTables(target.headRowCounts)
+                : .rowShards(model.config.textConfig.splitNgramParts)
             let dimensions = model.config.textConfig.pleEmbeddingDimensions
                 / ((model.config.textConfig.ngramSize - 1) * model.config.textConfig.headsPerNgram)
             target.installDiskTable(try Q38DiskNGramTable(
                 indexURL: placement?.indexURL ?? resources.modelIndexURL,
                 base: base,
-                shardCount: model.config.textConfig.splitNgramParts,
+                layout: layout,
                 dimensions: dimensions,
                 minimumRowCount: target.minimumRowCount
             ))

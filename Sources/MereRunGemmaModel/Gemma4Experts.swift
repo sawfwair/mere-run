@@ -178,12 +178,14 @@ final class Gemma4SwitchGLU: Module {
     var useGEMVForVerification = false
 
     init(packedConfig config: Gemma4TextConfig, groupSize: Int, bits: Int,
-         prefillExpander: Gemma4ExpandedExpertWeights? = nil) {
-        self._gateProj.wrappedValue = nil
-        self._upProj.wrappedValue = nil
-        self._gateUpProj.wrappedValue = Gemma4SwitchLinear(packedInputDims: config.hiddenSize,
-            outputDims: 2 * config.moeIntermediateSize, numExperts: config.numExperts,
-            groupSize: groupSize, bits: bits, prefillExpander: prefillExpander)
+         prefillExpander: Gemma4ExpandedExpertWeights? = nil, fuseGateUp: Bool = true) {
+        func inputProjection(outputDims: Int) -> Gemma4SwitchLinear {
+            Gemma4SwitchLinear(packedInputDims: config.hiddenSize, outputDims: outputDims,
+                numExperts: config.numExperts, groupSize: groupSize, bits: bits, prefillExpander: prefillExpander)
+        }
+        self._gateProj.wrappedValue = fuseGateUp ? nil : inputProjection(outputDims: config.moeIntermediateSize)
+        self._upProj.wrappedValue = fuseGateUp ? nil : inputProjection(outputDims: config.moeIntermediateSize)
+        self._gateUpProj.wrappedValue = fuseGateUp ? inputProjection(outputDims: 2 * config.moeIntermediateSize) : nil
         self._downProj.wrappedValue = Gemma4SwitchLinear(packedInputDims: config.moeIntermediateSize,
             outputDims: config.hiddenSize, numExperts: config.numExperts,
             groupSize: groupSize, bits: bits, prefillExpander: prefillExpander)

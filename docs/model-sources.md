@@ -52,6 +52,30 @@ and `/runtime/status`. The same output names a location where macOS denied
 access; to allow it, go to **System Settings** > **Privacy & Security** >
 **Files & Folders**.
 
+## MedGemma 2
+
+mere.run runs both MedGemma 2 instruction models locally using native Swift and
+MLX. The managed IDs pin the [nativ-community 4-bit MLX exports](https://huggingface.co/collections/nativ-community/medgemma-2).
+
+| Model ID | Inputs | Approximate download |
+| --- | --- | --- |
+| `vision-chat-medgemma-2-e4b-4bit` | Text, images, video, audio | 5.2 GB |
+| `vision-chat-medgemma-2-26b-a4b-4bit` | Text, images, video | 15.4 GB |
+
+Review the [Health AI Developer Foundations Terms of Use](https://developers.google.com/health-ai-developer-foundations/terms)
+before installing. Use local image files or image data URLs and local video
+and audio files. Video prompts include timestamps for up to 32 sampled frames.
+E4B accepts audio clips up to 30 seconds. To serve the checkpoint locally, pass its ID to
+`mere.run api serve --engine text-chat-gemma4 --model MODEL_ID`. Both models
+use the existing Gemma tool-call interface. Google describes intended use and
+validation requirements in the [MedGemma 2 model card](https://huggingface.co/google/medgemma-2-E4B-it).
+
+```sh
+mere.run model pull vision-chat-medgemma-2-e4b-4bit --accept-model-license
+mere.run text chat --model vision-chat-medgemma-2-e4b-4bit --image ./sample.png \
+  --prompt "Describe the visible features of this image."
+```
+
 ## Canonical managed model IDs
 
 The following table is the authoritative public catalog list. It matches
@@ -135,6 +159,7 @@ Use `mere.run guide --model text-chat-gemma4-26b-a4b-bf16` for its text workflow
 | `text-chat` | `text-chat-q36-nano` |
 | `vision-chat` | `vision-chat-q38-27b` |
 | `vision-chat` | `vision-chat-q38-27b-4bit` |
+| `vision-chat` | `vision-chat-qwen4-35b-4bit` |
 | `vision-chat` | `vision-chat-q38-flash-next-mixed` |
 | `vision-chat` | `vision-chat-q38-flash-next-3bit` |
 | `vision-chat` | `vision-chat-q38-flash-next-3bit-native-ple` |
@@ -167,6 +192,8 @@ Use `mere.run guide --model text-chat-gemma4-26b-a4b-bf16` for its text workflow
 | `text-chat` | `text-chat-lfm25-2.6b-bf16` |
 | `vision-chat` | `vision-chat-lfm25-3b-8bit` |
 | `vision-chat` | `vision-chat-lfm25-3b-bf16` |
+| `vision-chat` | `vision-chat-medgemma-2-e4b-4bit` |
+| `vision-chat` | `vision-chat-medgemma-2-26b-a4b-4bit` |
 | `audio` | `speech-haru-4b` |
 | `speech-asr` | `speech-asr-sov-transcribe-1` |
 | `speech-asr` | `speech-asr-nemotron-35-transcribe` |
@@ -518,6 +545,17 @@ snapshot. That Hugging Face repo includes an MTP head (`mtp.safetensors`) for
 OptiQ serving; mere.run loads that draft head when present, but only uses it for
 adaptive speculative decode when the effective prompt and context window are
 long enough. Short-context requests decode with the main chat weights.
+
+### Qwen4 35B-A3B
+
+`vision-chat-qwen4-35b-4bit` installs
+[`mlx-community/Qwen4-35B-A3B-4bit`](https://huggingface.co/mlx-community/Qwen4-35B-A3B-4bit/tree/8f55c0174eea7d6ee46ccaefdc1b59b219800209)
+at revision `8f55c0174eea7d6ee46ccaefdc1b59b219800209`. This Apache-2.0
+conversion of [Qwen4-35B-A3B](https://huggingface.co/Qwen/Qwen4-35B-A3B)
+uses affine 4-bit weights with group size 64 and keeps the router and vision
+encoder in BF16. The Swift loader reads packed n-gram rows from disk as needed.
+
+### Qwen3.8
 
 `vision-chat-q38-27b` installs Qwen's official `Qwen/Qwen3.8-27B` BF16
 checkpoint at immutable revision

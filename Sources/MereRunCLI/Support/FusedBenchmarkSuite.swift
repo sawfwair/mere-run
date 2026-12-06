@@ -313,14 +313,15 @@ struct FusedBenchmarkSamplingProfile: Codable, Hashable {
             )]
         }
         if let recommended = Q35Resources.recommendedSampling(forModelId: modelID) {
+            let isQwen4 = modelID == Q35Resources.qwen4ThirtyFiveB4BitModelId
             return [FusedBenchmarkSamplingProfile(
-                name: "catalog-native",
+                name: isQwen4 ? "qwen4-native-high" : "catalog-native",
                 temperature: recommended.temperature,
                 topP: recommended.topP,
                 topK: recommended.topK,
                 minP: 0,
-                reasoningEffort: nil,
-                reasoningTier: nil,
+                reasoningEffort: isQwen4 ? 0.5 : nil,
+                reasoningTier: isQwen4 ? "high" : nil,
                 showThinking: Q35Resources.thinkingDefault(forModelId: modelID)
             )]
         }

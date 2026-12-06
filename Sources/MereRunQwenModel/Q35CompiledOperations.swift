@@ -30,6 +30,12 @@ package final class Q35CompiledOperations: @unchecked Sendable {
         let decayBase = MLX.exp(aLog.asType(.float32)).expandedDimensions(axes: [0, 1])
         return MLX.exp(-decayBase * delta)
     }
+    let computeCheckpointG = compile(shapeless: true) { aLog, activation, dtBias in
+        // Released Qwen4 computes the projected step in checkpoint dtype before applying the FP32 decay base.
+        let delta = softplus(activation + dtBias.expandedDimensions(axes: [0, 1]))
+        let decayBase = MLX.exp(aLog.asType(.float32)).expandedDimensions(axes: [0, 1])
+        return MLX.exp(-decayBase * delta)
+    }
 
     package init() {}
 

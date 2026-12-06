@@ -9,9 +9,9 @@ private typealias ChatFamily = MereRunCapabilityCatalog.TextChatFamily
 /// The runtime a text chat family loads; vision and text-only siblings share one.
 private func runtime(_ family: ChatFamily) -> String {
     switch family {
-    case .gemma4, .gemma4Unified: "gemma4"
+    case .gemma4, .gemma4Unified, .medGemma2E4B, .medGemma2A4B: "gemma4"
     case .lfm2, .lfm2A1B, .lfm2VL: "lfm2"
-    case .q35, .q35VL, .q38, .bonsai25: "qwen"
+    case .q35, .q35VL, .q38, .qwen4, .bonsai25: "qwen"
     default: family.rawValue
     }
 }
@@ -31,14 +31,14 @@ private func routing(_ capability: MereRunCommandCapability) throws -> MereRunCa
             #expect(runtime(detected) == runtime(contract), "\(model): detected \(detected), listed \(contract)")
             #expect(NativeChatRuntime.commandFamily(modelID: model) == contract, "\(model)")
             switch contract {
-            case .gemma4, .gemma4Unified:
-                #expect(Gemma4Resources.supportsVision(modelSpec: model) == (contract == .gemma4Unified), "\(model)")
+            case .gemma4, .gemma4Unified, .medGemma2E4B, .medGemma2A4B:
+                #expect(Gemma4Resources.supportsVision(modelSpec: model) == (contract != .gemma4), "\(model)")
             case .lfm2, .lfm2A1B, .lfm2VL:
                 let vision = [LFM2Resources.visionModelId, LFM2Resources.visionBF16ModelId].contains(model)
                 #expect(vision == (contract == .lfm2VL), "\(model)")
                 // The one checkpoint the runtime loads a text adapter on.
                 #expect((model == LFM2Resources.defaultModelId) == (contract == .lfm2A1B), "\(model)")
-            case .q35, .q35VL, .q38, .bonsai25:
+            case .q35, .q35VL, .q38, .qwen4, .bonsai25:
                 #expect(Q35Resources.profile(for: model) != nil, "\(model) has no Qwen profile")
                 #expect(Q35Resources.isQ38ModelId(model) == (contract == .q38), "\(model)")
             default:

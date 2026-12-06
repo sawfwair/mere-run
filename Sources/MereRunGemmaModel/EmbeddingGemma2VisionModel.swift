@@ -7,13 +7,17 @@ import MLXNN
 public final class EmbeddingGemma2VisionModel {
     public let config: EmbeddingGemma2VisionConfig
     private let weights: EmbeddingGemma2MediaTensorStore
-    private let textHiddenSize: Int
 
-    public init(config: EmbeddingGemma2VisionConfig, textHiddenSize: Int,
-                tensors: [String: MLXArray], dtype: DType = .bfloat16) throws {
+    public convenience init(config: EmbeddingGemma2VisionConfig, textHiddenSize: Int,
+                            tensors: [String: MLXArray], dtype: DType = .bfloat16) throws {
         try config.validate()
+        try self.init(towerConfig: config, textHiddenSize: textHiddenSize, tensors: tensors, dtype: dtype)
+    }
+
+    package init(towerConfig config: EmbeddingGemma2VisionConfig, textHiddenSize: Int,
+                 tensors: [String: MLXArray], dtype: DType = .bfloat16) throws {
+        try config.validateTower()
         self.config = config
-        self.textHiddenSize = textHiddenSize
         weights = try EmbeddingGemma2MediaTensorStore(
             tensors: tensors, shapes: Self.tensorShapes(config: config, textHiddenSize: textHiddenSize), dtype: dtype)
     }
@@ -25,6 +29,10 @@ public final class EmbeddingGemma2VisionModel {
             "vision_tower.patch_embedder.position_embedding_table": [2, config.positionEmbeddingSize, h],
             "embed_vision.embedding_projection.weight": [textHiddenSize, h]
         ]
+        if config.standardize {
+            shapes["vision_tower.std_bias"] = [h]
+            shapes["vision_tower.std_scale"] = [h]
+        }
         for index in 0..<config.numHiddenLayers {
             let key = "vision_tower.encoder.layers.\(index)"
             for (name, input, output) in [
@@ -34,7 +42,15 @@ public final class EmbeddingGemma2VisionModel {
                 ("self_attn.o_proj", config.numAttentionHeads * d, h),
                 ("mlp.gate_proj", h, config.intermediateSize), ("mlp.up_proj", h, config.intermediateSize),
                 ("mlp.down_proj", config.intermediateSize, h)
-            ] { shapes[key + "." + name + ".linear.weight"] = [output, input] }
+            ] {
+                let projection = key + "." + name
+                shapes[projection + ".linear.weight"] = [output, input]
+                if config.useClippedLinears {
+                    for bound in ["input_min", "input_max", "output_min", "output_max"] {
+                        shapes[projection + "." + bound] = []
+                    }
+                }
+            }
             for name in ["input_layernorm", "post_attention_layernorm", "pre_feedforward_layernorm", "post_feedforward_layernorm"] {
                 shapes[key + "." + name + ".weight"] = [h]
             }
@@ -68,23 +84,26 @@ public final class EmbeddingGemma2VisionModel {
                    + take(table[1], maximum(ids[0..., 0..., 1], MLXArray(Int32(0))), axis: 0))
             * valid.asType(weights.dtype).expandedDimensions(axis: -1)
         var hidden = weights.linear((2 * (pixels - MLXArray(Float(0.5)))).asType(weights.dtype), "vision_tower.patch_embedder.input_proj") + pos
-        let mask = EmbeddingGemma2TextModel.attentionMask(validTokens: valid, window: nil, dtype: hidden.dtype)
+        let mask: MLXFast.ScaledDotProductAttentionMaskMode = real.count == length
+            ? .none
+            : .array(EmbeddingGemma2TextModel.attentionMask(validTokens: valid, window: nil, dtype: hidden.dtype))
         for index in 0..<config.numHiddenLayers {
             let key = "vision_tower.encoder.layers.\(index)"
             let x = weights.norm(hidden, key + ".input_layernorm", eps: config.rmsNormEps)
-            let q = axial(weights.norm(weights.linear(x, key + ".self_attn.q_proj.linear")
+            let q = axial(weights.norm(projection(x, key + ".self_attn.q_proj")
                 .reshaped(1, length, config.numAttentionHeads, config.headDim), key + ".self_attn.q_norm", eps: config.rmsNormEps), positions: ids)
-            let k = axial(weights.norm(weights.linear(x, key + ".self_attn.k_proj.linear")
+            let k = axial(weights.norm(projection(x, key + ".self_attn.k_proj")
                 .reshaped(1, length, config.numKeyValueHeads, config.headDim), key + ".self_attn.k_norm", eps: config.rmsNormEps), positions: ids)
-            let v = EmbeddingGemma2RMSNorm.normalize(weights.linear(x, key + ".self_attn.v_proj.linear")
+            let v = EmbeddingGemma2RMSNorm.normalize(projection(x, key + ".self_attn.v_proj")
                 .reshaped(1, length, config.numKeyValueHeads, config.headDim), eps: config.rmsNormEps).asType(x.dtype)
             let attended = MLXFast.scaledDotProductAttention(queries: q.transposed(0, 2, 1, 3),
-                keys: k.transposed(0, 2, 1, 3), values: v.transposed(0, 2, 1, 3), scale: 1, mask: .array(mask))
+                keys: k.transposed(0, 2, 1, 3), values: v.transposed(0, 2, 1, 3), scale: 1, mask: mask)
                 .transposed(0, 2, 1, 3).reshaped(1, length, -1)
-            hidden = hidden + weights.norm(weights.linear(attended, key + ".self_attn.o_proj.linear"), key + ".post_attention_layernorm", eps: config.rmsNormEps)
+            hidden = hidden + weights.norm(projection(attended, key + ".self_attn.o_proj"), key + ".post_attention_layernorm", eps: config.rmsNormEps)
             let normalized = weights.norm(hidden, key + ".pre_feedforward_layernorm", eps: config.rmsNormEps)
-            let mlp = weights.linear(geluApproximate(weights.linear(normalized, key + ".mlp.gate_proj.linear"))
-                * weights.linear(normalized, key + ".mlp.up_proj.linear"), key + ".mlp.down_proj.linear")
+            let gate = projection(normalized, key + ".mlp.gate_proj")
+            let up = projection(normalized, key + ".mlp.up_proj")
+            let mlp = projection(geluApproximate(gate) * up, key + ".mlp.down_proj")
             hidden = hidden + weights.norm(mlp, key + ".post_feedforward_layernorm", eps: config.rmsNormEps)
         }
         let count = real.count / (kernel * kernel)
@@ -94,9 +113,18 @@ public final class EmbeddingGemma2VisionModel {
             guard group < count else { throw EmbeddingGemma2Error.invalidInput("Invalid spatial pooling grid.") }
             assignment[group * length + index] = 1 / Float(kernel * kernel)
         }
-        let pooled = matmul(MLXArray(assignment, [count, length]), hidden[0].asType(.float32)).asType(hidden.dtype)
-        let scaled = (pooled.asType(.float32) * MLXArray(Float(config.hiddenSize).squareRoot())).asType(hidden.dtype)
-        return weights.linear(EmbeddingGemma2RMSNorm.normalize(scaled, eps: config.rmsNormEps).asType(hidden.dtype), "embed_vision.embedding_projection")
+        let pooled = matmul(MLXArray(assignment, [count, length]), hidden[0].asType(.float32))
+        // EmbeddingGemma 2 uses the original round-before-scaling pooler.
+        var scaled = (config.ropeParameters.ropeType == "axial" ? pooled.asType(hidden.dtype).asType(.float32) : pooled) * MLXArray(Float(config.hiddenSize).squareRoot())
+        if config.standardize {
+            scaled = (scaled - weights["vision_tower.std_bias"].asType(.float32)) * weights["vision_tower.std_scale"].asType(.float32)
+        }
+        let normalized = EmbeddingGemma2RMSNorm.normalize(scaled.asType(hidden.dtype), eps: config.rmsNormEps)
+        return weights.linear(normalized.asType(hidden.dtype), "embed_vision.embedding_projection")
+    }
+
+    private func projection(_ x: MLXArray, _ key: String) -> MLXArray {
+        config.useClippedLinears ? weights.clippedLinear(x, key) : weights.linear(x, key + ".linear")
     }
 
     private func axial(_ x: MLXArray, positions: MLXArray) -> MLXArray {
