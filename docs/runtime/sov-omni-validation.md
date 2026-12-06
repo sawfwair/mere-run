@@ -521,8 +521,10 @@ holdout replies. It pins the prepared fixtures and rubrics, native router
 and policy, effective model settings and checkpoint files, and blind
 grading rules and shuffle. Pass the recorded checksum to `qualify`.
 
-After the blind grades are saved as `grades.json`, run `score` for the
-paired comparison and `qualify` to check release thresholds. Scoring
+Give independent graders `grading-packet.json`. Keep `grading-key.json`
+with the custodian until the graders return their marks. Save the blind
+grades as `grades.json`, then run `score` for the paired comparison and
+`qualify` to check release thresholds. Scoring
 checks the recordings, frozen rubrics, and grading packet against the
 saved run before it writes the report. The report shows gains and losses
 against always-compact for both escalated and retained conversations.
@@ -3294,9 +3296,10 @@ and options. Set `--profile-id` to the compact conversations in your declared
 workload. Pass the resulting `profile-compact.json` to `qualify` with
 `--compact-device-profile`.
 
-The combined report checks installed memory and the compact path's peak
-footprint. It adds the server's lifetime peak, including Parakeet, to
-the largest router client peak. The sum is a conservative upper bound
+Qualification checks the physical Mac model, installed memory, and agreement
+with the quality run during warmup and each measured route. It checks the
+compact path's peak footprint by adding the server's lifetime peak, including
+Parakeet, to the largest router client peak. The sum is a conservative upper bound
 because the two peaks can occur at different times. The report also
 includes workload IDs, median and p95 end-to-end latency, and the IDs
 of any replies or transcripts that differ from the quality run.

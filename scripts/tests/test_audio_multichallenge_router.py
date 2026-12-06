@@ -701,9 +701,10 @@ class AudioMultiChallengeRouterTests(unittest.TestCase):
             device.update(
                 checkpoints={identity: settings["checkpoints"][identity] for identity in (runner.COMPACT_MODEL, runner.ASR_MODEL)},
                 server_processes={"compact": {"pid": 42, "model": runner.COMPACT_MODEL}},
-                host_memory={"hardware_model": "Mac"}, machine_bytes=cap,
+                host_memory={"hardware_model": "Macmini9,1"}, machine_bytes=cap,
                 memory_before_warmup={"compact": sample.copy()}, memory_after={"compact": sample.copy()},
-                warmup_id="case-0", warmup_route={"route": "small", client_peak: 95},
+                warmup_id="case-0", warmup_route={"route": "small", client_peak: 95,
+                    **runner.compact_reply_signature(generations[0]["transcripts"], generations[0]["router"])},
                 runs=[{"id": row["id"], "memory_after": sample.copy(), "routed": {
                     "route": "small", "end_to_end_seconds": index + 1.0, client_peak: 50 + index,
                     **runner.compact_reply_signature(row["transcripts"], row["router"]),
@@ -741,8 +742,19 @@ class AudioMultiChallengeRouterTests(unittest.TestCase):
             self.assertFalse(report["qualified"])
             device["warmup_route"] = warmup
 
-            device["runs"][0]["routed"]["answer_sha256"] = "a" * 64
-            self.assertEqual(qualify()["compact_device"]["output_mismatch_ids"], ["case-0"])
+            answer_sha = device["runs"][0]["routed"]["answer_sha256"]
+            for routed in (device["warmup_route"], device["runs"][0]["routed"]):
+                routed["answer_sha256"] = "a" * 64
+                report = qualify()
+                self.assertFalse(report["qualified"])
+                self.assertFalse(report["checks"]["compact_device_output"])
+                self.assertEqual(report["compact_device"]["output_mismatch_ids"], ["case-0"])
+                routed["answer_sha256"] = answer_sha
+            device["host_memory"]["hardware_model"] = "VirtualMac2,1"
+            report = qualify()
+            self.assertFalse(report["qualified"])
+            self.assertFalse(report["checks"]["compact_device_hardware"])
+            device["host_memory"]["hardware_model"] = "Macmini9,1"
             device["machine_bytes"] = 16 * cap
             report = qualify()
             self.assertFalse(report["qualified"])

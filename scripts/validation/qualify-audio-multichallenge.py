@@ -1220,6 +1220,11 @@ def check_compact_device_profile(path, settings, generations):
     if any(peak is not None for peak in client_peaks):
         if warmup.get("route") != "small" or any(type(peak) is not int or peak <= 0 for peak in client_peaks):
             raise ValueError("The hardware profile needs router client memory for warmup and every measured route.")
+        warmup_id = device["warmup_id"]
+        case = cases[warmup_id]
+        signature = compact_reply_signature(case["transcripts"], case["router"])
+        if any(warmup.get(field) != value for field, value in signature.items()):
+            output_mismatches.add(warmup_id)
         client_peak = max(client_peaks)
         path_peak = peaks[-1] + client_peak
 
@@ -1314,10 +1319,13 @@ def qualify(directory, router_binary, earlier_fixtures, minimum_conversations, *
         else:
             device_report = check_compact_device_profile(compact_device_profile, settings, generations)
         path_peak = device_report["compact_path_peak_upper_bound_bytes"]
+        hardware_model = device_report["hardware_model"].strip().casefold()
         checks.update(
-            compact_device_hardware=device_report["machine_bytes"] == COMPACT_DEVICE_BYTES,
+            compact_device_hardware=(device_report["machine_bytes"] == COMPACT_DEVICE_BYTES
+                                     and bool(hardware_model) and not hardware_model.startswith("virtualmac")),
             compact_device_peak=device_report["peak_physical_footprint_bytes"] <= COMPACT_DEVICE_BYTES,
             compact_device_path_peak=path_peak is not None and path_peak <= COMPACT_DEVICE_BYTES,
+            compact_device_output=not device_report.get("output_mismatch_ids"),
         )
     elif independent_source is not None or settings.get("compact_runtime") == portable.KIND:
         checks["compact_device_profile"] = False
