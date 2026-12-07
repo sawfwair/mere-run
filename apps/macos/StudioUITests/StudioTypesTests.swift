@@ -1239,6 +1239,13 @@ final class StudioTypesTests: XCTestCase {
                 $0.preflight = true
                 $0.json = true
             }),
+            (.imageUpscale, "image.upscale", {
+                $0.inputPath = "/tmp/photo.png"
+                $0.modelRoot = "/tmp/kandinsky"
+                $0.imageUpscaleScale = 2
+                $0.imageUpscaleCreativity = 7
+                $0.quiet = true
+            }),
             (.imageTrainLoRA, "image.train-lora", {
                 $0.inputPath = "/tmp/dataset"
                 $0.trainingRecipe = "klein-fast-style"

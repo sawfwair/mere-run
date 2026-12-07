@@ -357,6 +357,12 @@ package enum StudioConsoleCommand {
         command.imageMaskPath = value("--mask").isEmpty ? nil : value("--mask")
         command.imageOutpaint = value("--outpaint").isEmpty ? nil : value("--outpaint")
         command.imageMaskFeather = Int(value("--mask-feather"))
+        if template.id == .imageUpscale {
+            command.imageUpscaleScale = Int(value("--scale"))
+            command.imageUpscaleCreativity = Int(value("--creativity"))
+            command.modelRoot = value("--model-path")
+            command.quiet = draft["--quiet"].flag == true
+        }
         command.loraPath = value("--lora")
         command.loraScale = Double(value("--lora-scale")) ?? 1
         command.maxTokens = Int(value("--max-tokens")) ?? 0

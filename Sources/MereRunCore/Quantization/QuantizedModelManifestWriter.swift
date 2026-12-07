@@ -55,6 +55,7 @@ public enum QuantizedModelManifestWriter {
 
         let family = baseManifest.family ?? inferFamily(from: id) ?? {
             switch engine {
+            case .kandinskyImageSR: return .kandinskyImageSR
             case .flux1: return .flux1
             case .flux2Klein: return .klein
             case .nemotronImage: return .nemotronImage
@@ -232,6 +233,8 @@ public enum QuantizedModelManifestWriter {
                     return [.musicSeparation]
                 case .auk:
                     return []
+                case .kandinskyImageSR:
+                    return [.imageSuperResolution]
                 case .apBWE, .univerSR:
                     return [.audioEnhancement]
                 case .woosh:
@@ -316,7 +319,7 @@ public enum QuantizedModelManifestWriter {
                 )
             case .qwenImage21:
                 manifest.defaults = MereRunModelManifest.Defaults(steps: 40, cfg: 1.0)
-            case .nemotronImage:
+            case .nemotronImage, .kandinskyImageSR:
                 manifest.defaults = MereRunModelManifest.Defaults(steps: 1, cfg: 1)
             case .miniMaxH3Image:
                 manifest.defaults = MereRunModelManifest.Defaults(steps: 6, cfg: 1)

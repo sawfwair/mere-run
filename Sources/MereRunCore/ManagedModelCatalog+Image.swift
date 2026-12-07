@@ -38,6 +38,26 @@ extension ManagedModelCatalog {
     }
 
     static let imageSpecs: [ManagedModelSpec] = [
+        ManagedModelSpec(
+            id: ManagedModelID.kandinskyImageSR.rawValue, category: .image, installShape: .directoryRoot,
+            hubFallback: HubFallbackConfig(
+                repoId: KandinskyImageSRResources.repository, revision: KandinskyImageSRResources.revision,
+                patterns: KandinskyImageSRResources.files + ["README.md", "SOURCE.json"]
+            ),
+            upstreamRepoId: KandinskyImageSRResources.repository, upstreamRevision: KandinskyImageSRResources.revision,
+            validationKind: .kandinskyImageSR, runtimeAutoDownloadAllowed: false,
+            estimatedDownloadBytes: 8_097_610_000, defaultCLICommands: ["image upscale"], apiAvailability: .cliOnly,
+            manifestTemplate: .init(
+                engine: .kandinskyImageSR, family: .kandinskyImageSR, tier: .latest, variant: .distilled, precision: .bf16,
+                defaults: .init(steps: 1, cfg: 1), supports: [.imageSuperResolution],
+                components: .init(transformer: .local(path: "transformer"), vae: .local(path: "vae"))
+            ),
+            capability: .init(
+                "Image, Kandinsky ImageSR 2.0",
+                "Enhances at native resolution or upscales by 2× or 4× using the baked BF16 checkpoint. Memory estimates are unqualified.",
+                minimum: 16, recommended: 24
+            )
+        ),
         nemotronPack(.nemotronImageQ6, .mixed, bytes: 30_751_843_293, capability: .init(
             "Image, Nemotron Labs Image 30B-A3B Q6",
             "Recommended Nemotron Image checkpoint with 6-bit routed experts and 8-bit dense projections. The 36 GB fit is estimated.",

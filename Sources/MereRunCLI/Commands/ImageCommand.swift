@@ -12,6 +12,7 @@ struct Image: ParsableCommand {
             ImageReconstruct3DMultiview.self,
             ImageRunPlan.self,
             ImageTrainLoRA.self,
+            ImageUpscale.self,
             ImageVisualizeRun.self,
             ImageValidate.self,
         ]

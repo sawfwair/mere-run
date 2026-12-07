@@ -123,6 +123,13 @@
     "resourceName": "handbook-flux3-klein.md"
   },
   {
+    "topic": "handbook-kandinsky-imagesr",
+    "title": "Kandinsky ImageSR 2.0 (Kandinsky Lab)",
+    "category": "Image",
+    "models": ["image-kandinsky-imagesr-2"],
+    "resourceName": "handbook-kandinsky-imagesr.md"
+  },
+  {
     "topic": "handbook-nemotron-image",
     "title": "Nemotron Labs Image 30B-A3B (NVIDIA)",
     "category": "Image",

@@ -37,6 +37,7 @@ package enum CommandTemplateID: String, CaseIterable, Codable {
     case modelRepairManifests
     case modelOptimize
     case imageGenerate
+    case imageUpscale
     case imageTrainLoRA
     case imageValidate
     case imageDatasetDiscover
@@ -188,6 +189,7 @@ package enum CommandTemplateID: String, CaseIterable, Codable {
         case .modelRepairManifests: return "model.repair-manifests"
         case .modelOptimize: return "model.optimize"
         case .imageGenerate: return "image.generate"
+        case .imageUpscale: return "image.upscale"
         case .imageTrainLoRA: return "image.train-lora"
         case .imageValidate: return "image.validate"
         case .imageDatasetDiscover: return "image.dataset.discover"
@@ -511,6 +513,8 @@ package struct CommandDraft: Equatable, Codable {
     package var imageMaskPath: String?
     package var imageOutpaint: String?
     package var imageMaskFeather: Int?
+    package var imageUpscaleScale: Int?
+    package var imageUpscaleCreativity: Int?
     package var outputPath = ""
     package var width = 1024
     package var height = 1024
@@ -1255,6 +1259,7 @@ extension CommandTemplate {
     package var libraryMode: StudioMode {
         switch id {
         case .imageGenerate,
+             .imageUpscale,
              .imageTrainLoRA,
              .imageValidate,
              .imageDatasetDiscover,

@@ -101,6 +101,7 @@ Use `mere.run guide --model text-chat-gemma4-26b-a4b-bf16` for its text workflow
 <!-- managed-model-catalog:start -->
 | Catalog category | Model ID |
 | --- | --- |
+| `image` | `image-kandinsky-imagesr-2` |
 | `image` | `image-nemotron-labs-30b-a3b-q6` |
 | `image` | `image-nemotron-labs-30b-a3b-q8` |
 | `image` | `image-nemotron-labs-30b-a3b` |
@@ -2031,6 +2032,15 @@ full language model. The older Bonsai IDs remain separate models.
 The pack requires the matching native loader; ordinary affine loading omits
 required transforms. Short text and synthetic vision smoke checks passed
 locally; full-model parity and broad quality evaluation remain unverified.
+
+## Kandinsky ImageSR 2.0
+
+`image-kandinsky-imagesr-2` pins the official baked BF16 checkpoint at
+`124c46dec91d01085e2f13cb791bb8ca04ff5722`. The roughly 8.1 GB download
+contains the transformer and its FLUX.1-schnell VAE. Swift and MLX load both
+safetensors files directly for `mere.run image upscale`. The transformer and
+reference pipeline use the MIT License. The bundled VAE uses Apache-2.0.
+[Pinned model files](https://huggingface.co/kandinskylab/Kandinsky-ImageSR-2.0/tree/124c46dec91d01085e2f13cb791bb8ca04ff5722)
 
 ## Qwen Image 2.1
 
