@@ -60,7 +60,13 @@ package final class QwenVisionTower: Module {
     patchEmbed.fuseProjectionBias = true
   }
 
-  private var checkpointRotaryFrequencies = false
+  package enum RotaryFrequencyArithmetic {
+    case host
+    case checkpointReciprocal
+    case releasedQwen4
+  }
+
+  private var rotaryFrequencyArithmetic: RotaryFrequencyArithmetic
 
   #if os(macOS)
   // Explicit precision is required: the default Metal pow intrinsic can differ
@@ -74,10 +80,23 @@ package final class QwenVisionTower: Module {
       powers[i] = metal::precise::pow(float(base), float(exponents[i]));
       """
   )
+
+  // Match the FP32 divide and power used by MLX-LM. The bundled Metal
+  // power kernel can use a faster approximation with different rounding.
+  private static let qwen4InverseFrequencies = MLXFast.metalKernel(
+    name: "qwen4_vision_inverse_frequencies",
+    inputNames: ["base", "dimension"],
+    outputNames: ["frequencies"],
+    source: """
+      uint i = thread_position_in_grid.x;
+      float exponent = metal::precise::divide(-float(2 * i), float(dimension));
+      frequencies[i] = metal::precise::pow(float(base), exponent);
+      """
+  )
   #endif
 
   package func useCheckpointRotaryFrequencies() {
-    checkpointRotaryFrequencies = true
+    rotaryFrequencyArithmetic = .checkpointReciprocal
   }
 
   @ModuleInfo(key: "patch_embed") private var patchEmbed: QwenVisionPatchEmbed
@@ -99,15 +118,18 @@ package final class QwenVisionTower: Module {
   /// Qwen3-VL: layer indices for deepstack features
   private let deepstackVisualIndexes: [Int]
 
-  package init(configuration: QwenVisionConfiguration) {
+  package init(
+    configuration: QwenVisionConfiguration,
+    rotaryFrequencyArithmetic: RotaryFrequencyArithmetic = .host
+  ) {
     self.configuration = configuration
+    self.rotaryFrequencyArithmetic = rotaryFrequencyArithmetic
     self.headDim = configuration.embedDim / configuration.numHeads
     self.rotaryInnerDim = max(1, headDim / 2)
     self.rotaryHalfDim = max(1, rotaryInnerDim / 2)
-    self.invFrequencies = QwenVisionTower.computeInverseFrequencies(
-      dim: rotaryInnerDim,
-      theta: ropeTheta
-    )
+    self.invFrequencies = rotaryFrequencyArithmetic == .host
+      ? QwenVisionTower.computeInverseFrequencies(dim: rotaryInnerDim, theta: ropeTheta)
+      : []
     self.deepstackVisualIndexes = configuration.deepstackVisualIndexes
 
     // Qwen3-VL: learned position embeddings
@@ -712,7 +734,12 @@ package final class QwenVisionTower: Module {
   }
 
   private func makeRotaryTable(maxSize: Int, dtype: DType) -> MLXArray {
-    if checkpointRotaryFrequencies {
+    if rotaryFrequencyArithmetic == .releasedQwen4 {
+      let inverse = releasedQwen4InverseFrequencies()
+      let positions = MLX.arange(maxSize).asType(.float32)
+      return (positions.expandedDimensions(axis: 1) * inverse.expandedDimensions(axis: 0)).asType(dtype)
+    }
+    if rotaryFrequencyArithmetic == .checkpointReciprocal {
       // The reference computes a positive FP32 power, then its reciprocal.
       // powf(theta, -exponent) differs by an ULP and can amplify through FP16 blocks.
       let exponents = MLX.arange(0, rotaryInnerDim, step: 2).asType(.float32) / Float(rotaryInnerDim)
@@ -748,6 +775,23 @@ package final class QwenVisionTower: Module {
     }
 
     return MLXArray(table, [maxSize, count]).asType(dtype)
+  }
+
+  private func releasedQwen4InverseFrequencies() -> MLXArray {
+    #if os(macOS)
+    if Device.defaultDevice().deviceType == .gpu {
+      let count = (rotaryInnerDim + 1) / 2
+      return Self.qwen4InverseFrequencies(
+        [MLXArray(ropeTheta), MLXArray(Float(rotaryInnerDim))],
+        grid: (count, 1, 1),
+        threadGroup: (count, 1, 1),
+        outputShapes: [[count]],
+        outputDTypes: [.float32]
+      )[0]
+    }
+    #endif
+    let exponents = -MLX.arange(0, rotaryInnerDim, step: 2).asType(.float32) / Float(rotaryInnerDim)
+    return MLX.pow(MLXArray(ropeTheta), exponents)
   }
 
   private static func computeInverseFrequencies(dim: Int, theta: Float) -> [Float32] {
