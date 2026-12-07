@@ -155,6 +155,7 @@ export default defineConfig({
           { text: 'Nemotron Transcribe', link: '/runtime/nemotron-transcribe' },
           { text: 'Vision runtime', link: '/runtime/vision' },
           { text: 'Unlimited-OCR-2', link: '/runtime/unlimited-ocr-2' },
+          { text: 'Unlimited-SVG', link: '/runtime/unlimited-svg' },
           { text: 'Geospatial runtime', link: '/runtime/geo' },
           { text: 'Audio enhancement', link: '/runtime/audio' },
           { text: 'Music runtime', link: '/runtime/music' },

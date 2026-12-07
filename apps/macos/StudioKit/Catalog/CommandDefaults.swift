@@ -116,6 +116,10 @@ package enum CommandDefaults {
             .contract(\.temperature, CommandFlags.VisionOCR.temperature),
             .contract(\.backend, CommandFlags.VisionOCR.backend)
         ]),
+        (.visionVectorize, [
+            .contract(\.maxTokens, CommandFlags.VisionVectorize.maxTokens),
+            .contract(\.temperature, CommandFlags.VisionVectorize.temperature)
+        ]),
         (.visionDepth, [.value(\.dryRun, true)]),
         (.visionDepthVideo, [.value(\.dryRun, true)]),
         (.visionGeometry, [.value(\.dryRun, true)]),

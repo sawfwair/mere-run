@@ -185,6 +185,7 @@ family.
 | `MereRunFlintModel` | Recursive Flint attention, sigmoid routing, and expert projections | [Run Recursive Flint](./runtime/flint.md) |
 | `MereRunInkling2Model` | Inkling 2 text and vision computation, original checkpoint decoding, and disk-streamed experts | [Native Inkling 2](./runtime/inkling2.md) |
 | `MereRunUnlimitedOCRModel` | Unlimited-OCR-2 SAM/CLIP vision, DeepSeek MoE, and page-aware DASH attention | [Unlimited-OCR-2](./runtime/unlimited-ocr-2.md) |
+| `MereRunUnlimitedSVGModel` | Unlimited-SVG causal DeepSeek MoE and image conditioning | [Unlimited-SVG](./runtime/unlimited-svg.md) |
 | `MereRunNemotronBoltModel` | Nemotron Bolt packed IQ2, Q8, and NVFP4 weights, hybrid blocks, and C-RADIO vision | [Nemotron Bolt](./runtime/nemotron-bolt.md) |
 | `MereRunLayaModel` | Native ModernBERT and Laya decision heads | [Laya decisions](./runtime/laya.md) |
 | `MereRunGLiNERModel` | Native DeBERTa and the GLiNER2.5 classification, count, and span heads | [GLiNER2.5 Decide](./runtime/gliner25-decide.md) |

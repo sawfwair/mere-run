@@ -56,6 +56,7 @@ public enum MereRunCapabilityCatalog {
             visionInspect,
             visionCaption,
             visionOCR,
+            visionVectorize,
             visionGround,
             visionSegment,
             visionTrack,

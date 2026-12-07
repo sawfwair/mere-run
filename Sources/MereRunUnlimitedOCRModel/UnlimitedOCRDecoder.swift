@@ -3,7 +3,7 @@ import MLX
 package final class UnlimitedOCRDecoder {
     package let config: UnlimitedOCRConfiguration
     package let weights: UnlimitedOCRWeights
-    private let experts: [[String: MLXArray]]
+    private let feedForward: UnlimitedOCRFeedForward
 
     package init(config: UnlimitedOCRConfiguration, tensors: [String: MLXArray]) {
         self.config = config
@@ -11,16 +11,10 @@ package final class UnlimitedOCRDecoder {
             ($0.key.hasPrefix("model.layers.") && !$0.key.contains(".mlp.experts."))
                 || ["model.embed_tokens.weight", "model.norm.weight", "lm_head.weight"].contains($0.key)
         })
-        experts = (0..<config.numHiddenLayers).map { layer in
-            guard layer >= config.firstKDenseReplace else { return [:] }
-            return Dictionary(uniqueKeysWithValues: ["gate_proj", "up_proj", "down_proj"].map { projection in
-                let stacked = stacked((0..<config.nRoutedExperts).map {
-                    tensors["model.layers.\(layer).mlp.experts.\($0).\(projection).weight"]!
-                })
-                eval(stacked)
-                return (projection, stacked)
-            })
-        }
+        feedForward = UnlimitedOCRFeedForward(
+            weights: weights, tensors: tensors, moeLayers: config.firstKDenseReplace..<config.numHiddenLayers,
+            expertCount: config.nRoutedExperts, expertsPerToken: config.numExpertsPerTok
+        )
     }
 
     package func embeddings(_ ids: [Int]) -> MLXArray {
@@ -64,31 +58,11 @@ package final class UnlimitedOCRDecoder {
         var hidden = input + attended
         let normalized = weights.rms(hidden, prefix + ".post_attention_layernorm")
         trace?("post_attention_layernorm", normalized)
-        let feedforward = layer < config.firstKDenseReplace
-            ? mlp(normalized, prefix: prefix + ".mlp") : moe(normalized, layer: layer, prefix: prefix + ".mlp")
-        trace?("mlp", feedforward)
-        hidden = hidden + feedforward
+        let output = feedForward(normalized, layer: layer, prefix: prefix + ".mlp")
+        trace?("mlp", output)
+        hidden = hidden + output
         eval(hidden)
         return hidden
-    }
-
-    private func mlp(_ x: MLXArray, prefix: String) -> MLXArray {
-        weights.linear(UnlimitedOCRMath.silu(weights.linear(x, prefix + ".gate_proj")) * weights.linear(x, prefix + ".up_proj"), prefix + ".down_proj")
-    }
-
-    private func moe(_ x: MLXArray, layer: Int, prefix: String) -> MLXArray {
-        let scores = softmax(weights.linear(x.asType(.float32), prefix + ".gate"), axis: -1)
-        let indices = argPartition(-scores, kth: config.numExpertsPerTok - 1, axis: -1)[.ellipsis, ..<config.numExpertsPerTok]
-        // Released norm_topk_prob=false: preserve the selected softmax mass.
-        let routing = takeAlong(scores, indices, axis: -1)
-        func projection(_ value: MLXArray, _ name: String) -> MLXArray {
-            gatherMM(value, experts[layer][name]!.swappedAxes(-1, -2), rhsIndices: indices).squeezed(axis: -2)
-        }
-        let input = x.reshaped(x.dim(0), 1, 1, -1)
-        let activated = UnlimitedOCRMath.silu(projection(input, "gate_proj")) * projection(input, "up_proj")
-        let routed = projection(activated.expandedDimensions(axis: -2), "down_proj")
-        return UnlimitedOCRMath.mixExperts(routed, probabilities: routing)
-            + mlp(x, prefix: prefix + ".shared_experts")
     }
 
     private func attention(

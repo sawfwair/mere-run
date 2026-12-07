@@ -3,7 +3,7 @@ import ArgumentParser
 struct Vision: ParsableCommand {
     static let configuration = CommandConfiguration(
         commandName: "vision",
-        abstract: "Embed, caption, inspect, face-analyze, segment, track, pose, depth, geometry, optical flow, and OCR visual media.",
+        abstract: "Analyze visual media, extract text, and convert raster images to SVG.",
         subcommands: [
             VisionEmbed.self,
             VisionCaption.self,
@@ -25,6 +25,7 @@ struct Vision: ParsableCommand {
             VisionImageTo3DIdol.self,
             VisionImageTo3DMultiview.self,
             VisionOCR.self,
+            VisionVectorize.self,
         ]
     )
 }

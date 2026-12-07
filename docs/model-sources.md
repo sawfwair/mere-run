@@ -230,6 +230,7 @@ Use `mere.run guide --model text-chat-gemma4-26b-a4b-bf16` for its text workflow
 | `text-decide` | `text-decide-clef-omni` |
 | `text-extract` | `text-extract-clairic-flash-bf16` |
 | `text-extract` | `text-extract-clairic-bf16` |
+| `vision-vectorize` | `vision-vectorize-unlimited-svg` |
 | `vision-ocr` | `vision-ocr-unlimited-2` |
 | `vision-ocr` | `vision-ocr-infinity-pro` |
 | `vision-ocr` | `vision-ocr-infinity-pro-int8` |
@@ -2228,6 +2229,7 @@ review the upstream repository's license before you use the weights.
 | `text-decide-clef-omni` | `Cloudflare/clef-omni` | 70.80 GB | Not required |
 | `text-extract-clairic-flash-bf16` | `Cloudflare/clairic-flash` | 19.33 GB | Not required |
 | `text-extract-clairic-bf16` | `Cloudflare/clairic` | 55.59 GB | Not required |
+| `vision-vectorize-unlimited-svg` | `baidu/Unlimited-SVG` | 6.69 GB | Not required |
 | `vision-ocr-unlimited-2` | `baidu/Unlimited-OCR-2` | 6.70 GB | Not required |
 | `vision-ocr-infinity-pro` | `infly/Infinity-Parser2-Pro` | 140.66 GB | Not required |
 | `vision-ocr-infinity-pro-int8` | `Sawfwair/Infinity-Parser2-Pro-Int8` | 40.80 GB | Not required |

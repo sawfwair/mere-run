@@ -28,7 +28,7 @@ extension CommandTemplateID {
         case .speechConverse: return .chatConversation
         case .textCode: return .chatCode
         case .textTrainLoRA: return .chatTrain
-        case .visionInspect, .visionEmbed, .visionCaption: return .visionRead
+        case .visionInspect, .visionEmbed, .visionCaption, .visionVectorize: return .visionRead
         case .visionOCR: return .visionDocument
         case .visionGround: return .visionFind
         case .visionSegment: return .visionSegment

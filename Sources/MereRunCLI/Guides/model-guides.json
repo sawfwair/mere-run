@@ -517,6 +517,13 @@
     "resourceName": "handbook-infinity-parser.md"
   },
   {
+    "topic": "handbook-unlimited-svg",
+    "title": "Unlimited-SVG (Baidu)",
+    "category": "Vision and reconstruction",
+    "models": ["vision-vectorize-unlimited-svg"],
+    "resourceName": "handbook-unlimited-svg.md"
+  },
+  {
     "topic": "handbook-unlimited-ocr-2",
     "title": "Unlimited-OCR-2 (Baidu)",
     "category": "Vision and reconstruction",

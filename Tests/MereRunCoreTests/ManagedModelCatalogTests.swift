@@ -22,6 +22,18 @@ final class ManagedModelCatalogTests: XCTestCase {
         XCTAssertNil(ManagedModelCatalog.spec(for: "unknown-catalog-model"))
     }
 
+    func testUnlimitedSVGResolvesToPinnedOriginalCheckpoint() throws {
+        let spec = try XCTUnwrap(ManagedModelCatalog.spec(for: "baidu/Unlimited-SVG"))
+        XCTAssertEqual(spec.id, ModelResolver.ModelID.unlimitedSVG.rawValue)
+        XCTAssertEqual(spec.category, .visionVectorize)
+        XCTAssertEqual(spec.validationKind, .unlimitedSVG)
+        XCTAssertEqual(spec.hubFallback?.revision, UnlimitedSVGResources.revision)
+        XCTAssertEqual(spec.hubFallback?.patterns, UnlimitedSVGResources.files)
+        XCTAssertEqual(spec.manifestTemplate?.engine, .unlimitedSVG)
+        XCTAssertEqual(spec.manifestTemplate?.supports, [.visionVectorization])
+        XCTAssertFalse(spec.runtimeAutoDownloadAllowed)
+    }
+
     func testMedGemmaModelsResolveToPinnedNativeVisionCheckpoints() throws {
         let models: [(ModelResolver.ModelID, String, Bool)] = [
             (.medGemma2E4B, "nativ-community/medgemma-2-E4B-it-4bit", true),
