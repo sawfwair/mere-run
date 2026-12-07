@@ -67,6 +67,7 @@ package enum CommandTemplateID: String, CaseIterable, Codable {
     case visionEmbed
     case visionCaption
     case visionOCR
+    case visionVectorize
     case visionGround
     case visionSegment
     case visionTrack
@@ -217,6 +218,7 @@ package enum CommandTemplateID: String, CaseIterable, Codable {
         case .visionEmbed: return "vision.embed"
         case .visionCaption: return "vision.caption"
         case .visionOCR: return "vision.ocr"
+        case .visionVectorize: return "vision.vectorize"
         case .visionGround: return "vision.ground"
         case .visionSegment: return "vision.segment"
         case .visionTrack: return "vision.track"
@@ -1292,6 +1294,7 @@ extension CommandTemplate {
              .visionEmbed,
              .visionCaption,
              .visionOCR,
+             .visionVectorize,
              .visionFaceDetect,
              .visionFaceEmbed,
              .visionFaceCompare,

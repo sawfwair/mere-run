@@ -28,6 +28,7 @@ import Testing
         "vision.inspect",
         "vision.caption",
         "vision.ocr",
+        "vision.vectorize",
         "vision.ground",
         "vision.segment",
         "vision.track",
@@ -158,7 +159,7 @@ import Testing
         "music.yue2.cover",
         "music.yue2.serve"
     ])
-    #expect(document.commands.count == 151)
+    #expect(document.commands.count == 152)
 
     let data = try JSONEncoder().encode(document)
     let decoded = try JSONDecoder().decode(MereRunCapabilityDocument.self, from: data)

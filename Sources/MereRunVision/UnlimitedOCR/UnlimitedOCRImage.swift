@@ -56,26 +56,26 @@ enum UnlimitedOCRImage {
         return Page(global: global, tiles: tiles, columns: grid.columns, rows: grid.rows)
     }
 
-    static func letterbox(_ image: MediaImage) throws -> MLXArray {
+    static func letterbox(_ image: MediaImage, size: Int = 1024) throws -> MLXArray {
         // Pillow ImageOps.contain rounds the constrained dimension using ties-to-even.
         let width: Int
         let height: Int
         if image.width > image.height {
-            width = 1024
-            height = max(1, Int((Double(image.height) * 1024 / Double(image.width)).rounded(.toNearestOrEven)))
+            width = size
+            height = max(1, Int((Double(image.height) * Double(size) / Double(image.width)).rounded(.toNearestOrEven)))
         } else {
-            height = 1024
-            width = max(1, Int((Double(image.width) * 1024 / Double(image.height)).rounded(.toNearestOrEven)))
+            height = size
+            width = max(1, Int((Double(image.width) * Double(size) / Double(image.height)).rounded(.toNearestOrEven)))
         }
         let resized = try MediaImageIO.bicubicResizedRGB(image, width: width, height: height)
-        var rgba = [UInt8](repeating: 127, count: 1024 * 1024 * 4)
-        let x = Int((Double(1024 - width) / 2).rounded(.toNearestOrEven))
-        let y = Int((Double(1024 - height) / 2).rounded(.toNearestOrEven))
+        var rgba = [UInt8](repeating: 127, count: size * size * 4)
+        let x = Int((Double(size - width) / 2).rounded(.toNearestOrEven))
+        let y = Int((Double(size - height) / 2).rounded(.toNearestOrEven))
         for row in 0..<height {
-            let start = ((row + y) * 1024 + x) * 4
+            let start = ((row + y) * size + x) * 4
             rgba.replaceSubrange(start..<(start + width * 4), with: resized.rgba8[(row * width * 4)..<((row + 1) * width * 4)])
         }
-        return pixels(try MediaImage(width: 1024, height: 1024, rgba8: rgba))
+        return pixels(try MediaImage(width: size, height: size, rgba8: rgba))
     }
 
     private static func pixels(_ image: MediaImage) -> MLXArray {

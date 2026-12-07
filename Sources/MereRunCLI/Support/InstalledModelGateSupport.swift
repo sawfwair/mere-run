@@ -449,6 +449,11 @@ enum InstalledModelSmokePlans {
                 try await runner.installedOCRCheck(model: spec.id)
             }
 
+        case .unlimitedSVG:
+            return direct(spec, route: "vision vectorize") { runner in
+                try await runner.installedVectorizeCheck(model: spec.id)
+            }
+
         case .sam31:
             return direct(spec, route: "vision segment") { runner in
                 try await runner.installedSegmentationCheck(model: spec.id)
@@ -1229,6 +1234,15 @@ extension GateRunner {
         }
         let run = try await exec(arguments, timeout: 1_800)
         return stdoutObservation(run, label: "OCR output")
+    }
+
+    func installedVectorizeCheck(model: String) async throws -> GateObservation {
+        let image = try fixtureImage()
+        let run = try await exec(
+            ["vision", "vectorize", image.path, "--model", model, "--quiet"],
+            timeout: 1_800
+        )
+        return stdoutObservation(run, label: "SVG output")
     }
 
     func installedSegmentationCheck(model: String) async throws -> GateObservation {

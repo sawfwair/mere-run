@@ -369,6 +369,7 @@ enum ModelInventory {
         if id.hasPrefix("speech-tts-") { return "speech-tts" }
         if id.hasPrefix("speech-asr-") { return "speech-asr" }
         if id.hasPrefix("vision-ocr-") { return "vision-ocr" }
+        if id.hasPrefix("vision-vectorize-") { return "vision-vectorize" }
         if id.hasPrefix("vision-segment-") { return "vision-segment" }
         if id.hasPrefix("vision-ground-") { return "vision-ground" }
         if id.hasPrefix("music-") { return "music" }

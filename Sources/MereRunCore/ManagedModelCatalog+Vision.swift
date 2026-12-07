@@ -3,6 +3,31 @@ import Foundation
 extension ManagedModelCatalog {
     static let visionSpecs: [ManagedModelSpec] = [
         ManagedModelSpec(
+            id: UnlimitedSVGResources.modelID,
+            category: .visionVectorize,
+            installShape: .directoryRoot,
+            hubFallback: .init(repoId: UnlimitedSVGResources.repository, revision: UnlimitedSVGResources.revision,
+                               patterns: UnlimitedSVGResources.files),
+            upstreamRepoId: UnlimitedSVGResources.repository,
+            upstreamRevision: UnlimitedSVGResources.revision,
+            validationKind: .unlimitedSVG,
+            runtimeAutoDownloadAllowed: false,
+            estimatedDownloadBytes: 6_685_000_000,
+            defaultCLICommands: ["vision vectorize"],
+            apiAvailability: .cliOnly,
+            manifestTemplate: .init(
+                engine: .unlimitedSVG,
+                family: .vectorization,
+                tier: .latest,
+                variant: .standard,
+                precision: .bf16,
+                supports: [.visionVectorization],
+                components: .rootText
+            ),
+            capability: .init("Unlimited-SVG", "Generate editable SVG from a single image with the native BF16 runtime.",
+                              minimum: 16, recommended: 24)
+        ),
+        ManagedModelSpec(
             id: UnlimitedOCRResources.modelID,
             category: .visionOCR,
             installShape: .directoryRoot,

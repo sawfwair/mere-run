@@ -610,6 +610,25 @@ extension CommandFlags {
     }
 }
 
+// MARK: - vision vectorize
+
+extension CommandFlags {
+    /// `mere.run vision vectorize` — Vectorize an image
+    package enum VisionVectorize: CommandFlagNamespace {
+        package static let command = ["vision", "vectorize"]
+        package static let defaultValues = [
+            "--max-tokens": "30000",
+            "--temperature": "0.0"
+        ]
+
+        package static let model = "--model"
+        package static let output = "--output"
+        package static let maxTokens = "--max-tokens"
+        package static let temperature = "--temperature"
+        package static let quiet = "--quiet"
+    }
+}
+
 // MARK: - vision ground
 
 extension CommandFlags {

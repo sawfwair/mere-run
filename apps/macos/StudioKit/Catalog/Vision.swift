@@ -50,6 +50,16 @@ extension CommandCatalog {
             defaultModel: "vision-ocr-lighton"
         ),
         CommandTemplate(
+            id: .visionVectorize,
+            category: .vision,
+            title: "Vectorize image",
+            subtitle: "Convert a raster image to editable SVG",
+            systemImage: "point.3.connected.trianglepath.dotted",
+            inputKind: .image,
+            outputKind: .file("svg"),
+            defaultModel: "vision-vectorize-unlimited-svg"
+        ),
+        CommandTemplate(
             id: .visionGround,
             category: .vision,
             title: "Ground objects",
@@ -271,6 +281,18 @@ extension CommandArguments {
         if !draft.visionInfinityModelCacheDirectory.isBlank {
             args.option(F.infinityModelCacheDir, draft.visionInfinityModelCacheDirectory)
         }
+        if draft.quiet { args.flag(F.quiet) }
+        return args.arguments
+    }
+
+    package static func visionVectorize(_ draft: CommandDraft) -> [String] {
+        typealias F = CommandFlags.VisionVectorize
+        var args = ArgumentBuilder(F.self)
+        if !draft.inputPath.isBlank { args.value(draft.inputPath) }
+        if !draft.model.isBlank { args.option(F.model, draft.model) }
+        if !draft.outputPath.isBlank { args.option(F.output, draft.outputPath) }
+        args.option(F.maxTokens, String(draft.maxTokens))
+        args.option(F.temperature, format(draft.temperature))
         if draft.quiet { args.flag(F.quiet) }
         return args.arguments
     }
