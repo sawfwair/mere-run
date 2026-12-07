@@ -641,6 +641,11 @@ public enum MereRunModelValidator {
             return
         }
 
+        if manifest.engine == .kandinskyImageSR {
+            if components.transformer == nil { errors.append("Manifest components missing transformer.") }
+            if components.vae == nil { errors.append("Manifest components missing vae.") }
+            return
+        }
         if components.tokenizer == nil { errors.append("Manifest components missing tokenizer.") }
         if supportsVisionModel {
             return

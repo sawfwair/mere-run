@@ -34,6 +34,30 @@ final class ManagedModelCatalogTests: XCTestCase {
         XCTAssertFalse(spec.runtimeAutoDownloadAllowed)
     }
 
+    func testKandinskySnapshotRequiresBothNativeComponents() throws {
+        let spec = try XCTUnwrap(ManagedModelCatalog.spec(for: "kandinskylab/Kandinsky-ImageSR-2.0"))
+        XCTAssertEqual(spec.id, ManagedModelID.kandinskyImageSR.rawValue)
+        XCTAssertEqual(spec.hubFallback?.revision, "124c46dec91d01085e2f13cb791bb8ca04ff5722")
+        XCTAssertEqual(spec.defaultCLICommands, ["image upscale"])
+        XCTAssertNil(spec.apiProfile)
+        let manifest = MereRunModelManifest.template(for: .kandinskyImageSR)
+        XCTAssertEqual(manifest.engine, .kandinskyImageSR)
+        XCTAssertEqual(manifest.supports, [.imageSuperResolution])
+
+        let root = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
+        try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: root) }
+        for file in KandinskyImageSRResources.files where !file.hasPrefix("vae/") {
+            let url = root.appending(path: file)
+            try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
+            try Data().write(to: url)
+        }
+        XCTAssertEqual(
+            spec.missingPaths(in: root).map { $0.pathComponents.suffix(2).joined(separator: "/") },
+            ["vae/config.json", "vae/diffusion_pytorch_model.safetensors"]
+        )
+    }
+
     func testMedGemmaModelsResolveToPinnedNativeVisionCheckpoints() throws {
         let models: [(ModelResolver.ModelID, String, Bool)] = [
             (.medGemma2E4B, "nativ-community/medgemma-2-E4B-it-4bit", true),

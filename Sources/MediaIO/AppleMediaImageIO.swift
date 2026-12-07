@@ -24,6 +24,25 @@ enum AppleMediaImageIO {
         return try mediaImage(from: image)
     }
 
+    static func decodeOrientedSRGB(_ url: URL) throws -> MediaImage {
+        guard let source = CGImageSourceCreateWithURL(url as CFURL, nil),
+              let properties = CGImageSourceCopyPropertiesAtIndex(source, 0, nil) as? [CFString: Any],
+              let width = properties[kCGImagePropertyPixelWidth] as? Int,
+              let height = properties[kCGImagePropertyPixelHeight] as? Int,
+              let sRGB = CGColorSpace(name: CGColorSpace.sRGB) else {
+            throw MediaIOError.imageDecodeFailed(url)
+        }
+        let options: [CFString: Any] = [
+            kCGImageSourceCreateThumbnailFromImageAlways: true,
+            kCGImageSourceCreateThumbnailWithTransform: true,
+            kCGImageSourceThumbnailMaxPixelSize: max(width, height),
+        ]
+        guard let image = CGImageSourceCreateThumbnailAtIndex(source, 0, options as CFDictionary) else {
+            throw MediaIOError.imageDecodeFailed(url)
+        }
+        return try mediaImage(from: image, colorSpace: sRGB)
+    }
+
     static func decode(data: Data) throws -> MediaImage {
         guard let source = CGImageSourceCreateWithData(data as CFData, nil),
               let image = CGImageSourceCreateImageAtIndex(source, 0, nil) else {
@@ -52,10 +71,11 @@ enum AppleMediaImageIO {
         }
     }
 
-    static func mediaImage(from image: CGImage) throws -> MediaImage {
+    static func mediaImage(from image: CGImage, colorSpace requestedColorSpace: CGColorSpace? = nil) throws -> MediaImage {
         let width = image.width
         let height = image.height
-        if let rgba = straightRGBA8Bytes(of: image) {
+        if requestedColorSpace == nil || requestedColorSpace == image.colorSpace,
+           let rgba = straightRGBA8Bytes(of: image) {
             return try MediaImage(width: width, height: height, rgba8: rgba)
         }
 
@@ -64,7 +84,7 @@ enum AppleMediaImageIO {
         // opaque pixels; semi-transparent RGB rounds through premultiplication.
         let bytesPerRow = width * 4
         var rgba = [UInt8](repeating: 0, count: width * height * 4)
-        let colorSpace = CGColorSpaceCreateDeviceRGB()
+        let colorSpace = requestedColorSpace ?? CGColorSpaceCreateDeviceRGB()
         let bitmapInfo = CGImageAlphaInfo.premultipliedLast.rawValue | CGBitmapInfo.byteOrder32Big.rawValue
 
         let succeeded = rgba.withUnsafeMutableBytes { ptr -> Bool in

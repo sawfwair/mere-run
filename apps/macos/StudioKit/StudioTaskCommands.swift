@@ -4,7 +4,7 @@ extension CommandTemplateID {
     /// The one owning task; secondary entry points can share a command without changing its history identity.
     package var studioTask: StudioTask {
         switch self {
-        case .imageGenerate: return .imageGenerate
+        case .imageGenerate, .imageUpscale: return .imageGenerate
         case .imageValidate, .imageDatasetDiscover, .imageRunPlan: return .imageDatasets
         case .imageTrainLoRA, .imageVisualizeRun: return .imageTrain
         case .videoGenerate: return .videoGenerate

@@ -65,7 +65,10 @@ private final class VAESelfAttention: Module {
   @ModuleInfo(key: "to_v") var toV: Linear
   @ModuleInfo(key: "to_out") var toOut: [Linear]
 
-  init(channels: Int, normGroups: Int, eps: Float) {
+  private let queryChunkSize: Int?
+
+  init(channels: Int, normGroups: Int, eps: Float, queryChunkSize: Int?) {
+    self.queryChunkSize = queryChunkSize
     self._groupNorm.wrappedValue = GroupNorm(
       groupCount: normGroups, dimensions: channels, eps: eps, pytorchCompatible: true)
     self._toQ.wrappedValue = Linear(channels, channels)
@@ -84,20 +87,27 @@ private final class VAESelfAttention: Module {
     let keys = toK(hidden).reshaped(b, h * w, c).expandedDimensions(axis: 1)
     let values = toV(hidden).reshaped(b, h * w, c).expandedDimensions(axis: 1)
 
-    let scale = 1 / sqrt(Float(c))
-
-    let attn = MLXFast.scaledDotProductAttention(
-      queries: queries,
-      keys: keys,
-      values: values,
-      scale: scale,
-      mask: nil
-    )
+    let attn = attend(queries, keys: keys, values: values, scale: 1 / sqrt(Float(c)))
 
     hidden = attn.squeezed(axis: 1).reshaped(b, h, w, c)
 
     hidden = toOut[0](hidden)
     return x + hidden
+  }
+
+  private func attend(_ queries: MLXArray, keys: MLXArray, values: MLXArray, scale: Float) -> MLXArray {
+    func attendChunk(_ chunk: MLXArray) -> MLXArray {
+      MLXFast.scaledDotProductAttention(queries: chunk, keys: keys, values: values, scale: scale, mask: nil)
+    }
+
+    let length = queries.dim(2)
+    guard let queryChunkSize, length > queryChunkSize else { return attendChunk(queries) }
+    // Limit materialized attention scores on GPUs without a fused 512-wide kernel.
+    return concatenated(stride(from: 0, to: length, by: queryChunkSize).map { start in
+      let chunk = attendChunk(queries[0..., 0..., start..<min(start + queryChunkSize, length), 0...])
+      eval(chunk)
+      return chunk
+    }, axis: 2)
   }
 }
 
@@ -283,9 +293,12 @@ private final class VAEMidBlock: Module {
   @ModuleInfo(key: "attentions") var attentions: [VAESelfAttention]
   @ModuleInfo(key: "resnets") var resnets: [VAEResnetBlock2D]
 
-  init(channels: Int, normGroups: Int, addAttention: Bool, attentionNormEps: Float) {
+  init(
+    channels: Int, normGroups: Int, addAttention: Bool, attentionNormEps: Float, attentionQueryChunkSize: Int?
+  ) {
     self._attentions.wrappedValue = addAttention
-      ? [VAESelfAttention(channels: channels, normGroups: normGroups, eps: attentionNormEps)] : []
+      ? [VAESelfAttention(channels: channels, normGroups: normGroups, eps: attentionNormEps,
+                           queryChunkSize: attentionQueryChunkSize)] : []
     self._resnets.wrappedValue = [
       VAEResnetBlock2D(inChannels: channels, outChannels: channels, normGroups: normGroups),
       VAEResnetBlock2D(inChannels: channels, outChannels: channels, normGroups: normGroups)
@@ -310,7 +323,7 @@ private final class VAEDecoder: Module {
   @ModuleInfo(key: "conv_norm_out") var convNormOut: GroupNorm
   @ModuleInfo(key: "conv_out") var convOut: Conv2d
 
-  init(config: VAEConfig) {
+  init(config: VAEConfig, attentionQueryChunkSize: Int?) {
     let channels = config.blockOutChannels
     self._convIn.wrappedValue = Conv2d(
       inputChannels: config.latentChannels,
@@ -323,7 +336,8 @@ private final class VAEDecoder: Module {
       channels: channels.last ?? 512,
       normGroups: config.normNumGroups,
       addAttention: config.midBlockAddAttention,
-      attentionNormEps: config.attentionNormEps
+      attentionNormEps: config.attentionNormEps,
+      attentionQueryChunkSize: attentionQueryChunkSize
     )
 
     var up: [VAEUpBlock] = []
@@ -378,7 +392,7 @@ private final class VAEEncoder: Module {
   @ModuleInfo(key: "conv_norm_out") var convNormOut: GroupNorm
   @ModuleInfo(key: "conv_out") var convOut: Conv2d
 
-  init(config: VAEConfig) {
+  init(config: VAEConfig, attentionQueryChunkSize: Int?) {
     let channels = config.blockOutChannels
     self._convIn.wrappedValue = Conv2d(
       inputChannels: config.inChannels,
@@ -407,7 +421,8 @@ private final class VAEEncoder: Module {
       channels: channels.last ?? 512,
       normGroups: config.normNumGroups,
       addAttention: config.midBlockAddAttention,
-      attentionNormEps: config.attentionNormEps
+      attentionNormEps: config.attentionNormEps,
+      attentionQueryChunkSize: attentionQueryChunkSize
     )
     self._convNormOut.wrappedValue = GroupNorm(
       groupCount: config.normNumGroups,
@@ -445,10 +460,14 @@ public final class AutoencoderKL: Module {
   @ModuleInfo(key: "quant_conv") private var quantConv: Conv2d?
   @ModuleInfo(key: "post_quant_conv") private var postQuantConv: Conv2d?
 
-  public init(configuration: VAEConfig = .init()) {
+  public convenience init(configuration: VAEConfig = .init()) {
+    self.init(configuration: configuration, attentionQueryChunkSize: nil)
+  }
+
+  package init(configuration: VAEConfig, attentionQueryChunkSize: Int?) {
     self.configuration = configuration
-    self._decoder.wrappedValue = VAEDecoder(config: configuration)
-    self._encoder.wrappedValue = VAEEncoder(config: configuration)
+    self._decoder.wrappedValue = VAEDecoder(config: configuration, attentionQueryChunkSize: attentionQueryChunkSize)
+    self._encoder.wrappedValue = VAEEncoder(config: configuration, attentionQueryChunkSize: attentionQueryChunkSize)
 
     if configuration.useQuantConv {
       self._quantConv.wrappedValue = Conv2d(
@@ -481,12 +500,16 @@ public final class AutoencoderKL: Module {
     var x = latents
     x = x.transposed(0, 2, 3, 1)
     x = (x / MLXArray(configuration.scalingFactor)) + MLXArray(configuration.shiftFactor)
-    if let postQuantConv {
-      x = postQuantConv(x)
-    }
-    x = decoder(x)
-    x = x.transposed(0, 3, 1, 2)
-    return (x, [:] as [String: Int])
+    return (decodeNHWC(x), [:] as [String: Int])
+  }
+
+  func decodeUnscaledLatents(_ latents: MLXArray) -> MLXArray {
+    decodeNHWC(latents.transposed(0, 2, 3, 1))
+  }
+
+  private func decodeNHWC(_ latents: MLXArray) -> MLXArray {
+    let input = postQuantConv.map { $0(latents) } ?? latents
+    return decoder(input).transposed(0, 3, 1, 2)
   }
 
   public func encode(_ images: MLXArray) -> MLXArray {

@@ -276,6 +276,27 @@ extension CommandFlags {
     }
 }
 
+// MARK: - image upscale
+
+extension CommandFlags {
+    /// `mere.run image upscale` — Upscale an image
+    package enum ImageUpscale: CommandFlagNamespace {
+        package static let command = ["image", "upscale"]
+        package static let defaultValues = [
+            "--model": "image-kandinsky-imagesr-2",
+            "--scale": "4",
+            "--creativity": "4"
+        ]
+
+        package static let model = "--model"
+        package static let modelPath = "--model-path"
+        package static let output = "--output"
+        package static let scale = "--scale"
+        package static let creativity = "--creativity"
+        package static let quiet = "--quiet"
+    }
+}
+
 // MARK: - image train-lora
 
 extension CommandFlags {

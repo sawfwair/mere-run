@@ -39,6 +39,7 @@ against the CLI and fails if they disagree.
   - `mere.run image reconstruct-3d-multiview` — Reconstruct a colored mesh from four or six supplied views with native InstantMesh.
   - `mere.run image run-plan` — Run a saved image workflow plan.
   - `mere.run image train-lora` — Train a local image LoRA adapter.
+  - `mere.run image upscale` — Enhance or upscale an image with native Kandinsky ImageSR 2.0.
   - `mere.run image visualize-run` — Open a local LoRA training run viewer.
   - `mere.run image validate` — Run advanced deterministic validation for local image model families.
 - [`mere.run text`](/runtime/text) — Run local chat, code, embedding, anonymization, classification, and decision workflows.
@@ -825,6 +826,24 @@ swift run mere.run image generate \
   --seed 525252 \
   --output ./style-reference.png
 ```
+
+### `mere.run image upscale`
+
+Kandinsky ImageSR 2.0 runs locally in Swift and MLX. It enhances an image at
+its original dimensions with `--scale 1`, or enlarges it with `--scale 2` or
+`--scale 4` (default). Set `--creativity` from 0 through 8 to adjust the strength
+of the one-step enhancement. The default is 4.
+
+```bash
+mere.run model pull image-kandinsky-imagesr-2
+mere.run image upscale ./photo.png --scale 2 --creativity 4 --output ./photo-2x.png
+```
+
+Use `--model-path` to point to a local copy of the
+[released BF16 snapshot](https://huggingface.co/kandinskylab/Kandinsky-ImageSR-2.0).
+The command writes a PNG and reports its path, dimensions, scale, and
+creativity as JSON on stdout. Use `--quiet` to suppress tile progress on stderr.
+The default output is `<input>-upscaled.png`. The checkpoint is about 8.1 GB on disk.
 
 ### `mere.run image train-lora`
 

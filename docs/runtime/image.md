@@ -59,9 +59,12 @@ size header. The recommended sizes are 1024×1024, 1184×880, 1248×832, and
 
 ## Commands
 
+In macOS Studio, choose **Upscale image** in the Command Console.
+
 | Command | What it does |
 | --- | --- |
 | `mere.run image generate` | Generate or edit an image with a local image model. |
+| `mere.run image upscale` | Enhance or upscale an existing image with [Kandinsky ImageSR 2.0](../cli.md#mere-run-image-upscale). |
 | `mere.run image train-lora` | Train a local image LoRA adapter. |
 | `mere.run image visualize-run` | Open a loopback viewer for a LoRA training run. |
 | `mere.run image dataset discover` | Find image-caption dataset candidates under a root folder. |

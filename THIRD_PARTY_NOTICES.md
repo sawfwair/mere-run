@@ -1742,6 +1742,14 @@ CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT,
 TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE
 SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 
+## Kandinsky ImageSR 2.0
+
+The Swift/MLX runtime follows Kandinsky Lab's
+[MIT-licensed reference pipeline](https://github.com/kandinskylab/kandinsky-image-sr/blob/908daa1a26cf942b1ecb06a0b02cab5776e39bb6/LICENSE)
+and Hugging Face Diffusers' Apache-2.0 Kandinsky transformer.
+Copyright (c) 2026 kandinskylab and gen-ai-team. The official MIT-licensed
+checkpoint includes the Apache-2.0 FLUX.1-schnell VAE.
+
 ## Qwen Image 2.1 native model implementation
 
 `Sources/MereRunImageModels/QwenImage21/` implements the transformer and RGBA

@@ -119,6 +119,11 @@ public extension ManagedModelSpec {
 
     private func missingPathsWithoutNormalization(in rootURL: URL, fileManager: FileManager = .default) -> [URL] {
         switch validationKind {
+        case .kandinskyImageSR:
+            return KandinskyImageSRResources.files.map { rootURL.appending(path: $0) }.filter {
+                var directory: ObjCBool = false
+                return !fileManager.fileExists(atPath: $0.path, isDirectory: &directory) || directory.boolValue
+            }
         case .flux1:
             return Flux1Resources(rootURL: rootURL).validate(fileManager: fileManager)
         case .nemotronImage:

@@ -129,7 +129,7 @@ package enum StudioDomain: String, CaseIterable, Codable, Identifiable {
     /// than under the prompt mode a specialist view happened to attribute them to.
     package init(templateID: CommandTemplateID) {
         switch templateID {
-        case .imageGenerate, .imageTrainLoRA, .imageValidate, .imageDatasetDiscover, .imageRunPlan,
+        case .imageGenerate, .imageUpscale, .imageTrainLoRA, .imageValidate, .imageDatasetDiscover, .imageRunPlan,
              .imageVisualizeRun:
             self = .image
         case .imageReconstruct3D, .imageReconstruct3DTrellis2, .imageReconstruct3DMultiview, .visionImageTo3DIdol,
