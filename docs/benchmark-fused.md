@@ -232,9 +232,25 @@ limited evidence of factual accuracy.
 Format checks cover the authored chat case's declared JSON object and keys,
 minimum bullet count, and word cap. The JSON format check requires a bare
 object when the case requests JSON. The historical strict score accepts JSON
-extracted from Markdown or surrounding prose. Regex checks can combine
-content and presentation in a single pattern and still count toward strict
-pass. They do not produce an independent answer label.
+extracted from Markdown or surrounding prose. Some regex checks combine
+content and presentation in a single pattern. They count toward strict
+pass. An authored answer rubric supplies an independent label for selected
+cases.
+
+Cases with an explicit answer value grade the leading answer separately from
+the rest of the reply. A correct value can pass the answer check when
+Markdown, notes, or a source citation follows it. The value check still
+requires the expected identifier characters and punctuation. A later
+explicit answer or correction must also match. Authored JSON cases grade
+the leading object, and authored cases with dedicated answer rubrics
+can grade a number or relation independently of their wording checks.
+The historical strict checks still apply to the full reply.
+
+Imported text fixtures can use `textMetric: "exact-answer"` with
+`referenceAnswers` when the prompt requests a short value on its own line.
+The binary answer score matches one of the references after normalizing
+whitespace and removing optional Markdown around the answer. The pass
+threshold is 1 by default. Strict pass also requires a bare answer line.
 
 The lane, capability, and source breakdowns include `answerCorrectness` and
 `formatCompliance` when at least one row has the corresponding label. Each

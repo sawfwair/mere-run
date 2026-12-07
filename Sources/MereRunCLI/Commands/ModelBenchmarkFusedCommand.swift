@@ -853,17 +853,34 @@ struct FusedResolvedBenchmarkCase {
             let metric = benchmarkCase.textMetric ?? .phraseChecks
             if metric != .phraseChecks {
                 let references = benchmarkCase.referenceAnswers ?? []
-                let score = references.map { reference in
-                    Self.textScore(metric: metric, prediction: visibleResponse, reference: reference)
-                }.max() ?? 0
-                let threshold = benchmarkCase.passThreshold ?? 1
-                let passed = score >= threshold
+                let score: Double
+                let formatCompliant: Bool?
+                if metric == .exactAnswer {
+                    score = BenchmarkAnswerText.matches(visibleResponse, references: references) ? 1 : 0
+                    formatCompliant = BenchmarkAnswerText.isBareLine(visibleResponse)
+                } else {
+                    score = references.map { reference in
+                        Self.textScore(metric: metric, prediction: visibleResponse, reference: reference)
+                    }.max() ?? 0
+                    formatCompliant = nil
+                }
+                let threshold = metric == .exactAnswer ? 1 : (benchmarkCase.passThreshold ?? 1)
+                let answerCorrect = score >= threshold
+                let passed = answerCorrect && formatCompliant != false
+                let error = if !answerCorrect {
+                    "external text score was below \(threshold)"
+                } else if formatCompliant == false {
+                    "response did not consist of a bare answer line"
+                } else {
+                    String?.none
+                }
                 return FusedBenchmarkScoring(
                     passed: passed,
                     score: score,
                     executionSeconds: nil,
-                    error: passed ? nil : "external text score was below \(threshold)",
-                    answerCorrect: passed
+                    error: error,
+                    answerCorrect: answerCorrect,
+                    formatCompliant: formatCompliant
                 )
             }
             let phraseResult = Self.phraseChecks(
@@ -871,8 +888,12 @@ struct FusedResolvedBenchmarkCase {
                 required: benchmarkCase.requiredPhrases ?? [],
                 forbidden: benchmarkCase.forbiddenPhrases ?? []
             )
+            let phrasePassed = phraseResult.total > 0 ? phraseResult.passed == phraseResult.total : nil
+            let authoredVisionAnswer = descriptor.adapter == .mereVision
+                ? FusedBenchmarkVisionFixtures.answerMatches(descriptor.sourceCaseID, response: visibleResponse)
+                : nil
             return FusedBenchmarkScoring(
-                passed: phraseResult.total > 0 ? phraseResult.passed == phraseResult.total : nil,
+                passed: phrasePassed,
                 score: phraseResult.total > 0
                     ? Double(phraseResult.passed) / Double(phraseResult.total)
                     : nil,
@@ -880,7 +901,7 @@ struct FusedResolvedBenchmarkCase {
                 error: phraseResult.total > 0 && phraseResult.passed != phraseResult.total
                     ? "external text checks failed"
                     : nil,
-                answerCorrect: phraseResult.total > 0 ? phraseResult.passed == phraseResult.total : nil
+                answerCorrect: authoredVisionAnswer ?? phrasePassed
             )
         case .tool:
             let calls = response.toolCalls ?? []
@@ -987,6 +1008,8 @@ struct FusedResolvedBenchmarkCase {
         switch metric {
         case .phraseChecks:
             return prediction.localizedCaseInsensitiveContains(reference) ? 1 : 0
+        case .exactAnswer:
+            return BenchmarkAnswerText.matches(prediction, references: [reference]) ? 1 : 0
         case .qaF1:
             let predicted = normalizedAnswerTokens(prediction)
             let expected = normalizedAnswerTokens(reference)
