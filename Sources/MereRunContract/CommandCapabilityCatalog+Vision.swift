@@ -80,6 +80,33 @@ extension MereRunCapabilityCatalog {
         routing: qwenVLRouting
     )
 
+    public static let visionVectorize = MereRunCommandCapability(
+        id: "vision.vectorize",
+        command: ["vision", "vectorize"],
+        title: "Vectorize an image",
+        summary: "Convert a raster image to editable SVG with native Unlimited-SVG.",
+        arguments: [.init(name: "image", label: "Image", kind: .file, required: true)],
+        options: [
+            .init(flag: "--model", aliases: ["-m"], label: "Model", kind: .string, group: Group.modelAndAdapters, tier: .essential),
+            .init(flag: "--output", aliases: ["-o"], label: "Output SVG", kind: .file, group: Group.output, tier: .standard),
+            .init(flag: "--max-tokens", label: "Max tokens", kind: .integer, defaultValue: "30000",
+                  group: Group.sampling, tier: .standard, range: .init(min: 1, max: 30_000, step: 1)),
+            .init(flag: "--temperature", label: "Temperature", kind: .number, defaultValue: "0.0",
+                  group: Group.sampling, tier: .standard, range: .init(min: 0, max: 2, step: 0.05)),
+            .init(flag: "--quiet", label: "Quiet", kind: .boolean, group: Group.output, tier: .standard)
+        ],
+        output: .init(kind: .text, fileExtension: "svg", flag: "--output", optional: true),
+        routing: .init(
+            modelFlags: ["--model"],
+            defaultModels: [.always("vision-vectorize-unlimited-svg")],
+            families: [.init(UnlimitedSVGFamily.unlimitedSVG, title: "Unlimited-SVG", models: ["vision-vectorize-unlimited-svg"])]
+        )
+    )
+
+    enum UnlimitedSVGFamily: String, MereRunFamilyID {
+        case unlimitedSVG = "unlimited-svg"
+    }
+
     public static let visionOCR: MereRunCommandCapability = {
         typealias F = OCRFamily
         let lightOn = F.usedBy(F.lightOnRuns)

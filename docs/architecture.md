@@ -334,6 +334,11 @@ Native object reconstruction:
   - `Sources/MereRun3D/Trellis2/Trellis2Generator.swift`
   - `Sources/MereRun3D/InstantMesh/InstantMeshGenerator.swift`
 
+`MereRunUnlimitedSVGModel` runs Baidu Unlimited-SVG with the SAM and CLIP
+encoder shared with Unlimited-OCR-2. The SVG decoder uses causal attention and
+one-dimensional RoPE. `MereRunVision/UnlimitedSVG` prepares the raster and
+validates the generated XML. [Unlimited-SVG runtime](./runtime/unlimited-svg.md)
+
 ## Music, SFX, and video
 
 Music generation:

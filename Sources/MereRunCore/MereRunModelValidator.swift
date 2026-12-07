@@ -530,6 +530,8 @@ public enum MereRunModelValidator {
                 warnings.append("Manifest engine mismatch: family=code expects qwen3-coder, north-mini-code, or qwen3.5-hybrid-moe.")
             case .ocr where engine != .lightOnOCR && engine != .qwen35HybridMoE && engine != .unlimitedOCR:
                 warnings.append("Manifest engine mismatch: family=ocr expects lighton-ocr, unlimited-ocr, or qwen3.5-hybrid-moe.")
+            case .vectorization where engine != .unlimitedSVG:
+                warnings.append("Manifest engine mismatch: family=vectorization expects unlimited-svg.")
             case .music where engine != .aceStep
                 && engine != .miniMaxMusic3
                 && engine != .yue2

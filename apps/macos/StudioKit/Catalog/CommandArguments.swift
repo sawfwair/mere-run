@@ -53,6 +53,7 @@ package enum CommandArguments {
         case .visionEmbed: return visionEmbed(draft)
         case .visionCaption: return visionCaption(draft)
         case .visionOCR: return visionOCR(draft)
+        case .visionVectorize: return visionVectorize(draft)
         case .visionGround: return visionGround(draft)
         case .visionSegment: return visionSegment(draft)
         case .visionTrack: return visionTrack(draft)

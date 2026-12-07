@@ -317,5 +317,9 @@ visionTrack	outputPath	~/Pictures/mere.run/Vision/track-video-<stamp>.mp4
 visionTrackLive	model	vision-segment-sam31
 visionTrackLive	outputPath	~/Pictures/mere.run/Vision/track-camera-<stamp>.mp4
 visionTrackLive	prompt	a person
+visionVectorize	maxTokens	30000
+visionVectorize	model	vision-vectorize-unlimited-svg
+visionVectorize	outputPath	~/Pictures/mere.run/Vision/vectorize-image-<stamp>.svg
+visionVectorize	temperature	0.0
 worldServe	model	video-dreamx-world-5b-ar-mlx
 worldServe	port	8791

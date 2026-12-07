@@ -95,6 +95,7 @@ done
 "$mere_run_bin" vision inspect --help >/dev/null
 "$mere_run_bin" vision image-to-3d-idol --help >/dev/null
 "$mere_run_bin" vision ocr --help >/dev/null
+"$mere_run_bin" vision vectorize --help >/dev/null
 "$mere_run_bin" music analyze --help >/dev/null
 "$mere_run_bin" music generate --help >/dev/null
 "$mere_run_bin" video generate --help >/dev/null

@@ -3210,6 +3210,28 @@ visionTrackLive	videoOutputMode=video-only	vision track-live --prompt 1 --model 
 visionTrackLive	videoQuality=draft	vision track-live --prompt 1 --model 1 --output 1 --json-output 1 --camera 1 --duration-seconds 10.5 --init-frame 1 --seed-search-frames 31 --threshold 0.55 --resolution 1009 --show-boxes --show-labels 1
 visionTrackLive	videoQuality=final	vision track-live --prompt 1 --model 1 --output 1 --json-output 1 --camera 1 --duration-seconds 10.5 --init-frame 1 --seed-search-frames 31 --threshold 0.55 --resolution 1009 --show-boxes --show-labels 1
 visionTrackLive	voiceMode=clone	vision track-live --prompt 1 --model 1 --output 1 --json-output 1 --camera 1 --duration-seconds 10.5 --init-frame 1 --seed-search-frames 31 --threshold 0.55 --resolution 1009 --show-boxes --show-labels 1
+visionVectorize	default	vision vectorize --model vision-vectorize-unlimited-svg --output ~/Pictures/mere.run/Vision/vectorize-image-<stamp>.svg --max-tokens 30000
+visionVectorize	maximal	vision vectorize 1 --model 1 --output 1 --max-tokens 30001 --temperature 0.5 --quiet 1
+visionVectorize	maximal-booleans-off	vision vectorize 1 --model 1 --output 1 --max-tokens 30001 --temperature 0.5 1
+visionVectorize	modelRoot=video-minimax-h3-ref2va	vision vectorize 1 --model 1 --output 1 --max-tokens 30001 --temperature 0.5 --quiet 1
+visionVectorize	modelRoot=video-wan22-ti2v-5b-mlx	vision vectorize 1 --model 1 --output 1 --max-tokens 30001 --temperature 0.5 --quiet 1
+visionVectorize	musicLMMode=disable	vision vectorize 1 --model 1 --output 1 --max-tokens 30001 --temperature 0.5 --quiet 1
+visionVectorize	musicLMMode=use	vision vectorize 1 --model 1 --output 1 --max-tokens 30001 --temperature 0.5 --quiet 1
+visionVectorize	musicMIDINoteOffset=-12	vision vectorize 1 --model 1 --output 1 --max-tokens 30001 --temperature 0.5 --quiet 1
+visionVectorize	musicTask=lego	vision vectorize 1 --model 1 --output 1 --max-tokens 30001 --temperature 0.5 --quiet 1
+visionVectorize	musicTask=repaint	vision vectorize 1 --model 1 --output 1 --max-tokens 30001 --temperature 0.5 --quiet 1
+visionVectorize	musicTrainingKind=lokr	vision vectorize 1 --model 1 --output 1 --max-tokens 30001 --temperature 0.5 --quiet 1
+visionVectorize	renderProfile=quality	vision vectorize 1 --model 1 --output 1 --max-tokens 30001 --temperature 0.5 --quiet 1
+visionVectorize	responseFormat=json_object	vision vectorize 1 --model 1 --output 1 --max-tokens 30001 --temperature 0.5 --quiet 1
+visionVectorize	responseFormat=text	vision vectorize 1 --model 1 --output 1 --max-tokens 30001 --temperature 0.5 --quiet 1
+visionVectorize	thinkingMode=automatic	vision vectorize 1 --model 1 --output 1 --max-tokens 30001 --temperature 0.5 --quiet 1
+visionVectorize	thinkingMode=hide	vision vectorize 1 --model 1 --output 1 --max-tokens 30001 --temperature 0.5 --quiet 1
+visionVectorize	thinkingMode=show	vision vectorize 1 --model 1 --output 1 --max-tokens 30001 --temperature 0.5 --quiet 1
+visionVectorize	videoOutputMode=audio-video	vision vectorize 1 --model 1 --output 1 --max-tokens 30001 --temperature 0.5 --quiet 1
+visionVectorize	videoOutputMode=video-only	vision vectorize 1 --model 1 --output 1 --max-tokens 30001 --temperature 0.5 --quiet 1
+visionVectorize	videoQuality=draft	vision vectorize 1 --model 1 --output 1 --max-tokens 30001 --temperature 0.5 --quiet 1
+visionVectorize	videoQuality=final	vision vectorize 1 --model 1 --output 1 --max-tokens 30001 --temperature 0.5 --quiet 1
+visionVectorize	voiceMode=clone	vision vectorize 1 --model 1 --output 1 --max-tokens 30001 --temperature 0.5 --quiet 1
 worldServe	default	world serve --host 127.0.0.1 --port 8791 --backend dreamx --base-model video-wan22-ti2v-5b-mlx --model video-dreamx-world-5b-ar-mlx
 worldServe	maximal	world serve --host 1 --port 8792 --backend 1 --base-model 1 --model 1 --state-directory 1 --prepare 1
 worldServe	maximal-booleans-off	world serve --host 1 --port 8792 --backend 1 --base-model 1 --model 1 --state-directory 1 1

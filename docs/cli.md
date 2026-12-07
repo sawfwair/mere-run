@@ -62,7 +62,7 @@ against the CLI and fails if they disagree.
     - `mere.run speech profile list` — List saved speech voice profiles.
     - `mere.run speech profile create` — Create a speech profile from reference audio.
     - `mere.run speech profile delete` — Delete a speech profile by ID.
-- [`mere.run vision`](/runtime/vision) — Embed, caption, inspect, face-analyze, segment, track, pose, depth, geometry, optical flow, and OCR visual media.
+- [`mere.run vision`](/runtime/vision) — Analyze visual media, extract text, and convert raster images to SVG.
   - `mere.run vision embed` — Generate shared text/image embeddings with native Qwen3-VL.
   - `mere.run vision caption` — Generate training-friendly captions for images.
   - `mere.run vision inspect` — Describe or answer questions about an image using Qwen3-VL.
@@ -87,6 +87,7 @@ against the CLI and fails if they disagree.
   - `mere.run vision image-to-3d-idol` — Generate object Gaussian splats with native MLX IDOL.
   - `mere.run vision image-to-3d-multiview` — VFX alias for native four-view or six-view InstantMesh reconstruction.
   - `mere.run vision ocr` — Extract text from images using LightOnOCR, GLM-OCR, Infinity-Parser2, or Unlimited-OCR-2.
+  - `mere.run vision vectorize` — Convert a raster image to editable SVG with native Unlimited-SVG.
 - [`mere.run geo`](/runtime/geo) — Run native geospatial inference models on local Earth-observation data.
   - `mere.run geo flood` — Run native TerraMind Flood tile inference with MLX on Apple Silicon.
   - `mere.run geo fire` — Run native TerraMind Fire tile inference with MLX on Apple Silicon.

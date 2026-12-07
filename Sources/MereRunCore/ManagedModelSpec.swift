@@ -13,6 +13,7 @@ public enum ManagedModelCategory: String, CaseIterable, Hashable, Sendable {
     case speechASR = "speech-asr"
     case speechDiarization = "speech-diarization"
     case visionOCR = "vision-ocr"
+    case visionVectorize = "vision-vectorize"
     case visionChat = "vision-chat"
     case omniChat = "omni-chat"
     case visionSegment = "vision-segment"
@@ -98,6 +99,7 @@ public enum ManagedModelValidationKind: String, Hashable, Sendable {
     case deepseekV4FlashIMatrixGGUF
     case lightOnOCR
     case unlimitedOCR
+    case unlimitedSVG
     case sam31
     case falconPerception
     case terramindFlood

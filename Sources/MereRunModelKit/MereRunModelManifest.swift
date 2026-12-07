@@ -106,6 +106,7 @@ public struct MereRunModelManifest: Codable, Hashable, Sendable {
         /// LightOn OCR family.
         case lightOnOCR = "lighton-ocr"
         case unlimitedOCR = "unlimited-ocr"
+        case unlimitedSVG = "unlimited-svg"
         /// ACE-Step music family.
         case aceStep = "ace-step"
         /// MiniMax Music 3 autoregressive and flow-matching music family.
@@ -190,6 +191,7 @@ public struct MereRunModelManifest: Codable, Hashable, Sendable {
         case privacy
         case code
         case ocr
+        case vectorization
         case audio
         case music
         case sfx
@@ -254,6 +256,7 @@ public struct MereRunModelManifest: Codable, Hashable, Sendable {
         case speakerDiarization = "speaker_diarization"
         case visionChat = "vision_chat"
         case visionOCR = "vision_ocr"
+        case visionVectorization = "vision_vectorization"
         case audioUnderstanding = "audio_understanding"
         case videoUnderstanding = "video_understanding"
         case documentUnderstanding = "document_understanding"

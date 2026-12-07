@@ -94,6 +94,7 @@ public enum QuantizedModelManifestWriter {
             case .openAIPrivacyFilter: return .privacy
             case .qwen3Coder, .northMiniCode: return .code
             case .lightOnOCR, .unlimitedOCR: return .ocr
+            case .unlimitedSVG: return .vectorization
             case .aceStep, .miniMaxMusic3, .yue2, .magentaRT2, .muScriptor, .sheetSage2, .roFormer: return .music
             case .apBWE, .univerSR, .auk, .haru: return .audio
             case .woosh, .mmaudio: return .sfx
@@ -219,6 +220,8 @@ public enum QuantizedModelManifestWriter {
                     return [.textClassification, .textExtraction]
                 case .qwen3Coder, .northMiniCode:
                     return [.chat, .codeGeneration]
+                case .unlimitedSVG:
+                    return [.visionVectorization]
                 case .lightOnOCR, .unlimitedOCR:
                     return [.visionOCR]
                 case .aceStep, .miniMaxMusic3, .yue2, .magentaRT2:
@@ -339,7 +342,7 @@ public enum QuantizedModelManifestWriter {
                  .tripoSR, .instantMesh, .trellis2:
                 break
             case .laya, .clef, .clairic, .d1, .gliner25Decide, .qwen3TTS, .breezeTTS, .drama3TTS, .phononTTS, .qwen3ASR, .parakeetASR, .whistleASR, .nemotronTranscribeASR, .sovTranscribeASR, .cohereTranscribeASR, .sortformer, .qwen3Embedding, .embeddingGemma2, .embeddingGemma2CoreML, .pplxEmbedV2, .openAIPrivacyFilter,
-                 .qwen3Coder, .northMiniCode, .lightOnOCR, .unlimitedOCR, .woosh, .mmaudio, .psiChat, .deepseekV4Flash,
+                 .qwen3Coder, .northMiniCode, .lightOnOCR, .unlimitedOCR, .unlimitedSVG, .woosh, .mmaudio, .psiChat, .deepseekV4Flash,
                  .muScriptor, .sheetSage2, .roFormer, .apBWE, .univerSR, .auk, .inkling2, .inkling, .haru:
                 break
             case .aceStep, .magentaRT2, .ltxVideo:

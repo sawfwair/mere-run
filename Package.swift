@@ -470,6 +470,16 @@ targets.append(
   )
 )
 targets.append(
+  .target(
+    name: "MereRunUnlimitedSVGModel",
+    dependencies: ["MereRunUnlimitedOCRModel", "MereRunKVCache"] + mlxDependency("MLX") + mlxDependency("MLXFast"),
+    path: "Sources/MereRunUnlimitedSVGModel",
+    exclude: ["README.md"],
+    swiftSettings: commonSwiftSettings,
+    linkerSettings: prebuiltMLXLinkerSettings
+  )
+)
+targets.append(
   .testTarget(
     name: "UnlimitedOCRRuntimeTests",
     dependencies: ["MereRunUnlimitedOCRModel", "MereRunMLXTestSupport"] + mlxDependency("MLX") + mlxDependency("MLXFast"),
@@ -1122,7 +1132,8 @@ var mereRunVisionDependencies: [Target.Dependency] = [
   "MereRunCore",
   "MereRunDecode",
   "MereRunQwenModel",
-  "MereRunUnlimitedOCRModel"
+  "MereRunUnlimitedOCRModel",
+  "MereRunUnlimitedSVGModel"
 ]
 mereRunVisionDependencies.append(contentsOf: mlxDependency("MLX"))
 mereRunVisionDependencies.append(contentsOf: mlxDependency("MLXFast"))
@@ -1167,7 +1178,8 @@ targets.append(
       "Pose/README.md",
       "README.md",
       "SAM3/README.md",
-      "UnlimitedOCR/README.md"
+      "UnlimitedOCR/README.md",
+      "UnlimitedSVG/README.md"
     ],
     swiftSettings: commonSwiftSettings,
     linkerSettings: mereRunVisionLinkerSettings
