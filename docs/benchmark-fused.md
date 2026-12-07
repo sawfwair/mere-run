@@ -223,6 +223,26 @@ Compare the strict pass rate, mean score, unscored count, and per-source
 breakdown together. A model can perform well at chat and tool use and still be
 materially weaker at executable code, or the reverse.
 
+Quality rows can also report `answerCorrect` and `formatCompliant`.
+Answer checks use the case's existing phrase, JSON value, reference metric,
+executable test, or exact tool-call rubric. These checks measure agreement
+with the rubric. Some, such as phrase matching and text overlap, provide
+limited evidence of factual accuracy.
+
+Format checks cover the authored chat case's declared JSON object and keys,
+minimum bullet count, and word cap. The JSON format check requires a bare
+object when the case requests JSON. The historical strict score accepts JSON
+extracted from Markdown or surrounding prose. Regex checks can combine
+content and presentation in a single pattern and still count toward strict
+pass. They do not produce an independent answer label.
+
+The lane, capability, and source breakdowns include `answerCorrectness` and
+`formatCompliance` when at least one row has the corresponding label. Each
+includes its own `evaluated`, `passes`, and `passRate`. Absent labels have no
+effect on those rates. For example, a malformed JSON response can fail the
+format check while leaving a value check unscored. Check the denominators
+when comparing models.
+
 A real fused run never downloads a missing model. Every selected catalog ID
 must already resolve under the configured `--models-root`; otherwise the command
 stops before MLX initialization. The plan records the mere.run version and exact

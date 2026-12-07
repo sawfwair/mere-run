@@ -6,6 +6,9 @@ The format is based on Keep a Changelog.
 
 ## Unreleased
 
+- Report deterministic answer and format checks separately in fused benchmark
+  results and preserve the existing strict pass rate and score.
+
 - Convert raster images to editable SVG locally with `vision vectorize` and
   the native BF16 Unlimited-SVG checkpoint. [Unlimited-SVG guide](docs/runtime/unlimited-svg.md)
 

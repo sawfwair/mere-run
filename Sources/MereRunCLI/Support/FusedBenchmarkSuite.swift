@@ -830,6 +830,8 @@ struct FusedBenchmarkCaseResult: Codable, Hashable {
     let acceleration: ChatAccelerationDiagnostics?
     let response: String?
     let error: String?
+    var answerCorrect: Bool?
+    var formatCompliant: Bool?
 }
 
 enum FusedBenchmarkHash {

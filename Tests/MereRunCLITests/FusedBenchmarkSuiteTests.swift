@@ -27,6 +27,70 @@ final class FusedBenchmarkSuiteTests: XCTestCase {
         XCTAssertTrue(generation.localizedDescription.contains("the row remains pending"))
     }
 
+    func testAuthoredChatGradesContentAndPresentationIndependently() {
+        let expectation = ChatBenchmarkExpectation(requiredPhrases: ["paid"], maxWords: 1)
+
+        let correctWithExtraWords = expectation.evaluate("The invoice is paid.")
+        XCTAssertFalse(correctWithExtraWords.passed)
+        XCTAssertEqual(correctWithExtraWords.passedChecks, 1)
+        XCTAssertEqual(correctWithExtraWords.answerCorrect, true)
+        XCTAssertEqual(correctWithExtraWords.formatCompliant, false)
+
+        let incorrectInFormat = expectation.evaluate("overdue")
+        XCTAssertFalse(incorrectInFormat.passed)
+        XCTAssertEqual(incorrectInFormat.answerCorrect, false)
+        XCTAssertEqual(incorrectInFormat.formatCompliant, true)
+    }
+
+    func testAuthoredChatPreservesStrictJSONScoringAndReportsBareJSONCompliance() {
+        let expectation = ChatBenchmarkExpectation(
+            mustBeJSON: true,
+            requiredJSONKeys: ["dock"],
+            expectedJSONValues: ["dock": "HERE-42"]
+        )
+
+        let fenced = expectation.evaluate(#"""
+        ```json
+        {"dock":"HERE-42"}
+        ```
+        """#)
+        XCTAssertTrue(fenced.passed)
+        XCTAssertEqual(fenced.answerCorrect, true)
+        XCTAssertEqual(fenced.formatCompliant, false)
+
+        let wrongIdentifier = expectation.evaluate(#"{"dock":"HERE42"}"#)
+        XCTAssertFalse(wrongIdentifier.passed)
+        XCTAssertEqual(wrongIdentifier.answerCorrect, false)
+        XCTAssertEqual(wrongIdentifier.formatCompliant, true)
+
+        let missingObject = expectation.evaluate("HERE-42")
+        XCTAssertFalse(missingObject.passed)
+        XCTAssertEqual(missingObject.passedChecks, 1)
+        XCTAssertNil(missingObject.answerCorrect)
+        XCTAssertEqual(missingObject.formatCompliant, false)
+    }
+
+    func testJointRegexChecksKeepTheirStrictResult() {
+        let expectation = ChatBenchmarkExpectation(requiredRegexes: ["^HERE-42$"])
+        let exact = expectation.evaluate("HERE-42")
+        XCTAssertTrue(exact.passed)
+        XCTAssertNil(exact.answerCorrect)
+        XCTAssertNil(exact.formatCompliant)
+
+        let wrong = expectation.evaluate("HERE42")
+        XCTAssertFalse(wrong.passed)
+        XCTAssertNil(wrong.answerCorrect)
+        XCTAssertNil(wrong.formatCompliant)
+    }
+
+    func testFusedCheckRatesCountOnlyApplicableRows() throws {
+        let rate = try XCTUnwrap(FusedBenchmarkCheckRate([true, false, nil, true]))
+        XCTAssertEqual(rate.evaluated, 3)
+        XCTAssertEqual(rate.passes, 2)
+        XCTAssertEqual(rate.passRate, 2.0 / 3)
+        XCTAssertNil(FusedBenchmarkCheckRate([nil]))
+    }
+
     func testBundledManifestIsVersionedAndLiteCoversEverySourceFamily() throws {
         let manifest = try FusedBenchmarkManifest.bundled()
         let comprehensive = manifest.selectedCases(for: .comprehensive)
@@ -634,6 +698,8 @@ final class FusedBenchmarkSuiteTests: XCTestCase {
 
         XCTAssertEqual(scoring.passed, true, scoring.error ?? "")
         XCTAssertEqual(scoring.score, 1)
+        XCTAssertEqual(scoring.answerCorrect, true)
+        XCTAssertNil(scoring.formatCompliant)
     }
 
     func testExternalFunctionHarnessPreservesCandidateNamedCheck() throws {
