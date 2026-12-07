@@ -27,6 +27,13 @@ public enum SpeechTranscriptionResolver {
         let effectiveOverride = route.modelOverride
         var plan: SpeechTranscriptionPlan
         switch decision.backend {
+        case .cohere:
+            let root = existingPath(from: effectiveOverride)
+            let id = root.flatMap(CohereASRResources.localModelID)
+                ?? effectiveOverride.flatMap(CohereASRResources.managedModelID)
+                ?? effectiveOverride ?? CohereASRResources.nanoID
+            plan = SpeechTranscriptionPlan(request: request, decision: decision, modelID: id,
+                                           modelPath: root?.path, provider: parakeetExecutionProvider)
         case .sov:
             let root = existingPath(from: effectiveOverride)
             plan = SpeechTranscriptionPlan(request: request, decision: decision,
@@ -98,6 +105,9 @@ public enum SpeechTranscriptionResolver {
             return inferredBackend
         }()
 
+        if effectivePreferredBackend == .cohere {
+            _ = try CohereASRGenerator.validate(task: task, language: language)
+        }
         if effectivePreferredBackend == .sov {
             _ = try SOVTranscribeGenerator.validate(task: task, language: language)
         }
@@ -120,7 +130,7 @@ public enum SpeechTranscriptionResolver {
             task: task,
             languageHint: routesByFolder ? nil : language,
             preferredBackend: effectivePreferredBackend,
-            availableBackends: ASRBackendAvailability(parakeetAvailable: true, qwenAvailable: true, whistleAvailable: true, nemotronAvailable: true, sovAvailable: true),
+            availableBackends: ASRBackendAvailability(parakeetAvailable: true, qwenAvailable: true, whistleAvailable: true, nemotronAvailable: true, sovAvailable: true, cohereAvailable: true),
             parakeetSupportedLanguageCodes: parakeetCodes
         )
 
@@ -153,6 +163,10 @@ public enum SpeechTranscriptionResolver {
         let modelRoot = plan.decision.backend == .parakeet ? ParakeetResources.resolveNestedIfNeeded(base: root) : root
         var files = ["config.json", "tokenizer.json", "tokenizer_config.json", MereRunModelManifest.filename]
             .map { modelRoot.appendingPathComponent($0) }
+        if plan.decision.backend == .cohere {
+            files += ["processor_config.json", "alignment_tokenizer/tokenizer.json", "alignment_tokenizer/tokenizer_config.json"]
+                .map { root.appendingPathComponent($0) }
+        }
         if plan.decision.backend == .sov {
             files.append(root.appendingPathComponent(SOVTranscribeBundleManifest.filename))
             files += ["preprocessor_config.json", "processor_config.json", "generation_config.json"].map { root.appendingPathComponent($0) }
@@ -180,7 +194,8 @@ public enum SpeechTranscriptionResolver {
         _ modelOverride: String?, inferredBackend: ASRBackend, selectedBackend: ASRResolvedBackend
     ) throws -> String? {
         guard let modelOverride else { return nil }
-        let matches = inferredBackend == .sov && selectedBackend == .sov
+        let matches = inferredBackend == .cohere && selectedBackend == .cohere
+            || inferredBackend == .sov && selectedBackend == .sov
             || inferredBackend == .nemotron && selectedBackend == .nemotron
             || inferredBackend == .qwen && selectedBackend == .qwen
             || inferredBackend == .parakeet && selectedBackend == .parakeet
@@ -292,6 +307,7 @@ public enum SpeechTranscriptionResolver {
     private static func inferredBackendFromModelOverride(_ modelOverride: String?) -> ASRBackend {
         guard let modelOverride else { return .auto }
         if let existingPath = existingPath(from: modelOverride) {
+            if CohereASRResources.localModelID(at: existingPath) != nil { return .cohere }
             if SOVTranscribeResources.isLocalModel(existingPath) { return .sov }
             if NemotronTranscribeResources.isLocalModel(existingPath) { return .nemotron }
             if FileManager.default.fileExists(atPath: existingPath.appendingPathComponent("whistle.cact").path) {
@@ -311,6 +327,7 @@ public enum SpeechTranscriptionResolver {
             return .qwen
         }
 
+        if CohereASRResources.managedModelID(for: modelOverride) != nil { return .cohere }
         if SOVTranscribeResources.handles(modelOverride) { return .sov }
         if NemotronTranscribeResources.handles(modelOverride) { return .nemotron }
         let lowered = modelOverride.lowercased()

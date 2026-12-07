@@ -945,6 +945,7 @@ package struct CommandDraft: Equatable, Codable {
     package var speechInstruction: String?
     package var speechDraftModel: String?
     package var speechPackedWeights: String?
+    package var cohereTranscriptMode: String?
     // Vision chat (vision-capable chat models) and the agentic tool loop for `text chat`.
     package var imagePath = ""
     /// The audio and video an omni chat turn carries (`--audio`, `--video`). Optional so Library

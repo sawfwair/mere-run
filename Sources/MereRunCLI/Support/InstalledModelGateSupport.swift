@@ -403,7 +403,7 @@ enum InstalledModelSmokePlans {
                              route: "SOV DFlash companion") { runner, primary in
                 try await runner.installedASRCheck(model: primary, fixtureModel: "speech-tts-qwen3-nano", draftModel: spec.id)
             }
-        case .qwen3ASR, .parakeet, .whistle, .nemotronTranscribe, .sovTranscribe:
+        case .qwen3ASR, .parakeet, .whistle, .nemotronTranscribe, .sovTranscribe, .cohereTranscribe:
             return companion(
                 spec,
                 installedIDs: installedIDs,

@@ -10,6 +10,16 @@ public struct NativeSpeechTranscriptionExecutor: SpeechTranscriptionExecutor {
         self.parakeetExecutionProvider = parakeetExecutionProvider
     }
 
+    public func transcribeCohere(
+        request: ASRRequest, modelID: String, modelPath: String?,
+        progressHandler: (@Sendable (ASRProgress) -> Void)?
+    ) async throws -> ASRResult {
+        guard case .mlx = parakeetExecutionProvider else {
+            throw SpeechTranscriptionIssue("incompatible_execution_provider", "Cohere Transcribe 2 requires MLX execution.")
+        }
+        return try await CohereASRGenerator().transcribe(request, modelID: modelID, modelPath: modelPath, progress: progressHandler)
+    }
+
     public func transcribeSOV(
         request: ASRRequest, modelID: String, modelPath: String?,
         progressHandler: (@Sendable (ASRProgress) -> Void)?

@@ -125,6 +125,23 @@ The packaged app declares `NSMicrophoneUsageDescription` and signs both the app
 and embedded CLI with the audio-input entitlement. Recording is local; granting
 microphone access does not enable a network upload path.
 
+Cohere Transcribe 2 and Nano use the original BF16 checkpoints for native MLX file
+transcription. Install either model explicitly with `mere.run model pull`:
+
+```bash
+mere.run model pull speech-asr-cohere-transcribe-2-nano
+mere.run speech transcribe meeting.wav --backend cohere --language auto --cohere-mode clean
+
+mere.run model pull speech-asr-cohere-transcribe-2
+mere.run speech transcribe meeting.wav --model speech-asr-cohere-transcribe-2 --language en
+```
+
+Use a local snapshot directory or either published Hugging Face repository ID
+with `--model`. `--backend cohere` defaults to Nano. Verbatim transcription and
+word timestamps are enabled by default. Use `--cohere-mode clean` to remove
+disfluencies or `--no-timestamps` to return just the transcript. Omitting
+`--language` lets the model recognize the spoken language automatically.
+
 SOV-Transcribe-1 provides native file transcription in seven European languages
 with natural-language instructions and optional DFlash decoding. Install its
 checkpoint explicitly and select `--backend sov`. See
@@ -186,25 +203,26 @@ swift run mere.run speech synthesize \
 swift run mere.run speech transcribe ./hello.wav --backend auto
 ```
 
-The four ASR backends differ in what they accept:
+Speech transcription backends support different tasks and input modes.
 
 | Backend | Select it with | Tasks | Live input | Word timestamps |
 | --- | --- | --- | --- | --- |
 | Parakeet | Default for `--backend auto` transcription | Transcribe | `--stream` | Yes |
 | Qwen3-ASR | `--backend qwen`, translation, or an unrecognized language hint | Transcribe, translate to English | `--stream`, `speech listen` | No |
+| Cohere Transcribe 2 | `--backend cohere` or a Cohere `--model` | Transcribe in 14 languages | No | Yes |
 | Whistle | `--backend whistle` or a Whistle `--model` | Transcribe in seven languages | `--stream`, `speech listen` | Estimated |
 | Nemotron 3.5 Transcribe | `--backend nemotron` or a Nemotron `--model` | Transcribe in 40 languages, translate to English | No | No |
 
-Automatic selection never picks Whistle or Nemotron 3.5 Transcribe. Install
-them and select them explicitly; see [Native Whistle](./whistle.md) and
-[Nemotron 3.5 Transcribe](./nemotron-transcribe.md) for their limits.
+Select Whistle, Nemotron 3.5 Transcribe, and Cohere Transcribe 2 explicitly by
+backend or model ID. See [Native Whistle](./whistle.md) and
+[Nemotron 3.5 Transcribe](./nemotron-transcribe.md) for their supported options.
 
 The CLI chooses the backend in this order:
 
-1. `--backend whistle` or `--backend nemotron` runs that backend. With
-   `--backend auto`, a Whistle or Nemotron Transcribe `--model` does the same.
-   Whistle rejects translation, and both reject a `--language` hint they don't
-   support, before any model loads.
+1. An explicit Whistle, Nemotron Transcribe, Cohere, or SOV backend takes
+   precedence. With `--backend auto`, a model from one of these families
+   selects its own backend. The backend validates the task and language before
+   loading the model.
 2. `--task translate` runs Qwen3-ASR, because Parakeet doesn't translate.
 3. A `--language` hint that Parakeet's router doesn't recognize runs Qwen3-ASR,
    which supports more languages.
@@ -220,10 +238,10 @@ instead.
 
 Options outside the chosen backend's scope also produce a warning:
 
-- `--timestamps` and `--no-timestamps` apply to Parakeet and Whistle. Qwen3-ASR
+- `--timestamps` and `--no-timestamps` apply to Parakeet, Whistle, and Cohere Transcribe 2. Qwen3-ASR
   and Nemotron 3.5 Transcribe return no word timestamps.
-- `--max-tokens` (default 448) applies to Qwen3-ASR, Whistle, and Nemotron 3.5
-  Transcribe. Whistle caps it at 318 per window. Parakeet ignores it.
+- `--max-tokens` (default 448) applies to Qwen3-ASR, Whistle, Nemotron 3.5 Transcribe,
+  and Cohere Transcribe 2. Whistle caps it at 318 per window. Parakeet ignores it.
 
 Translation always produces English, whatever language the audio is in, so
 `--language` has no effect with `--task translate` and the CLI says so.

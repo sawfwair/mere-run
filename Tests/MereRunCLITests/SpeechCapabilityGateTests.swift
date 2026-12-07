@@ -128,15 +128,19 @@ private func temporaryFolder() throws -> URL {
                             task: task, language: language, preferredBackend: backend, modelOverride: model
                         )
                     } catch let issue as SpeechTranscriptionIssue {
-                        #expect(backend == .whistle || backend == .nemotron || backend == .sov || backend == .auto
+                        #expect(backend == .whistle || backend == .nemotron || backend == .sov || backend == .cohere || backend == .auto
                             && (model == WhistleGenerator.modelID || model.map(NemotronTranscribeResources.handles) == true
-                                || model.map(SOVTranscribeResources.handles) == true), "\(context)")
+                                || model.map(SOVTranscribeResources.handles) == true
+                                || model.flatMap(CohereASRResources.managedModelID) != nil), "\(context)")
                         #expect(issue.code == "unsupported_task" || issue.code == "unsupported_language", "\(context)")
                         continue
                     }
                     let family: String
                     let defaultModel: String
                     switch route.decision.backend {
+                    case .cohere:
+                        family = "cohere-transcribe"
+                        defaultModel = CohereASRResources.nanoID
                     case .sov:
                         family = "sov-transcribe"
                         defaultModel = SOVTranscribeResources.modelID

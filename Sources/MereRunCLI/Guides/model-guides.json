@@ -472,6 +472,13 @@
     "resourceName": "handbook-nemotron-transcribe.md"
   },
   {
+    "topic": "handbook-cohere-transcribe-2",
+    "title": "Cohere Transcribe 2 and Nano",
+    "category": "Speech",
+    "models": ["speech-asr-cohere-transcribe-2", "speech-asr-cohere-transcribe-2-nano"],
+    "resourceName": "handbook-cohere-transcribe-2.md"
+  },
+  {
     "topic": "handbook-whistle",
     "title": "Whistle speech recognition",
     "category": "Speech",

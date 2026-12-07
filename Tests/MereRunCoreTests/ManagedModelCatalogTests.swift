@@ -22,6 +22,13 @@ final class ManagedModelCatalogTests: XCTestCase {
         XCTAssertNil(ManagedModelCatalog.spec(for: "unknown-catalog-model"))
     }
 
+    func testCohereTranscribeManifestUsesTheVariantTier() throws {
+        let full = MereRunModelManifest.template(for: .cohereTranscribe2, createdAt: .distantPast)
+        let nano = MereRunModelManifest.template(for: .cohereTranscribe2Nano, createdAt: .distantPast)
+        XCTAssertEqual(full.tier, .base)
+        XCTAssertEqual(nano.tier, .nano)
+    }
+
     func testUnlimitedSVGResolvesToPinnedOriginalCheckpoint() throws {
         let spec = try XCTUnwrap(ManagedModelCatalog.spec(for: "baidu/Unlimited-SVG"))
         XCTAssertEqual(spec.id, ModelResolver.ModelID.unlimitedSVG.rawValue)

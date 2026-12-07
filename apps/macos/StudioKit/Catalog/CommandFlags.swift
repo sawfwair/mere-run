@@ -2618,6 +2618,7 @@ extension CommandFlags {
         package static let instruction = "--instruction"
         package static let draftModel = "--draft-model"
         package static let sovPackedWeights = "--sov-packed-weights"
+        package static let cohereMode = "--cohere-mode"
         package static let whistleWeights = "--whistle-weights"
         package static let beamSize = "--beam-size"
         package static let decoderDepth = "--decoder-depth"

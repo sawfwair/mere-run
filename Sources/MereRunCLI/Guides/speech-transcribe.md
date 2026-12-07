@@ -2,7 +2,7 @@
 
 ## Purpose
 
-Transcribe or translate speech from a WAV file using native ASR backends. Auto mode prefers Parakeet for transcription and Qwen for translation. Whistle and Nemotron Transcribe run only when you select them.
+Transcribe or translate speech from a WAV file using native ASR backends. Auto mode prefers Parakeet for transcription and Qwen for translation. Select Whistle, Nemotron Transcribe, SOV-Transcribe-1, and Cohere Transcribe 2 explicitly.
 
 ## Required models
 
@@ -10,6 +10,7 @@ Transcribe or translate speech from a WAV file using native ASR backends. Auto m
   artifact replaces it when `--provider coreml` is selected.
 - `speech-asr-qwen3` for quality-first transcription and translation.
 - `speech-asr-whistle` for native packed CQ2/CQ4 transcription in seven European languages.
+- `speech-asr-cohere-transcribe-2-nano` or `speech-asr-cohere-transcribe-2` for file transcription in 14 languages with word timestamps.
 - `speech-asr-nemotron-35-transcribe` for Nemotron 3.5 Transcribe with
   4-bit routed experts (25.09 GB). `speech-asr-nemotron-35-transcribe-bf16` is
   the original BF16 checkpoint (67.5 GB). Both require `--accept-model-license`.
@@ -27,7 +28,7 @@ mere.run speech transcribe --help
 - positional audio: input WAV, 16 kHz recommended.
 - `--output`, `-o`: optional transcript path.
 - `--model`, `-m`: model id or local model path.
-- `--backend`: `auto`, `parakeet`, `qwen`, `whistle`, or `nemotron`.
+- `--backend`: `auto`, `parakeet`, `qwen`, `whistle`, `nemotron`, `sov`, or `cohere`.
 - `--provider`: Parakeet encoder provider, `mlx` or `coreml`. The default is
   `mlx`. Core ML requires explicit `--backend parakeet` selection.
 - `--coreml-encoder`: Mere-built Parakeet Core ML artifact directory.
@@ -36,14 +37,15 @@ mere.run speech transcribe --help
   always produces English, whatever language the audio is in; `--language`
   has no effect with it.
 - `--language`: optional language hint.
-- `--max-tokens`: Qwen, Whistle, or Nemotron generation cap, default `448`.
+- `--cohere-mode`: `verbatim` by default or `clean` to remove disfluencies. `--backend cohere` selects Nano by default.
+- `--max-tokens`: Generation cap for Qwen, Whistle, Nemotron, SOV, and Cohere, default `448`.
   Whistle caps it at 318 per window. Raise it for long Nemotron recordings.
   Parakeet ignores it.
 - `--stream`: streaming ASR mode using the selected backend. A local
   `--model` folder runs its own backend whatever the `--language` hint says.
 - `--stream-chunk-ms`: audio feed chunk size for streaming.
 - `--stream-decode-ms`: decode interval for streaming.
-- `--timestamps`, `--no-timestamps`: include Parakeet alignments or estimated Whistle word times.
+- `--timestamps`, `--no-timestamps`: include Parakeet alignments, Cohere word times, or estimated Whistle word times.
   Qwen and streaming output carry no word alignments.
 - `--beam-size`, `--decoder-depth`, `--keyword`, `--whistle-weights`: Whistle decoding controls.
   See `guide --model speech-asr-whistle`.

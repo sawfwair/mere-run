@@ -43,6 +43,22 @@ final class SpeechTranscribeCommandParsingTests: XCTestCase {
         XCTAssertFalse(cmd.timestamps)
     }
 
+    func testCohereTranscribeAcceptsBothPublishedRepositories() throws {
+        for model in ["CohereLabs/cohere-transcribe-2.0", "CohereLabs/cohere-transcribe-2.0-nano"] {
+            let command = try SpeechTranscribe.parse([
+                "input.wav", "--model", model, "--language", "auto", "--cohere-mode", "clean", "--no-timestamps"
+            ])
+            XCTAssertEqual(command.model, model)
+            XCTAssertEqual(command.cohereMode, "clean")
+            XCTAssertFalse(command.timestamps)
+            let route = try SpeechTranscriptionResolver.route(
+                task: .transcribe, language: "auto", preferredBackend: .auto, modelOverride: model)
+            XCTAssertEqual(route.decision.backend, .cohere)
+        }
+        XCTAssertThrowsError(try SpeechTranscribe.parse(["input.wav", "--backend", "cohere", "--task", "translate"]))
+        XCTAssertThrowsError(try SpeechTranscribe.parse(["input.wav", "--backend", "cohere", "--stream"]))
+    }
+
     func testSpeechTranscribeParsesStreamingOptions() throws {
         let cmd = try SpeechTranscribe.parse([
             "/tmp/input.wav",
