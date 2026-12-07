@@ -434,6 +434,7 @@ package struct StudioDraft: Codable, Equatable, Sendable {
     package var speechInstruction: String?
     package var speechDraftModel: String?
     package var speechPackedWeights: String?
+    package var cohereTranscriptMode: String?
     /// Video's LTX LoRAs as `PATH[=STRENGTH]`, one per line or separated by commas.
     package var videoLoRAs: String?
     package var videoEnhancePrompt: Bool?
@@ -596,6 +597,7 @@ package struct StudioDraft: Codable, Equatable, Sendable {
         speechInstruction = nil
         speechDraftModel = nil
         speechPackedWeights = nil
+        cohereTranscriptMode = nil
         videoLoRAs = nil
         videoEnhancePrompt = nil
         visionShowBoxes = nil
@@ -880,6 +882,7 @@ package enum StudioCommandAdapter {
             draft.speechInstruction = studioDraft.speechInstruction
             draft.speechDraftModel = studioDraft.speechDraftModel
             draft.speechPackedWeights = studioDraft.speechPackedWeights
+            draft.cohereTranscriptMode = studioDraft.cohereTranscriptMode
 
         case .readImage:
             draft.inputPath = studioDraft.inputPath

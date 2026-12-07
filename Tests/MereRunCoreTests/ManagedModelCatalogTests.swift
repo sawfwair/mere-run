@@ -22,6 +22,13 @@ final class ManagedModelCatalogTests: XCTestCase {
         XCTAssertNil(ManagedModelCatalog.spec(for: "unknown-catalog-model"))
     }
 
+    func testCohereTranscribeManifestUsesTheVariantTier() throws {
+        let full = MereRunModelManifest.template(for: .cohereTranscribe2, createdAt: .distantPast)
+        let nano = MereRunModelManifest.template(for: .cohereTranscribe2Nano, createdAt: .distantPast)
+        XCTAssertEqual(full.tier, .base)
+        XCTAssertEqual(nano.tier, .nano)
+    }
+
     func testMedGemmaModelsResolveToPinnedNativeVisionCheckpoints() throws {
         let models: [(ModelResolver.ModelID, String, Bool)] = [
             (.medGemma2E4B, "nativ-community/medgemma-2-E4B-it-4bit", true),

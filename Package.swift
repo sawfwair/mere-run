@@ -743,6 +743,16 @@ targets.append(
 
 targets.append(
   .target(
+    name: "AudioCohereASRModel",
+    dependencies: ["MereRunKVCache"] + mlxDependency("MLX") + mlxDependency("MLXNN"),
+    path: "Sources/AudioCohereASRModel",
+    exclude: ["README.md"],
+    swiftSettings: commonSwiftSettings
+  )
+)
+
+targets.append(
+  .target(
     name: "AudioParakeetModel",
     dependencies: mlxDependency("MLX") + mlxDependency("MLXFast") + mlxDependency("MLXNN"),
     path: "Sources/AudioParakeetModel",
@@ -1270,7 +1280,7 @@ targets.append(
 targets.append(
   .target(
     name: "AudioSTT",
-    dependencies: ["AudioSOVTranscribeModel", "MereRunEnvironment", .product(name: "Crypto", package: "swift-crypto")] + audioRuntimeDependencies + (hasMediaIOTarget ? ["MediaIO"] : []) + ["AudioNemotronTranscribeModel", "AudioQwen3ASRModel", "AudioSortformer", "AudioParakeetModel", "AudioWhistleModel"],
+    dependencies: ["AudioCohereASRModel", "AudioSOVTranscribeModel", "MereRunEnvironment", .product(name: "Crypto", package: "swift-crypto")] + audioRuntimeDependencies + (hasMediaIOTarget ? ["MediaIO"] : []) + ["AudioNemotronTranscribeModel", "AudioQwen3ASRModel", "AudioSortformer", "AudioParakeetModel", "AudioWhistleModel"],
     path: "Sources/AudioSTT",
     exclude: [
       "README.md",

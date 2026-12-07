@@ -311,6 +311,8 @@ public extension ManagedModelSpec {
             return Self.missingParakeetPaths(in: rootURL, fileManager: fileManager)
         case .sovTranscribe, .sovTranscribeDFlash:
             return SOVTranscribeResources.missingFiles(root: rootURL, draft: validationKind == .sovTranscribeDFlash, fileManager: fileManager)
+        case .cohereTranscribe:
+            return Self.missingFiles(CohereASRResources.files, in: rootURL, fileManager: fileManager)
         case .nemotronTranscribe:
             return NemotronTranscribeResources.missingFiles(modelID: id, root: rootURL, fileManager: fileManager)
         case .whistle:

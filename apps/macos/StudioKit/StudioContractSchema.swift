@@ -1113,6 +1113,7 @@ package enum StudioContractBindings {
         "--instruction": .optionalText("speechInstruction", \.speechInstruction),
         "--draft-model": .optionalText("speechDraftModel", \.speechDraftModel),
         "--sov-packed-weights": .optionalText("speechPackedWeights", \.speechPackedWeights),
+        "--cohere-mode": .optionalText("cohereTranscriptMode", \.cohereTranscriptMode),
     ]) { first, _ in first } }
 
     private static var chat: [String: StudioContractBinding<StudioDraft>] { model.merging([

@@ -78,6 +78,7 @@ public enum ManagedModelValidationKind: String, Hashable, Sendable {
     case qwen3ASR
     case parakeet
     case whistle
+    case cohereTranscribe
     case nemotronTranscribe
     case sovTranscribe
     case sovTranscribeDFlash

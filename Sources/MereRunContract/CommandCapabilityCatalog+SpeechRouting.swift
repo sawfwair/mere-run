@@ -13,6 +13,7 @@ extension MereRunCapabilityCatalog {
     }
 
     enum SpeechTranscribeFamily: String, MereRunFamilyID {
+        case cohereTranscribe = "cohere-transcribe"
         case sovTranscribe = "sov-transcribe"
         case nemotronTranscribe = "nemotron-transcribe"
         case parakeet
@@ -48,6 +49,7 @@ extension MereRunCapabilityCatalog {
     static let speechTranscribeRouting = MereRunCapabilityRouting(
         modelFlags: ["--model"],
         defaultModels: [
+            .init(whenAny: [.init(flag: "--backend", values: ["cohere"])], models: ["speech-asr-cohere-transcribe-2-nano"]),
             .init(whenAny: [.init(flag: "--backend", values: ["sov"])], models: ["speech-asr-sov-transcribe-1"]),
             .init(whenAny: [.init(flag: "--backend", values: ["nemotron"])], models: ["speech-asr-nemotron-35-transcribe"]),
             .init(whenAny: [.init(flag: "--backend", values: ["whistle"])], models: ["speech-asr-whistle"]),
@@ -62,6 +64,9 @@ extension MereRunCapabilityCatalog {
             .always("speech-asr-parakeet")
         ],
         families: [
+            .init(SpeechTranscribeFamily.cohereTranscribe, title: "Cohere Transcribe 2",
+                  models: ["speech-asr-cohere-transcribe-2", "speech-asr-cohere-transcribe-2-nano"],
+                  selectors: [.init(flag: "--backend", values: ["auto", "cohere"])]),
             .init(SpeechTranscribeFamily.sovTranscribe, title: "SOV-Transcribe-1",
                   models: ["speech-asr-sov-transcribe-1"], selectors: [.init(flag: "--backend", values: ["auto", "sov"])]),
             .init(SpeechTranscribeFamily.nemotronTranscribe, title: "Nemotron 3.5 Transcribe",
@@ -156,6 +161,8 @@ extension MereRunCapabilityCatalog {
             .init(SpeechListenFamily.nemotronTranscribe, title: "Nemotron 3.5 Transcribe",
                   models: ["speech-asr-nemotron-35-transcribe", "speech-asr-nemotron-35-transcribe-bf16"])
         ],
+        excludedModels: .models(["speech-asr-cohere-transcribe-2", "speech-asr-cohere-transcribe-2-nano"],
+                                reason: "Use speech transcribe with Cohere Transcribe 2."),
         listingFlags: ["--list-devices"]
     )
 

@@ -1,7 +1,7 @@
 import Foundation
 
 extension ManagedModelCatalog {
-    static let speechSpecs: [ManagedModelSpec] = [
+    static let speechSpecs: [ManagedModelSpec] = cohereTranscribeSpecs + [
         ManagedModelSpec(
             id: HaruResources.modelID,
             category: .audio,
@@ -513,4 +513,34 @@ extension ManagedModelCatalog {
     private static let sortformerUpstreamRevision = "e23e6404bd9859e93edbf94a740eb1c7fc58f12e"
     private static let breezeTTS2Repository = "BreezeBlue/Breeze-TTS-2"
     private static let breezeTTS2Revision = "3e28c5151381a722f1d8661b4118c298caa77aa4"
+}
+
+extension ManagedModelCatalog {
+    private static let cohereTranscribeSpecs = [
+        cohereTranscribeSpec(
+            id: CohereASRResources.fullID, title: "Cohere Transcribe 2", repository: CohereASRResources.fullRepo,
+            revision: "48365bd792a8542f8a833ee468c261106a9dc80d", bytes: 4_298_320_848, memory: 16, tier: .base),
+        cohereTranscribeSpec(
+            id: CohereASRResources.nanoID, title: "Cohere Transcribe 2 Nano", repository: CohereASRResources.nanoRepo,
+            revision: "5c711e69110b7a9759876fe2e1ad4d831ab7bdc8", bytes: 915_644_926, memory: 8, tier: .nano)
+    ]
+
+    private static func cohereTranscribeSpec(
+        id: String, title: String, repository: String, revision: String, bytes: Int64, memory: Int,
+        tier: MereRunModelManifest.Tier
+    ) -> ManagedModelSpec {
+        ManagedModelSpec(
+            id: id, category: .speechASR, installShape: .directoryRoot,
+            hubFallback: HubFallbackConfig(repoId: repository, revision: revision, patterns: CohereASRResources.files + ["README.md"]),
+            upstreamRepoId: repository, upstreamRevision: revision, validationKind: .cohereTranscribe,
+            runtimeAutoDownloadAllowed: false, estimatedDownloadBytes: bytes,
+            defaultCLICommands: ["speech transcribe"], apiAvailability: .cliOnly,
+            manifestTemplate: .init(
+                engine: .cohereTranscribeASR, family: .asr, tier: tier, variant: .standard,
+                precision: .bf16, supports: [.speechRecognition], components: .rootText
+            ),
+            capability: .init(title, "Native BF16 transcription in 14 languages with verbatim or clean output and word timing.",
+                              minimum: memory, recommended: memory * 2)
+        )
+    }
 }

@@ -14,9 +14,11 @@ enum SpeechBackendOption: String, ExpressibleByArgument {
     case whistle
     case nemotron
     case sov
+    case cohere
 
     var backend: ASRBackend {
         switch self {
+        case .cohere: return .cohere
         case .sov: return .sov
         case .nemotron: return .nemotron
         case .whistle: return .whistle
@@ -49,7 +51,8 @@ struct SpeechTranscribe: AsyncParsableCommand {
         commandName: "transcribe",
         abstract: "Transcribe or translate speech to text using native ASR backends.",
         discussion: """
-        Supports native Parakeet, Qwen, Whistle, Nemotron Transcribe, and SOV-Transcribe-1 backends with policy routing.
+        Supports native Parakeet, Qwen, Whistle, Nemotron Transcribe, SOV-Transcribe-1, and Cohere Transcribe 2 backends with policy routing.
+        Cohere Transcribe 2 and Nano transcribe files in 14 languages with automatic language detection and optional clean output.
         SOV-Transcribe-1 transcribes files in seven languages with optional instructions and DFlash decoding.
         Nemotron Transcribe defaults to 4-bit routed experts, with an explicit BF16 option. It transcribes and translates to English, and streams one utterance at a time.
         Whistle supports packed CQ2/CQ4 weights, beam search, word timestamps, and seven European languages.
@@ -77,8 +80,11 @@ struct SpeechTranscribe: AsyncParsableCommand {
     @Option(name: [.customShort("m"), .long], help: "Model ID or local model path override for the selected backend.")
     var model: String?
 
-    @Option(name: [.long], help: "ASR backend: auto, parakeet, qwen, whistle, nemotron, or sov.")
+    @Option(name: [.long], help: "ASR backend: auto, parakeet, qwen, whistle, nemotron, sov, or cohere.")
     var backend: SpeechBackendOption = .auto
+
+    @Option(name: .customLong("cohere-mode"), help: "Cohere transcript mode: verbatim (default) or clean.")
+    var cohereMode: String?
 
     @Option(name: .long, help: "Natural-language transcription instruction for SOV-Transcribe-1.")
     var instruction: String?
@@ -176,6 +182,14 @@ struct SpeechTranscribe: AsyncParsableCommand {
         }
         let selected = try SpeechTranscriptionResolver.route(
             task: task.task, language: language, preferredBackend: backend.backend, modelOverride: model)
+        if selected.decision.backend == .cohere, stream {
+            throw ValidationError("Cohere Transcribe 2 supports file transcription. Omit --stream.")
+        }
+        if let cohereMode {
+            guard selected.decision.backend == .cohere, CohereASROptions.Mode(rawValue: cohereMode) != nil else {
+                throw ValidationError("--cohere-mode accepts verbatim or clean on the Cohere backend.")
+            }
+        }
         if selected.decision.backend == .sov, stream {
             throw ValidationError("SOV-Transcribe-1 supports file transcription; omit --stream.")
         }
@@ -294,7 +308,10 @@ struct SpeechTranscribe: AsyncParsableCommand {
             maxTokens: maxTokens,
             whistle: requestRoute.decision.backend == .whistle ? whistleOptions : nil,
             sov: instruction != nil || draftModel != nil || sovPackedWeights != nil
-                ? SOVTranscribeOptions(instruction: instruction, draftModel: draftModel, packedWeights: sovPackedWeights) : nil
+                ? SOVTranscribeOptions(instruction: instruction, draftModel: draftModel, packedWeights: sovPackedWeights) : nil,
+            cohere: requestRoute.decision.backend == .cohere
+                ? CohereASROptions(mode: cohereMode.flatMap(CohereASROptions.Mode.init(rawValue:)) ?? .verbatim,
+                                   wordTimestamps: timestamps) : nil
         )
 
         if stream {
@@ -527,6 +544,8 @@ struct SpeechTranscribe: AsyncParsableCommand {
         let configuration = Qwen3ASRLiveConfiguration(decodeIntervalMs: streamDecodeMs)
 
         switch route.decision.backend {
+        case .cohere:
+            throw ValidationError("Cohere Transcribe 2 supports file transcription. Omit --stream.")
         case .sov:
             throw ValidationError("SOV-Transcribe-1 supports file transcription; omit --stream.")
         case .nemotron:
