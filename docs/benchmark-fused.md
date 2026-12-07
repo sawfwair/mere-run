@@ -380,6 +380,11 @@ The normalized selection contains the following cases:
   retrieval metrics and explicit Mere thresholds
 
 This is a pinned Mere subset, not a reproduction of any upstream leaderboard.
+The BFCL Java fixture represents object references with string identifiers
+such as `mapController`. The importer uses JSON Schema string parameters for
+those references. Regenerate and re-stamp older local fixture packs before
+running this case.
+
 BFCL conversation-history slices are not the complete BFCL executable-state
 runner, and the LongBench pass thresholds are Mere suite contracts.
 
