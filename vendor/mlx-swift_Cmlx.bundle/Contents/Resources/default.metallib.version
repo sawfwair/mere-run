@@ -1,12 +1,12 @@
 mlx-core-version: 0.32.5
-mlx-core-revision: 692123e1a09037df5f32395b98e9f17eb36398cf
+mlx-core-revision: c121033d2c419e15e7e880f20f63d8acb5ecb277
 mlx-upstream-tag: v0.32.5
 mlx-upstream-revision: cfc675e9e59cb6ee29a647cf8fe87ef844eff879
 mlx-swift-version: unknown
-mlx-swift-revision: e079b2f8d4d21d9a63f14e8d04127309670f153e
+mlx-swift-revision: abda2120564f0a81a28dfbfd226e14f2c89761d9
 kernel-sources-sha256: 461976ae21316570ecc2ac154423938bf293adc414b7224f6d17a26ab0999fdc
 metal-language-version: 3.2
 macos-deployment-target: 15.0
 metallib-sha256: 5f17ad45954eb0748ed2984084249b78273012d6695d081f32aff0a4642c89e5
-built-at: 2026-12-08T18:42:41Z
+built-at: 2026-12-08T19:02:12Z
 metal-compiler: Apple metal version 32023.922 (metalfe-32023.922.4)
