@@ -459,7 +459,9 @@ struct ModelBenchmarkFused: AsyncParsableCommand {
             logprobs: response.logprobs.map(FusedBenchmarkLogprobMetrics.init),
             acceleration: response.acceleration,
             response: logResponses && scoreQuality ? visible : nil,
-            error: scoring.error
+            error: scoring.error,
+            answerCorrect: scoring.answerCorrect,
+            formatCompliant: scoring.formatCompliant
         )
     }
 
@@ -531,6 +533,8 @@ struct FusedBenchmarkScoring {
     let score: Double?
     let executionSeconds: Double?
     let error: String?
+    var answerCorrect: Bool?
+    var formatCompliant: Bool?
 }
 
 enum FusedBenchmarkRuntimeError: LocalizedError {
@@ -776,7 +780,9 @@ struct FusedResolvedBenchmarkCase {
                 executionSeconds: nil,
                 error: evaluation.failedChecks.isEmpty
                     ? nil
-                    : evaluation.failedChecks.joined(separator: "; ")
+                    : evaluation.failedChecks.joined(separator: "; "),
+                answerCorrect: evaluation.answerCorrect,
+                formatCompliant: evaluation.formatCompliant
             )
         case .tool(let benchmarkCase):
             let calls = (response.toolCalls ?? []).map(ToolBenchmarkObservedCall.init(call:))
@@ -787,7 +793,8 @@ struct FusedResolvedBenchmarkCase {
                 executionSeconds: nil,
                 error: evaluation.failedChecks.isEmpty
                     ? nil
-                    : evaluation.failedChecks.joined(separator: "; ")
+                    : evaluation.failedChecks.joined(separator: "; "),
+                answerCorrect: evaluation.passed
             )
         case .code(let benchmarkCase):
             guard allowCodeExecution else {
@@ -809,7 +816,8 @@ struct FusedResolvedBenchmarkCase {
                 passed: execution.passed,
                 score: execution.passed ? 1 : 0,
                 executionSeconds: execution.seconds,
-                error: execution.errorSummary
+                error: execution.errorSummary,
+                answerCorrect: execution.passed
             )
         case .external(let benchmarkCase):
             return try scoreExternal(
@@ -845,16 +853,34 @@ struct FusedResolvedBenchmarkCase {
             let metric = benchmarkCase.textMetric ?? .phraseChecks
             if metric != .phraseChecks {
                 let references = benchmarkCase.referenceAnswers ?? []
-                let score = references.map { reference in
-                    Self.textScore(metric: metric, prediction: visibleResponse, reference: reference)
-                }.max() ?? 0
-                let threshold = benchmarkCase.passThreshold ?? 1
-                let passed = score >= threshold
+                let score: Double
+                let formatCompliant: Bool?
+                if metric == .exactAnswer {
+                    score = BenchmarkAnswerText.matches(visibleResponse, references: references) ? 1 : 0
+                    formatCompliant = BenchmarkAnswerText.isBareLine(visibleResponse)
+                } else {
+                    score = references.map { reference in
+                        Self.textScore(metric: metric, prediction: visibleResponse, reference: reference)
+                    }.max() ?? 0
+                    formatCompliant = nil
+                }
+                let threshold = metric == .exactAnswer ? 1 : (benchmarkCase.passThreshold ?? 1)
+                let answerCorrect = score >= threshold
+                let passed = answerCorrect && formatCompliant != false
+                let error = if !answerCorrect {
+                    "external text score was below \(threshold)"
+                } else if formatCompliant == false {
+                    "response did not consist of a bare answer line"
+                } else {
+                    String?.none
+                }
                 return FusedBenchmarkScoring(
                     passed: passed,
                     score: score,
                     executionSeconds: nil,
-                    error: passed ? nil : "external text score was below \(threshold)"
+                    error: error,
+                    answerCorrect: answerCorrect,
+                    formatCompliant: formatCompliant
                 )
             }
             let phraseResult = Self.phraseChecks(
@@ -862,15 +888,20 @@ struct FusedResolvedBenchmarkCase {
                 required: benchmarkCase.requiredPhrases ?? [],
                 forbidden: benchmarkCase.forbiddenPhrases ?? []
             )
+            let phrasePassed = phraseResult.total > 0 ? phraseResult.passed == phraseResult.total : nil
+            let authoredVisionAnswer = descriptor.adapter == .mereVision
+                ? FusedBenchmarkVisionFixtures.answerMatches(descriptor.sourceCaseID, response: visibleResponse)
+                : nil
             return FusedBenchmarkScoring(
-                passed: phraseResult.total > 0 ? phraseResult.passed == phraseResult.total : nil,
+                passed: phrasePassed,
                 score: phraseResult.total > 0
                     ? Double(phraseResult.passed) / Double(phraseResult.total)
                     : nil,
                 executionSeconds: nil,
                 error: phraseResult.total > 0 && phraseResult.passed != phraseResult.total
                     ? "external text checks failed"
-                    : nil
+                    : nil,
+                answerCorrect: authoredVisionAnswer ?? phrasePassed
             )
         case .tool:
             let calls = response.toolCalls ?? []
@@ -899,7 +930,8 @@ struct FusedResolvedBenchmarkCase {
                 passed: passed,
                 score: passed ? 1 : 0,
                 executionSeconds: nil,
-                error: passed ? nil : "external tool expectation failed"
+                error: passed ? nil : "external tool expectation failed",
+                answerCorrect: passed
             )
         case .code:
             guard allowCodeExecution else {
@@ -951,7 +983,8 @@ struct FusedResolvedBenchmarkCase {
                 passed: execution.passed,
                 score: execution.passed ? 1 : 0,
                 executionSeconds: execution.seconds,
-                error: execution.errorSummary
+                error: execution.errorSummary,
+                answerCorrect: execution.passed
             )
         }
     }
@@ -975,6 +1008,8 @@ struct FusedResolvedBenchmarkCase {
         switch metric {
         case .phraseChecks:
             return prediction.localizedCaseInsensitiveContains(reference) ? 1 : 0
+        case .exactAnswer:
+            return BenchmarkAnswerText.matches(prediction, references: [reference]) ? 1 : 0
         case .qaF1:
             let predicted = normalizedAnswerTokens(prediction)
             let expected = normalizedAnswerTokens(reference)
@@ -1581,6 +1616,22 @@ private struct FusedBenchmarkBreakdown: Codable {
     let passes: Int
     let passRate: Double?
     let meanScore: Double?
+    let answerCorrectness: FusedBenchmarkCheckRate?
+    let formatCompliance: FusedBenchmarkCheckRate?
+}
+
+struct FusedBenchmarkCheckRate: Codable, Equatable {
+    let evaluated: Int
+    let passes: Int
+    let passRate: Double
+
+    init?(_ checks: [Bool?]) {
+        let evaluated = checks.compactMap { $0 }
+        guard !evaluated.isEmpty else { return nil }
+        self.evaluated = evaluated.count
+        self.passes = evaluated.filter { $0 }.count
+        self.passRate = Double(passes) / Double(evaluated.count)
+    }
 }
 
 private struct FusedBenchmarkCalibrationGroup: Codable {
@@ -1693,6 +1744,18 @@ private struct FusedBenchmarkReport: Codable {
         let quality = results.filter { $0.lane == "quality-final-target" && $0.passed != nil }
         let passes = quality.filter { $0.passed == true }.count
         lines.append("quality: \(passes)/\(quality.count) case-trials passed")
+        for group in Self.groups(in: quality) {
+            var checks: [String] = []
+            if let answer = FusedBenchmarkCheckRate(group.results.map(\.answerCorrect)) {
+                checks.append("answer \(answer.passes)/\(answer.evaluated)")
+            }
+            if let format = FusedBenchmarkCheckRate(group.results.map(\.formatCompliant)) {
+                checks.append("format \(format.passes)/\(format.evaluated)")
+            }
+            if !checks.isEmpty {
+                lines.append("- \(group.model) [\(group.profile)] \(checks.joined(separator: ", "))")
+            }
+        }
         lines.append("")
         lines.append("calibration by model/profile:")
         lines.append(contentsOf: calibrationByModelProfile.map { group in
@@ -1741,7 +1804,9 @@ private struct FusedBenchmarkReport: Codable {
                     evaluated: members.count,
                     passes: passes,
                     passRate: members.isEmpty ? nil : Double(passes) / Double(members.count),
-                    meanScore: scores.isEmpty ? nil : scores.reduce(0, +) / Double(scores.count)
+                    meanScore: scores.isEmpty ? nil : scores.reduce(0, +) / Double(scores.count),
+                    answerCorrectness: FusedBenchmarkCheckRate(members.map(\.answerCorrect)),
+                    formatCompliance: FusedBenchmarkCheckRate(members.map(\.formatCompliant))
                 )
             }
         }

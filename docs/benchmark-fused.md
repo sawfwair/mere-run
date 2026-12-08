@@ -223,6 +223,42 @@ Compare the strict pass rate, mean score, unscored count, and per-source
 breakdown together. A model can perform well at chat and tool use and still be
 materially weaker at executable code, or the reverse.
 
+Quality rows can also report `answerCorrect` and `formatCompliant`.
+Answer checks use the case's existing phrase, JSON value, reference metric,
+executable test, or exact tool-call rubric. These checks measure agreement
+with the rubric. Some, such as phrase matching and text overlap, provide
+limited evidence of factual accuracy.
+
+Format checks cover the authored chat case's declared JSON object and keys,
+minimum bullet count, and word cap. The JSON format check requires a bare
+object when the case requests JSON. The historical strict score accepts JSON
+extracted from Markdown or surrounding prose. Some regex checks combine
+content and presentation in a single pattern. They count toward strict
+pass. An authored answer rubric supplies an independent label for selected
+cases.
+
+Cases with an explicit answer value grade the leading answer separately from
+the rest of the reply. A correct value can pass the answer check when
+Markdown, notes, or a source citation follows it. The value check still
+requires the expected identifier characters and punctuation. A later
+explicit answer or correction must also match. Authored JSON cases grade
+the leading object, and authored cases with dedicated answer rubrics
+can grade a number or relation independently of their wording checks.
+The historical strict checks still apply to the full reply.
+
+Imported text fixtures can use `textMetric: "exact-answer"` with
+`referenceAnswers` when the prompt requests a short value on its own line.
+The binary answer score matches one of the references after normalizing
+whitespace and removing optional Markdown around the answer. The pass
+threshold is 1 by default. Strict pass also requires a bare answer line.
+
+The lane, capability, and source breakdowns include `answerCorrectness` and
+`formatCompliance` when at least one row has the corresponding label. Each
+includes its own `evaluated`, `passes`, and `passRate`. Absent labels have no
+effect on those rates. For example, a malformed JSON response can fail the
+format check while leaving a value check unscored. Check the denominators
+when comparing models.
+
 A real fused run never downloads a missing model. Every selected catalog ID
 must already resolve under the configured `--models-root`; otherwise the command
 stops before MLX initialization. The plan records the mere.run version and exact
@@ -360,6 +396,11 @@ The normalized selection contains the following cases:
   retrieval metrics and explicit Mere thresholds
 
 This is a pinned Mere subset, not a reproduction of any upstream leaderboard.
+The BFCL Java fixture represents object references with string identifiers
+such as `mapController`. The importer uses JSON Schema string parameters for
+those references. Regenerate and re-stamp older local fixture packs before
+running this case.
+
 BFCL conversation-history slices are not the complete BFCL executable-state
 runner, and the LongBench pass thresholds are Mere suite contracts.
 

@@ -235,6 +235,7 @@ struct FusedBenchmarkProvenance: Codable, Hashable {
 
 enum FusedExternalTextMetric: String, Codable {
     case phraseChecks = "phrase-checks"
+    case exactAnswer = "exact-answer"
     case qaF1 = "qa-f1"
     case rougeL = "rouge-l"
     case retrieval = "retrieval"
@@ -651,10 +652,21 @@ enum FusedExternalBenchmarkContract {
                 "\(descriptor.id) has a non-positive generation budget"
             )
         }
+        if benchmarkCase.textMetric == .exactAnswer {
+            guard benchmarkCase.kind == .chat || benchmarkCase.kind == .vision,
+                  let references = benchmarkCase.referenceAnswers,
+                  !references.isEmpty,
+                  references.allSatisfy({ !$0.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }),
+                  (benchmarkCase.passThreshold ?? 1) == 1 else {
+                throw FusedBenchmarkError.invalidExternalFixture(
+                    "\(descriptor.id) exact-answer scoring requires text references and a pass threshold of 1"
+                )
+            }
+        }
         switch benchmarkCase.kind {
         case .chat:
             let metric = benchmarkCase.textMetric ?? .phraseChecks
-            if metric != .phraseChecks {
+            if metric != .phraseChecks && metric != .exactAnswer {
                 guard benchmarkCase.referenceAnswers?.isEmpty == false,
                       let threshold = benchmarkCase.passThreshold,
                       (0...1).contains(threshold) else {
@@ -830,6 +842,8 @@ struct FusedBenchmarkCaseResult: Codable, Hashable {
     let acceleration: ChatAccelerationDiagnostics?
     let response: String?
     let error: String?
+    var answerCorrect: Bool?
+    var formatCompliant: Bool?
 }
 
 enum FusedBenchmarkHash {

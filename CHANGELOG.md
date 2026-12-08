@@ -6,6 +6,10 @@ The format is based on Keep a Changelog.
 
 ## Unreleased
 
+- Report deterministic answer and format checks separately in fused benchmark
+  results and preserve the existing strict pass rate and score. Grade declared
+  answer values independently of trailing notes and Markdown.
+
 - Match Qwen4's MLX-LM vision rotary frequency calculation when reading
   images in Mere.
 

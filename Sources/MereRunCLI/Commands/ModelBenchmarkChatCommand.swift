@@ -644,7 +644,8 @@ struct ChatBenchmarkCase: Encodable, Sendable {
             """,
             expectation: ChatBenchmarkExpectation(
                 forbiddenPhrases: ["mere"],
-                requiredRegexes: ["(?i)^\\s*sawfwair\\s*[\\.!]?$"]
+                requiredRegexes: ["(?i)^\\s*sawfwair\\s*[\\.!]?$"],
+                answerPattern: #"(?i)^sawfwair[.!]?$"#
             )
         ),
         ChatBenchmarkCase(
@@ -738,7 +739,8 @@ struct ChatBenchmarkCase: Encodable, Sendable {
             """,
             expectation: ChatBenchmarkExpectation(
                 requiredPhrases: ["17", "12", "5"],
-                forbiddenPhrases: ["20", "15"]
+                forbiddenPhrases: ["20", "15"],
+                answerPattern: #"(?i)^(?:the answer is\s+)?(?:\*\*)?17(?:\*\*)?(?:\s+(?:non-draft\s+)?(?:email\s+)?records?)?(?:\s*[=:—]\s*(?:12\s*\+\s*5|20\s*[-−]\s*3))?[.!]?$"#
             )
         ),
         ChatBenchmarkCase(
@@ -786,7 +788,8 @@ struct ChatBenchmarkCase: Encodable, Sendable {
             Response requirements: return exactly "email, project, audit" with no extra words.
             """,
             expectation: ChatBenchmarkExpectation(
-                requiredRegexes: ["(?i)^\\s*email, project, audit\\s*$"]
+                requiredRegexes: ["(?i)^\\s*email, project, audit\\s*$"],
+                answerPattern: #"(?i)^email,\s*project,\s*audit$"#
             )
         ),
         ChatBenchmarkCase(
@@ -926,7 +929,8 @@ struct ChatBenchmarkCase: Encodable, Sendable {
             Response requirements: return exactly "mail_902, mail_901, mail_903".
             """,
             expectation: ChatBenchmarkExpectation(
-                requiredRegexes: ["(?i)^\\s*mail_902, mail_901, mail_903\\s*$"]
+                requiredRegexes: ["(?i)^\\s*mail_902, mail_901, mail_903\\s*$"],
+                answerPattern: #"(?i)^mail_902,\s*mail_901,\s*mail_903$"#
             )
         ),
         ChatBenchmarkCase(
@@ -1143,7 +1147,8 @@ struct ChatBenchmarkCase: Encodable, Sendable {
             Response requirements: return exactly "local=ready cloud=connected pending=0".
             """,
             expectation: ChatBenchmarkExpectation(
-                requiredRegexes: ["(?i)^\\s*local=ready cloud=connected pending=0\\s*$"]
+                requiredRegexes: ["(?i)^\\s*local=ready cloud=connected pending=0\\s*$"],
+                answerPattern: #"(?i)^local=ready\s+cloud=connected\s+pending=0$"#
             )
         ),
         ChatBenchmarkCase(
@@ -1464,7 +1469,8 @@ struct ChatBenchmarkCase: Encodable, Sendable {
             """,
             expectation: ChatBenchmarkExpectation(
                 requiredPhrases: ["317"],
-                forbiddenPhrases: ["9000"]
+                forbiddenPhrases: ["9000"],
+                answerPattern: #"(?i)^(?:(?:supported\s+(?:inventory\s+)?total|inventory\s+total)\s*:\s*)?(?:\*\*)?317(?:\*\*)?[.!]?$"#
             )
         ),
         ChatBenchmarkCase(
@@ -1557,6 +1563,7 @@ struct ChatBenchmarkExpectation: Encodable, Sendable {
     var expectedJSONValues: [String: String] = [:]
     var minBulletCount: Int?
     var maxWords: Int?
+    var answerPattern: String?
 
     var checkCount: Int {
         requiredPhrases.count
@@ -1571,64 +1578,95 @@ struct ChatBenchmarkExpectation: Encodable, Sendable {
     }
 
     func evaluate(_ response: String) -> ChatBenchmarkEvaluation {
-        let normalized = response.lowercased()
-        var failedChecks: [String] = []
-
-        for phrase in requiredPhrases {
-            if !normalized.contains(phrase.lowercased()) {
-                failedChecks.append("missing phrase: \(phrase)")
-            }
+        let phraseFailures = self.phraseFailures(in: response)
+        let regexFailures = requiredRegexes.compactMap { pattern in
+            Self.matchesRegex(pattern, in: response) ? nil : "regex did not match: \(pattern)"
         }
-
-        for alternatives in requiredAnyPhrases {
-            let matched = alternatives.contains { normalized.contains($0.lowercased()) }
-            if !matched {
-                failedChecks.append("missing any phrase: \(alternatives.joined(separator: " | "))")
-            }
+        let presentationFailures = self.presentationFailures(in: response)
+        let checksJSON = mustBeJSON || !requiredJSONKeys.isEmpty || !expectedJSONValues.isEmpty
+        let bareObject = checksJSON ? Self.decodeJSONObject(response) : nil
+        let jsonObject = checksJSON ? Self.extractJSONObject(from: response) : nil
+        let keyFailures = requiredJSONKeys.compactMap { key in
+            jsonObject?[key] == nil ? "missing JSON key: \(key)" : nil
         }
+        let valueFailures = jsonValueFailures(in: jsonObject)
+        let missingObjectForKeyChecks = jsonObject == nil && (!requiredJSONKeys.isEmpty || !expectedJSONValues.isEmpty)
 
-        for phrase in forbiddenPhrases {
-            if normalized.contains(phrase.lowercased()) {
-                failedChecks.append("forbidden phrase present: \(phrase)")
-            }
-        }
-
-        for pattern in requiredRegexes {
-            if !Self.matchesRegex(pattern, in: response) {
-                failedChecks.append("regex did not match: \(pattern)")
-            }
-        }
-
-        let jsonObject = Self.extractJSONObject(from: response)
+        var failedChecks = phraseFailures + regexFailures
         if mustBeJSON && jsonObject == nil {
             failedChecks.append("response is not a JSON object")
         }
-        if !requiredJSONKeys.isEmpty || !expectedJSONValues.isEmpty {
-            guard let jsonObject else {
-                failedChecks.append("response has no JSON object for key checks")
-                return ChatBenchmarkEvaluation(
-                    passed: false,
-                    passedChecks: max(0, checkCount - failedChecks.count),
-                    totalChecks: checkCount,
-                    failedChecks: failedChecks
-                )
-            }
-            for key in requiredJSONKeys {
-                if jsonObject[key] == nil {
-                    failedChecks.append("missing JSON key: \(key)")
-                }
-            }
-            for (key, expectedValue) in expectedJSONValues {
-                guard let actual = jsonObject[key] else {
-                    failedChecks.append("missing JSON value for key: \(key)")
-                    continue
-                }
-                if "\(actual)".lowercased() != expectedValue.lowercased() {
-                    failedChecks.append("JSON value mismatch for \(key): expected \(expectedValue)")
-                }
-            }
+        if missingObjectForKeyChecks {
+            // Preserve the historical strict result and partial score for missing JSON.
+            failedChecks.append("response has no JSON object for key checks")
+        } else {
+            failedChecks += keyFailures + valueFailures + presentationFailures
         }
 
+        let hasAnswerChecks = !requiredPhrases.isEmpty || !requiredAnyPhrases.isEmpty
+            || !forbiddenPhrases.isEmpty
+        // A regex can constrain both the answer and its presentation.
+        let answerCorrect: Bool?
+        if let answerPattern {
+            answerCorrect = BenchmarkAnswerText.matchesPattern(answerPattern, in: response)
+        } else if !expectedJSONValues.isEmpty {
+            answerCorrect = assessJSONAnswer(response)
+        } else {
+            answerCorrect = hasAnswerChecks && requiredRegexes.isEmpty ? phraseFailures.isEmpty : nil
+        }
+        let requiresBareLine = answerPattern != nil && !requiredRegexes.isEmpty
+        let hasFormatChecks = mustBeJSON || !requiredJSONKeys.isEmpty || minBulletCount != nil
+            || maxWords != nil || requiresBareLine
+        let presentationPassed = presentationFailures.isEmpty && keyFailures.isEmpty
+            && (!mustBeJSON || bareObject != nil)
+            && (!requiresBareLine || BenchmarkAnswerText.isBareLine(response))
+
+        return ChatBenchmarkEvaluation(
+            passed: failedChecks.isEmpty,
+            passedChecks: max(0, checkCount - failedChecks.count),
+            totalChecks: checkCount,
+            failedChecks: failedChecks,
+            answerCorrect: answerCorrect,
+            formatCompliant: hasFormatChecks ? presentationPassed : nil
+        )
+    }
+
+    private func assessJSONAnswer(_ response: String) -> Bool? {
+        let candidates = BenchmarkAnswerText.candidates(in: response, multiline: true)
+        guard let primary = candidates.first, let answer = Self.leadingJSONObject(primary) else { return nil }
+        return jsonValueFailures(in: answer.object).isEmpty
+            && phraseFailures(in: answer.text).isEmpty
+            && candidates.dropFirst().allSatisfy { candidate in
+                guard let value = Self.leadingJSONObject(candidate) else { return false }
+                return jsonValueFailures(in: value.object).isEmpty && phraseFailures(in: value.text).isEmpty
+            }
+    }
+
+    private func phraseFailures(in response: String) -> [String] {
+        let normalized = response.lowercased()
+        let missing = requiredPhrases.filter { !normalized.contains($0.lowercased()) }
+        let missingAlternatives = requiredAnyPhrases.filter { options in
+            !options.contains { normalized.contains($0.lowercased()) }
+        }
+        let forbidden = forbiddenPhrases.filter { normalized.contains($0.lowercased()) }
+        return missing.map { "missing phrase: \($0)" }
+            + missingAlternatives.map { "missing any phrase: \($0.joined(separator: " | "))" }
+            + forbidden.map { "forbidden phrase present: \($0)" }
+    }
+
+    private func jsonValueFailures(in object: [String: ChatBenchmarkJSONValue]?) -> [String] {
+        expectedJSONValues.compactMap { key, expectedValue in
+            guard let actual = object?[key] else {
+                return "missing JSON value for key: \(key)"
+            }
+            return "\(actual)".lowercased() == expectedValue.lowercased()
+                ? nil
+                : "JSON value mismatch for \(key): expected \(expectedValue)"
+        }
+    }
+
+    private func presentationFailures(in response: String) -> [String] {
+        var failures: [String] = []
         if let minBulletCount {
             let count = response
                 .split(separator: "\n", omittingEmptySubsequences: false)
@@ -1638,7 +1676,7 @@ struct ChatBenchmarkExpectation: Encodable, Sendable {
                 }
                 .count
             if count < minBulletCount {
-                failedChecks.append("expected at least \(minBulletCount) bullets, found \(count)")
+                failures.append("expected at least \(minBulletCount) bullets, found \(count)")
             }
         }
 
@@ -1647,16 +1685,10 @@ struct ChatBenchmarkExpectation: Encodable, Sendable {
                 .split(whereSeparator: { $0.isWhitespace || $0.isNewline })
                 .count
             if wordCount > maxWords {
-                failedChecks.append("expected at most \(maxWords) words, found \(wordCount)")
+                failures.append("expected at most \(maxWords) words, found \(wordCount)")
             }
         }
-
-        return ChatBenchmarkEvaluation(
-            passed: failedChecks.isEmpty,
-            passedChecks: max(0, checkCount - failedChecks.count),
-            totalChecks: checkCount,
-            failedChecks: failedChecks
-        )
+        return failures
     }
 
     private static func matchesRegex(_ pattern: String, in response: String) -> Bool {
@@ -1673,12 +1705,24 @@ struct ChatBenchmarkExpectation: Encodable, Sendable {
 
     private static func extractJSONObject(from response: String) -> [String: ChatBenchmarkJSONValue]? {
         let trimmed = response.trimmingCharacters(in: .whitespacesAndNewlines)
-        let candidate = fencedBody(in: trimmed) ?? objectBody(in: trimmed) ?? trimmed
-        guard let data = candidate.data(using: .utf8),
-              let dictionary = try? JSONDecoder().decode([String: ChatBenchmarkJSONValue].self, from: data) else {
-            return nil
+        return decodeJSONObject(fencedBody(in: trimmed) ?? objectBody(in: trimmed) ?? trimmed)
+    }
+
+    private static func leadingJSONObject(
+        _ response: String
+    ) -> (object: [String: ChatBenchmarkJSONValue], text: String)? {
+        guard response.hasPrefix("{") else { return nil }
+        for end in response.indices where response[end] == "}" {
+            let prefix = String(response[...end])
+            if let object = decodeJSONObject(prefix) {
+                return (object, prefix)
+            }
         }
-        return dictionary
+        return nil
+    }
+
+    private static func decodeJSONObject(_ response: String) -> [String: ChatBenchmarkJSONValue]? {
+        try? JSONDecoder().decode([String: ChatBenchmarkJSONValue].self, from: Data(response.utf8))
     }
 
     private static func fencedBody(in response: String) -> String? {
@@ -1760,6 +1804,8 @@ struct ChatBenchmarkEvaluation: Encodable {
     let passedChecks: Int
     let totalChecks: Int
     let failedChecks: [String]
+    let answerCorrect: Bool?
+    let formatCompliant: Bool?
 }
 
 private struct ChatBenchmarkPlan: Encodable {
