@@ -17,6 +17,14 @@ public enum MediaImageIO {
         #endif
     }
 
+    package static func decodeOrientedSRGB(_ url: URL) throws -> MediaImage {
+        #if canImport(CoreGraphics)
+        try AppleMediaImageIO.decodeOrientedSRGB(url)
+        #else
+        try FFmpegMediaIO.decodeImage(url)
+        #endif
+    }
+
     public static func decode(data: Data) throws -> MediaImage {
         #if canImport(CoreGraphics)
         try AppleMediaImageIO.decode(data: data)

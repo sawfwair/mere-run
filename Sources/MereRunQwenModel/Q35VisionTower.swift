@@ -54,7 +54,18 @@ public final class Q35VisionTower: Module {
         self.patchSize = qwenVisionConfig.patchSize
         self.temporalPatchSize = qwenVisionConfig.temporalPatchSize
         self.spatialMergeSize = qwenVisionConfig.spatialMergeSize
-        let tower = QwenVisionTower(configuration: qwenVisionConfig)
+        let rotaryArithmetic: QwenVisionTower.RotaryFrequencyArithmetic
+        if config.usesReleasedQwen4 {
+            rotaryArithmetic = .releasedQwen4
+        } else if config.modelType == "prism_hadamard_qwen35" {
+            rotaryArithmetic = .checkpointReciprocal
+        } else {
+            rotaryArithmetic = .host
+        }
+        let tower = QwenVisionTower(
+            configuration: qwenVisionConfig,
+            rotaryFrequencyArithmetic: rotaryArithmetic
+        )
         if config.usesReleasedQwen4 {
             tower.useFusedPatchProjectionBias()
         }
@@ -62,7 +73,6 @@ public final class Q35VisionTower: Module {
             // Preserve rounding in the published FP16 vision operations.
             tower.positionEmbeddingArithmetic = .embeddingDType
             tower.useCheckpointPatchProjection()
-            tower.useCheckpointRotaryFrequencies()
         }
         self._visionTower.wrappedValue = tower
 

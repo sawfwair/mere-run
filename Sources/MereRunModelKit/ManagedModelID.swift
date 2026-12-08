@@ -2,6 +2,7 @@ import Foundation
 
 /// Canonical public model identities, independent of inference implementations.
 public enum ManagedModelID: String, CaseIterable, Hashable, Sendable {
+    case kandinskyImageSR = "image-kandinsky-imagesr-2"
     case nemotronImageQ6 = "image-nemotron-labs-30b-a3b-q6"
     case nemotronImageQ8 = "image-nemotron-labs-30b-a3b-q8"
     case nemotronImage = "image-nemotron-labs-30b-a3b"
@@ -113,6 +114,8 @@ public enum ManagedModelID: String, CaseIterable, Hashable, Sendable {
     case drama3TTS = "speech-tts-drama-3"
     case qwen3ASR = "speech-asr-qwen3"
     case parakeetASR = "speech-asr-parakeet"
+    case cohereTranscribe2 = "speech-asr-cohere-transcribe-2"
+    case cohereTranscribe2Nano = "speech-asr-cohere-transcribe-2-nano"
     case sovTranscribeASR = "speech-asr-sov-transcribe-1"
     case sovTranscribeDFlash = "speech-asr-sov-transcribe-1-dflash"
     case nemotronTranscribeASR = "speech-asr-nemotron-35-transcribe"

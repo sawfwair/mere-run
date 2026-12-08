@@ -165,6 +165,7 @@ public struct ASRRequest: Sendable, Hashable, Codable {
     public var maxTokens: Int
     public var whistle: WhistleOptions?
     public var sov: SOVTranscribeOptions?
+    public var cohere: CohereASROptions?
 
     public init(
         audioURL: URL,
@@ -172,7 +173,8 @@ public struct ASRRequest: Sendable, Hashable, Codable {
         task: ASRTask = .transcribe,
         maxTokens: Int = 448,
         whistle: WhistleOptions? = nil,
-        sov: SOVTranscribeOptions? = nil
+        sov: SOVTranscribeOptions? = nil,
+        cohere: CohereASROptions? = nil
     ) {
         self.audioURL = audioURL
         self.language = language
@@ -180,6 +182,7 @@ public struct ASRRequest: Sendable, Hashable, Codable {
         self.maxTokens = maxTokens
         self.whistle = whistle
         self.sov = sov
+        self.cohere = cohere
     }
 }
 

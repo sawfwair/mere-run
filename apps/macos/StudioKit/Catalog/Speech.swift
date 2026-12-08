@@ -138,7 +138,6 @@ extension CommandArguments {
         if !draft.model.isBlank { args.option(F.model, draft.model) }
         args.option(F.backend, draft.backend)
         args.option(F.task, draft.task)
-        // Only Qwen3-ASR reads a token budget; Parakeet warns about one it would ignore.
         args.optionUnlessDefault(F.maxTokens, String(draft.maxTokens))
         if !draft.language.isBlank, draft.language != "auto" { args.option(F.language, draft.language) }
         if let provider = draft.speechProvider, !provider.isBlank { args.optionUnlessDefault(F.provider, provider) }
@@ -147,6 +146,7 @@ extension CommandArguments {
         if let instruction = draft.speechInstruction, !instruction.isBlank { args.option(F.instruction, instruction) }
         if let draftModel = draft.speechDraftModel, !draftModel.isBlank { args.option(F.draftModel, draftModel) }
         if let packed = draft.speechPackedWeights, !packed.isBlank { args.option(F.sovPackedWeights, packed) }
+        if let mode = draft.cohereTranscriptMode, !mode.isBlank { args.option(F.cohereMode, mode) }
         if draft.stream {
             args.flag(F.stream)
             args.option(F.streamChunkMs, String(draft.speechStreamChunkMS))

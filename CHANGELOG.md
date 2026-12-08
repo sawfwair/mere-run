@@ -10,6 +10,9 @@ The format is based on Keep a Changelog.
   results and preserve the existing strict pass rate and score. Grade declared
   answer values independently of trailing notes and Markdown.
 
+- Match Qwen4's MLX-LM vision rotary frequency calculation when reading
+  images in Mere.
+
 - Convert raster images to editable SVG locally with `vision vectorize` and
   the native BF16 Unlimited-SVG checkpoint. [Unlimited-SVG guide](docs/runtime/unlimited-svg.md)
 

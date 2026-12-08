@@ -119,6 +119,11 @@ public extension ManagedModelSpec {
 
     private func missingPathsWithoutNormalization(in rootURL: URL, fileManager: FileManager = .default) -> [URL] {
         switch validationKind {
+        case .kandinskyImageSR:
+            return KandinskyImageSRResources.files.map { rootURL.appending(path: $0) }.filter {
+                var directory: ObjCBool = false
+                return !fileManager.fileExists(atPath: $0.path, isDirectory: &directory) || directory.boolValue
+            }
         case .flux1:
             return Flux1Resources(rootURL: rootURL).validate(fileManager: fileManager)
         case .nemotronImage:
@@ -311,6 +316,8 @@ public extension ManagedModelSpec {
             return Self.missingParakeetPaths(in: rootURL, fileManager: fileManager)
         case .sovTranscribe, .sovTranscribeDFlash:
             return SOVTranscribeResources.missingFiles(root: rootURL, draft: validationKind == .sovTranscribeDFlash, fileManager: fileManager)
+        case .cohereTranscribe:
+            return Self.missingFiles(CohereASRResources.files, in: rootURL, fileManager: fileManager)
         case .nemotronTranscribe:
             return NemotronTranscribeResources.missingFiles(modelID: id, root: rootURL, fileManager: fileManager)
         case .whistle:

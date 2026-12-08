@@ -18,6 +18,16 @@ extension CommandCatalog {
             defaultModel: "image-zimage-nano"
         ),
         CommandTemplate(
+            id: .imageUpscale,
+            category: .image,
+            title: "Upscale image",
+            subtitle: "Enhance or upscale with Kandinsky ImageSR 2.0",
+            systemImage: "arrow.up.left.and.arrow.down.right",
+            inputKind: .image,
+            outputKind: .file("png"),
+            defaultModel: "image-kandinsky-imagesr-2"
+        ),
+        CommandTemplate(
             id: .imageTrainLoRA,
             category: .image,
             title: "Train LoRA",
@@ -104,6 +114,19 @@ extension CommandCatalog {
 // MARK: - Image arguments
 
 extension CommandArguments {
+    package static func imageUpscale(_ draft: CommandDraft) -> [String] {
+        typealias F = CommandFlags.ImageUpscale
+        var args = ArgumentBuilder(F.self)
+        args.value(draft.inputPath)
+        if !draft.model.isBlank { args.option(F.model, draft.model) }
+        if !draft.modelRoot.isBlank { args.option(F.modelPath, draft.modelRoot) }
+        if !draft.outputPath.isBlank { args.option(F.output, draft.outputPath) }
+        if let scale = draft.imageUpscaleScale { args.option(F.scale, String(scale)) }
+        if let creativity = draft.imageUpscaleCreativity { args.option(F.creativity, String(creativity)) }
+        if draft.quiet { args.flag(F.quiet) }
+        return args.arguments
+    }
+
     package static func imageGenerate(_ draft: CommandDraft) -> [String] {
         typealias F = CommandFlags.ImageGenerate
         var args = ArgumentBuilder(F.self)

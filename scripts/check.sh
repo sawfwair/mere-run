@@ -81,6 +81,7 @@ for batch_command in list submit inspect watch fetch cancel retry; do
 done
 "$mere_run_bin" guide --help >/dev/null
 "$mere_run_bin" image generate --help >/dev/null
+"$mere_run_bin" image upscale --help >/dev/null
 "$mere_run_bin" image validate --help >/dev/null
 "$mere_run_bin" text chat --help >/dev/null
 "$mere_run_bin" text code --help >/dev/null

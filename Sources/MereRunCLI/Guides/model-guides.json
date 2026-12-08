@@ -123,6 +123,13 @@
     "resourceName": "handbook-flux3-klein.md"
   },
   {
+    "topic": "handbook-kandinsky-imagesr",
+    "title": "Kandinsky ImageSR 2.0 (Kandinsky Lab)",
+    "category": "Image",
+    "models": ["image-kandinsky-imagesr-2"],
+    "resourceName": "handbook-kandinsky-imagesr.md"
+  },
+  {
     "topic": "handbook-nemotron-image",
     "title": "Nemotron Labs Image 30B-A3B (NVIDIA)",
     "category": "Image",
@@ -470,6 +477,13 @@
     "category": "Speech",
     "models": ["speech-asr-nemotron-35-transcribe", "speech-asr-nemotron-35-transcribe-bf16"],
     "resourceName": "handbook-nemotron-transcribe.md"
+  },
+  {
+    "topic": "handbook-cohere-transcribe-2",
+    "title": "Cohere Transcribe 2 and Nano",
+    "category": "Speech",
+    "models": ["speech-asr-cohere-transcribe-2", "speech-asr-cohere-transcribe-2-nano"],
+    "resourceName": "handbook-cohere-transcribe-2.md"
   },
   {
     "topic": "handbook-whistle",

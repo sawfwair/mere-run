@@ -14,6 +14,7 @@ public struct MereRunModelManifest: Codable, Hashable, Sendable {
     public static let filename: String = "mererun_model.json"
 
     public enum Engine: String, Codable, CaseIterable, Hashable, Sendable {
+        case kandinskyImageSR = "kandinsky-imagesr"
         case nemotronImage = "nemotron-image"
         case miniMaxH3Image = "minimax-h3-image"
         case flux3 = "flux3-klein"
@@ -87,6 +88,7 @@ public struct MereRunModelManifest: Codable, Hashable, Sendable {
         /// Parakeet ASR family.
         case parakeetASR = "parakeet-asr"
         case whistleASR = "whistle-asr"
+        case cohereTranscribeASR = "cohere-transcribe-asr"
         case sovTranscribeASR = "sov-transcribe-asr"
         case nemotronTranscribeASR = "nemotron-transcribe-asr"
         /// NVIDIA Sortformer speaker diarization family.
@@ -154,6 +156,7 @@ public struct MereRunModelManifest: Codable, Hashable, Sendable {
     }
 
     public enum Family: String, Codable, CaseIterable, Hashable, Sendable {
+        case kandinskyImageSR = "kandinsky-imagesr"
         case nemotronImage = "nemotron-image"
         case h3Image = "h3-image"
         case flux3
@@ -239,6 +242,7 @@ public struct MereRunModelManifest: Codable, Hashable, Sendable {
     public enum Capability: String, Codable, CaseIterable, Hashable, Sendable {
         case txt2img = "txt2img"
         case img2img = "img2img"
+        case imageSuperResolution = "image_super_resolution"
         case referenceEdit = "reference_edit"
         case subjectPersonalization = "subject_personalization"
         case chat = "chat"

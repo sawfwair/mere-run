@@ -64,6 +64,8 @@ imageTrainLoRA	maxSequenceLength	512
 imageTrainLoRA	model	image-krea2-raw
 imageTrainLoRA	outputPath	~/Documents/mere.run/Image/train-lora-<stamp>.safetensors
 imageTrainLoRA	steps	1000
+imageUpscale	model	image-kandinsky-imagesr-2
+imageUpscale	outputPath	~/Pictures/mere.run/Image/upscale-image-<stamp>.png
 imageValidate	backend	all
 imageValidate	outputPath	~/Documents/mere.run/Image/validate-image-stack-<stamp>
 imageVisualizeRun	port	8787

@@ -38,6 +38,7 @@ public enum ManagedModelInstallShape: Hashable, Sendable {
 }
 
 public enum ManagedModelValidationKind: String, Hashable, Sendable {
+    case kandinskyImageSR
     case flux1
     case flux2Klein
     case bonsaiImage
@@ -79,6 +80,7 @@ public enum ManagedModelValidationKind: String, Hashable, Sendable {
     case qwen3ASR
     case parakeet
     case whistle
+    case cohereTranscribe
     case nemotronTranscribe
     case sovTranscribe
     case sovTranscribeDFlash

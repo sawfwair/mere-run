@@ -101,6 +101,7 @@ Use `mere.run guide --model text-chat-gemma4-26b-a4b-bf16` for its text workflow
 <!-- managed-model-catalog:start -->
 | Catalog category | Model ID |
 | --- | --- |
+| `image` | `image-kandinsky-imagesr-2` |
 | `image` | `image-nemotron-labs-30b-a3b-q6` |
 | `image` | `image-nemotron-labs-30b-a3b-q8` |
 | `image` | `image-nemotron-labs-30b-a3b` |
@@ -194,6 +195,8 @@ Use `mere.run guide --model text-chat-gemma4-26b-a4b-bf16` for its text workflow
 | `vision-chat` | `vision-chat-lfm25-3b-bf16` |
 | `vision-chat` | `vision-chat-medgemma-2-e4b-4bit` |
 | `vision-chat` | `vision-chat-medgemma-2-26b-a4b-4bit` |
+| `speech-asr` | `speech-asr-cohere-transcribe-2` |
+| `speech-asr` | `speech-asr-cohere-transcribe-2-nano` |
 | `audio` | `speech-haru-4b` |
 | `speech-asr` | `speech-asr-sov-transcribe-1` |
 | `speech-asr` | `speech-asr-nemotron-35-transcribe` |
@@ -2030,6 +2033,15 @@ The pack requires the matching native loader; ordinary affine loading omits
 required transforms. Short text and synthetic vision smoke checks passed
 locally; full-model parity and broad quality evaluation remain unverified.
 
+## Kandinsky ImageSR 2.0
+
+`image-kandinsky-imagesr-2` pins the official baked BF16 checkpoint at
+`124c46dec91d01085e2f13cb791bb8ca04ff5722`. The roughly 8.1 GB download
+contains the transformer and its FLUX.1-schnell VAE. Swift and MLX load both
+safetensors files directly for `mere.run image upscale`. The transformer and
+reference pipeline use the MIT License. The bundled VAE uses Apache-2.0.
+[Pinned model files](https://huggingface.co/kandinskylab/Kandinsky-ImageSR-2.0/tree/124c46dec91d01085e2f13cb791bb8ca04ff5722)
+
 ## Qwen Image 2.1
 
 `image-qwen-21` pins `Qwen/Qwen-Image-2.1` to
@@ -2206,6 +2218,8 @@ review the upstream repository's license before you use the weights.
 | `speech-haru-4b` | `higurashi-ai/Haru-4B` | 10.56 GB | — |
 | `speech-tts-drama-3` | `fishaudio/drama-3` | 27.41 GB | Required |
 | `speech-tts-phonon-31m` | `gradium/phonon-31m-en` | 103 MB | Not required |
+| `speech-asr-cohere-transcribe-2` | `CohereLabs/cohere-transcribe-2.0` | 4.30 GB | Not required |
+| `speech-asr-cohere-transcribe-2-nano` | `CohereLabs/cohere-transcribe-2.0-nano` | 916 MB | Not required |
 | `speech-asr-whistle` | `Cactus-Compute/whistle` | 17 MB | Not required |
 | `speech-tts-breeze-2` | `BreezeBlue/Breeze-TTS-2` | 7.65 GB | Required |
 | `speech-tts-qwen3-nano` | `Qwen/Qwen3-TTS-12Hz-1.7B-VoiceDesign` | 4.52 GB | Not required |

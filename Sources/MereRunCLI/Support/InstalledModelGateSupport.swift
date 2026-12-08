@@ -217,6 +217,11 @@ enum InstalledModelSmokePlans {
                 try await runner.installedImageCheck(model: spec.id)
             }
 
+        case .kandinskyImageSR:
+            return direct(spec, route: "image upscale") { runner in
+                try await runner.installedKandinskyImageSRCheck(model: spec.id)
+            }
+
         case .qwenImageEdit:
             return direct(spec, route: "image generate --input") { runner in
                 try await runner.installedQwenImageEditCheck(model: spec.id)
@@ -403,7 +408,7 @@ enum InstalledModelSmokePlans {
                              route: "SOV DFlash companion") { runner, primary in
                 try await runner.installedASRCheck(model: primary, fixtureModel: "speech-tts-qwen3-nano", draftModel: spec.id)
             }
-        case .qwen3ASR, .parakeet, .whistle, .nemotronTranscribe, .sovTranscribe:
+        case .qwen3ASR, .parakeet, .whistle, .nemotronTranscribe, .sovTranscribe, .cohereTranscribe:
             return companion(
                 spec,
                 installedIDs: installedIDs,
@@ -887,6 +892,25 @@ extension GateRunner {
             semanticFailure: image.width > 0 && image.height > 0 && data.count > 1_024
                 ? nil
                 : "generated image did not decode"
+        )
+    }
+
+    func installedKandinskyImageSRCheck(model: String) async throws -> GateObservation {
+        let input = try fixtureImage(name: "installed-kandinsky-source.png")
+        let output = artifactURL(model, extension: "png")
+        let run = try await exec([
+            "image", "upscale", input.path, "--model", model, "--scale", "2",
+            "--output", output.path, "--quiet",
+        ], timeout: 3_600)
+        let source = try MediaImageIO.size(of: input)
+        let image = try MediaImageIO.decode(output)
+        return GateObservation(
+            hash: Self.sha256(try Data(contentsOf: output)),
+            secondRunHash: nil,
+            wallSeconds: run.wallSeconds,
+            decodeTps: nil,
+            semanticFailure: image.width == source.width * 2 && image.height == source.height * 2
+                ? nil : "upscaled image did not match the requested scale"
         )
     }
 

@@ -43,6 +43,7 @@ public enum MereRunCapabilityCatalog {
             textExtract,
             textTrainLoRA,
             imageGenerate,
+            imageUpscale,
             imageTrainLoRA,
             imageValidate,
             imageDatasetDiscover,

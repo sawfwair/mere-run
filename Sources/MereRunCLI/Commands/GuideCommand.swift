@@ -230,6 +230,13 @@ enum GuideRegistry {
             resourceName: "image-generate.md"
         ),
         GuideTopic(
+            topic: "image-upscale",
+            title: "Kandinsky ImageSR 2.0 (Kandinsky Lab)",
+            commandPaths: [["image", "upscale"]],
+            models: ["image-kandinsky-imagesr-2"],
+            resourceName: "handbook-kandinsky-imagesr.md"
+        ),
+        GuideTopic(
             topic: "image-train-lora",
             title: "Image Train LoRA",
             commandPaths: [["image", "train-lora"]],
