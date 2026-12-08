@@ -165,9 +165,9 @@ public struct Q35Resources: Sendable, Hashable {
     public static let q38FlashNext4BitUpstreamRepoId = "Sawfwair/Qwen3.8-Flash-Next-MLX-4bit"
     public static let q38FlashNext4BitUpstreamRevision = "6cc9bbc0fae9ce26b7670b3ed1e26d557c154506"
     public static let q38FlashNext4BitEstimatedDownloadBytes: Int64 = 104_742_357_706
-    public static let qwen4ThirtyFiveB4BitUpstreamRepoId = "mlx-community/Qwen4-35B-A3B-4bit"
-    public static let qwen4ThirtyFiveB4BitUpstreamRevision = "8f55c0174eea7d6ee46ccaefdc1b59b219800209"
-    public static let qwen4ThirtyFiveB4BitEstimatedDownloadBytes: Int64 = 32_169_000_000
+    public static let qwen4ThirtyFiveB4BitUpstreamRepoId = "Sawfwair/Qwen4-35B-A3B-MLX-HC8-Attention-Down"
+    public static let qwen4ThirtyFiveB4BitUpstreamRevision = "cf60e3e7410a08698f6de4901f9c3842d40aaaa9"
+    public static let qwen4ThirtyFiveB4BitEstimatedDownloadBytes: Int64 = 32_336_000_000
     public static let qwen4ThirtyFiveBContextLength = 262_144
     public static let q38MTPComponentPath = "mtp"
     public static let q38MTP4BitUpstreamRepoId = "morgan/qwen38-27b-mtp-r20k-lr3-q4-g64-q2-rerank"
@@ -318,7 +318,10 @@ public struct Q35Resources: Sendable, Hashable {
             modelId: qwen4ThirtyFiveB4BitModelId,
             upstreamRepoId: qwen4ThirtyFiveB4BitUpstreamRepoId,
             upstreamRevision: qwen4ThirtyFiveB4BitUpstreamRevision,
-            snapshotPatterns: snapshotPatterns + ["generation_config.json", "preprocessor_config.json", "README.md"]
+            snapshotPatterns: snapshotPatterns + [
+                "generation_config.json", "preprocessor_config.json", "README.md",
+                "quantization_recipe.json", "SHA256SUMS",
+            ]
         ),
         q38FlashNextMixedModelId: Profile(
             modelId: q38FlashNextMixedModelId,
