@@ -1271,14 +1271,14 @@ limitations under the License.
 - source project: [`sawfwair/mlx-swift`](https://github.com/sawfwair/mlx-swift),
   based on upstream [`ml-explore/mlx-swift`](https://github.com/ml-explore/mlx-swift)
   0.32.3
-- pinned package revision: `abda2120564f0a81a28dfbfd226e14f2c89761d9`
-- embedded MLX revision: `c121033d2c419e15e7e880f20f63d8acb5ecb277`
+- pinned package revision: `c10dd6afe7d0923e2dfc9e8eeeeb6828b26b6fc9`
+- embedded MLX revision: `496e352598a1efe5fdb40914ddf71dc88c394d6c`
 - owned host-dispatch patch: `scripts/patches/mlx-m5-affine-q8-nax.patch`.
   The build helper applies the verified patch to preserve generation-17
   affine Q8 NAX dispatch. Released Qwen4 also selects qualified
   generation-17 affine Q4/group-64 kernels when it builds its graph.
 - embedded C bindings: [`sawfwair/mlx-c`](https://github.com/sawfwair/mlx-c),
-  revision `6c3245bc3c0b249065b786cdfe5d44d5c35a6630`, based on upstream
+  revision `030f64b75329d13f9621a93485e017de864026cf`, based on upstream
   `ml-explore/mlx-c` revision `57731b00e8bed710e0750e7356da9f18f8eb3e20`;
   MIT license
 - incorporated upstream MLX v0.32.5 revision:

@@ -1,6 +1,6 @@
 {
-  "swift_revision": "abda2120564f0a81a28dfbfd226e14f2c89761d9",
-  "core_revision": "c121033d2c419e15e7e880f20f63d8acb5ecb277",
+  "swift_revision": "c10dd6afe7d0923e2dfc9e8eeeeb6828b26b6fc9",
+  "core_revision": "496e352598a1efe5fdb40914ddf71dc88c394d6c",
   "source_path": "mlx/backend/metal/quantized.cpp",
   "base_sha256": "307c54c68d0ebf0fef04ec15bd590e889afddcf9fc0ee5988f46f16ee4599c4e",
   "patched_sha256": "4ab4e7b3fe1a7b44075f2e5b5d7503de9ace014803bd32be75863481e390b1da",

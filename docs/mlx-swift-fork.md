@@ -1,10 +1,10 @@
 # mlx-swift fork policy and compiled-call overhead
 
 `mere.run` pins the public `sawfwair/mlx-swift` fork at
-`abda2120564f0a81a28dfbfd226e14f2c89761d9`. It contains upstream
+`c10dd6afe7d0923e2dfc9e8eeeeb6828b26b6fc9`. It contains upstream
 `mlx-swift` through `19601207e9a0de51e03ee6ec0c3c5f3784275075`. The embedded
 `sawfwair/mlx` revision is
-`c121033d2c419e15e7e880f20f63d8acb5ecb277`, which contains the exact
+`496e352598a1efe5fdb40914ddf71dc88c394d6c`, which contains the exact
 upstream MLX v0.32.5 release commit
 `cfc675e9e59cb6ee29a647cf8fe87ef844eff879`.
 
