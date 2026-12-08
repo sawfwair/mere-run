@@ -928,8 +928,8 @@ extension ManagedModelCatalog {
                 components: .rootText
             ),
             capability: .init(
-                "Qwen4 35B-A3B Q4 chat",
-                "Runs Qwen4 text and image prompts through Swift and MLX with disk-backed n-gram embeddings.",
+                "Qwen4 35B-A3B mixed-precision chat",
+                "Runs the pinned HC8 Attention Down checkpoint with native text and image input and disk-backed n-gram embeddings.",
                 minimum: 32,
                 recommended: 48
             )

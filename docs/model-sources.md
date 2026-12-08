@@ -552,12 +552,16 @@ long enough. Short-context requests decode with the main chat weights.
 
 ### Qwen4 35B-A3B
 
-`vision-chat-qwen4-35b-4bit` installs
-[`mlx-community/Qwen4-35B-A3B-4bit`](https://huggingface.co/mlx-community/Qwen4-35B-A3B-4bit/tree/8f55c0174eea7d6ee46ccaefdc1b59b219800209)
-at revision `8f55c0174eea7d6ee46ccaefdc1b59b219800209`. This Apache-2.0
-conversion of [Qwen4-35B-A3B](https://huggingface.co/Qwen/Qwen4-35B-A3B)
-uses affine 4-bit weights with group size 64 and keeps the router and vision
-encoder in BF16. The Swift loader reads packed n-gram rows from disk as needed.
+`vision-chat-qwen4-35b-4bit` installs the Apache-2.0 mixed-precision
+[Qwen4-35B-A3B MLX HC8 Attention Down checkpoint](https://huggingface.co/Sawfwair/Qwen4-35B-A3B-MLX-HC8-Attention-Down/tree/cf60e3e7410a08698f6de4901f9c3842d40aaaa9)
+at revision `cf60e3e7410a08698f6de4901f9c3842d40aaaa9`. It keeps the HC8 precision allocation
+and uses the stock affine 4-bit, group-size-64 tensors for the attention
+down projections in layers 0 through 3. The Swift loader reads packed n-gram
+rows from disk as needed.
+
+Mere uses the same model ID for the new checkpoint. To replace an existing
+managed Qwen4 install, run `mere.run model pull vision-chat-qwen4-35b-4bit --force`.
+[Stock MLX source](https://huggingface.co/mlx-community/Qwen4-35B-A3B-4bit/tree/8f55c0174eea7d6ee46ccaefdc1b59b219800209)
 
 ### Qwen3.8
 

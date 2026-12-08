@@ -1203,8 +1203,8 @@ final class ManagedModelCatalogTests: XCTestCase {
         let id = Q35Resources.qwen4ThirtyFiveB4BitModelId
         let spec = try XCTUnwrap(ManagedModelCatalog.spec(for: id))
         XCTAssertEqual(ModelResolver.ModelID(rawValue: id), .qwen4ThirtyFiveB4Bit)
-        XCTAssertEqual(spec.hubFallback?.repoId, "mlx-community/Qwen4-35B-A3B-4bit")
-        XCTAssertEqual(spec.hubFallback?.revision, "8f55c0174eea7d6ee46ccaefdc1b59b219800209")
+        XCTAssertEqual(spec.hubFallback?.repoId, "Sawfwair/Qwen4-35B-A3B-MLX-HC8-Attention-Down")
+        XCTAssertEqual(spec.hubFallback?.revision, "cf60e3e7410a08698f6de4901f9c3842d40aaaa9")
         XCTAssertEqual(spec.validationKind, .q35)
         XCTAssertEqual(spec.defaultRuntimeServingEngine, .textChatQ36)
         XCTAssertEqual(spec.apiProfile?.inputModalities, [.text, .image])
