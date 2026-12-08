@@ -9,7 +9,7 @@ final class QwenVisionBlock: Module {
   @ModuleInfo(key: "attn") private var attention: QwenVisionAttention
   @ModuleInfo(key: "mlp") private var mlp: QwenVisionMLP
 
-  init(configuration: QwenVisionConfiguration, blockIndex: Int) {
+  init(configuration: QwenVisionConfiguration, blockIndex: Int, attentionScale: Float) {
     self.blockIndex = blockIndex
     self._norm1.wrappedValue = LayerNorm(
       dimensions: configuration.embedDim,
@@ -23,7 +23,11 @@ final class QwenVisionBlock: Module {
       affine: true,
       bias: configuration.normBias
     )
-    self._attention.wrappedValue = QwenVisionAttention(embedDim: configuration.embedDim, numHeads: configuration.numHeads)
+    self._attention.wrappedValue = QwenVisionAttention(
+      embedDim: configuration.embedDim,
+      numHeads: configuration.numHeads,
+      scale: attentionScale
+    )
     let hiddenDim = configuration.mlpHiddenDim
     self._mlp.wrappedValue = QwenVisionMLP(
       dim: configuration.embedDim,

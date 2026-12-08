@@ -17,8 +17,7 @@ final class Q35FullAttention: Module {
     @ModuleInfo(key: "indexer") var indexer: Q38QSAIndexer?
 
     /// Row-concatenated q/k/v quantized weights so each attention call issues
-    /// one quantized matmul instead of three (bit-identical: quantized
-    /// packing is per-output-row). Lives outside the module tree; invalidated
+    /// one quantized matmul instead of three. Lives outside the module tree; invalidated
     /// whenever the source modules are replaced. MERERUN_Q35_FUSED_QKV=0
     /// falls back to separate projections. Trades a second resident copy of
     /// the attention projection weights for the fused matmul.
@@ -30,7 +29,8 @@ final class Q35FullAttention: Module {
     }()
 
     func resolvedFusedQKV() -> FusedQuantizedProjection? {
-        guard Self.fusedQKVEnabled else { return nil }
+        // The released checkpoint uses separate projections with different Metal tiling.
+        guard !usesReleasedQwen4, Self.fusedQKVEnabled else { return nil }
         if let fusedQKV, fusedQKV.matches([qProj, kProj, vProj]) {
             return fusedQKV
         }
@@ -41,6 +41,7 @@ final class Q35FullAttention: Module {
         return fusedQKV
     }
 
+    private let usesReleasedQwen4: Bool
     private let numHeads: Int
     private let numKVHeads: Int
     private let headDim: Int
@@ -53,6 +54,7 @@ final class Q35FullAttention: Module {
 
     init(config: Q35Config) {
         let text = config.textConfig
+        self.usesReleasedQwen4 = config.usesReleasedQwen4
         self.numHeads = text.numAttentionHeads
         self.numKVHeads = text.numKeyValueHeads
         self.headDim = text.headDim

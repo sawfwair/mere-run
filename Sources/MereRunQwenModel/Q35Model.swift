@@ -935,27 +935,29 @@ public final class Q35Model: Module, @unchecked Sendable {
         captureLayerIndices: Set<Int> = [],
         verificationTokens: [Int]? = nil
     ) -> Q35ForwardOutput {
-        let rows = targetVerify ? Q35DFlash2VerificationPolicy.rowLimit(
-            config: config, backend: (lmHead as? PortableQuantizedLinear)?.effectiveVerificationBackend
-        ) : 8
-        return QuantizedVerificationContext.$maximumM5Rows.withValue(rows) {
-            let output = model.forward(
-                inputIds,
-                cache: cache,
-                inputEmbeddings: inputEmbeddings,
-                positionIds: positionIds,
-                targetVerify: targetVerify,
-                captureLayerIndices: captureLayerIndices,
-                verificationTokens: verificationTokens
-            )
-            let projected = logits(from: output.hidden)
-            Q35VerificationAttribution.observer?(.head, [projected])
-            return Q35ForwardOutput(
-                hidden: output.hidden,
-                logits: projected,
-                mtpHidden: output.mtpHidden,
-                capturedHiddenStates: output.capturedHiddenStates
-            )
+        MLXFast.withAffineNAXOnGeneration17(config.usesReleasedQwen4) {
+            let rows = targetVerify ? Q35DFlash2VerificationPolicy.rowLimit(
+                config: config, backend: (lmHead as? PortableQuantizedLinear)?.effectiveVerificationBackend
+            ) : 8
+            return QuantizedVerificationContext.$maximumM5Rows.withValue(rows) {
+                let output = model.forward(
+                    inputIds,
+                    cache: cache,
+                    inputEmbeddings: inputEmbeddings,
+                    positionIds: positionIds,
+                    targetVerify: targetVerify,
+                    captureLayerIndices: captureLayerIndices,
+                    verificationTokens: verificationTokens
+                )
+                let projected = logits(from: output.hidden)
+                Q35VerificationAttribution.observer?(.head, [projected])
+                return Q35ForwardOutput(
+                    hidden: output.hidden,
+                    logits: projected,
+                    mtpHidden: output.mtpHidden,
+                    capturedHiddenStates: output.capturedHiddenStates
+                )
+            }
         }
     }
 
@@ -974,40 +976,42 @@ public final class Q35Model: Module, @unchecked Sendable {
         retainAllHidden: Bool = false,
         captureLayerIndices: Set<Int> = []
     ) -> Q35ForwardOutput {
-        let policy = Q35PrefillProjectionPolicy.eligible(config) ? Q35PrefillProjectionPolicy.mode : .reference
-        let output = QuantizedPrefillContext.$mode.withValue(policy) {
-            model.forward(
-                inputIds,
-                cache: cache,
-                inputEmbeddings: inputEmbeddings,
-                positionIds: positionIds,
-                captureLayerIndices: captureLayerIndices
+        MLXFast.withAffineNAXOnGeneration17(config.usesReleasedQwen4) {
+            let policy = Q35PrefillProjectionPolicy.eligible(config) ? Q35PrefillProjectionPolicy.mode : .reference
+            let output = QuantizedPrefillContext.$mode.withValue(policy) {
+                model.forward(
+                    inputIds,
+                    cache: cache,
+                    inputEmbeddings: inputEmbeddings,
+                    positionIds: positionIds,
+                    captureLayerIndices: captureLayerIndices
+                )
+            }
+            let hidden = output.hidden
+            let sequenceLength = hidden.dim(1)
+            let lastHidden: MLXArray
+            if sequenceLength > 1 {
+                lastHidden = hidden[0..., (sequenceLength - 1)..., 0...]
+            } else {
+                lastHidden = hidden
+            }
+            let mtpHidden: MLXArray?
+            if let fullMTPHidden = output.mtpHidden {
+                if retainAllHidden || sequenceLength == 1 {
+                    mtpHidden = fullMTPHidden
+                } else {
+                    mtpHidden = fullMTPHidden[0..., (sequenceLength - 1)..., 0...]
+                }
+            } else {
+                mtpHidden = nil
+            }
+            return Q35ForwardOutput(
+                hidden: retainAllHidden ? hidden : lastHidden,
+                logits: logits(from: lastHidden),
+                mtpHidden: mtpHidden,
+                capturedHiddenStates: output.capturedHiddenStates
             )
         }
-        let hidden = output.hidden
-        let sequenceLength = hidden.dim(1)
-        let lastHidden: MLXArray
-        if sequenceLength > 1 {
-            lastHidden = hidden[0..., (sequenceLength - 1)..., 0...]
-        } else {
-            lastHidden = hidden
-        }
-        let mtpHidden: MLXArray?
-        if let fullMTPHidden = output.mtpHidden {
-            if retainAllHidden || sequenceLength == 1 {
-                mtpHidden = fullMTPHidden
-            } else {
-                mtpHidden = fullMTPHidden[0..., (sequenceLength - 1)..., 0...]
-            }
-        } else {
-            mtpHidden = nil
-        }
-        return Q35ForwardOutput(
-            hidden: retainAllHidden ? hidden : lastHidden,
-            logits: logits(from: lastHidden),
-            mtpHidden: mtpHidden,
-            capturedHiddenStates: output.capturedHiddenStates
-        )
     }
 
     public func callAsFunction(

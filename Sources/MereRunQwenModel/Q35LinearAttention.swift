@@ -925,6 +925,7 @@ final class Q35LinearAttention: Module {
     #endif
 
     func resolvedFusedInputs() -> (qkvz: Linear?, ba: Linear?) {
+        guard !usesReleasedQwen4 else { return (nil, nil) }
         if fusedInProjQKVZ == nil {
             fusedInProjQKVZ = q35FusedPortableQuantizedLinear(inProjQKV, inProjZ, layerIndex: layerIndex)
         }

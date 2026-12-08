@@ -13,6 +13,16 @@ final class MLXBundleSupportTests: XCTestCase {
       .deletingLastPathComponent()
   }
 
+  private func provenanceWithoutBinaryDigest() throws -> String {
+    let sidecar = repositoryRoot.appendingPathComponent(
+      "vendor/mlx-swift_Cmlx.bundle/Contents/Resources/default.metallib.version"
+    )
+    return try String(contentsOf: sidecar, encoding: .utf8)
+      .split(separator: "\n")
+      .filter { !$0.hasPrefix("metallib-sha256:") }
+      .joined(separator: "\n") + "\n"
+  }
+
   func testVendoredMetallibMatchesCompiledProvenance() throws {
     let sidecarURL =
       repositoryRoot
@@ -29,8 +39,8 @@ final class MLXBundleSupportTests: XCTestCase {
     defer { try? FileManager.default.removeItem(at: bundle) }
     let resources = bundle.appendingPathComponent("Contents/Resources")
     try FileManager.default.createDirectory(at: resources, withIntermediateDirectories: true)
-    let originalStamp = repositoryRoot.appendingPathComponent("vendor/mlx-swift_Cmlx.bundle/Contents/Resources/default.metallib.version")
-    try FileManager.default.copyItem(at: originalStamp, to: resources.appendingPathComponent("default.metallib.version"))
+    let stamp = try provenanceWithoutBinaryDigest()
+    try stamp.write(to: resources.appendingPathComponent("default.metallib.version"), atomically: true, encoding: .utf8)
     let replacement = Data("replacement kernels".utf8)
     try replacement.write(to: resources.appendingPathComponent("default.metallib"))
     let digest = SHA256.hash(data: replacement).map { String(format: "%02x", $0) }.joined()
@@ -44,10 +54,9 @@ final class MLXBundleSupportTests: XCTestCase {
     defer { try? FileManager.default.removeItem(at: bundle) }
     let resources = bundle.appendingPathComponent("Contents/Resources")
     try FileManager.default.createDirectory(at: resources, withIntermediateDirectories: true)
-    let stampURL = repositoryRoot.appendingPathComponent("vendor/mlx-swift_Cmlx.bundle/Contents/Resources/default.metallib.version")
     let bytes = Data("kernel A".utf8)
     let digest = SHA256.hash(data: bytes).map { String(format: "%02x", $0) }.joined()
-    let stamp = try String(contentsOf: stampURL, encoding: .utf8) + "\nmetallib-sha256: \(digest)\n"
+    let stamp = try provenanceWithoutBinaryDigest() + "metallib-sha256: \(digest)\n"
     try stamp.write(to: resources.appendingPathComponent("default.metallib.version"), atomically: true, encoding: .utf8)
     try bytes.write(to: resources.appendingPathComponent("default.metallib"))
     XCTAssertEqual(MLXBundleSupport.stampStatus(bundleURL: bundle), .matched)
@@ -77,10 +86,9 @@ final class MLXBundleSupportTests: XCTestCase {
     defer { try? FileManager.default.removeItem(at: root) }
     let resources = root.appendingPathComponent("Resources")
     try FileManager.default.createDirectory(at: resources, withIntermediateDirectories: true)
-    let stampURL = repositoryRoot.appendingPathComponent("vendor/mlx-swift_Cmlx.bundle/Contents/Resources/default.metallib.version")
     let bytes = Data("new kernels".utf8)
     let digest = SHA256.hash(data: bytes).map { String(format: "%02x", $0) }.joined()
-    let stamp = try String(contentsOf: stampURL, encoding: .utf8) + "\nmetallib-sha256: \(digest)\n"
+    let stamp = try provenanceWithoutBinaryDigest() + "metallib-sha256: \(digest)\n"
     try stamp.write(to: resources.appendingPathComponent("default.metallib.version"), atomically: true, encoding: .utf8)
     try bytes.write(to: resources.appendingPathComponent("default.metallib"))
     try Data("old kernels".utf8).write(to: root.appendingPathComponent("mlx.metallib"))

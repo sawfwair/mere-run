@@ -166,8 +166,13 @@ package final class QwenVisionTower: Module {
       )
     }
 
+    let headDimSquareRoot = sqrt(Double(headDim))
+    // MLX-LM computes the reciprocal in Double before converting the scale to FP32.
+    let attentionScale = rotaryFrequencyArithmetic == .releasedQwen4
+      ? Float(1.0 / headDimSquareRoot)
+      : 1.0 / Float(headDimSquareRoot)
     let blocks = (0..<configuration.depth).map { index in
-      QwenVisionBlock(configuration: configuration, blockIndex: index)
+      QwenVisionBlock(configuration: configuration, blockIndex: index, attentionScale: attentionScale)
     }
     self._blocks.wrappedValue = blocks
   }

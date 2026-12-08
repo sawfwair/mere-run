@@ -1647,7 +1647,7 @@ if !isLinuxPackage {
 var packageDependencies: [Package.Dependency] = (useLinuxPrebuiltMLX ? [] : [
   .package(
     url: "https://github.com/sawfwair/mlx-swift",
-    revision: "1e077ba968b291e0237d1ab522b271d433fa1713"
+    revision: "e079b2f8d4d21d9a63f14e8d04127309670f153e"
   )
 ]) + [
   .package(

@@ -132,7 +132,7 @@ extension Q35Generator {
                 (module as? PortableQuantizedLinear)?.verificationBackend = .m5Matrix
             }
         }
-        if Q35FusedSwitchGLUPolicy.enabled, config.textConfig.usesMoE {
+        if !config.usesReleasedQwen4, Q35FusedSwitchGLUPolicy.enabled, config.textConfig.usesMoE {
             progressHandler?(ChatProgress(
                 stage: .loadingModel,
                 message: "Preparing Qwen-family fused MoE weights"

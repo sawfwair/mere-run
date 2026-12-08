@@ -222,10 +222,12 @@ final class Q35SwitchGLU: Module {
     }
 
     private var fusedGateUp: FusedGateUp?
+    private let usesReleasedQwen4: Bool
     private var fusedGateUpAttempted = false
     private var fusedGateUpSourcesReleased = false
 
     init(config: Q35Config) {
+        self.usesReleasedQwen4 = config.usesReleasedQwen4
         let text = config.textConfig
         let groupSize = config.quantization?.groupSize ?? 64
         let bits = config.quantization?.bits ?? 4
@@ -347,8 +349,12 @@ final class Q35SwitchGLU: Module {
         return output.reshaped([1, width, topK, output.dim(2)])
     }
 
+    private var canFuseGateUp: Bool {
+        !usesReleasedQwen4 && Q35FusedSwitchGLUPolicy.enabled
+    }
+
     private func resolvedFusedGateUp() -> FusedGateUp? {
-        guard Q35FusedSwitchGLUPolicy.enabled else { return nil }
+        guard canFuseGateUp else { return nil }
 
         if fusedGateUpSourcesReleased {
             return fusedGateUp
@@ -378,7 +384,7 @@ final class Q35SwitchGLU: Module {
 
     @discardableResult
     func prepareFusedGateUpAndReleaseSources() -> Bool {
-        guard Q35FusedSwitchGLUPolicy.enabled else { return false }
+        guard canFuseGateUp else { return false }
         if fusedGateUpSourcesReleased {
             return fusedGateUp != nil
         }
