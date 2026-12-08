@@ -6,6 +6,10 @@ The format is based on Keep a Changelog.
 
 ## Unreleased
 
+- Match MLX-LM's Qwen4 attention scale and quantized projection layout. Refresh
+  the MLX runtime and Metal library to 0.32.5 for the qualified Apple Silicon
+  kernels.
+
 - Report deterministic answer and format checks separately in fused benchmark
   results and preserve the existing strict pass rate and score. Grade declared
   answer values independently of trailing notes and Markdown.

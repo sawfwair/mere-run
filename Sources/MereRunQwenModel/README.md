@@ -12,6 +12,11 @@ expert output.
 Its recurrent attention retains the activation dtype when normalizing queries
 and keys and scales the epsilon for MLX RMS normalization.
 
+Released Qwen4 keeps the attention and expert quantized projections separate
+to match the reference Metal tiling. Its graph selects the qualified
+generation-17 affine NAX kernels. The vision tower rounds the inverse square
+root to FP32 after the division, matching MLX-LM.
+
 Core owns managed-model selection, resource resolution, checkpoint policies,
 tokenizers, prompts, generation scheduling, and request cleanup. It re-exports
 this library's public API. The vision loader in Core selects checkpoint shards

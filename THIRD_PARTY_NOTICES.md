@@ -1271,21 +1271,20 @@ limitations under the License.
 - source project: [`sawfwair/mlx-swift`](https://github.com/sawfwair/mlx-swift),
   based on upstream [`ml-explore/mlx-swift`](https://github.com/ml-explore/mlx-swift)
   0.32.3
-- pinned package revision: `1e077ba968b291e0237d1ab522b271d433fa1713`
-- embedded MLX revision: `e3214809fa5ebd5aac5d6783e8101513b3d9a774`
-- owned host-dispatch patch: `scripts/patches/mlx-m5-affine-q8-nax.patch`,
-  applied by `scripts/prepare_mlx.py` against the exact pinned source hash.
-  This restores generation-17 affine Q8 NAX dispatch after numerical
-  qualification. Other quantization modes retain the existing restriction.
-  The patch changes no shader sources or vendored shader bytes.
+- pinned package revision: `c10dd6afe7d0923e2dfc9e8eeeeb6828b26b6fc9`
+- embedded MLX revision: `496e352598a1efe5fdb40914ddf71dc88c394d6c`
+- owned host-dispatch patch: `scripts/patches/mlx-m5-affine-q8-nax.patch`.
+  The build helper applies the verified patch to preserve generation-17
+  affine Q8 NAX dispatch. Released Qwen4 also selects qualified
+  generation-17 affine Q4/group-64 kernels when it builds its graph.
 - embedded C bindings: [`sawfwair/mlx-c`](https://github.com/sawfwair/mlx-c),
-  revision `dc502b106252d1899e93dd6f6da0a77a2366e80b`, based on upstream
+  revision `030f64b75329d13f9621a93485e017de864026cf`, based on upstream
   `ml-explore/mlx-c` revision `57731b00e8bed710e0750e7356da9f18f8eb3e20`;
   MIT license
-- incorporated upstream MLX v0.32.4 revision:
-  `36969c094354086e15d2a327a9c50feb20b9cf11`
+- incorporated upstream MLX v0.32.5 revision:
+  `cfc675e9e59cb6ee29a647cf8fe87ef844eff879`
 - generated-kernel and required core AOT source SHA-256:
-  `fa09ca655de6f70381043762d7d02bc20e9debe49996904624f5dae3d0f40b35`
+  `461976ae21316570ecc2ac154423938bf293adc414b7224f6d17a26ab0999fdc`
 - build compatibility: Metal Shading Language 3.2, macOS deployment target 15.0
   for compilation and linking; rebuilt for macOS 15 support
 - license: MIT

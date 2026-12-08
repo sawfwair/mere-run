@@ -36,12 +36,12 @@ enum MLXBundleSupport {
     }
 
     static let expectedProvenance = MetallibProvenance(
-      coreVersion: "0.32.4",
-      coreRevision: "e3214809fa5ebd5aac5d6783e8101513b3d9a774",
-      upstreamTag: "v0.32.4",
-      upstreamRevision: "36969c094354086e15d2a327a9c50feb20b9cf11",
-      swiftRevision: "1e077ba968b291e0237d1ab522b271d433fa1713",
-      kernelSourcesSHA256: "fa09ca655de6f70381043762d7d02bc20e9debe49996904624f5dae3d0f40b35",
+      coreVersion: "0.32.5",
+      coreRevision: "496e352598a1efe5fdb40914ddf71dc88c394d6c",
+      upstreamTag: "v0.32.5",
+      upstreamRevision: "cfc675e9e59cb6ee29a647cf8fe87ef844eff879",
+      swiftRevision: "c10dd6afe7d0923e2dfc9e8eeeeb6828b26b6fc9",
+      kernelSourcesSHA256: "461976ae21316570ecc2ac154423938bf293adc414b7224f6d17a26ab0999fdc",
       metalLanguageVersion: "3.2",
       macOSDeploymentTarget: "15.0"
     )

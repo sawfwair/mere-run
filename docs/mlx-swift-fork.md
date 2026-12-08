@@ -1,12 +1,12 @@
 # mlx-swift fork policy and compiled-call overhead
 
 `mere.run` pins the public `sawfwair/mlx-swift` fork at
-`1e077ba968b291e0237d1ab522b271d433fa1713`. It contains upstream
+`c10dd6afe7d0923e2dfc9e8eeeeb6828b26b6fc9`. It contains upstream
 `mlx-swift` through `19601207e9a0de51e03ee6ec0c3c5f3784275075`. The embedded
 `sawfwair/mlx` revision is
-`e3214809fa5ebd5aac5d6783e8101513b3d9a774`, which contains the exact
-upstream MLX v0.32.4 release commit
-`36969c094354086e15d2a327a9c50feb20b9cf11`.
+`496e352598a1efe5fdb40914ddf71dc88c394d6c`, which contains the exact
+upstream MLX v0.32.5 release commit
+`cfc675e9e59cb6ee29a647cf8fe87ef844eff879`.
 
 The owned patch stack carries the Linux/CUDA package bridge, executor-safe
 Swift streams, native affine 1-bit CUDA quantize/dequantize/QMV execution, the
@@ -26,18 +26,11 @@ and reuse it for a later operation. Callers must serialize graph construction
 and evaluation on each context; overlapping operations need distinct contexts.
 Released streams return to upstream's pool for later scopes.
 
-Floating-point matmul, attention, and gated delta follow upstream NAX device
-availability. The generation-17 workaround is local to quantized dispatch:
-ordinary, gathered, sorted-RHS, and alignment decisions all require generation
-18 or later. This preserves the previous quantized paths while restoring the
-floating-point paths used by original BF16 checkpoints.
-
-Wide-head attention uses the split kernel's own template signature when
-compiling through the JIT path. The ordinary kernel retains its separate
-value-head dimension for asymmetric attention. The correction passes the
-32-case core attention suite with JIT enabled (two platform skips) and the
-Swift FP16/BF16 D256 numerical regression. The generated shaders and AOT
-library bytes are unchanged.
+Floating-point matmul, attention, and gated delta use upstream NAX device
+availability. Mere keeps the verified generation-17 affine Q8 host patch.
+Released Qwen4 selects generation-17 affine Q4/group-64 NAX through a graph
+construction scope. Each affected operation captures the setting before
+asynchronous GPU evaluation.
 
 The pin also lets an MLXFast custom Metal kernel explicitly request
 the core quantized helper headers. The source marker

@@ -12,12 +12,12 @@ final class QwenVisionAttention: Module {
   @ModuleInfo(key: "qkv") private var qkv: Linear
   @ModuleInfo(key: "proj") private var proj: Linear
 
-  init(embedDim: Int, numHeads: Int) {
+  init(embedDim: Int, numHeads: Int, scale: Float) {
     precondition(embedDim % numHeads == 0, "embedDim must be divisible by numHeads")
     self.embedDim = embedDim
     self.numHeads = numHeads
     self.headDim = embedDim / numHeads
-    self.scale = 1.0 / Float(sqrt(Double(headDim)))
+    self.scale = scale
 
     self._qkv.wrappedValue = Linear(embedDim, embedDim * 3)
     self._proj.wrappedValue = Linear(embedDim, embedDim)

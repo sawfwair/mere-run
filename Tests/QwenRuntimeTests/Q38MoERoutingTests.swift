@@ -9,6 +9,46 @@ import MereRunMLXTestSupport
 @testable import MereRunQwenModel
 
 final class Q38MoERoutingTests: MLXTestCase {
+    func testQwen4KeepsSeparateExpertWeightsDuringPreparation() throws {
+        let experts = Q35SwitchGLU(config: try routingConfig(modelType: "qwen4_moe", topK: 2))
+        let sourceElements = experts.sourceGateUpElementCount
+
+        XCTAssertGreaterThan(sourceElements, 0)
+        XCTAssertFalse(experts.prepareFusedGateUpAndReleaseSources())
+        XCTAssertFalse(experts.hasPreparedFusedGateUp)
+        XCTAssertEqual(experts.sourceGateUpElementCount, sourceElements)
+
+        let input = MLXArray.ones([1, 1, 64])
+        let indices = MLXArray([Int32(0), 1]).reshaped(1, 1, 2)
+        let output = experts(input, indices: indices)
+        XCTAssertEqual(output.shape, [1, 1, 2, 64])
+        XCTAssertTrue(MLX.isFinite(output).all().item(Bool.self))
+    }
+
+    func testAffineNAXScopeSurvivesGraphExport() throws {
+        let input = MLXArray.ones([8, 64])
+        let weights = MLX.quantized(MLXArray.ones([32, 64]), groupSize: 64, bits: 4)
+        let url = FileManager.default.temporaryDirectory
+            .appendingPathComponent(UUID().uuidString).appendingPathExtension("mlxfn")
+        defer { try? FileManager.default.removeItem(at: url) }
+
+        func project(_ input: MLXArray) -> MLXArray {
+            MLX.quantizedMM(
+                input, weights.wq, scales: weights.scales, biases: weights.biases, groupSize: 64, bits: 4
+            )
+        }
+
+        try MLX.exportFunction(to: url) { arrays in
+            let scoped = MLXFast.withAffineNAXOnGeneration17(true) { project(arrays[0]) }
+            return [scoped, project(arrays[0])]
+        }(input)
+        let imported = try MLX.importFunction(from: url)
+        let outputs = try imported(input)
+        XCTAssertEqual(outputs.count, 2)
+        XCTAssertTrue(MLX.graphDescription([outputs[0]]).contains("QuantizedMatmulAffineNAX17 "))
+        XCTAssertTrue(MLX.graphDescription([outputs[1]]).contains("QuantizedMatmul "))
+    }
+
     func testExpertSelectionRetainsFP32ProbabilitiesUntilAfterNormalization() throws {
         guard Device.defaultDevice().deviceType == .gpu else {
             throw XCTSkip("BF16 expert routing parity requires MERERUN_TEST_MLX_DEVICE=gpu.")

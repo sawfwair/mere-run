@@ -7,8 +7,9 @@ dependency checkout is resolved through SwiftPM first. An explicit
 
 The current patch restores affine Q8 NAX dispatch on generation-17 GPUs where
 MLX reports NAX availability. It covers ordinary, non-transposed, and gathered
-matmul dispatch. Other quantization modes retain the previous generation-18
-restriction. Existing alignment and TF32 checks stay active.
+matmul dispatch. Existing alignment and TF32 checks stay active. The separate
+generation-17 affine Q4/group-64 policy for released Qwen4 lives in the pinned
+core and follows the model's graph operations.
 
 The historical wide-output test passes on the qualified M5 Max with the current
 kernel sources when Q8 acceleration is enabled. Additional checks cover real
@@ -25,9 +26,9 @@ Preparation accepts the pristine pin or the exact patched state. It rejects
 additional tracked edits, including any shader edit, and is idempotent.
 
 `scripts/build_mlx_metallib.sh` uses the same verifier for the known host-only
-change. Shader fingerprints still come from unchanged tracked blobs. The
-vendored metallib and its source stamp remain unchanged. No other dirty
-dependency checkout is accepted for shader verification or generation.
+change. Shader fingerprints come from the tracked blobs at the dependency pin.
+The vendored metallib and its stamp record those exact sources. Shader
+verification and generation accept pristine sources and the exact host patch.
 
 After updating either MLX pin, requalify the patch before changing its manifest.
 Use `--verify-only` to inspect source provenance without modifying files.
