@@ -14,7 +14,11 @@ public final class Q35VisionTower: Module {
     public let spatialMergeSize: Int
     public private(set) var isLoaded: Bool = false
 
-    public init(config: Q35Config, checkpointDType: DType? = nil) {
+    public convenience init(config: Q35Config, checkpointDType: DType? = nil) {
+        self.init(config: config, checkpointDType: checkpointDType, singleFramePatches: false)
+    }
+
+    init(config: Q35Config, checkpointDType: DType? = nil, singleFramePatches: Bool) {
         guard let vision = config.visionConfig else {
             preconditionFailure("Q35VisionTower requires a Q35 vision config.")
         }
@@ -39,7 +43,7 @@ public final class Q35VisionTower: Module {
             numHeads: vision.numHeads,
             eps: 1e-6,
             patchSize: vision.patchSize,
-            temporalPatchSize: vision.temporalPatchSize,
+            temporalPatchSize: singleFramePatches ? 1 : vision.temporalPatchSize,
             spatialMergeSize: spatialMerge,
             inChannels: vision.inChannels,
             outHiddenDim: vision.outHiddenSize,
@@ -86,7 +90,7 @@ public final class Q35VisionTower: Module {
         super.init()
     }
 
-    package func installMappedWeights(_ mapped: [String: MLXArray]) throws {
+    package func installMappedWeights(_ mapped: [String: MLXArray], strict: Bool = false) throws {
         var mapped = mapped
         let patchWeight = "visionTower.patch_embed.proj.weight"
         let channels = visionTower.configuration.inChannels
@@ -100,7 +104,8 @@ public final class Q35VisionTower: Module {
         if HFSafetensorsWeightsLoader.isQuantized(mapped) {
             try HFSafetensorsWeightsLoader.applyQuantizedWeightsFromArrays(mapped, to: self)
         } else {
-            try update(parameters: ModuleParameters.unflattened(mapped), verify: [.shapeMismatch])
+            let verification: Module.VerifyUpdate = strict ? .all : [.shapeMismatch]
+            try update(parameters: ModuleParameters.unflattened(mapped), verify: verification)
         }
 
         // A managed model may be backed by an external-volume snapshot. Page

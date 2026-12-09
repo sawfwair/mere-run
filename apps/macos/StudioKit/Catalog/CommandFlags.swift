@@ -752,6 +752,26 @@ extension CommandFlags {
     }
 }
 
+// MARK: - vision watch
+
+extension CommandFlags {
+    /// `mere.run vision watch` — Watch video
+    package enum VisionWatch: CommandFlagNamespace {
+        package static let command = ["vision", "watch"]
+        package static let defaultValues = [
+            "--max-new-tokens": "64",
+            "--speak-bias": "0.0"
+        ]
+
+        package static let model = "--model"
+        package static let prompt = "--prompt"
+        package static let at = "--at"
+        package static let forceReply = "--force-reply"
+        package static let maxNewTokens = "--max-new-tokens"
+        package static let speakBias = "--speak-bias"
+    }
+}
+
 // MARK: - vision face detect
 
 extension CommandFlags {

@@ -3254,6 +3254,28 @@ visionVectorize	videoOutputMode=video-only	vision vectorize 1 --model 1 --output
 visionVectorize	videoQuality=draft	vision vectorize 1 --model 1 --output 1 --max-tokens 30001 --temperature 0.5 --quiet 1
 visionVectorize	videoQuality=final	vision vectorize 1 --model 1 --output 1 --max-tokens 30001 --temperature 0.5 --quiet 1
 visionVectorize	voiceMode=clone	vision vectorize 1 --model 1 --output 1 --max-tokens 30001 --temperature 0.5 --quiet 1
+visionWatch	default	vision watch ''
+visionWatch	maximal	vision watch 1 --model 1 --prompt 1 1
+visionWatch	maximal-booleans-off	vision watch 1 --model 1 --prompt 1 1
+visionWatch	modelRoot=video-minimax-h3-ref2va	vision watch 1 --model 1 --prompt 1 1
+visionWatch	modelRoot=video-wan22-ti2v-5b-mlx	vision watch 1 --model 1 --prompt 1 1
+visionWatch	musicLMMode=disable	vision watch 1 --model 1 --prompt 1 1
+visionWatch	musicLMMode=use	vision watch 1 --model 1 --prompt 1 1
+visionWatch	musicMIDINoteOffset=-12	vision watch 1 --model 1 --prompt 1 1
+visionWatch	musicTask=lego	vision watch 1 --model 1 --prompt 1 1
+visionWatch	musicTask=repaint	vision watch 1 --model 1 --prompt 1 1
+visionWatch	musicTrainingKind=lokr	vision watch 1 --model 1 --prompt 1 1
+visionWatch	renderProfile=quality	vision watch 1 --model 1 --prompt 1 1
+visionWatch	responseFormat=json_object	vision watch 1 --model 1 --prompt 1 1
+visionWatch	responseFormat=text	vision watch 1 --model 1 --prompt 1 1
+visionWatch	thinkingMode=automatic	vision watch 1 --model 1 --prompt 1 1
+visionWatch	thinkingMode=hide	vision watch 1 --model 1 --prompt 1 1
+visionWatch	thinkingMode=show	vision watch 1 --model 1 --prompt 1 1
+visionWatch	videoOutputMode=audio-video	vision watch 1 --model 1 --prompt 1 1
+visionWatch	videoOutputMode=video-only	vision watch 1 --model 1 --prompt 1 1
+visionWatch	videoQuality=draft	vision watch 1 --model 1 --prompt 1 1
+visionWatch	videoQuality=final	vision watch 1 --model 1 --prompt 1 1
+visionWatch	voiceMode=clone	vision watch 1 --model 1 --prompt 1 1
 worldServe	default	world serve --host 127.0.0.1 --port 8791 --backend dreamx --base-model video-wan22-ti2v-5b-mlx --model video-dreamx-world-5b-ar-mlx
 worldServe	maximal	world serve --host 1 --port 8792 --backend 1 --base-model 1 --model 1 --state-directory 1 --prepare 1
 worldServe	maximal-booleans-off	world serve --host 1 --port 8792 --backend 1 --base-model 1 --model 1 --state-directory 1 1

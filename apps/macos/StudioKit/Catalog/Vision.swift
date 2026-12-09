@@ -105,6 +105,15 @@ extension CommandCatalog {
             defaultModel: "vision-segment-sam31"
         ),
         CommandTemplate(
+            id: .visionWatch,
+            category: .vision,
+            title: "Watch video",
+            subtitle: "Stream replies with MIRAGE",
+            systemImage: "video",
+            promptLabel: "Prompt",
+            inputKind: .video
+        ),
+        CommandTemplate(
             id: .visionFaceDetect,
             category: .vision,
             title: "Detect faces",
@@ -380,6 +389,15 @@ extension CommandArguments {
         args.option(F.resolution, String(draft.visionResolution))
         if draft.force { args.flag(F.showBoxes) }
         if draft.visionShowLabels { args.flag(F.showLabels) }
+        return args.arguments
+    }
+
+    package static func visionWatch(_ draft: CommandDraft) -> [String] {
+        typealias F = CommandFlags.VisionWatch
+        var args = ArgumentBuilder(F.self)
+        args.value(draft.inputPath)
+        if !draft.model.isBlank { args.option(F.model, draft.model) }
+        if !draft.prompt.isBlank { args.option(F.prompt, draft.prompt) }
         return args.arguments
     }
 

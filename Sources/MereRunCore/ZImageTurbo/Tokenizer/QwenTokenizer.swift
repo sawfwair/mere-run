@@ -423,6 +423,14 @@ public final class QwenTokenizer {
     tokenizer.decode(tokens: tokens)
   }
 
+  func decode(tokens: [Int], skipSpecialTokens: Bool) -> String {
+    tokenizer.decode(tokens: tokens, skipSpecialTokens: skipSpecialTokens)
+  }
+
+  func tokenID(for text: String) -> Int? {
+    tokenizer.convertTokenToId(text)
+  }
+
   public var eosTokenId: Int? {
     tokenizer.eosTokenId
   }

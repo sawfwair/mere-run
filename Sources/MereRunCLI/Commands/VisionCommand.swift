@@ -14,6 +14,7 @@ struct Vision: ParsableCommand {
             VisionSegment.self,
             VisionTrack.self,
             VisionTrackLive.self,
+            VisionWatch.self,
             VisionPose.self,
             VisionFlow.self,
             VisionDepth.self,

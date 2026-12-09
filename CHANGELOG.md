@@ -6,6 +6,10 @@ The format is based on Keep a Changelog.
 
 ## Unreleased
 
+- Watch a local video at one frame per second with native MIRAGE Qwen3.5.
+  `vision watch` emits a timestamped JSON line each time the model replies.
+  [MIRAGE setup and examples](docs/runtime/vision.md#mirage-video-understanding)
+
 - Match MLX-LM's Qwen4 attention scale and quantized projection layout. Refresh
   the MLX runtime and Metal library to 0.32.5 for the qualified Apple Silicon
   kernels.
