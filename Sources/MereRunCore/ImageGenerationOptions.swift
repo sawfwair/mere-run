@@ -193,11 +193,12 @@ public enum ImageGenerationModelSelection: Sendable {
         }
     }
 
-    /// The manifest that describes the model at `root`: the folder's own, or the one a pull
-    /// writes when a managed id's backend runs without it. An existing Cosmos3-Super copy
-    /// registered with `model location bind` keeps the publisher's layout and has none.
+    /// Use the installed manifest or identify a supported publisher layout.
     public func loadManifest(at root: URL, fileManager: FileManager = .default) throws -> MereRunModelManifest {
         if let manifest = try MereRunModelManifest.loadIfPresent(from: root, fileManager: fileManager) {
+            return manifest
+        }
+        if let manifest = Ideogram46Resources.bundledManifest(at: root, fileManager: fileManager) {
             return manifest
         }
         if case .managed(let id) = self {

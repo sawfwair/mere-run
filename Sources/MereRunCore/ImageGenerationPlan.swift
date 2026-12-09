@@ -220,7 +220,15 @@ public struct ImageGenerationPlan: Sendable {
             options.kreaBaseQuantizationBits != nil && manifest.family != .krea,
             "krea_quantization_unsupported", "--krea-base-quantization-bits is only supported for Krea 2 generation"
         )
-        if [.nemotronImage, .flux1, .krea, .ideogram].contains(manifest.family) {
+        if manifest.usesIdeogram46 {
+            reject(sampling.steps != 12 || sampling.guidanceScale != 1 || sampling.sigmaShift != nil,
+                   "sampling_unsupported", "Ideogram 4.6 Dev requires 12 steps and CFG 1.")
+            reject(options.strength != nil, "strength_unsupported", "Ideogram 4.6 Dev uses the prompt to direct edits.")
+            reject(options.mask != nil || options.outpaint != nil,
+                   "masking_unsupported", "Ideogram 4.6 Dev accepts reference images for prompt-directed edits.")
+            reject(!Ideogram46Resources.supportsOutput(width: options.width, height: options.height),
+                   "dimensions_invalid", Ideogram46Resources.outputSizeDescription)
+        } else if [.nemotronImage, .flux1, .krea, .ideogram].contains(manifest.family) {
             reject(options.inputImage != nil, "input_mode_unsupported", "\(manifest.id) does not support image-to-image generation.")
             reject(!options.referenceImages.isEmpty, "references_unsupported", "\(manifest.id) does not support reference images.")
         }

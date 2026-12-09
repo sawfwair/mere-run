@@ -225,6 +225,8 @@ enum GuideRegistry {
                 "image-qwen-edit-2511",
                 "image-qwen-edit-2511-lightning",
                 "image-ideogram4-sdnq-uint4",
+                "image-ideogram4-6-dev",
+                "image-ideogram4-6-dev-mlx-8bit",
                 "image-cosmos3-super-t2i-4step",
             ],
             resourceName: "image-generate.md"
