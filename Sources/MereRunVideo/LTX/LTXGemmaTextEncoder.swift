@@ -76,6 +76,16 @@ public enum LTXGemmaTextEncoderError: LocalizedError {
 }
 
 public actor LTXGemmaTextEncoder {
+    struct PackedGemma4Config: Decodable {
+        let modelType: String
+        let textConfig: Gemma4TextConfig
+
+        private enum CodingKeys: String, CodingKey {
+            case modelType = "model_type"
+            case textConfig = "text_config"
+        }
+    }
+
     private var tokenizer: (any Tokenizer)?
     private var model: LTXGemmaLanguageModel?
     private var gemma4Model: Gemma4LanguageModel?
@@ -295,7 +305,7 @@ public actor LTXGemmaTextEncoder {
                 "missing gemma_config metadata"
             )
         }
-        let config = try JSONDecoder().decode(Gemma4Config.self, from: configData)
+        let config = try JSONDecoder().decode(PackedGemma4Config.self, from: configData)
         guard config.modelType == "gemma4_unified" else {
             throw LTXGemmaTextEncoderError.invalidPackedTextEncoder(
                 textEncoderURL,

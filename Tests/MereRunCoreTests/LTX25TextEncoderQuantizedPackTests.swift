@@ -6,6 +6,32 @@ import XCTest
 @testable import MereRunLTXModel
 
 final class LTX25TextEncoderQuantizedPackTests: XCTestCase {
+    func testPackedConfigLoadsTextWithLegacyAudioMetadata() throws {
+        let data = Data("""
+        {
+          "model_type": "gemma4_unified",
+          "audio_config": {"audio_embed_dim": 640, "rms_norm_eps": 0.000001},
+          "text_config": {
+            "model_type": "gemma4_text",
+            "hidden_size": 16,
+            "num_hidden_layers": 2,
+            "intermediate_size": 32,
+            "num_attention_heads": 2,
+            "num_key_value_heads": 1,
+            "head_dim": 8,
+            "max_position_embeddings": 128,
+            "rms_norm_eps": 0.000001,
+            "vocab_size": 32
+          }
+        }
+        """.utf8)
+        let config = try JSONDecoder().decode(LTXGemmaTextEncoder.PackedGemma4Config.self, from: data)
+
+        XCTAssertEqual(config.modelType, "gemma4_unified")
+        XCTAssertEqual(config.textConfig.hiddenSize, 16)
+        XCTAssertEqual(config.textConfig.numHiddenLayers, 2)
+    }
+
     func testRealOptimizedPackLoadsAndEncodes() async throws {
         guard let rootPath = ProcessInfo.processInfo.environment[
             "MERERUN_LTX25_TEXT_ENCODER_ROOT"
