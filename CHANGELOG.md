@@ -6,6 +6,8 @@ The format is based on Keep a Changelog.
 
 ## Unreleased
 
+## 0.81.0 - 2026-12-09
+
 - Generate native Magenta RealTime 3 accompaniment from an audio file or a
   live input on Apple Silicon. Mere bundles the runtime and downloads the
   model through `mere.run model pull`.
@@ -24,6 +26,15 @@ The format is based on Keep a Changelog.
 
 - Match Qwen4's MLX-LM vision rotary frequency calculation when reading
   images in Mere.
+
+- Transcribe files locally with Cohere Transcribe 2 or Transcribe 2 Nano.
+  Both BF16 checkpoints support word timestamps and a clean mode that
+  removes disfluencies. [Cohere transcription guide](docs/runtime/speech.md)
+- Enhance images at their original size or upscale them by 2× or 4× with
+  Kandinsky ImageSR 2.0. [Image upscaling command](docs/cli.md#mere-run-image-upscale)
+- Try compact-first routing for recorded voice conversations with
+  `speech route`. The opt-in route uses Parakeet and Gemma 4 for compact
+  replies and falls back to SOV Mixed when needed.
 
 - Convert raster images to editable SVG locally with `vision vectorize` and
   the native BF16 Unlimited-SVG checkpoint. [Unlimited-SVG guide](docs/runtime/unlimited-svg.md)
