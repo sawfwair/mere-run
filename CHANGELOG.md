@@ -6,6 +6,10 @@ The format is based on Keep a Changelog.
 
 ## Unreleased
 
+- Generate native Magenta RealTime 3 accompaniment from an audio file or a
+  live input on Apple Silicon. Mere bundles the runtime and downloads the
+  model through `mere.run model pull`.
+
 - Watch a local video at one frame per second with native MIRAGE Qwen3.5.
   `vision watch` emits a timestamped JSON line each time the model replies.
   [MIRAGE setup and examples](docs/runtime/vision.md#mirage-video-understanding)

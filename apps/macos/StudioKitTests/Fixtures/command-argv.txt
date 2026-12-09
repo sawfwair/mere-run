@@ -1296,6 +1296,28 @@ modelStorage	videoOutputMode=video-only	model storage --json 1
 modelStorage	videoQuality=draft	model storage --json 1
 modelStorage	videoQuality=final	model storage --json 1
 modelStorage	voiceMode=clone	model storage --json 1
+musicAccompany	default	music accompany --model music-magenta-rt3-base --output ~/Music/mere.run/Music/accompany-music-<stamp>.wav
+musicAccompany	maximal	music accompany --input-audio 1 --prompt 1 --model 1 --output 1 --duration 10.5 1
+musicAccompany	maximal-booleans-off	music accompany --input-audio 1 --prompt 1 --model 1 --output 1 1
+musicAccompany	modelRoot=video-minimax-h3-ref2va	music accompany --input-audio 1 --prompt 1 --model 1 --output 1 --duration 10.5 1
+musicAccompany	modelRoot=video-wan22-ti2v-5b-mlx	music accompany --input-audio 1 --prompt 1 --model 1 --output 1 --duration 10.5 1
+musicAccompany	musicLMMode=disable	music accompany --input-audio 1 --prompt 1 --model 1 --output 1 --duration 10.5 1
+musicAccompany	musicLMMode=use	music accompany --input-audio 1 --prompt 1 --model 1 --output 1 --duration 10.5 1
+musicAccompany	musicMIDINoteOffset=-12	music accompany --input-audio 1 --prompt 1 --model 1 --output 1 --duration 10.5 1
+musicAccompany	musicTask=lego	music accompany --input-audio 1 --prompt 1 --model 1 --output 1 --duration 10.5 1
+musicAccompany	musicTask=repaint	music accompany --input-audio 1 --prompt 1 --model 1 --output 1 --duration 10.5 1
+musicAccompany	musicTrainingKind=lokr	music accompany --input-audio 1 --prompt 1 --model 1 --output 1 --duration 10.5 1
+musicAccompany	renderProfile=quality	music accompany --input-audio 1 --prompt 1 --model 1 --output 1 --duration 10.5 1
+musicAccompany	responseFormat=json_object	music accompany --input-audio 1 --prompt 1 --model 1 --output 1 --duration 10.5 1
+musicAccompany	responseFormat=text	music accompany --input-audio 1 --prompt 1 --model 1 --output 1 --duration 10.5 1
+musicAccompany	thinkingMode=automatic	music accompany --input-audio 1 --prompt 1 --model 1 --output 1 --duration 10.5 1
+musicAccompany	thinkingMode=hide	music accompany --input-audio 1 --prompt 1 --model 1 --output 1 --duration 10.5 1
+musicAccompany	thinkingMode=show	music accompany --input-audio 1 --prompt 1 --model 1 --output 1 --duration 10.5 1
+musicAccompany	videoOutputMode=audio-video	music accompany --input-audio 1 --prompt 1 --model 1 --output 1 --duration 10.5 1
+musicAccompany	videoOutputMode=video-only	music accompany --input-audio 1 --prompt 1 --model 1 --output 1 --duration 10.5 1
+musicAccompany	videoQuality=draft	music accompany --input-audio 1 --prompt 1 --model 1 --output 1 --duration 10.5 1
+musicAccompany	videoQuality=final	music accompany --input-audio 1 --prompt 1 --model 1 --output 1 --duration 10.5 1
+musicAccompany	voiceMode=clone	music accompany --input-audio 1 --prompt 1 --model 1 --output 1 --duration 10.5 1
 musicAnalyze	default	music analyze '' --model music-acestep --decoder-subdirectory acestep-v15-turbo --vae-subdirectory vae --max-new-tokens 2048 --lm-temperature 0.3 --lm-top-k 0 --lm-top-p 0.9
 musicAnalyze	maximal	music analyze 1 --model 1 --checkpoints-root 1 --decoder-subdirectory 1 --vae-subdirectory 1 --lm-subdirectory 1 --lm-model 1 --duration 10.5 --max-new-tokens 2049 --lm-temperature 0.8 --lm-top-k 1 --lm-top-p 1.4 --include-raw-lm --include-audio-codes --quiet 1
 musicAnalyze	maximal-booleans-off	music analyze 1 --model 1 --checkpoints-root 1 --decoder-subdirectory 1 --vae-subdirectory 1 --lm-subdirectory 1 --lm-model 1 --max-new-tokens 2049 --lm-temperature 0.8 --lm-top-k 1 --lm-top-p 1.4 1

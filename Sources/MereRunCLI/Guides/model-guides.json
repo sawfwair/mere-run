@@ -679,6 +679,15 @@
     "resourceName": "handbook-magenta-rt2.md"
   },
   {
+    "topic": "handbook-magenta-rt3",
+    "title": "Magenta RealTime 3 (Google)",
+    "category": "Music and audio",
+    "models": [
+      "music-magenta-rt3-base"
+    ],
+    "resourceName": "handbook-magenta-rt3.md"
+  },
+  {
     "topic": "handbook-muscriptor",
     "title": "Muscriptor",
     "category": "Music and audio",

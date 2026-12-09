@@ -71,6 +71,7 @@ package enum CommandArguments {
         case .visionGeometry: return visionGeometry(draft)
         case .visionGeometryMultiview: return visionGeometryMultiview(draft)
         case .musicGenerate: return musicGenerate(draft)
+        case .musicAccompany: return musicAccompany(draft)
         case .videoGenerate: return videoGenerate(draft, scope: StudioOptionScope.videoGenerate(draft, source: source))
         case .videoRetake: return videoRetake(draft)
         case .videoDubIt: return videoDubIt(draft)

@@ -265,6 +265,7 @@ Use `mere.run guide --model text-chat-gemma4-26b-a4b-bf16` for its text workflow
 | `music` | `music-minimax-music3` |
 | `music` | `music-magenta-rt2-small` |
 | `music` | `music-magenta-rt2-base` |
+| `music` | `music-magenta-rt3-base` |
 | `music` | `music-muscriptor-small` |
 | `music` | `music-muscriptor-medium` |
 | `music` | `music-muscriptor-large` |
@@ -377,6 +378,7 @@ validates all configured models before downloading any; both accept the same
 | `music-yue2`, `music-yue2-vae-legacy` | CC BY-NC 4.0 for the pinned YuE2 weights; upstream separately publishes individual creator permissions |
 | `music-sheetsage2` | CC BY-NC 4.0 for the SheetSage2 adapter and MERT2 parent |
 | `music-minimax-music3` | MiniMax-Music3 Community License; product attribution, revenue-threshold authorization, and hosted-generation safeguards |
+| `music-magenta-rt3-base` | CC BY 4.0 for the weights and Google’s published model terms |
 | `music-muscriptor-{small,medium,large}` | CC BY-NC 4.0 model weights |
 | `sfx-woosh-*` | CC BY-NC 4.0 Woosh or MMAudio Synchformer weights |
 | `sfx-mmaudio-large-44k-v2` | CC BY-NC 4.0 MMAudio checkpoints plus Apple's research-only DFN5B encoder terms |
@@ -1428,6 +1430,16 @@ It is not part of the checkpoint snapshot or this distribution. The
 model-specific `mere.run guide music generate --model music-minimax-music3`
 shows the official install command, the reviewed source commit, and the
 complete raw Diffusers parameter mapping.
+
+### `music-magenta-rt3-base`
+
+The managed install pulls the streaming MLX exports and MusicCoCa assets from
+[`google/magenta-realtime-3`](https://huggingface.co/google/magenta-realtime-3/tree/d432ee581d834114ee99e1b11cca1b1d91f5b61b).
+Google releases the weights under CC BY 4.0 and publishes additional usage
+terms in the model card. Review the terms, then pass
+`--accept-model-license` to `mere.run model pull music-magenta-rt3-base` to
+install the model. See [Magenta RealTime 3 accompaniment](./runtime/music.md#magenta-realtime-3-accompaniment)
+for Mac setup and examples.
 
 ### `music-magenta-rt2-small` and `music-magenta-rt2-base`
 

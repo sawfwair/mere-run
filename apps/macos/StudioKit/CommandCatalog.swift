@@ -88,6 +88,7 @@ package enum CommandTemplateID: String, CaseIterable, Codable {
     case audioEdit
     case audioGenerate
     case musicGenerate
+    case musicAccompany
     case musicAnalyze
     case musicTranscribe
     case musicSeparate
@@ -241,6 +242,7 @@ package enum CommandTemplateID: String, CaseIterable, Codable {
         case .audioEdit: return "audio.edit"
         case .audioGenerate: return "audio.generate"
         case .musicGenerate: return "music.generate"
+        case .musicAccompany: return "music.accompany"
         case .musicAnalyze: return "music.analyze"
         case .musicTranscribe: return "music.transcribe"
         case .musicSeparate: return "music.separate"
@@ -1154,6 +1156,7 @@ package struct CommandTemplate: Identifiable, Equatable {
             .imageTrainLoRA,
             .videoGenerate,
             .musicTranscribe,
+            .musicAccompany,
             .visionEmbed,
             .visionFaceBatch
         ]
@@ -1321,6 +1324,7 @@ extension CommandTemplate {
             return .readImage
 
         case .musicGenerate,
+             .musicAccompany,
              .musicAnalyze,
              .musicTranscribe,
              .musicSeparate,

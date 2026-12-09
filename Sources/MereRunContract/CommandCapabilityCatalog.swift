@@ -77,6 +77,7 @@ public enum MereRunCapabilityCatalog {
             audioEdit,
             audioGenerate,
             musicGenerate,
+            musicAccompany,
             musicAnalyze,
             musicTranscribe,
             musicSeparate,

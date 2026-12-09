@@ -108,6 +108,8 @@ modelRuntimeGet	model	text-chat-gemma4-12b-4bit
 modelRuntimeSet	json	true
 modelRuntimeSet	model	text-chat-gemma4-12b-4bit
 modelStorage	json	true
+musicAccompany	model	music-magenta-rt3-base
+musicAccompany	outputPath	~/Music/mere.run/Music/accompany-music-<stamp>.wav
 musicAnalyze	model	music-acestep
 musicGenerate	model	music-acestep
 musicGenerate	outputPath	~/Music/mere.run/Music/generate-music-<stamp>.wav

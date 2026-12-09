@@ -112,6 +112,7 @@ public enum MereRunModelValidator {
                     && spec.validationKind != .univerSR
                     && spec.validationKind != .deepseekV4FlashIMatrixGGUF
                     && spec.validationKind != .magentaRT2
+                    && spec.validationKind != .magentaRT3
                     && spec.validationKind != .woosh
                     && spec.validationKind != .wooshClap
                     && spec.validationKind != .wooshSynchformer
@@ -198,6 +199,7 @@ public enum MereRunModelValidator {
             || spec?.validationKind == .sovTranscribe
             || spec?.validationKind == .sovTranscribeDFlash
             || spec?.validationKind == .magentaRT2
+            || spec?.validationKind == .magentaRT3
             || spec?.validationKind == .muScriptor
             || spec?.validationKind == .woosh
             || spec?.validationKind == .wooshClap
@@ -538,8 +540,9 @@ public enum MereRunModelValidator {
                 && engine != .sheetSage2
                 && engine != .roFormer
                 && engine != .magentaRT2
+                && engine != .magentaRT3
                 && engine != .muScriptor:
-                warnings.append("Manifest engine mismatch: family=music expects ace-step, minimax-music3, yue2, sheetsage2, bs-roformer, magenta-rt2, or muscriptor.")
+                warnings.append("Manifest engine mismatch: family=music expects ace-step, minimax-music3, yue2, sheetsage2, bs-roformer, magenta-rt2, magenta-rt3, or muscriptor.")
             case .audio where engine != .apBWE && engine != .univerSR && engine != .auk:
                 warnings.append("Manifest engine mismatch: family=audio expects ap-bwe, universr, or auk.")
             case .sfx where engine != .woosh && engine != .mmaudio:
@@ -624,7 +627,7 @@ public enum MereRunModelValidator {
                 return true
             }
             switch manifest.engine {
-            case .qwen3Coder?, .northMiniCode?, .inkling2?, .inkling?, .deepseekV4Flash?, .aceStep?, .miniMaxMusic3?, .yue2?, .sheetSage2?, .magentaRT2?, .muScriptor?, .roFormer?, .auk?, .apBWE?, .univerSR?, .woosh?, .mmaudio?, .ltxVideo?,
+            case .qwen3Coder?, .northMiniCode?, .inkling2?, .inkling?, .deepseekV4Flash?, .aceStep?, .miniMaxMusic3?, .yue2?, .sheetSage2?, .magentaRT2?, .magentaRT3?, .muScriptor?, .roFormer?, .auk?, .apBWE?, .univerSR?, .woosh?, .mmaudio?, .ltxVideo?,
                  .wanVideo?, .moge2?, .videoDepthAnything?, .depthAnything3?, .marigoldV2?, .tripoSR?, .instantMesh?, .trellis2?,
                  .insightFace?, .sortformer?, .whistleASR?, .nemotronTranscribeASR?, .sovTranscribeASR?, .cohereTranscribeASR?, .terramindFlood?, .terramindFire?, .tessera?, .olmoEarth?:
                 return true

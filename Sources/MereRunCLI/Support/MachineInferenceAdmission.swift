@@ -140,7 +140,7 @@ enum CLIInferenceAdmissionClassifier {
             let large = ["train-adapter"].contains(subcommand)
             let resourceClass = large
                 ? MachineInferenceClass.large
-                : musicResourceClass(modelIdentifiers: selectedModelIdentifiers)
+                : musicResourceClass(modelIdentifiers: selectedModelIdentifiers, subcommand: subcommand)
             return MachineInferenceRequest(label: label, resourceClass: resourceClass)
         case "sfx":
             let large = ["train-adapter"].contains(subcommand)
@@ -209,9 +209,9 @@ enum CLIInferenceAdmissionClassifier {
         return ManagedModelCapabilityCatalog.descriptor(for: spec.id)?.minimumUnifiedMemoryGB
     }
 
-    private static func musicResourceClass(modelIdentifiers: [String]) -> MachineInferenceClass {
+    private static func musicResourceClass(modelIdentifiers: [String], subcommand: String?) -> MachineInferenceClass {
         let identifiers = modelIdentifiers.isEmpty
-            ? [ModelResolver.ModelID.aceStep.rawValue]
+            ? [(subcommand == "accompany" ? ModelResolver.ModelID.magentaRT3Base : .aceStep).rawValue]
             : modelIdentifiers
         return identifiers.allSatisfy(isSmallModel) ? .small : .standard
     }

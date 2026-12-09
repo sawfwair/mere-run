@@ -12,8 +12,8 @@ final class StreamingWAVWriterTests: XCTestCase {
         let outputURL = tempDir.appendingPathComponent("out.wav")
         do {
             let writer = try StreamingWAVWriter(outputURL: outputURL, sampleRate: 24_000)
-            try writer.append(samples: [0.1, 0.2, 0.3])
-            try writer.append(samples: [0.4, 0.5])
+            try writer.append(samples: [1, -0.5, 0])
+            try writer.append(samples: [0.25, -0.0])
         }
 
         let data = try Data(contentsOf: outputURL)
@@ -23,6 +23,13 @@ final class StreamingWAVWriterTests: XCTestCase {
         XCTAssertEqual(readUInt16LE(data, offset: 22), 1)
         XCTAssertEqual(readUInt32LE(data, offset: 24), 24_000)
         XCTAssertEqual(readUInt32LE(data, offset: 40), 5 * UInt32(MemoryLayout<Float>.size))
+        XCTAssertEqual(Array(data.dropFirst(44)), [
+            0x00, 0x00, 0x80, 0x3f,
+            0x00, 0x00, 0x00, 0xbf,
+            0x00, 0x00, 0x00, 0x00,
+            0x00, 0x00, 0x80, 0x3e,
+            0x00, 0x00, 0x00, 0x80
+        ])
     }
 
     private func readUInt16LE(_ data: Data, offset: Int) -> UInt16 {

@@ -420,10 +420,14 @@ prompt encode (1 ms status poll). This is a hard engine constraint, not a
 tunable: overlapping `mrt2_engine_generate_frame` with the asynchronous
 encode segfaults, verified live against the engine by the gated
 `MagentaRT2PromptSwapTests`. Stall-free swaps require the engine's threaded
-`mrt2_runner_*` API with its buffered audio ring. The engine's Metal
-libraries inside `vendor/magentart.xcframework` are Git LFS objects. A
-checkout without hydrated LFS fails at model load with a metallib error. Run
-`git lfs install --local && git lfs pull` and rebuild.
+`mrt2_runner_*` API with its buffered audio ring.
+
+### Magenta assets in source checkouts
+
+Source checkouts store the Metal libraries for the bundled RT2 and RT3 runtime
+in Git LFS. To populate these files before building from source, run
+`git lfs install --local && git lfs pull`. The distributed CLI and app include
+the Metal libraries.
 
 ### `MERERUN_SAMPLER_TOP_P_PREFILTER`
 

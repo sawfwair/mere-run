@@ -101,7 +101,7 @@ of updating all model weights.
 | [Images](./docs/runtime/image.md) | `image generate` | Generation and editing with FLUX.2 and FLUX 3 Klein, FLUX.2 dev, FLUX.1 dev, Z-Image, HiDream O1, SenseNova U1.5, Krea 2, Qwen Image 2.1 and Turbo, Qwen Image Edit 2511, Ideogram 4, and Bonsai. Controls include ordered references, structured prompts, and LoRA adapters. |
 | [Video](./docs/runtime/video.md) | `video generate`, `video session`, `video animate`, `video prepare-masks` | Synchronized audio and video with LTX 2.5 and 2.3. MiniMax-H3 supports keyframes and ordered media references. Other workflows include Wan 2.2 generation and SCAIL-2 subject animation with SAM masks. |
 | [Worlds](./docs/runtime/world.md) | `video cosmos3`, `world serve` | Cosmos3-Edge generation, visual reasoning, and learned-action dynamics. DreamX and Cosmos3 support persistent world sessions. |
-| [Music](./docs/runtime/music.md) | `music generate`, `music analyze`, `music realtime`, `music transcribe`, `music serve` | MiniMax Music 3 songs and composition. Experimental YuE2 songs with ABC scores. ACE-Step generation, covers, and editing. Magenta RT2 realtime MIDI performance and MuScriptor transcription of full mixes into MIDI. |
+| [Music](./docs/runtime/music.md) | `music generate`, `music accompany`, `music analyze`, `music realtime`, `music transcribe`, `music serve` | MiniMax Music 3 songs and composition. Experimental YuE2 songs with ABC scores. ACE-Step generation, covers, and editing. Magenta RT3 live audio accompaniment, Magenta RT2 realtime MIDI performance, and MuScriptor transcription of full mixes into MIDI. |
 | [Sound effects](./docs/runtime/sfx.md) | `sfx generate`, `sfx video generate`, `sfx clap`, `sfx ae` | Woosh and MMAudio generation conditioned on text or video. Text and audio similarity scoring, plus audio latent encoding and decoding. |
 | [Speech](./docs/runtime/speech.md) | `speech synthesize`, `speech transcribe`, `speech listen`, `speech diarize`, `speech diarize-live`, `speech converse`, `speech profile` | Speech synthesis with Qwen3, Breeze TTS 2, Phonon, and DRAMA-3, including voice cloning and saved voice profiles. Transcription with Parakeet, Qwen3-ASR, [Whistle](./docs/runtime/whistle.md), [Nemotron 3.5 Transcribe](./docs/runtime/nemotron-transcribe.md), and [SOV-Transcribe-1](./docs/runtime/sov-transcribe.md), plus live microphone input. Sortformer and Nemotron 3 speaker timelines. Full-duplex Haru-4B conversations. |
 | [Audio generation and restoration](./docs/runtime/audio.md) | `audio enhance`, `audio edit`, `music separate`, `audio generate` | AP-BWE speech bandwidth extension and UniverSR audio super-resolution. AuK instruction-conditioned speech generation and editing. RoFormer stem separation, reverb removal, and noise removal. LTX 2.5 text-to-audio generation. |
@@ -455,7 +455,8 @@ For dependencies, CUDA setup, packaging, and validation limits, see the
 ### Build from source
 
 The package uses Swift tools 6.1 and declares macOS 15 and iOS 18 platforms.
-For development on Apple Silicon macOS:
+For development on Apple Silicon macOS, use a [Git LFS-enabled checkout](./docs/configuration.md#magenta-assets-in-source-checkouts)
+to include the bundled Magenta Metal libraries.
 
 1. Install the validation tools:
 

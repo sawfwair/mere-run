@@ -84,7 +84,9 @@ let commonSwiftSettings: [SwiftSetting] = [
   .interoperabilityMode(.Cxx)
 ] + prebuiltMLXSwiftSettings + linuxPackageSwiftSettings
 let hasMediaIOTarget = packageDirectoryContainsSwiftSources("Sources/MediaIO")
-let hasMagentaRT2Binary = !isLinuxPackage && packagePathExists("vendor/magentart.xcframework")
+let magentaRuntimes = isLinuxPackage ? [] : ["magentart", "magentart3"].filter {
+  packagePathExists("vendor/\($0).xcframework")
+}
 
 func mlxDependency(_ name: String) -> [Target.Dependency] {
   useLinuxPrebuiltMLX ? [] : [.product(name: name, package: "mlx-swift")]
@@ -280,11 +282,11 @@ if isLinuxPackage {
   // phone app.
   mereRunCoreDependencies.append(.target(name: "llama", condition: .when(platforms: [.macOS])))
 }
-if hasMagentaRT2Binary {
+for runtime in magentaRuntimes {
   targets.append(
     .binaryTarget(
-      name: "magentart",
-      path: "vendor/magentart.xcframework"
+      name: runtime,
+      path: "vendor/\(runtime).xcframework"
     )
   )
 }
@@ -1074,8 +1076,8 @@ mereRunMusicDependencies.append(.product(name: "Transformers", package: "swift-t
 if hasMediaIOTarget {
   mereRunMusicDependencies.append("MediaIO")
 }
-if hasMagentaRT2Binary {
-  mereRunMusicDependencies.append(.target(name: "magentart", condition: .when(platforms: [.macOS])))
+for runtime in magentaRuntimes {
+  mereRunMusicDependencies.append(.target(name: runtime, condition: .when(platforms: [.macOS])))
 }
 var mereRunMusicLinkerSettings: [LinkerSetting] = linuxNativeLinkerSettings
 if !isLinuxPackage {
@@ -1095,6 +1097,7 @@ targets.append(
       "APBWE/README.md",
       "MMAudio/README.md",
       "MagentaRT2/README.md",
+      "MagentaRT3/README.md",
       "MiniMaxMusic3/README.md",
       "MuScriptor/README.md",
       "RoFormer/README.md",
@@ -1102,7 +1105,7 @@ targets.append(
       "Woosh/README.md",
       "YuE2/README.md"
     ],
-    swiftSettings: commonSwiftSettings,
+    swiftSettings: commonSwiftSettings + (magentaRuntimes.contains("magentart3") ? [.define("MERERUN_MAGENTA_RT3", .when(platforms: [.macOS]))] : []),
     linkerSettings: mereRunMusicLinkerSettings
   )
 )

@@ -2,7 +2,10 @@
 
 Music generation, sound-effects synthesis, stem separation, music transcription, and audio super-resolution runtimes carved out of `MereRunCore`.
 
-- `ACEStep/`, `MiniMaxMusic3/`, `YuE2/`, and `MagentaRT2/`: music generation, adapter training, and realtime music synthesis (`magentart.xcframework` is macOS-only and scoped to this target).
+- `ACEStep/`, `MiniMaxMusic3/`, `YuE2/`, and `MagentaRT2/` cover music
+  generation, adapter training, and realtime music synthesis.
+- `MagentaRT3/` generates accompaniment from audio files or live input on
+  Apple Silicon macOS. The Magenta framework is scoped to this target.
 - `MuScriptor/` and `RoFormer/`: music transcription and BS-RoFormer / MelBand-RoFormer stem separation.
 - `MMAudio/` and `Woosh/`: video-to-audio and text-to-SFX generation.
 - `APBWE/` and `UniverSR/`: audio bandwidth extension and restoration.

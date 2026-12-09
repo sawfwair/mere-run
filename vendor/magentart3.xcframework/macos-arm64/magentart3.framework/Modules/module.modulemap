@@ -1,0 +1,4 @@
+framework module magentart3 {
+  header "mrt3_c_api.h"
+  export *
+}

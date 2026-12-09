@@ -563,6 +563,48 @@ extension ManagedModelCatalog {
             )
         ),
         ManagedModelSpec(
+            id: MagentaRT3Resources.modelID,
+            category: .music,
+            installShape: .structuredRoot,
+            hubFallback: HubFallbackConfig(
+                repoId: MagentaRT3Resources.repository,
+                revision: MagentaRT3Resources.revision,
+                patterns: MagentaRT3Resources.requiredPaths + ["README.md"]
+            ),
+            upstreamRepoId: MagentaRT3Resources.repository,
+            upstreamRevision: MagentaRT3Resources.revision,
+            usageRestriction: ManagedModelUsageRestriction(
+                summary: "Magenta RealTime 3 weights require CC BY 4.0 attribution.",
+                terms: [
+                    ManagedModelUsageTerm(
+                        component: "Magenta RealTime 3 weights", license: "CC BY 4.0",
+                        summary: "Attribute Google DeepMind and follow Google's published model terms.",
+                        sourceRepoId: MagentaRT3Resources.repository, sourceRevision: MagentaRT3Resources.revision,
+                        licenseURL: "https://huggingface.co/google/magenta-realtime-3/blob/main/README.md"
+                    )
+                ]
+            ),
+            validationKind: .magentaRT3,
+            runtimeAutoDownloadAllowed: false,
+            estimatedDownloadBytes: 3_800_000_000,
+            defaultCLICommands: ["music accompany"],
+            manifestTemplate: .init(
+                engine: .magentaRT3,
+                family: .music,
+                tier: .base,
+                variant: .standard,
+                precision: .unknown,
+                supports: [.musicAccompaniment],
+                upstream: .spec
+            ),
+            capability: .init(
+                "Magenta RealTime 3",
+                "Local audio-to-audio accompaniment with style, instrument roles, and live audio input.",
+                minimum: 16,
+                recommended: 32
+            )
+        ),
+        ManagedModelSpec(
             id: ModelResolver.ModelID.muScriptorSmall.rawValue,
             category: .music,
             installShape: .directoryRoot,

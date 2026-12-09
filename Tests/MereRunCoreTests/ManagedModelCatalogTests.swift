@@ -10,6 +10,7 @@ final class ManagedModelCatalogTests: XCTestCase {
             ("google/gemma-4-12B-it", "text-chat-gemma4-12b"),
             ("ACE-Step/Ace-Step1.5", "music-acestep"),
             ("google/magenta-realtime-2", "music-magenta-rt2-small"),
+            ("google/magenta-realtime-3", "music-magenta-rt3-base"),
             ("dgrauet/ltx-2.3-mlx", "video-ltx23-av-mlx")
         ]
         for (alias, expectedID) in aliases {
@@ -103,6 +104,21 @@ final class ManagedModelCatalogTests: XCTestCase {
                 ChatRequestIssue("count_tokens", "Gemma media expansion is not qualified for Messages counting")
             )
         }
+    }
+
+    func testMagentaRT3RequiresTheStreamingEncoderAndItsState() throws {
+        let spec = try XCTUnwrap(ManagedModelCatalog.spec(forExactID: MagentaRT3Resources.modelID))
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let encoderState = "resources/spectrostream/spectrostream_encoder_step_state.safetensors"
+        for path in MagentaRT3Resources.requiredPaths where path != encoderState {
+            let url = root.appendingPathComponent(path)
+            try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
+            try Data([0]).write(to: url)
+        }
+        XCTAssertEqual(MagentaRT3Resources(rootURL: root).validate(), [root.appendingPathComponent(encoderState)])
+        XCTAssertEqual(spec.hubFallback?.revision, MagentaRT3Resources.revision)
+        XCTAssertTrue(spec.hubFallback?.patterns.contains(encoderState) == true)
     }
 
     func testMountedOnlyModelHasManagedDownloadSource() {
@@ -378,6 +394,7 @@ final class ManagedModelCatalogTests: XCTestCase {
             NemotronOmniResources.modelID,
             "image-3d-trellis2-4b",
             MiniMaxMusic3Resources.modelID,
+            MagentaRT3Resources.modelID,
             YuE2Resources.modelID,
             SheetSage2Resources.modelID,
             YuE2Resources.legacyVAEModelID,

@@ -117,6 +117,7 @@ public struct MereRunModelManifest: Codable, Hashable, Sendable {
         case sheetSage2 = "sheetsage2"
         /// Magenta RealTime 2 streaming music family.
         case magentaRT2 = "magenta-rt2"
+        case magentaRT3 = "magenta-rt3"
         /// MuScriptor multi-instrument audio transcription family.
         case muScriptor = "muscriptor"
         /// Band-split RoFormer music source-separation family.
@@ -264,6 +265,7 @@ public struct MereRunModelManifest: Codable, Hashable, Sendable {
         case videoUnderstanding = "video_understanding"
         case documentUnderstanding = "document_understanding"
         case musicGeneration = "music_generation"
+        case musicAccompaniment = "music_accompaniment"
         case musicTranscription = "music_transcription"
         case musicSeparation = "music_separation"
         case audioEnhancement = "audio_enhancement"

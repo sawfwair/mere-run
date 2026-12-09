@@ -46,7 +46,8 @@ final class NavigationModelTests: XCTestCase {
         XCTAssertEqual(StudioTaskControlStyle.style(for: .threeD), .segmented)
         XCTAssertEqual(StudioTaskControlStyle.style(for: .image), .segmented)
         XCTAssertEqual(StudioTaskControlStyle.style(for: .earth), .segmented)
-        XCTAssertEqual(StudioTaskControlStyle.style(for: .music), .segmented)
+        XCTAssertEqual(StudioTaskControlStyle.style(for: .music), .segmentedWithOverflow(visible: 5))
+        XCTAssertTrue(StudioDomain.music.tasks.prefix(5).contains(.musicAccompany))
         XCTAssertEqual(StudioTaskControlStyle.style(for: .sound), .segmented)
         XCTAssertEqual(StudioTaskControlStyle.style(for: .vision), .segmentedWithOverflow(visible: 5))
         // The overflow keeps every task reachable and the visible ones in domain order.

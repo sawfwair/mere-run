@@ -186,6 +186,7 @@ public enum ManagedModelID: String, CaseIterable, Hashable, Sendable {
     case yue2VAELegacy = "music-yue2-vae-legacy"
     case sheetSage2 = "music-sheetsage2"
     case magentaRT2Small = "music-magenta-rt2-small"
+    case magentaRT3Base = "music-magenta-rt3-base"
     case magentaRT2Base = "music-magenta-rt2-base"
     case muScriptorSmall = "music-muscriptor-small"
     case muScriptorMedium = "music-muscriptor-medium"

@@ -17,6 +17,16 @@ extension CommandCatalog {
             defaultModel: "music-acestep"
         ),
         CommandTemplate(
+            id: .musicAccompany,
+            category: .media,
+            title: "Accompany music",
+            subtitle: "Magenta RT3 accompaniment for a track or live audio",
+            systemImage: "waveform.badge.plus",
+            inputKind: .audio,
+            outputKind: .file("wav"),
+            defaultModel: "music-magenta-rt3-base"
+        ),
+        CommandTemplate(
             id: .musicAnalyze,
             category: .media,
             title: "Analyze music",
@@ -80,6 +90,17 @@ extension CommandCatalog {
 // MARK: - Music arguments
 
 extension CommandArguments {
+    package static func musicAccompany(_ draft: CommandDraft) -> [String] {
+        typealias F = CommandFlags.MusicAccompany
+        var args = ArgumentBuilder(F.self)
+        if !draft.inputPath.isBlank { args.option(F.inputAudio, draft.inputPath) }
+        if !draft.prompt.isBlank { args.option(F.prompt, draft.prompt) }
+        if !draft.model.isBlank { args.option(F.model, draft.model) }
+        if !draft.outputPath.isBlank { args.option(F.output, draft.outputPath) }
+        if draft.useDuration { args.option(F.duration, format(draft.durationSeconds)) }
+        return args.arguments
+    }
+
     package static func musicGenerate(_ draft: CommandDraft) -> [String] {
         typealias F = CommandFlags.MusicGenerate
         var args = ArgumentBuilder(F.self)

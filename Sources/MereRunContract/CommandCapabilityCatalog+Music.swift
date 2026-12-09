@@ -736,6 +736,46 @@ extension MereRunCapabilityCatalog {
         routing: musicSeparateRouting
     )
 
+    public static let musicAccompany = MereRunCommandCapability(
+        id: "music.accompany",
+        command: ["music", "accompany"],
+        title: "Music accompaniment",
+        summary: "Generate Magenta RT3 accompaniment for an audio file or live input.",
+        options: [
+            .init(flag: "--input-audio", label: "Input audio", kind: .file, group: Group.inputs),
+            .init(flag: "--live", label: "Live input", kind: .boolean, group: Group.inputs, tier: .essential),
+            .init(flag: "--model", aliases: ["-m"], label: "Model", kind: .string),
+            .init(flag: "--prompt", label: "Style prompt", kind: .string, group: Group.prompt),
+            .init(flag: "--style-audio", label: "Style audio", kind: .file, group: Group.inputs),
+            .init(flag: "--role", label: "Role", kind: .choice,
+                  choices: ["auto", "bass", "drums", "other", "bass+drums", "bass+other", "drums+other", "bass+drums+other"],
+                  group: Group.prompt, tier: .essential),
+            .init(flag: "--duration", label: "Duration", kind: .number),
+            .init(flag: "--temperature", label: "Temperature", kind: .number),
+            .init(flag: "--top-k", label: "Top-k", kind: .integer),
+            .init(flag: "--cfg-musiccoca", label: "Style guidance", kind: .number),
+            .init(flag: "--cfg-audio", label: "Input audio guidance", kind: .number),
+            .init(flag: "--cfg-role", label: "Role guidance", kind: .number),
+            .init(flag: "--interactive", label: "Interactive controls", kind: .boolean),
+            .init(flag: "--calibrate", label: "Measure audio timing", kind: .boolean),
+            .init(flag: "--style-levels", label: "Style levels", kind: .integer),
+            .init(flag: "--play", label: "Play audio", kind: .boolean),
+            .init(flag: "--no-play", label: "Disable playback", kind: .boolean),
+            .init(flag: "--output", aliases: ["-o"], label: "Output WAV", kind: .file),
+            .init(flag: "--quiet", aliases: ["-q"], label: "Quiet", kind: .boolean)
+        ],
+        output: .init(kind: .text, fileExtension: "wav", flag: "--output", optional: true),
+        routing: MereRunCapabilityRouting(
+            modelFlags: ["--model"],
+            defaultModels: [.always("music-magenta-rt3-base")],
+            families: [.init(MagentaAccompanyFamily.magentaRT3, title: "Magenta RealTime 3", models: ["music-magenta-rt3-base"])]
+        )
+    )
+
+    private enum MagentaAccompanyFamily: String, MereRunFamilyID {
+        case magentaRT3 = "magenta-rt3"
+    }
+
     public static let musicRealtime = MereRunCommandCapability(
         id: "music.realtime",
         command: ["music", "realtime"],

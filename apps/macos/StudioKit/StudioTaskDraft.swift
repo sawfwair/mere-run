@@ -137,6 +137,8 @@ package struct StudioTaskDraft: Codable, Equatable {
     /// its own takes the largest face, which nothing on the page could show.
     package static func pageValues(for templateID: CommandTemplateID) -> [String: StudioContractValue] {
         switch templateID {
+        case .musicAccompany:
+            return ["--live": .flag(false)]
         case .visionFaceEmbed:
             return ["--face-index": .integer(0)]
         case .visionFaceCompare:

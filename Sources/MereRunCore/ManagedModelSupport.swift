@@ -233,6 +233,10 @@ public enum ManagedModelCapabilityCatalog {
             reasons.append("Apple Silicon macOS or Linux is required.")
         }
 
+        if spec.validationKind == .magentaRT3 && !machine.isAppleSiliconMac {
+            reasons.append("Magenta RT3 requires Apple Silicon macOS.")
+        }
+
         if spec.validationKind == .magentaRT2 && !machine.isAppleSiliconMac {
             reasons.append("Magenta RT2 requires Apple Silicon macOS.")
         }
