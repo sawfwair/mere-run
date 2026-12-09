@@ -561,6 +561,11 @@ enum InstalledModelSmokePlans {
                 )
             }
 
+        case .magentaRT3:
+            return direct(spec, route: "music accompany") { runner in
+                try await runner.installedMagentaRT3Check(model: spec.id)
+            }
+
         case .magentaRT2:
             return direct(spec, route: "music generate") { runner in
                 try await runner.installedMagentaCheck(model: spec.id)
@@ -1639,6 +1644,17 @@ extension GateRunner {
             arguments,
             timeout: 3_600
         )
+        return try audioObservation(output, run: run)
+    }
+
+    func installedMagentaRT3Check(model: String) async throws -> GateObservation {
+        let input = artifactURL(model, extension: "input.wav")
+        try Self.writeSineWaveFixture(to: input)
+        let output = artifactURL(model, extension: "wav")
+        let run = try await exec([
+            "music", "accompany", "--input-audio", input.path, "--model", model,
+            "--prompt", "soft electronic pulse", "--role", "bass", "--output", output.path, "--quiet",
+        ], timeout: 3_600)
         return try audioObservation(output, run: run)
     }
 

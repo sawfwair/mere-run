@@ -22,6 +22,16 @@ package enum StudioCommandChecks {
             return runPlanMessage(draft: draft)
         case MereRunCapabilityCatalog.imageValidate.id:
             return validateMessage(draft: draft)
+        case MereRunCapabilityCatalog.musicAccompany.id:
+            let live = draft["--live"].flag == true
+            let hasInput = !draft.text("--input-audio").isBlank
+            if live == hasInput {
+                return "Choose an audio file or enable Live input."
+            }
+            if !draft.text("--prompt").isBlank && !draft.text("--style-audio").isBlank {
+                return "Use a style prompt or a style recording."
+            }
+            return nil
         case MereRunCapabilityCatalog.speechConverse.id:
             let isLive = draft["--live"].flag == true
             let hasInput = !draft.text("--input").isBlank

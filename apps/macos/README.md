@@ -200,6 +200,12 @@ Audio Tools, Utility Lab, 3D Creation, and Geo Lab pages they replaced are gone.
 Text ▸ Decide, Classify, and Extract keep their request editors. Video ▸ Animate,
 Music ▸ Realtime, Models, Server, Runs, and Plugins keep task-specific surfaces.
 
+Music ▸ Accompany uses Magenta RealTime 3. Attach audio or enable Live input
+to use the default macOS microphone or interface. Choose an instrument role
+and optionally add a style prompt or reference recording. Studio saves the
+generated track in the Music library.
+
+
 To open the offline handbook, in **Help**, select **mere.run Guide**. The
 **Models** collection contains original recipes for 139 managed IDs, grouped
 into 59 families. Use the search field to find a family or exact model ID.

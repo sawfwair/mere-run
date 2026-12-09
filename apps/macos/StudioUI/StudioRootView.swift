@@ -771,7 +771,7 @@ private struct StudioWorkspaceView: View {
              .chatChat, .chatCode, .visionRead, .visionFind, .visionSegment, .visionTrack,
              .audioTranscribe:
             promptWorkspace
-        case .imageDatasets, .videoEdit, .videoCosmos, .musicAnalyze, .musicTranscribe, .musicSeparate,
+        case .imageDatasets, .videoEdit, .videoCosmos, .musicAccompany, .musicAnalyze, .musicTranscribe, .musicSeparate,
              .soundFoley, .soundScore, .soundLatents, .voiceEdit,
              .threeDFromImage, .visionDocument, .visionDepth, .visionPose, .visionFaces, .visionFlow,
              .visionGeometry, .audioWhoSpoke, .audioEnhance,

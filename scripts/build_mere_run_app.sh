@@ -12,6 +12,7 @@ esac
 
 repo_root="$(cd "$(dirname "$0")/.." && pwd)"
 cd "$repo_root"
+bash ./scripts/check_magentart_framework.sh
 
 # Version/build derive from git when not provided, so the bundle has a single source of
 # truth in CI. Fall back to a pinned value when git metadata is unavailable.
@@ -92,13 +93,14 @@ fi
 swift "${swift_app_args[@]}"
 swift "${swift_cli_args[@]}"
 
+build_dir="$(swift "${swift_bin_path_args[@]}")"
 # Regenerate + stamp the MLX Metal kernel library from the current checkout.
 # `swift build` never compiles the .metal sources, and shipping a stale
 # leftover metallib silently corrupts inference (gibberish, nondeterministic
 # generation past ~1024 tokens of context). See scripts/build_mlx_metallib.sh.
-"${repo_root}/scripts/build_mlx_metallib.sh" --configuration "$configuration"
+"${repo_root}/scripts/build_mlx_metallib.sh" --output "${build_dir}/Resources"
+cp "${build_dir}/Resources/default.metallib" "${build_dir}/Resources/mlx.metallib"
 
-build_dir="$(swift "${swift_bin_path_args[@]}")"
 executable="${build_dir}/mere.run.app"
 cli_executable="${build_dir}/mere.run"
 
@@ -158,16 +160,18 @@ cp "$cli_executable" "${cli_payload}/mere.run"
 
 # Command cookbooks and model handbooks must travel with the embedded CLI. Without
 # this bundle, SwiftPM can silently fall back to the developer's build directory.
-guide_bundle="${build_dir}/MereRun_MereRunCLI.bundle"
-if [[ ! -f "${guide_bundle}/model-guides.json" ]]; then
-  echo "Offline model handbook is missing from ${guide_bundle}" >&2
+guide_resources="${build_dir}/MereRun_MereRunCLI.bundle"
+if [[ -d "${guide_resources}/Contents/Resources" ]]; then
+  guide_resources="${guide_resources}/Contents/Resources"
+fi
+if [[ ! -f "${guide_resources}/model-guides.json" ]]; then
+  echo "Offline model handbook is missing from ${guide_resources}" >&2
   exit 66
 fi
-# SwiftPM emits a flat directory without Info.plist. Give the packaged resource
-# bundle a macOS layout so codesign can seal it and Bundle.module can find it.
+# Normalize flat and structured SwiftPM resource bundles to the macOS layout.
 packaged_guide_bundle="${cli_payload}/MereRun_MereRunCLI.bundle"
 mkdir -p "${packaged_guide_bundle}/Contents/Resources"
-cp -R "${guide_bundle}/." "${packaged_guide_bundle}/Contents/Resources/"
+cp -R "${guide_resources}/." "${packaged_guide_bundle}/Contents/Resources/"
 guide_info="${packaged_guide_bundle}/Contents/Info.plist"
 plutil -create xml1 "$guide_info"
 plutil -insert CFBundleIdentifier -string "run.mere.MereRunCLIResources" "$guide_info"
@@ -204,6 +208,7 @@ fi
 for asset in \
   "${build_dir}/llama.framework" \
   "${build_dir}/magentart.framework" \
+  "${build_dir}/magentart3.framework" \
   "${build_dir}/Resources" \
   "${build_dir}"/*.dylib
 do
@@ -211,6 +216,7 @@ do
     cp -R "$asset" "$cli_payload/"
   fi
 done
+bash ./scripts/check_magentart_framework.sh "$cli_payload"
 
 # Ship the complete third-party notices with the app so licenses for loose
 # runtime libraries remain available after the source checkout is gone.
@@ -230,11 +236,13 @@ if [[ ! -d "$app_resource_bundle" ]]; then
   echo "App resource bundle not found: ${app_resource_bundle}" >&2
   exit 66
 fi
-cp -R "$app_resource_bundle" "${resources}/MereRun_StudioUI.bundle"
-if [[ ! -f "${resources}/MereRun_StudioUI.bundle/Fonts/Caveat[wght].ttf" ]]; then
+studio_font="Fonts/Caveat[wght].ttf"
+if [[ ! -f "${app_resource_bundle}/${studio_font}" \
+   && ! -f "${app_resource_bundle}/Contents/Resources/${studio_font}" ]]; then
   echo "Wordmark font missing from the app resource bundle" >&2
   exit 66
 fi
+cp -R "$app_resource_bundle" "${resources}/MereRun_StudioUI.bundle"
 
 # Bundle the vendored DeepSeek V4 Flash inference binaries + Metal shaders.
 # The premier agent tier spawns vendor/ds4/ds4-server as a subprocess.
@@ -276,7 +284,7 @@ plutil -insert SURequireSignedFeed -bool true "${contents}/Info.plist"
 plutil -insert NSCameraUsageDescription -string \
   "MereRun uses the camera for live object tracking (vision track-live)." "${contents}/Info.plist"
 plutil -insert NSMicrophoneUsageDescription -string \
-  "MereRun uses the microphone to record local voice references and transcription input." "${contents}/Info.plist"
+  "MereRun uses the microphone to record local voice references and transcription input, and to accompany live music." "${contents}/Info.plist"
 # The bundled CLI reads registered model locations on external and network volumes;
 # macOS attributes that access to this app and shows these strings in its prompts.
 plutil -insert NSRemovableVolumesUsageDescription -string \

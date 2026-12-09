@@ -80,7 +80,7 @@ that documents the command.
 | [`mere.run vision`](/runtime/vision) | Analyze visual media, extract text, and convert raster images to SVG. |
 | [`mere.run geo`](/runtime/geo) | Run native geospatial inference models on local Earth-observation data. |
 | [`mere.run audio`](/runtime/audio) | Generate, edit, and enhance audio locally. |
-| [`mere.run music`](/runtime/music) | Generate, analyze, transcribe, and separate music locally. |
+| [`mere.run music`](/runtime/music) | Generate, accompany, analyze, transcribe, and separate music locally. |
 | [`mere.run sfx`](/runtime/sfx) | Generate sound effects locally. |
 | [`mere.run video`](/runtime/video) | Generate and understand video with native Swift/MLX pipelines. |
 | [`mere.run world`](/runtime/world) | Run persistent local conditioned-video world sessions. |

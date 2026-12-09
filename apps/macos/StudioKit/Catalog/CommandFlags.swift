@@ -1205,6 +1205,35 @@ extension CommandFlags {
     }
 }
 
+// MARK: - music accompany
+
+extension CommandFlags {
+    /// `mere.run music accompany` — Music accompaniment
+    package enum MusicAccompany: CommandFlagNamespace {
+        package static let command = ["music", "accompany"]
+
+        package static let inputAudio = "--input-audio"
+        package static let live = "--live"
+        package static let model = "--model"
+        package static let prompt = "--prompt"
+        package static let styleAudio = "--style-audio"
+        package static let role = "--role"
+        package static let duration = "--duration"
+        package static let temperature = "--temperature"
+        package static let topK = "--top-k"
+        package static let cfgMusiccoca = "--cfg-musiccoca"
+        package static let cfgAudio = "--cfg-audio"
+        package static let cfgRole = "--cfg-role"
+        package static let interactive = "--interactive"
+        package static let calibrate = "--calibrate"
+        package static let styleLevels = "--style-levels"
+        package static let play = "--play"
+        package static let noPlay = "--no-play"
+        package static let output = "--output"
+        package static let quiet = "--quiet"
+    }
+}
+
 // MARK: - music analyze
 
 extension CommandFlags {

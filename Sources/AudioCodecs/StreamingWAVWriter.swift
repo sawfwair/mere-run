@@ -43,11 +43,11 @@ public final class StreamingWAVWriter {
             throw Error.appendAfterClose
         }
 
-        var data = Data()
-        data.reserveCapacity(samples.count * MemoryLayout<Float>.size)
-        for sample in samples {
-            data.append(contentsOf: sample.littleEndianBytes)
-        }
+        #if _endian(little)
+        let data = samples.withUnsafeBufferPointer { Data(buffer: $0) }
+        #else
+        let data = samples.map { $0.bitPattern.littleEndian }.withUnsafeBufferPointer { Data(buffer: $0) }
+        #endif
         try fileHandle.write(contentsOf: data)
         sampleCount += samples.count
     }
@@ -81,13 +81,6 @@ public final class StreamingWAVWriter {
         header.append(contentsOf: Array("data".utf8))
         header.appendLE(UInt32(dataByteCount))
         try fileHandle.write(contentsOf: header)
-    }
-}
-
-private extension Float {
-    var littleEndianBytes: [UInt8] {
-        var bitPattern = self.bitPattern.littleEndian
-        return withUnsafeBytes(of: &bitPattern) { Array($0) }
     }
 }
 

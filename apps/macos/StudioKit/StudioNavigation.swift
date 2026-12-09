@@ -70,7 +70,7 @@ package enum StudioDomain: String, CaseIterable, Codable, Identifiable {
         switch self {
         case .image: return "Images from text or a reference, on this Mac"
         case .video: return "Generate, edit, and animate clips"
-        case .music: return "Songs from prompts, with live steering"
+        case .music: return "Compose songs, play live, and add accompaniment"
         case .sound: return "Sound effects from prompts, Foley, and scoring"
         case .voice: return "Speech with cloned and saved voices"
         case .threeD: return "Meshes, depth, and scene geometry"
@@ -138,7 +138,7 @@ package enum StudioDomain: String, CaseIterable, Codable, Identifiable {
         case .videoGenerate, .videoRetake, .videoDubIt, .videoAnimate, .videoCosmos3, .videoPrepareMasks,
              .videoExportLatents, .videoSession:
             self = .video
-        case .musicGenerate, .musicAnalyze, .musicTranscribe, .musicSeparate, .musicRealtime,
+        case .musicGenerate, .musicAccompany, .musicAnalyze, .musicTranscribe, .musicSeparate, .musicRealtime,
              .musicTrainAdapter, .musicYue2Plan, .musicYue2Semantic, .musicYue2Synthesize, .musicYue2Decode,
              .musicYue2Inspect, .musicYue2Validate, .musicYue2Instrumentalize, .musicYue2Transcribe,
              .musicYue2Cover, .musicYue2Export, .musicYue2Batch:
@@ -195,6 +195,7 @@ package enum StudioTask: String, CaseIterable, Codable, Identifiable {
     case videoSubjects = "video.subjects"
 
     case musicCompose = "music.compose"
+    case musicAccompany = "music.accompany"
     case musicRealtime = "music.realtime"
     case musicAnalyze = "music.analyze"
     case musicTranscribe = "music.transcribe"
@@ -268,7 +269,7 @@ package enum StudioTask: String, CaseIterable, Codable, Identifiable {
         switch self {
         case .imageGenerate, .imageDatasets, .imageTrain: return .image
         case .videoGenerate, .videoEdit, .videoCosmos, .videoSubjects: return .video
-        case .musicCompose, .musicRealtime, .musicAnalyze, .musicTranscribe, .musicSeparate, .musicTrain:
+        case .musicCompose, .musicAccompany, .musicRealtime, .musicAnalyze, .musicTranscribe, .musicSeparate, .musicTrain:
             return .music
         case .soundGenerate, .soundFoley, .soundScore, .soundLatents: return .sound
         case .voiceSpeak, .voiceEdit, .voiceVoices: return .voice
@@ -297,6 +298,7 @@ package enum StudioTask: String, CaseIterable, Codable, Identifiable {
         case .videoCosmos: return "Cosmos"
         case .videoSubjects: return "Animate"
         case .musicCompose: return "Compose"
+        case .musicAccompany: return "Accompany"
         case .musicRealtime: return "Realtime"
         case .musicAnalyze: return "Analyze"
         case .musicTranscribe, .audioTranscribe: return "Transcribe"

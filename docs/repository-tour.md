@@ -362,8 +362,8 @@ third-party material.
 - `vendor/mlx-swift_Cmlx.bundle`: the MLX Metal shader library used by the
   macOS runtime, with a provenance stamp that the build verifies. See
   [mlx-swift fork policy](./mlx-swift-fork.md).
-- `vendor/magentart.xcframework`: the optional Magenta RealTime 2 runtime for
-  realtime music on macOS.
+- `vendor/magentart.xcframework` and `vendor/magentart3.xcframework`: the bundled
+  Magenta RealTime 2 and 3 runtimes for realtime music on macOS.
 - `vendor/ds4`: prebuilt DwarfStar binaries that serve DeepSeek V4 Flash.
 
 Hosted Linux CI stays CPU MLX-oriented and fixture-sized. CUDA runtime smokes

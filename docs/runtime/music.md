@@ -21,6 +21,7 @@ vocoder stack locally; Magenta RT2 takes CC knobs while it is still generating.
 | `mere.run music analyze` | Analyze source audio with ACE-Step audio understanding. |
 | `mere.run music serve` | Keep an ACE-Step or MiniMax Music 3 pipeline resident behind a local generation API. |
 | `mere.run music train-adapter` | Train a reloadable ACE-Step LoRA or LoKr adapter. |
+| `mere.run music accompany` | Add Magenta RealTime 3 accompaniment to a file or live input. |
 | `mere.run music realtime` | Run Magenta RealTime 2 music generation with stdin or CoreMIDI steering. |
 | `mere.run music separate` | Separate stems or restore audio with native BS/MelBand RoFormer models. |
 | `mere.run music transcribe` | Transcribe a full music mix into instrument-separated MIDI with MuScriptor. |
@@ -571,6 +572,53 @@ For faithful covers, keep `--audio-cover-strength 1.0` and leave
 `--cover-noise-strength 0.0` while exploring, and use `--reference-audio` for an
 optional target-style/timbre example.
 
+## Magenta RealTime 3 accompaniment
+
+MRT3 follows the rhythm and harmony in an input audio stream and generates a
+separate 48 kHz stereo accompaniment. Apple Silicon macOS runs inference
+locally through the Magenta MLX and TensorFlow Lite runtime. Google's live
+streaming table lists M2 Max, M3 Max, M4 Pro, and M5 Max for MRT3.
+
+The Apple Silicon CLI and app include the native Magenta runtimes. Review
+Google's model terms before installing the managed MLX export.
+
+```bash
+mere.run model pull music-magenta-rt3-base --accept-model-license
+```
+
+Generate a bass part from an existing recording:
+
+```bash
+mere.run music accompany --input-audio guitar.wav \
+  --prompt "warm upright bass" --role bass --output bass.wav
+```
+
+Play along through the default macOS microphone or audio interface:
+
+```bash
+mere.run music accompany --live --duration 30 \
+  --role bass+drums --output accompaniment.wav
+```
+
+Live mode plays the generated track by default. Select the input device in
+macOS Sound settings and use headphones. Press Ctrl-C to finish and save the
+capture early. Playback waits for at least 6,144 samples per channel and uses
+the device-reported round-trip delay to align with the input. For a measured
+offset, route the output to the selected input and pass `--calibrate` to
+play a short timing tone before accompaniment. Live results include inference
+time at p95 and the number of inference steps that take longer than 40 ms.
+On 48 kHz mono and stereo inputs that supply planar float samples, live mode
+reads directly from the audio device callback. If the device supplies capture
+timestamps, results also show when a complete frame reached the runtime and
+when inference began. With playback enabled, the results report playout misses,
+capture-to-playout completion, and the round-trip estimate or measurement.
+
+With `--interactive`, enter commands such as `role drums` or
+`cfg-audio 1.0` while the model is running. The WAV contains the generated
+track alone. Use `--style-audio reference.wav` in place of `--prompt` to guide the
+style with a recording. Use `--model /path/to/export` for a local export that
+preserves Google's `models/` and `resources/` layout.
+
 ## Magenta RT2 real-time steering
 
 Magenta RT2 is a native Apple Silicon macOS runtime. The managed model layout
@@ -674,8 +722,9 @@ and measured performance.
 ## Contributor notes
 
 - This is a native Swift/MLX path, not a Python bridge.
-- Magenta RT2 uses a pinned C application binary interface (ABI) bridge built by
-  `scripts/rebuild_magentart_xcframework.sh`; Linux builds keep compiling with
-  an unsupported-runtime error for Magenta.
+- The bundled Magenta runtimes use pinned C bridges built by
+  `scripts/rebuild_magentart_xcframework.sh` and
+  `scripts/rebuild_magentart3_xcframework.sh`. Each uses the MLX version
+  compatible with its published checkpoints.
 - Model resolution and storage follow the same canonical public rules as the
   rest of the repository.

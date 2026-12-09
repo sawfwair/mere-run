@@ -378,6 +378,7 @@ package struct StudioGenerateArchetype: Equatable {
     package let primaryOutput: StudioOutputFileKind
 
     package static let archetypes: [StudioTask: StudioGenerateArchetype] = [
+        .musicAccompany: StudioGenerateArchetype(task: .musicAccompany, hasPrompt: true, primaryOutput: .audio),
         .soundFoley: StudioGenerateArchetype(task: .soundFoley, hasPrompt: true, primaryOutput: .audio),
         .videoEdit: StudioGenerateArchetype(task: .videoEdit, hasPrompt: true, primaryOutput: .video),
         .videoCosmos: StudioGenerateArchetype(task: .videoCosmos, hasPrompt: true, primaryOutput: .video),

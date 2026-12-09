@@ -276,7 +276,9 @@ package final class StudioTaskRunner {
         // Haru's CLI can flush a reply on SIGINT once the microphone has started. A file
         // replay or a session still loading the model has no live output to flush.
         let haruHasCapture = job.haruLiveOutput?.isCapturing == true || job.haruLegacyCaptureStarted
-        if task.archetype == .session, job.request.templateID != .speechConverse || haruHasCapture {
+        let magentaIsLive = job.request.templateID == .musicAccompany
+            && job.request.configuration.arguments.contains("--live")
+        if magentaIsLive || (task.archetype == .session && (job.request.templateID != .speechConverse || haruHasCapture)) {
             controller.jobs.interruptThenCancel(job.id, after: Self.sessionStopGrace)
         } else {
             controller.jobs.cancel(job.id)

@@ -191,6 +191,24 @@ final class StudioTaskSchemaTests: XCTestCase {
         XCTAssertEqual(StudioTaskSchema.slots(for: .imageTrainLoRA).map(\.id), ["--data", "--resume-from"])
     }
 
+    func testMagentaAccompanimentAcceptsFileOrLiveInput() {
+        let capability = MereRunCapabilityCatalog.musicAccompany
+        var draft = StudioTaskDraft(templateID: .musicAccompany)
+        let slots = draft.slots(source: .contract)
+        XCTAssertEqual(slots.map(\.id), ["--input-audio", "--style-audio"])
+        XCTAssertTrue(slots.allSatisfy { $0.acceptedTypes == [.audio] })
+        XCTAssertNotNil(StudioCommandChecks.message(for: capability, draft: draft.form))
+
+        slots[0].attach([URL(fileURLWithPath: "/tmp/session.wav")], to: &draft)
+        XCTAssertNil(StudioCommandChecks.message(for: capability, draft: draft.form))
+        XCTAssertTrue(draft.arguments(source: .contract).contains("--input-audio"))
+        draft.form["--live"] = .flag(true)
+        XCTAssertNotNil(StudioCommandChecks.message(for: capability, draft: draft.form))
+        slots[0].clear(in: &draft)
+        XCTAssertNil(StudioCommandChecks.message(for: capability, draft: draft.form))
+        XCTAssertTrue(draft.arguments(source: .contract).contains("--live"))
+    }
+
     func testSlotsWriteTheTaskDraft() throws {
         var draft = StudioTaskDraft(templateID: .visionFlow)
         let slots = StudioTaskSchema.slots(for: .visionFlow)

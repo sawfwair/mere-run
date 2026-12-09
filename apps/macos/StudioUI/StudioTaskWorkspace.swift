@@ -273,12 +273,14 @@ struct StudioTaskWorkspace: View {
     }
 
     private var composer: some View {
-        // Like a generation in the prompt workspace, a run in flight keeps Run available (the
-        // next one queues) and has Cancel on its card; only a conversation turn shows Stop.
-        StudioTaskComposer(
+        let _ = jobMonitor.generation
+        let job = runner?.currentJob(for: task)
+        let liveAccompaniment = task == .musicAccompany && job?.state.isRunning == true
+            && job?.request.configuration.arguments.contains("--live") == true
+        return StudioTaskComposer(
             task: task,
             draft: draftBinding,
-            isRunning: false,
+            isRunning: liveAccompaniment,
             queuedCount: queuedCount,
             readiness: readiness,
             modelInventory: models.rows,

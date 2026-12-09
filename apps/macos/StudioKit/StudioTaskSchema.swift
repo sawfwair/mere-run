@@ -165,7 +165,7 @@ package enum StudioTaskSchema {
         switch flag {
         case "--input-list": return [.plainText]
         case "--view", "--second", "--image", "--ref-image": return [.image]
-        case "--audio", "--ref-audio", "--source-audio", "--reference-audio", "--driving-audio": return [.audio]
+        case "--audio", "--ref-audio", "--source-audio", "--reference-audio", "--driving-audio", "--input-audio", "--style-audio": return [.audio]
         case "--video", "--driving-video": return [.movie, .video]
         case "--plan", "--dataset", "--manifest", "--cameras", "--input-json", "--chunks-json": return [.json]
         default: return [.data]
@@ -216,7 +216,9 @@ package enum StudioTaskSchema {
     /// launch). `--preflight` and `--dry-run` stay visible: the pages offered them, and a
     /// preflight is how a run plan is checked.
     package static func hiddenFlags(for capability: MereRunCommandCapability) -> Set<String> {
-        outputFlags(for: capability).union(["--json", "--pretty", "--receipt", "--progress-json"])
+        let launcherFlags = ["--json", "--pretty", "--receipt", "--progress-json"]
+        let consoleOnly = capability.id == MereRunCapabilityCatalog.musicAccompany.id ? ["--interactive"] : []
+        return outputFlags(for: capability).union(launcherFlags).union(consoleOnly)
     }
 
     /// The composite editors a template's options render as, keyed by flag. `--model` is the

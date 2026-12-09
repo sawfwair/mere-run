@@ -1321,25 +1321,30 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ```
 
-### `vendor/magentart.xcframework`
+### `vendor/magentart.xcframework` and `vendor/magentart3.xcframework`
 
-- purpose: optional native Magenta RealTime 2 runtime used by `mere.run music generate --model music-magenta-rt2-*` and `mere.run music realtime`
+- purpose: native Magenta RealTime on Apple Silicon macOS. These frameworks serve
+  RT2 music generation and realtime streaming and RT3 audio accompaniment
+  through `mere.run music accompany`.
 - upstream project: [`magenta/magenta-realtime`](https://github.com/magenta/magenta-realtime)
-- pinned upstream commit: `51836beddf5fbb33636830efd919884f40ef56c5`
-- rebuild note: generated from a temporary upstream checkout plus the C ABI shim in [`scripts/rebuild_magentart_xcframework.sh`](./scripts/rebuild_magentart_xcframework.sh)
+- RT2 source revision: `51836beddf5fbb33636830efd919884f40ef56c5`, built with
+  [`scripts/rebuild_magentart_xcframework.sh`](./scripts/rebuild_magentart_xcframework.sh)
+- RT3 source revision: `adac8156e32696298a608349cbe8e8232fcef6c1`, built with
+  [`scripts/rebuild_magentart3_xcframework.sh`](./scripts/rebuild_magentart3_xcframework.sh)
 - code license: Apache License 2.0
-- model weights: [`google/magenta-realtime-2`](https://huggingface.co/google/magenta-realtime-2), revision `010aa0dcb0dfd27b24f0ad07b4dad63e8f9521cc`, Creative Commons Attribution 4.0 International
-- native build components: the pinned upstream CMake build links
-  [MLX v0.31.1](https://github.com/ml-explore/mlx/tree/v0.31.1) (MIT,
-  copyright © 2023 Apple Inc.),
-  [SentencePiece v0.2.0](https://github.com/google/sentencepiece/tree/v0.2.0)
-  (Apache License 2.0), and
-  [TensorFlow Lite v2.21.0](https://github.com/tensorflow/tensorflow/tree/v2.21.0/tensorflow/lite)
-  (Apache License 2.0) into the framework executable
-- Metal resources: the rebuild script copies the MLX build's `mlx.metallib`
-  into both `Resources/mlx.metallib` and `Resources/default.metallib`; the
-  tracked files are identical (SHA-256
-  `8a3a3b6c8b433adc2201f59e417619a6351e55d848ff23559803bab59a543a99`)
+- model weights: [`google/magenta-realtime-2`](https://huggingface.co/google/magenta-realtime-2),
+  revision `010aa0dcb0dfd27b24f0ad07b4dad63e8f9521cc`, and
+  [`google/magenta-realtime-3`](https://huggingface.co/google/magenta-realtime-3),
+  revision `d432ee581d834114ee99e1b11cca1b1d91f5b61b`, Creative Commons Attribution 4.0 International
+- native build components: [MLX v0.31.1](https://github.com/ml-explore/mlx/tree/v0.31.1)
+  for RT2 and [MLX v0.32.1](https://github.com/ml-explore/mlx/tree/v0.32.1) for RT3
+  (MIT, copyright © 2023 Apple Inc.), [SentencePiece v0.2.0](https://github.com/google/sentencepiece/tree/v0.2.0)
+  (Apache License 2.0), and [TensorFlow Lite v2.21.0](https://github.com/tensorflow/tensorflow/tree/v2.21.0/tensorflow/lite)
+  (Apache License 2.0)
+- Metal resources: each framework includes matching `Resources/mlx.metallib`
+  and `Resources/default.metallib` Git LFS objects. The SHA-256 is
+  `8a3a3b6c8b433adc2201f59e417619a6351e55d848ff23559803bab59a543a99` for RT2
+  and `f8687ada60ab28d6512c2a0fb5ad0448d9533ff420f787130849461a6353aae2` for RT3.
 
 The Apache License 2.0 text for the Apache-licensed components appears in
 [YuE2 source license](#yue2-source-license). The MLX license text follows.

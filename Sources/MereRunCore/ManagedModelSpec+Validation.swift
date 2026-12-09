@@ -381,6 +381,8 @@ public extension ManagedModelSpec {
                 .filter { !fileManager.fileExists(atPath: $0.path) }
         case .sheetSage2:
             return SheetSage2Resources(rootURL: rootURL).validate(fileManager: fileManager)
+        case .magentaRT3:
+            return MagentaRT3Resources(rootURL: rootURL).validate(fileManager: fileManager)
         case .magentaRT2:
             return Self.missingMagentaRT2Paths(modelID: id, in: rootURL, fileManager: fileManager)
         case .muScriptor:
@@ -663,6 +665,9 @@ public extension ManagedModelSpec {
             ).validate(fileManager: fileManager).map {
                 "Missing required DreamX causal MLX file: \($0.path)"
             }
+        case .magentaRT3:
+            return MagentaRT3Resources(rootURL: normalizedRootURL(rootURL, fileManager: fileManager))
+                .validate(fileManager: fileManager).map { "Missing required Magenta RT3 file: \($0.path)" }
         case .magentaRT2:
             return Self.missingMagentaRT2Paths(
                 modelID: id,

@@ -122,6 +122,7 @@ public enum ManagedModelValidationKind: String, Hashable, Sendable {
     case yue2VAE
     case sheetSage2
     case magentaRT2
+    case magentaRT3
     case muScriptor
     case roFormer
     case apBWE

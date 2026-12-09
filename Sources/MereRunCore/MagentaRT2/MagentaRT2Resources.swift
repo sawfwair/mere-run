@@ -211,7 +211,7 @@ public enum MagentaRT2Error: LocalizedError, Sendable {
     public var errorDescription: String? {
         switch self {
         case .unsupportedRuntime:
-            return "Magenta RT2 requires Apple Silicon macOS and a built vendor/magentart.xcframework. Run scripts/rebuild_magentart_xcframework.sh, then rebuild mere.run."
+            return "Magenta RT2 requires Apple Silicon macOS and a built Magenta framework. Run scripts/rebuild_magentart_xcframework.sh, then rebuild mere.run."
         case .invalidDuration(let duration):
             return "Duration must be > 0 seconds; received \(duration)."
         case .invalidControl(let message):

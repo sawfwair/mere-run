@@ -663,7 +663,7 @@ package struct StudioModelScope: Equatable {
         case .videoRetake, .videoDubIt: return ["video"]
         // Cosmos3 Super's text-to-image checkpoints are filed as image models.
         case .videoCosmos3: return ["video", "image"]
-        case .musicAnalyze, .musicTranscribe, .musicSeparate: return ["music"]
+        case .musicAccompany, .musicAnalyze, .musicTranscribe, .musicSeparate: return ["music"]
         case .sfxVideo, .sfxConditionText, .sfxAEEncode, .sfxAEDecode, .sfxClapScore: return ["sfx"]
         case .textEmbed: return ["text-embed"]
         case .textAnonymize: return ["text-anonymize"]

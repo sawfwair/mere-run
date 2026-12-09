@@ -27,7 +27,7 @@ extension StudioTask {
     /// The shell this task renders in. Exhaustive so a new task must say what it is.
     package var archetype: StudioSurfaceArchetype {
         switch self {
-        case .imageGenerate, .videoGenerate, .videoEdit, .videoCosmos, .musicCompose, .soundGenerate,
+        case .imageGenerate, .videoGenerate, .videoEdit, .videoCosmos, .musicCompose, .musicAccompany, .soundGenerate,
              .voiceSpeak, .voiceEdit, .soundFoley, .threeDFromImage:
             return .generate
         case .chatChat, .chatCode:
@@ -55,7 +55,7 @@ extension StudioTask {
     package static let taskDraftTasks: Set<StudioTask> = [
         .videoEdit, .videoCosmos, .voiceEdit,
         .soundFoley, .soundScore, .soundLatents,
-        .musicAnalyze, .musicTranscribe,
+        .musicAccompany, .musicAnalyze, .musicTranscribe,
         .visionDocument, .visionDepth, .visionPose, .visionFaces, .visionFlow, .visionGeometry, .visionLive,
         .audioWhoSpoke, .audioEnhance, .musicSeparate, .audioLive, .voiceVoices,
         .textEmbeddings, .textAnonymize, .imageDatasets,
@@ -243,6 +243,13 @@ extension StudioTask {
                 title: title, systemImage: "person.and.background.dotted",
                 emptyTitle: "Animate a subject",
                 emptyMessage: "Choose a subject image and a driving clip, prepare masks, then animate."
+            )
+        case .musicAccompany:
+            return StudioTaskPresentation(
+                title: title, systemImage: "waveform.badge.plus",
+                emptyTitle: "Add a part to your music",
+                emptyMessage: "Attach a track or enable Live input. Choose the part Magenta plays and optionally describe its style.",
+                promptPlaceholder: "Describe the accompaniment style"
             )
         case .musicRealtime:
             return StudioTaskPresentation(

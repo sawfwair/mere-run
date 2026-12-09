@@ -38,6 +38,7 @@ bash ./scripts/check-evaluation-boundary.sh
 bash ./scripts/check-docs-examples.sh
 bash ./scripts/check-model-boundaries.sh
 bash ./scripts/check-package-policy.sh
+bash ./scripts/check_magentart_framework.sh
 swiftpm() {
   local subcommand="$1"
   shift
@@ -98,6 +99,7 @@ done
 "$mere_run_bin" vision image-to-3d-idol --help >/dev/null
 "$mere_run_bin" vision ocr --help >/dev/null
 "$mere_run_bin" vision vectorize --help >/dev/null
+"$mere_run_bin" music accompany --help >/dev/null
 "$mere_run_bin" music analyze --help >/dev/null
 "$mere_run_bin" music generate --help >/dev/null
 "$mere_run_bin" video generate --help >/dev/null

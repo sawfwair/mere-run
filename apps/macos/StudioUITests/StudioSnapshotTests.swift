@@ -2166,9 +2166,10 @@ final class StudioSnapshotTests: XCTestCase {
     /// player, and the result column draw, light and dark; its inspector column beside it; and
     /// Vision ▸ Pose empty, so the serif empty state and the well's attach button show.
     func testTaskWorkspaceSnapshots() throws {
+        let model = (id: "music-magenta-rt3-base", category: "music", title: "Magenta RealTime 3")
         let workspace = try SnapshotFixture(
             outputDirectory: fixture.outputDirectory,
-            processRunner: SnapshotProcessRunner(script: ModelsInventoryScript.analyzeReadinessResponses)
+            processRunner: SnapshotProcessRunner(script: ModelsInventoryScript.analyzeReadinessResponses(alsoInstalling: [model]))
         )
         defer { workspace.tearDown() }
         try workspace.seedEnhanceRun()
@@ -2193,6 +2194,7 @@ final class StudioSnapshotTests: XCTestCase {
                        size: CGSize(width: 1_140, height: 820))
         }
         try render(.visionPose, name: "task-workspace-pose-empty-light", appearance: .light, size: CGSize(width: 960, height: 760))
+        try render(.musicAccompany, name: "task-workspace-music-accompany-light", appearance: .light, size: CGSize(width: 960, height: 760))
 
         let draft = try XCTUnwrap(sessions.taskDraft(for: .audioEnhance))
         let inspector = StudioTaskInspector(

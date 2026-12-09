@@ -184,3 +184,35 @@ final class MusicACEStepRootOverrideGateTests: XCTestCase {
         XCTAssertEqual(report.violations.count, 1)
     }
 }
+
+@Test func magentaRT3RoutesFileAndLiveAccompaniment() throws {
+    let command = try MusicAccompany.parse([
+        "--input-audio", "guitar.wav", "--output", "bass.wav", "--role", "bass",
+    ])
+    try command.validate()
+    #expect(command.role == .bass)
+    #expect(command.model == "music-magenta-rt3-base")
+
+    let live = try MusicAccompany.parse(["--live", "--calibrate", "--model", "google/magenta-realtime-3"])
+    try live.validate()
+    #expect(live.calibrate)
+    let route = try report("music", "accompany", "--live", "--calibrate", "--model", live.model)
+    #expect(route.family == "magenta-rt3")
+    #expect(route.violations.isEmpty)
+}
+
+@Test func magentaRT3RejectsConflictingInputsAndOutOfRangeGuidance() {
+    for arguments in [
+        ["--live", "--input-audio", "guitar.wav"],
+        ["--live", "--prompt", "jazz", "--style-audio", "style.wav"],
+        ["--live", "--no-play"],
+        ["--live", "--no-play", "--output", "take.wav", "--calibrate"],
+        ["--input-audio", "guitar.wav", "--play", "--calibrate"],
+        ["--live", "--cfg-audio", "3"],
+    ] {
+        #expect(throws: (any Error).self) {
+            let command = try MusicAccompany.parse(arguments)
+            try command.validate()
+        }
+    }
+}

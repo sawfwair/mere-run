@@ -199,6 +199,7 @@ final class MusicAnalyzeCommandParsingTests: XCTestCase {
         XCTAssertEqual(
             commandNames,
             Set([
+                "accompany",
                 "analyze",
                 "generate",
                 "realtime",

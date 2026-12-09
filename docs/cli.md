@@ -99,7 +99,8 @@ against the CLI and fails if they disagree.
   - `mere.run audio generate` — Generate audio from text with the native LTX-2.5 audio-only model.
   - `mere.run audio enhance` — Extend speech or general-audio bandwidth to 48 kHz.
   - `mere.run audio edit` — Generate or edit speech with native AuK instruction conditioning.
-- [`mere.run music`](/runtime/music) — Generate, analyze, transcribe, and separate music locally.
+- [`mere.run music`](/runtime/music) — Generate, accompany, analyze, transcribe, and separate music locally.
+  - `mere.run music accompany` — Generate Magenta RealTime 3 accompaniment from a file or live audio.
   - `mere.run music analyze` — Analyze source audio with ACE-Step audio understanding.
   - `mere.run music generate` — Generate audio from a music prompt.
   - `mere.run music realtime` — Run Magenta RealTime 2 music generation.
