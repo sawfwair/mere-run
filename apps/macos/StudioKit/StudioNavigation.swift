@@ -150,7 +150,7 @@ package enum StudioDomain: String, CaseIterable, Codable, Identifiable {
             self = .voice
         case .textChat, .textCode, .textTrainLoRA, .speechConverse:
             self = .chat
-        case .visionInspect, .visionEmbed, .visionCaption, .visionOCR, .visionVectorize, .visionGround, .visionSegment,
+        case .visionInspect, .visionEmbed, .visionCaption, .visionWatch, .visionOCR, .visionVectorize, .visionGround, .visionSegment,
              .visionTrack, .visionTrackLive, .visionFaceDetect, .visionFaceEmbed, .visionFaceCompare,
              .visionFaceBatch, .visionPose, .visionFlow:
             self = .vision

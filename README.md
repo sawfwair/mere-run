@@ -118,6 +118,9 @@ for raster acquisition, reprojection, tiling, georeferencing, and evidence
 review. Some checkpoints require the documented conversion step before native
 inference. Predictions remain candidates for review.
 
+Use `vision watch` with a local MIRAGE Qwen3.5 checkpoint to watch a video and
+receive timestamped replies when events happen. [MIRAGE setup and examples](./docs/runtime/vision.md#mirage-video-understanding)
+
 The `vision track-live` command records a camera clip before tracking it. It
 doesn't run live frame-by-frame inference. Evaluation pack validation and
 promotion receipts verify the declared pack and report checks. They don't

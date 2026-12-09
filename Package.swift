@@ -980,6 +980,7 @@ targets.append(
       "Laguna/README.md",
       "LoRA/README.md",
       "MLX/README.md",
+      "Mirage/README.md",
       "MiniMaxH3/README.md",
       "MiniMaxH3Image/README.md",
       "MultimodalEmbeddings/README.md",

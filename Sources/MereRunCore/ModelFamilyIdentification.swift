@@ -30,6 +30,13 @@ public enum ModelFamilyIdentifier {
         speechProbes,
         textProbes,
         videoProbes,
+        [
+            "vision.watch": { model, _ in
+                let root = URL(fileURLWithPath: model, isDirectory: true)
+                guard (try? MirageSession.loadConfiguration(from: root)) != nil else { return nil }
+                return .family(MereRunCapabilityCatalog.MirageFamily.qwen35.rawValue)
+            }
+        ],
     ]
 
     public static func identify(

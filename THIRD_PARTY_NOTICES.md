@@ -1,5 +1,13 @@
 # Third-Party Notices
 
+## Kyutai MIRAGE
+
+The MIRAGE Qwen3.5 inference and stream format adapt
+[Kyutai MIRAGE](https://github.com/kyutai-labs/mirage/tree/07488e44234fe8f19e53de6623a726e12cf33d3b).
+Copyright (c) 2026 Kyutai. The code is licensed under the
+[MIT License](./licenses/kyutai-mirage-MIT.txt). Checkpoint weights have their own
+terms on Hugging Face.
+
 ## oMLX banded attention
 
 The experimental Inkling 2 global prefill kernel adapts oMLX's

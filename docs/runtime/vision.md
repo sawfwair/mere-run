@@ -23,6 +23,7 @@ model ID.
 | --- | --- | --- |
 | `vision caption` | Generate training-friendly captions for images. | Qwen3-VL 2B Instruct 4-bit, downloaded on first use |
 | `vision inspect` | Describe or answer questions about an image using Qwen3-VL. | Default local vision-language model, downloaded on first use |
+| `vision watch` | Watch a video and emit proactive replies with native MIRAGE. | Explicit local MIRAGE Qwen3.5 checkpoint |
 | `vision embed` | Generate shared text and image embeddings with native Qwen3-VL. | `vision-embed-qwen3-vl-2b` |
 | `vision ocr` | Extract text from images with LightOnOCR, GLM-OCR, Infinity-Parser2, or Unlimited-OCR-2. | `vision-ocr-lighton` |
 | `vision vectorize` | [Convert a raster image to editable SVG](./unlimited-svg.md). | `vision-vectorize-unlimited-svg` |
@@ -65,6 +66,39 @@ The TripoSR, TRELLIS.2, and InstantMesh commands run the same implementations
 as `image reconstruct-3d`, `image reconstruct-3d-trellis2`, and `image
 reconstruct-3d-multiview`. For the image-family spellings, see the
 [Image runtime](./image.md).
+
+## MIRAGE video understanding
+
+`vision watch` processes a local video at one frame per second on Apple Silicon
+macOS. The model can stay silent until an event happens, or answer a question
+about what it has seen. Each nonempty reply is a JSON line with `seconds` and
+`text` fields.
+
+Download an original [Kyutai MIRAGE Qwen3.5 checkpoint](https://huggingface.co/collections/kyutai/mirage).
+The runtime accepts the 0.8B, 4B, 9B, and 9B-demo layouts. Keep `mirage.json`,
+`model.safetensors`, `tokenizer.json`, and `tokenizer_config.json` together in
+the checkpoint directory. The weights are subject to the license on their
+model card. Kyutai uses the 4B checkpoint in its quickstart. It takes about
+9.5 GB of disk space. Use the 0.8B checkpoint for a smaller download.
+
+```bash
+hf download kyutai/mirage-Qwen3.5-4B --local-dir ./mirage-4b
+mere.run vision watch ./video.mp4 --model ./mirage-4b \
+  --prompt "Tell me when a dog appears."
+```
+
+Send a question on the last frame with `--force-reply`. Use `--at` to place
+the user turn at a specific whole second.
+
+```bash
+mere.run vision watch ./video.mp4 --model ./mirage-4b \
+  --prompt "What happened in the video?" --force-reply
+```
+
+Swift clients can call `MirageSession.observe(_:at:userMessage:maxNewTokens:speakBias:forceReply:)`
+from `MereRunCore` to pass `MediaIO.MediaImage` frames and user turns from their
+own source. In Studio, choose **Watch video** in the Command Console to run the
+same workflow.
 
 ## IDOL object splats
 

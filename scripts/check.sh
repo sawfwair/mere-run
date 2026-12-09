@@ -94,6 +94,7 @@ done
 "$mere_run_bin" speech diarize --help >/dev/null
 "$mere_run_bin" speech profile --help >/dev/null
 "$mere_run_bin" vision inspect --help >/dev/null
+"$mere_run_bin" vision watch --help >/dev/null
 "$mere_run_bin" vision image-to-3d-idol --help >/dev/null
 "$mere_run_bin" vision ocr --help >/dev/null
 "$mere_run_bin" vision vectorize --help >/dev/null

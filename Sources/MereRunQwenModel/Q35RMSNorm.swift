@@ -11,6 +11,7 @@ final class Q35RMSNorm: Module {
     private let zeroCenteredWeight: Bool
     private let useFloat32Scale: Bool
     private let scaleAfterGroupNormalization: Bool
+    private var usesUnroundedOffset = false
     private var effectiveWeight: MLXArray?
 
     init(
@@ -28,11 +29,18 @@ final class Q35RMSNorm: Module {
         super.init()
     }
 
+    // Transformers applies the zero-centered offset before casting the normalized output back.
+    func useUnroundedOffset() {
+        usesUnroundedOffset = true
+        effectiveWeight = nil
+    }
+
     func resolvedWeight() -> MLXArray {
         if effectiveWeight == nil {
+            let source = usesUnroundedOffset ? weight.asType(.float32) : weight
             let scale = zeroCenteredWeight
-                ? weight + MLXArray(1.0).asType(weight.dtype)
-                : weight
+                ? source + MLXArray(1.0).asType(source.dtype)
+                : source
             MLX.eval(scale)
             effectiveWeight = scale
         }
@@ -41,7 +49,7 @@ final class Q35RMSNorm: Module {
 
     func callAsFunction(_ x: MLXArray) -> MLXArray {
         let scale = resolvedWeight()
-        if useFloat32Scale {
+        if useFloat32Scale || usesUnroundedOffset {
             return MLXFast.rmsNorm(x.asType(.float32), weight: scale, eps: eps).asType(x.dtype)
         }
         guard let groupSize else {

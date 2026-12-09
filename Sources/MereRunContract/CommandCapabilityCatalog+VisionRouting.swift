@@ -1,6 +1,10 @@
 import Foundation
 
 extension MereRunCapabilityCatalog {
+    package enum MirageFamily: String, MereRunFamilyID {
+        case qwen35 = "mirage-qwen3.5"
+    }
+
     enum QwenVLFamily: String, MereRunFamilyID {
         case qwen3VL = "qwen3-vl"
     }

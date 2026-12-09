@@ -62,6 +62,7 @@ public enum MereRunCapabilityCatalog {
             visionSegment,
             visionTrack,
             visionTrackLive,
+            visionWatch,
             visionFaceDetect,
             visionFaceEmbed,
             visionFaceCompare,

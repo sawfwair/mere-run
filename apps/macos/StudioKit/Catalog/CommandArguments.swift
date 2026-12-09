@@ -59,6 +59,7 @@ package enum CommandArguments {
         case .visionSegment: return visionSegment(draft)
         case .visionTrack: return visionTrack(draft)
         case .visionTrackLive: return visionTrackLive(draft)
+        case .visionWatch: return visionWatch(draft)
         case .visionFaceDetect: return visionFaceDetect(draft)
         case .visionFaceEmbed: return visionFaceEmbed(draft)
         case .visionFaceCompare: return visionFaceCompare(draft)

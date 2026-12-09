@@ -346,6 +346,31 @@ extension MereRunCapabilityCatalog {
         routing: sam31Routing
     )
 
+    public static let visionWatch = MereRunCommandCapability(
+        id: "vision.watch",
+        command: ["vision", "watch"],
+        title: "Watch video",
+        summary: "Stream timestamped MIRAGE replies from a local video on macOS.",
+        arguments: [.init(name: "video", label: "Video", kind: .file, required: true)],
+        options: [
+            .init(flag: "--model", aliases: ["-m"], label: "MIRAGE checkpoint", kind: .directory, required: true),
+            .init(flag: "--prompt", label: "Prompt", kind: .string, required: true),
+            .init(flag: "--at", label: "Prompt second", kind: .integer, range: .init(min: 0, step: 1)),
+            .init(flag: "--force-reply", label: "Force reply", kind: .boolean),
+            .init(
+                flag: "--max-new-tokens", label: "Max tokens per frame", kind: .integer,
+                defaultValue: "64", range: .init(min: 1, step: 1)
+            ),
+            .init(flag: "--speak-bias", label: "Speak bias", kind: .number, defaultValue: "0.0")
+        ],
+        output: .init(kind: .text, fileExtension: "jsonl"),
+        routing: .init(
+            modelFlags: ["--model"],
+            defaultModels: [.unmanaged(MirageFamily.qwen35)],
+            families: [.init(MirageFamily.qwen35, title: "MIRAGE Qwen3.5", models: [], localCheckpointOnly: true)]
+        )
+    )
+
     public static let visionFaceDetect = MereRunCommandCapability(
         id: "vision.face.detect",
         command: ["vision", "face", "detect"],
