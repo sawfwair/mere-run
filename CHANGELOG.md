@@ -6,6 +6,12 @@ The format is based on Keep a Changelog.
 
 ## Unreleased
 
+- Decompose images into transparent layers on Apple Silicon with Ming Image 0.2
+  Design Layer. In macOS Studio, open **Image > Layers** to move layers on or
+  off the canvas, drag individual PNGs into other apps, and export the edited
+  stack as a PNG or a layered Photoshop document. The CLI command is
+  `mere.run image decompose`.
+
 ## 0.81.0 - 2026-12-09
 
 - Generate native Magenta RealTime 3 accompaniment from an audio file or a

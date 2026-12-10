@@ -16,6 +16,7 @@ import Testing
         "text.train-lora",
         "image.generate",
         "image.upscale",
+        "image.decompose",
         "image.train-lora",
         "image.validate",
         "image.dataset.discover",
@@ -162,7 +163,7 @@ import Testing
         "music.yue2.cover",
         "music.yue2.serve"
     ])
-    #expect(document.commands.count == 155)
+    #expect(document.commands.count == 156)
 
     let data = try JSONEncoder().encode(document)
     let decoded = try JSONDecoder().decode(MereRunCapabilityDocument.self, from: data)

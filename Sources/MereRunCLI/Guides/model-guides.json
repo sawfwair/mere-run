@@ -130,6 +130,13 @@
     "resourceName": "handbook-kandinsky-imagesr.md"
   },
   {
+    "topic": "handbook-ming-design-layer",
+    "title": "Ming Image 0.2 Design Layer (inclusionAI)",
+    "category": "Image",
+    "models": ["image-ming-design-layer"],
+    "resourceName": "handbook-ming-design-layer.md"
+  },
+  {
     "topic": "handbook-nemotron-image",
     "title": "Nemotron Labs Image 30B-A3B (NVIDIA)",
     "category": "Image",

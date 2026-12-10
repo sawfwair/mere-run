@@ -152,7 +152,8 @@ package final class QwenVisionTower: Module {
       contextDim: configuration.embedDim,
       outputDim: configuration.outHiddenDim,
       spatialMergeSize: configuration.spatialMergeSize,
-      normBias: configuration.normBias
+      normBias: configuration.normBias,
+      usesRMSNorm: configuration.usesRMSNorm
     )
 
     // Qwen3-VL: deepstack mergers (with postshuffle norm)

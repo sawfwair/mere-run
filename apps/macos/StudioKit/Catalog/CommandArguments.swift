@@ -24,6 +24,7 @@ package enum CommandArguments {
         case .modelOptimize: return modelOptimize(draft)
         case .imageGenerate: return imageGenerate(draft)
         case .imageUpscale: return imageUpscale(draft)
+        case .imageDecompose: return imageDecompose(draft)
         case .imageTrainLoRA: return imageTrainLoRA(draft)
         case .imageValidate: return imageValidate(draft)
         case .imageDatasetDiscover: return imageDatasetDiscover(draft)

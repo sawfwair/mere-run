@@ -7,6 +7,7 @@ struct Image: ParsableCommand {
         subcommands: [
             ImageDataset.self,
             ImageGenerate.self,
+            ImageDecompose.self,
             ImageReconstruct3D.self,
             ImageReconstruct3DTrellis2.self,
             ImageReconstruct3DMultiview.self,

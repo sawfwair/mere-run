@@ -21,14 +21,14 @@ public enum MereRunCapabilityCatalog {
 
     /// Capability ids whose commands print the `--receipt` line.
     public static let receiptCapabilityIDs: [String] = [
-        "image.generate", "video.generate", "music.generate", "sfx.generate",
+        "image.generate", "image.decompose", "video.generate", "music.generate", "sfx.generate",
         "speech.synthesize", "speech.transcribe",
         "vision.ground", "vision.segment", "vision.track", "vision.depth"
     ]
 
     /// Capability ids whose commands stream `--progress-json` events.
     public static let progressJSONCapabilityIDs: [String] = [
-        "image.generate", "video.generate", "music.generate", "sfx.generate", "speech.synthesize"
+        "image.generate", "image.decompose", "video.generate", "music.generate", "sfx.generate", "speech.synthesize"
     ]
 
     public static let document = MereRunCapabilityDocument(
@@ -44,6 +44,7 @@ public enum MereRunCapabilityCatalog {
             textTrainLoRA,
             imageGenerate,
             imageUpscale,
+            imageDecompose,
             imageTrainLoRA,
             imageValidate,
             imageDatasetDiscover,

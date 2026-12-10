@@ -48,6 +48,7 @@ public enum ManagedModelValidationKind: String, Hashable, Sendable {
     case krea2
     case qwenImage21
     case nemotronImage
+    case mingDesignLayer
     case miniMaxH3Image
     case flux3
     case qwenImageEdit

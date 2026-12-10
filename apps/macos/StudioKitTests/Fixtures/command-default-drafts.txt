@@ -42,6 +42,8 @@ geoOlmoEarth	outputPath	~/Documents/mere.run/Earth/olmoearth-embeddings-<stamp>.
 geoTessera	json	true
 geoTessera	outputPath	~/Documents/mere.run/Earth/tessera-embeddings-<stamp>.safetensors
 imageDatasetDiscover	json	true
+imageDecompose	model	image-ming-design-layer
+imageDecompose	outputPath	~/Documents/mere.run/Image/decompose-into-layers-<stamp>
 imageGenerate	maxSequenceLength	512
 imageGenerate	model	image-zimage-nano
 imageGenerate	outputPath	~/Pictures/mere.run/Image/generate-or-edit-<stamp>.png

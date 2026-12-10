@@ -203,6 +203,7 @@ package enum StudioTaskSchema {
     /// (`--materialize`). `StudioCommandChecks` refuses a form that holds both anyway.
     package static func exclusiveFlags(for templateID: CommandTemplateID) -> [String: String] {
         switch templateID {
+        case .imageDecompose: return ["--prompt": "--box", "--box": "--prompt"]
         case .imageRunPlan: return ["--preflight": "--materialize", "--materialize": "--preflight"]
         default: return [:]
         }
@@ -503,7 +504,7 @@ extension StudioTaskDraft {
                     setArgument(index, newValue)
                 }
             case .flag(let flag):
-                form[flag] = newValue.isEmpty ? .unset : .text(newValue)
+                StudioContractBinding<StudioTaskDraft>.flag(flag).write(&self, newValue.isEmpty ? .unset : .text(newValue))
             case nil:
                 break
             }

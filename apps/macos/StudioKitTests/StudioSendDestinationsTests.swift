@@ -119,7 +119,8 @@ final class StudioSendDestinationsTests: XCTestCase {
             StudioSendDestinations.destinations(for: URL(fileURLWithPath: "/Outputs/mug.png"), excluding: .imageGenerate)
         )
         XCTAssertEqual(sections.map(\.domain), StudioDomain.allCases.filter { domain in sections.contains { $0.domain == domain } })
-        XCTAssertEqual(sections.first?.title, "Video")
+        XCTAssertEqual(sections.first?.title, "Image")
+        XCTAssertEqual(sections.first?.items.map(\.title), ["Layers"])
         let video = sections.first { $0.domain == .video }?.items.map(\.title)
         XCTAssertEqual(video, ["Generate · Start frame", "Generate · End frame", "Cosmos"])
         let vision = sections.first { $0.domain == .vision }?.items.map(\.title) ?? []

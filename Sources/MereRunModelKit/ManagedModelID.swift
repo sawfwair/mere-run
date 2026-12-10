@@ -3,6 +3,7 @@ import Foundation
 /// Canonical public model identities, independent of inference implementations.
 public enum ManagedModelID: String, CaseIterable, Hashable, Sendable {
     case kandinskyImageSR = "image-kandinsky-imagesr-2"
+    case mingDesignLayer = "image-ming-design-layer"
     case nemotronImageQ6 = "image-nemotron-labs-30b-a3b-q6"
     case nemotronImageQ8 = "image-nemotron-labs-30b-a3b-q8"
     case nemotronImage = "image-nemotron-labs-30b-a3b"

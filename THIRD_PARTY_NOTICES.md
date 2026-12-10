@@ -2212,3 +2212,14 @@ configuration and tensor metadata in `Tests/Inkling2RuntimeTests/Fixtures` come
 from Thinking Machines Lab’s `thinkingmachines/Inkling-2-Small` checkpoint,
 revision `aac974122acd33ddb0d3e1f54433a9c5dd2249ce`, under Apache License 2.0.
 The Apache License 2.0 text appears in this file’s YuE2 notice.
+
+### Ming Image layer decomposition
+
+The Swift runtime in `Sources/MereRunMingModel/` adapts
+[ming-image-swift](https://github.com/xocialize/ming-image-swift/tree/d20b200a6ebc16100173079d158ca308d800b249)
+by Xocialize under the [MIT license](licenses/MingImageSwift-LICENSE).
+`MingExactConv.swift` adapts
+[mlx-exact-conv-swift 0.1.1](https://github.com/xocialize/mlx-exact-conv-swift/tree/0.1.1)
+under [Apache 2.0](licenses/MLXExactConv-LICENSE).
+The [Ming Image 0.2 Design Layer weights](https://huggingface.co/inclusionAI/Ming-Image-0.2-Design-Layer)
+are published by inclusionAI under MIT.

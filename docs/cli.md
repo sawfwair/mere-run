@@ -34,6 +34,7 @@ against the CLI and fails if they disagree.
   - `mere.run image dataset` — Inspect image training datasets.
     - `mere.run image dataset discover` — Find image-caption dataset candidates under a root directory.
   - `mere.run image generate` — Generate images with local image models.
+  - `mere.run image decompose` — Extract editable RGBA layers from an image with native Ming Image 0.2.
   - `mere.run image reconstruct-3d` — Reconstruct a colored object mesh from one image with native TripoSR.
   - `mere.run image reconstruct-3d-trellis2` — Reconstruct a 512-resolution PBR O-Voxel mesh with native MLX TRELLIS.2.
   - `mere.run image reconstruct-3d-multiview` — Reconstruct a colored mesh from four or six supplied views with native InstantMesh.

@@ -1,4 +1,5 @@
 import Foundation
+import MereRunContract
 
 // MARK: - Image templates
 
@@ -26,6 +27,17 @@ extension CommandCatalog {
             inputKind: .image,
             outputKind: .file("png"),
             defaultModel: "image-kandinsky-imagesr-2"
+        ),
+        CommandTemplate(
+            id: .imageDecompose,
+            category: .image,
+            title: "Decompose into layers",
+            subtitle: "Ming Image 0.2 Design Layer",
+            systemImage: "square.3.layers.3d",
+            promptLabel: "Layer plan",
+            inputKind: .image,
+            outputKind: .directory,
+            defaultModel: MereRunCapabilityCatalog.mingDesignLayerModelID
         ),
         CommandTemplate(
             id: .imageTrainLoRA,
@@ -275,6 +287,16 @@ extension CommandArguments {
         }
         if draft.syntheticSamples > 0 { args.option(F.syntheticSamples, String(draft.syntheticSamples)) }
         if draft.quiet { args.flag(F.quiet) }
+        return args.arguments
+    }
+
+    package static func imageDecompose(_ draft: CommandDraft) -> [String] {
+        typealias F = CommandFlags.ImageDecompose
+        var args = ArgumentBuilder(F.self)
+        args.value(draft.inputPath)
+        if !draft.prompt.isBlank { args.option(F.prompt, draft.prompt) }
+        if !draft.model.isBlank { args.option(F.model, draft.model) }
+        if !draft.outputPath.isBlank { args.option(F.outputDir, draft.outputPath) }
         return args.arguments
     }
 

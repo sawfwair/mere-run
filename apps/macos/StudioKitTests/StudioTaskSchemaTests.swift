@@ -15,6 +15,22 @@ final class StudioTaskSchemaTests: XCTestCase {
         StudioTask.allCases.filter { $0.mode == nil && [.generate, .analyze].contains($0.archetype) }
     }
 
+    func testImageLayersCarriesBoxGuidanceToTheCommandForm() throws {
+        var draft = try XCTUnwrap(StudioTaskDraft(task: .imageDecompose))
+        let input = URL(fileURLWithPath: "/tmp/poster.png")
+        let slot = try XCTUnwrap(draft.slots(source: .contract).first)
+        slot.attach([input], to: &draft)
+        draft.form["--box"] = .text("0,0,99,99,logo\n50,50,450,800,illustration")
+        let argv = draft.arguments(source: .contract)
+        XCTAssertEqual(Array(argv.prefix(3)), ["image", "decompose", input.path])
+        XCTAssertEqual(argv.filter { $0 == "--box" }.count, 2)
+        XCTAssertEqual(StudioTaskSchema.modelID(for: draft, source: .contract), "image-ming-design-layer")
+
+        draft.prompt = "Layer 1: foreground\nLayer 2: background"
+        XCTAssertFalse(draft.arguments(source: .contract).contains("--box"))
+        XCTAssertTrue(draft.arguments(source: .contract).contains(draft.prompt))
+    }
+
     // MARK: Identity
 
     /// A fresh task draft runs the template's own default command (the same option/value pairs
