@@ -6,6 +6,12 @@ The format is based on Keep a Changelog.
 
 ## Unreleased
 
+## 0.82.0 - 2026-12-10
+
+- Generate images and edit from multiple references with Ideogram 4.6 Dev on
+  Apple Silicon. Choose the BF16 checkpoint or the affine 8-bit MLX checkpoint.
+  [Ideogram 4.6 Dev guide](docs/runtime/image.md#ideogram-46-dev)
+
 - Decompose images into transparent layers on Apple Silicon with Ming Image 0.2
   Design Layer. In macOS Studio, open **Image > Layers** to move layers on or
   off the canvas, drag individual PNGs into other apps, and export the edited
