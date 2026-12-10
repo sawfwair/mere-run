@@ -287,7 +287,7 @@ package enum StudioOutputLocation {
                 fileExtension: ext,
                 identifierOverride: stamp
             ).path
-        case .directory:
+        case .directory, .newDirectory:
             return outputDirectoryURL(
                 domain: templateID.studioDomain,
                 prompt: "",
@@ -343,7 +343,7 @@ package enum StudioOutputLocation {
                 fallbackStem: fallbackStem,
                 fileExtension: ext
             ).path
-        case .directory:
+        case .directory, .newDirectory:
             return outputDirectoryURL(
                 domain: templateID.studioDomain,
                 prompt: prompt,
@@ -386,12 +386,13 @@ package enum StudioOutputLocation {
     /// redirected run still keeps its sidecars together.
     package static func preparingDestination(
         of draft: CommandDraft,
+        outputKind: CommandOutputKind? = nil,
         fileManager: FileManager = .default
     ) -> Preparation {
         guard !draft.outputPath.isBlank else { return Preparation(draft: draft) }
         let output = URL(fileURLWithPath: draft.outputPath)
-        // A directory destination is itself the folder to create; a file destination needs its parent.
-        let intended = draft.outputPath.hasSuffix("/") ? output : output.deletingLastPathComponent()
+        let createDestination = draft.outputPath.hasSuffix("/") && outputKind != .newDirectory
+        let intended = createDestination ? output : output.deletingLastPathComponent()
 
         do {
             try fileManager.createDirectory(at: intended, withIntermediateDirectories: true)
@@ -427,7 +428,9 @@ package enum StudioOutputLocation {
         _ request: StudioRunRequest,
         fileManager: FileManager = .default
     ) -> (request: StudioRunRequest, fallbackReason: String?) {
-        let prepared = preparingDestination(of: request.draft, fileManager: fileManager)
+        let prepared = preparingDestination(
+            of: request.draft, outputKind: request.template.outputKind, fileManager: fileManager
+        )
         return (self.request(request, preparedAs: prepared), prepared.fallbackReason)
     }
 

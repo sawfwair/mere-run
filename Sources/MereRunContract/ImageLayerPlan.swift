@@ -16,7 +16,10 @@ package struct ImageLayerPlan: Equatable, Sendable {
 
         let descriptions = try boxes.map(Self.boxDescription)
         let stated = Self.statedCount(in: spec)
-        let inferred = descriptions.isEmpty ? stated ?? Self.listCount(in: spec) : descriptions.count + 1
+        let layerList = spec.replacingOccurrences(
+            of: #",[ \t]*(?=layer\s+\d+\s*:)"#, with: "\n", options: [.regularExpression, .caseInsensitive]
+        )
+        let inferred = descriptions.isEmpty ? stated ?? Self.listCount(in: layerList) : descriptions.count + 1
         if let count, let inferred, count != inferred {
             throw Issue("The layer count \(count) conflicts with the plan's \(inferred) layers.")
         }
@@ -35,7 +38,7 @@ package struct ImageLayerPlan: Equatable, Sendable {
         } else if spec.isEmpty {
             self.prompt = header + "."
         } else {
-            self.prompt = Self.formattedPlan(header, count: resolved, body: spec)
+            self.prompt = Self.formattedPlan(header, count: resolved, body: layerList)
         }
     }
 

@@ -14,8 +14,10 @@ mere.run image decompose poster.png --num-layers 4 --output-dir poster-layers
 ## Controls and variants
 
 For a precise split, use `--prompt` to describe each layer in front-to-back
-order. For character rigging, list visible parts such as front hair, face,
-hands, clothing, and background in the order they overlap. To extract
+order. Number each entry, for example `Layer 1: Logo, Layer 2: Background`.
+Separate the entries with commas or line breaks. For character rigging, list
+visible parts such as front hair, face, hands, clothing, and background in the
+order they overlap. To extract
 specific objects, pass one `--box x1,y1,x2,y2,label` per foreground layer.
 Ming gets a final layer for the remaining background. Coordinates range from
 0 through 999, with the origin at the top left.

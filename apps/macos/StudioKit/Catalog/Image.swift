@@ -36,7 +36,7 @@ extension CommandCatalog {
             systemImage: "square.3.layers.3d",
             promptLabel: "Layer plan",
             inputKind: .image,
-            outputKind: .directory,
+            outputKind: .newDirectory,
             defaultModel: MereRunCapabilityCatalog.mingDesignLayerModelID
         ),
         CommandTemplate(

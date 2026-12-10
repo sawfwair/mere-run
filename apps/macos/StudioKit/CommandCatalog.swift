@@ -420,6 +420,8 @@ package enum CommandOutputKind: Equatable {
     case none
     case file(String)
     case directory
+    /// The command publishes this directory and requires the destination to be absent at launch.
+    case newDirectory
 
     package var isFile: Bool {
         if case .file = self { return true }
