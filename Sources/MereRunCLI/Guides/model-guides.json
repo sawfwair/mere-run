@@ -173,6 +173,16 @@
     "resourceName": "handbook-ideogram4.md"
   },
   {
+    "topic": "handbook-ideogram46",
+    "title": "Ideogram 4.6 Dev (Ideogram)",
+    "category": "Image",
+    "models": [
+      "image-ideogram4-6-dev",
+      "image-ideogram4-6-dev-mlx-8bit"
+    ],
+    "resourceName": "handbook-ideogram46.md"
+  },
+  {
     "topic": "handbook-mebot-psi",
     "title": "MeBot and Psi",
     "category": "Text and multimodal",

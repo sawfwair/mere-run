@@ -503,7 +503,7 @@ public final class AutoencoderKL: Module {
     return (decodeNHWC(x), [:] as [String: Int])
   }
 
-  func decodeUnscaledLatents(_ latents: MLXArray) -> MLXArray {
+  package func decodeUnscaledLatents(_ latents: MLXArray) -> MLXArray {
     decodeNHWC(latents.transposed(0, 2, 3, 1))
   }
 

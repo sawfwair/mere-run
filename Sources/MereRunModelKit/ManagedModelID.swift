@@ -31,6 +31,8 @@ public enum ManagedModelID: String, CaseIterable, Hashable, Sendable {
     case qwenImageEdit2511 = "image-qwen-edit-2511"
     case qwenImageEdit2511Lightning = "image-qwen-edit-2511-lightning"
     case ideogram4SDNQUInt4 = "image-ideogram4-sdnq-uint4"
+    case ideogram46Dev = "image-ideogram4-6-dev"
+    case ideogram46DevMLX8Bit = "image-ideogram4-6-dev-mlx-8bit"
     case mebot = "text-chat-mebot"
     case psiAgent = "text-chat-psi-agent"
     case gemma4 = "text-chat-gemma4"

@@ -21,6 +21,7 @@ extension MereRunCapabilityCatalog {
         case qwenEdit = "qwen-edit"
         case qwenEditLightning = "qwen-edit-lightning"
         case ideogram
+        case ideogram46 = "ideogram-4.6"
         case cosmos3Super = "cosmos3-super"
     }
 
@@ -82,6 +83,8 @@ extension MereRunCapabilityCatalog {
                 models: ["image-qwen-edit-2511-lightning"]
             ),
             .init(ImageGenerateFamily.ideogram, title: "Ideogram 4", models: ["image-ideogram4-sdnq-uint4"]),
+            .init(ImageGenerateFamily.ideogram46, title: "Ideogram 4.6 Dev",
+                  models: ["image-ideogram4-6-dev", "image-ideogram4-6-dev-mlx-8bit"]),
             .init(
                 ImageGenerateFamily.cosmos3Super,
                 title: "Cosmos3-Super 4-Step",

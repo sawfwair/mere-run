@@ -363,6 +363,8 @@ final class ManagedModelCatalogTests: XCTestCase {
             "image-krea2-raw",
             "image-krea2-turbo",
             "image-ideogram4-sdnq-uint4",
+            "image-ideogram4-6-dev",
+            "image-ideogram4-6-dev-mlx-8bit",
             Nemotron3DiarizationResources.modelID,
             NemotronTranscribeResources.modelID,
             NemotronTranscribeResources.bf16ModelID,
@@ -520,6 +522,8 @@ final class ManagedModelCatalogTests: XCTestCase {
             "image-krea2-raw",
             "image-krea2-turbo",
             "image-ideogram4-sdnq-uint4",
+            "image-ideogram4-6-dev",
+            "image-ideogram4-6-dev-mlx-8bit",
         ]
 
         for id in expectedPullableImageIDs {

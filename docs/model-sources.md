@@ -131,6 +131,8 @@ Use `mere.run guide --model text-chat-gemma4-26b-a4b-bf16` for its text workflow
 | `image` | `image-qwen-edit-2511` |
 | `image` | `image-qwen-edit-2511-lightning` |
 | `image` | `image-ideogram4-sdnq-uint4` |
+| `image` | `image-ideogram4-6-dev` |
+| `image` | `image-ideogram4-6-dev-mlx-8bit` |
 | `vision-chat` | `vision-chat-inkling-2-small` |
 | `vision-chat` | `vision-chat-inkling-2-mini` |
 | `vision-chat` | `vision-chat-inkling-2-mini-official` |
@@ -362,6 +364,8 @@ validates all configured models before downloading any; both accept the same
 | `image-krea2-raw`, `image-krea2-turbo` | Krea 2 Community License; commercial use is limited to entities below USD 1M trailing annual revenue, plus use/distribution conditions |
 | `image-qwen-21`, `image-qwen-21-turbo` | Qwen Research License Agreement; non-commercial research and evaluation only |
 | `image-ideogram4-sdnq-uint4` | Ideogram Non-Commercial Model Agreement |
+| `image-ideogram4-6-dev` | Ideogram 4.6 Non-Commercial Model Agreement |
+| `image-ideogram4-6-dev-mlx-8bit` | Ideogram 4.6 Non-Commercial Model Agreement |
 | LFM2.5 text and vision targets plus their DSpark companions | LFM Open License v1.0; commercial use by entities at or above USD 10M annual revenue is excluded |
 | `text-decide-d1-3b-bf16`, `text-decide-d1-omni-600m-fp32` | LFM Open License v1.0 |
 | `omni-chat-nemotron3-nano-30b-a3b-bf16` | NVIDIA Open Model Agreement |
@@ -1145,6 +1149,16 @@ The pinned base is about 53.75 GiB before filesystem compression; the Lightning
 lane adds about 810 MiB. These sizes and the current runtime's memory behavior
 require physical Apple Silicon qualification before publishing a supported
 memory class or performance claim.
+
+`image-ideogram4-6-dev` pulls the gated BF16 components from
+[ideogram-ai/Ideogram-4.6-dev](https://huggingface.co/ideogram-ai/Ideogram-4.6-dev)
+at `48eb1ca3d883642d8c2ca6fc6b869a68329a3f84`. The snapshot includes the
+transformer shards, text encoder, tokenizer, VAE, and scheduler configuration.
+
+`image-ideogram4-6-dev-mlx-8bit` pulls the public
+[Sawfwair MLX snapshot](https://huggingface.co/Sawfwair/Ideogram-4.6-dev-MLX-8bit)
+at `dfcf4c0fa7cc224720477375dc6063586b4d10a5`. It includes the affine 8-bit
+transformer, BF16 text encoder and VAE, tokenizer, scheduler, and license files.
 
 `image-ideogram4-sdnq-uint4` maps to WaveCut's public SDNQ uint4 Ideogram 4
 snapshot:

@@ -52,6 +52,7 @@ public enum ManagedModelValidationKind: String, Hashable, Sendable {
     case flux3
     case qwenImageEdit
     case ideogram4SDNQ
+    case ideogram46
     case gemma4
     case flint
     case inkling2
