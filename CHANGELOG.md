@@ -6,6 +6,13 @@ The format is based on Keep a Changelog.
 
 ## Unreleased
 
+## 0.82.1 - 2026-12-10
+
+- Attach images by dragging them from the macOS Studio Library onto the **Source
+  image** slot in **Image > Layers**.
+- Fix an output-folder error that stopped Ming Design Layer runs in Studio.
+  Auto layer count also recognizes comma-separated numbered layer plans.
+
 ## 0.82.0 - 2026-12-10
 
 - Generate images and edit from multiple references with Ideogram 4.6 Dev on
