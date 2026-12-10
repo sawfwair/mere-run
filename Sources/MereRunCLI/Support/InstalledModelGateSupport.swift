@@ -876,22 +876,35 @@ extension GateRunner {
         ]
     }
 
+    static func installedImageArguments(model: String, output: URL) -> [String] {
+        let stepArguments: [String]
+        switch model {
+        case ModelResolver.ModelID.ideogram46Dev.rawValue, ModelResolver.ModelID.ideogram46DevMLX8Bit.rawValue:
+            // Ideogram 4.6 uses the checkpoint's fixed sampling schedule.
+            stepArguments = []
+        case MiniMaxH3ImageResources.modelID:
+            stepArguments = ["--steps", "6"]
+        case QwenImage21Resources.modelID:
+            stepArguments = ["--steps", "2"]
+        default:
+            stepArguments = ["--steps", "1"]
+        }
+        return [
+            "image", "generate",
+            "--model", model,
+            "--prompt", "A red cube on a clean neutral background.",
+            "--width", "512",
+            "--height", "512",
+        ] + stepArguments + [
+            "--seed", "7",
+            "--output", output.path,
+            "--quiet",
+        ]
+    }
+
     func installedImageCheck(model: String) async throws -> GateObservation {
         let output = artifactURL(model, extension: "png")
-        let run = try await exec(
-            [
-                "image", "generate",
-                "--model", model,
-                "--prompt", "A red cube on a clean neutral background.",
-                "--width", "512",
-                "--height", "512",
-                "--steps", model == MiniMaxH3ImageResources.modelID ? "6" : (model == QwenImage21Resources.modelID ? "2" : "1"),
-                "--seed", "7",
-                "--output", output.path,
-                "--quiet",
-            ],
-            timeout: 3_600
-        )
+        let run = try await exec(Self.installedImageArguments(model: model, output: output), timeout: 3_600)
         let image = try MediaImageIO.decode(output)
         let data = try Data(contentsOf: output)
         return GateObservation(
