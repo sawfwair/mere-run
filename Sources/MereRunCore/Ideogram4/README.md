@@ -1,6 +1,8 @@
 # Ideogram4
 
-Native runtime support for the SDNQ uint4 Ideogram 4 text-to-image stack.
+Checkpoint loading and generation for the SDNQ uint4 Ideogram 4 stack and
+the BF16 and MLX 8-bit Ideogram 4.6 Dev checkpoints. Shared transformer and latent
+operations live in `MereRunImageModels/Ideogram`.
 
 This module owns:
 
@@ -19,5 +21,7 @@ This module owns:
 - positive/unconditional CFG denoising, scheduler presets, latent normalization,
   and Flux2-style VAE decode for `image generate`
 
-Image-to-image, reference inputs, and LoRA are intentionally unsupported for
-this family until their conditioning paths are implemented.
+Ideogram 4.6 Dev accepts ordered references and uses the distilled 12-step
+sampler. The BF16 loader fuses the published split Q/K/V projections. The MLX
+8-bit loader reads the packed group-64 transformer and uses the same BF16
+Qwen3-VL text encoder and VAE. The older SDNQ checkpoint supports text-to-image.

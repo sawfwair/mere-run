@@ -15,11 +15,11 @@ extension ModelFamilyIdentifier {
     ]
 
     /// The manifest both image commands load for `model`: an existing path first, then a
-    /// managed id, as `ImageGenerationModelSelection` orders them. A folder without a readable
-    /// manifest is unidentified; the command reports it when it runs.
+    /// managed id, as `ImageGenerationModelSelection` orders them.
     static func imageManifest(for model: String) -> MereRunModelManifest? {
-        switch ImageGenerationModelSelection(model) {
-        case .local(let root): return try? MereRunModelManifest.loadRequired(from: root)
+        let selection = ImageGenerationModelSelection(model)
+        switch selection {
+        case .local(let root): return try? selection.loadManifest(at: root)
         case .managed(let id): return MereRunModelManifest.template(for: id)
         case .unknown: return nil
         }
@@ -45,7 +45,7 @@ extension ModelFamilyIdentifier {
         case .hiDreamO1: "hidream"
         case .senseNovaU15: "sensenova"
         case .krea2: "krea"
-        case .ideogram4: "ideogram"
+        case .ideogram4: manifest.usesIdeogram46 ? "ideogram-4.6" : "ideogram"
         case .qwenImage21: manifest.tier == .turbo ? "qwen-21-turbo" : "qwen-21"
         case .qwenImageEdit: manifest.id == QwenImageEditRepository.lightning2511Id ? "qwen-edit-lightning" : "qwen-edit"
         case .cosmos3Super: "cosmos3-super"

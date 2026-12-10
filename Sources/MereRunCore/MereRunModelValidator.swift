@@ -127,6 +127,7 @@ public enum MereRunModelValidator {
                     && spec.validationKind != .instantMesh
                     && spec.validationKind != .trellis2
                     && spec.validationKind != .dreamXCausalMLX
+                    && spec.id != Ideogram46Resources.mlx8BitModelID
             }
         }()
         if !hasRootMarker && !usesMFluxZImage && requiresRootMarker {
@@ -234,7 +235,7 @@ public enum MereRunModelValidator {
             textEncoderDir = nil
             vaeDir = nil
             tokenizerDir = nil
-        } else if spec?.validationKind == .ideogram4SDNQ {
+        } else if spec?.validationKind == .ideogram4SDNQ || spec?.validationKind == .ideogram46 {
             errors.append(contentsOf: spec?.validationMessages(in: rootURL, fileManager: fileManager) ?? [])
             transformerDir = nil
             textEncoderDir = nil
@@ -660,7 +661,7 @@ public enum MereRunModelValidator {
 
         if components.textEncoder == nil { errors.append("Manifest components missing text_encoder.") }
         if supportsImagePipeline && components.transformer == nil { errors.append("Manifest components missing transformer.") }
-        if manifest.engine == .ideogram4 && components.unconditionalTransformer == nil {
+        if manifest.engine == .ideogram4 && !manifest.usesIdeogram46 && components.unconditionalTransformer == nil {
             errors.append("Manifest components missing unconditional_transformer.")
         }
         if supportsImagePipeline && !usesUnifiedImageTransformer && components.vae == nil { errors.append("Manifest components missing vae.") }

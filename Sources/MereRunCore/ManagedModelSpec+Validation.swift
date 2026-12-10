@@ -167,6 +167,9 @@ public extension ManagedModelSpec {
                 }
             }
             return missing
+        case .ideogram46:
+            return Ideogram46Resources(root: rootURL, mlx8Bit: id == Ideogram46Resources.mlx8BitModelID)
+                .missingFiles(fileManager: fileManager)
         case .ideogram4SDNQ:
             return Ideogram4Resources(rootURL: rootURL).validate(fileManager: fileManager)
         case .gemma4:

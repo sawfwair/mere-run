@@ -18,7 +18,7 @@ Use one installed image model:
 - `image-flux3-klein`
 - `image-flux1-dev`
 - `image-flux2-dev`
-- `image-ideogram4-sdnq-uint4`
+- `image-ideogram4-sdnq-uint4`, `image-ideogram4-6-dev`, `image-ideogram4-6-dev-mlx-8bit`
 - `image-hidream-o1`, `image-hidream-o1-dev`
 - `image-sensenova-u1-5-8b-mot`
 - `image-krea2-turbo`, `image-krea2-raw`

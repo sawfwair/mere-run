@@ -1,5 +1,6 @@
 import Foundation
 import MLX
+import MLXFast
 import MLXNN
 
 final class Ideogram4EmbedScalar: Module {
@@ -73,7 +74,8 @@ final class Ideogram4Attention: Module {
         _ x: MLXArray,
         segmentIds: MLXArray?,
         cos: MLXArray,
-        sin: MLXArray
+        sin: MLXArray,
+        useSDPA: Bool
     ) -> MLXArray {
         let batch = x.dim(0)
         let sequenceLength = x.dim(1)
@@ -103,7 +105,15 @@ final class Ideogram4Attention: Module {
                 .transposed(0, 2, 1, 3)
         }
 
-        (queries, keys) = applyRotaryPosEmb(queries, keys, cos: cos, sin: sin)
+        queries = IdeogramRotaryEmbedding.rotate(queries, cos: cos, sin: sin)
+        keys = IdeogramRotaryEmbedding.rotate(keys, cos: cos, sin: sin)
+
+        if useSDPA {
+            let attended = MLXFast.scaledDotProductAttention(
+                queries: queries, keys: keys, values: values, scale: scale, mask: .none
+            )
+            return output(attended.transposed(0, 2, 1, 3).reshaped(batch, sequenceLength, hiddenSize))
+        }
 
         let scores = MLX.matmul(
             queries.asType(.float32),
@@ -199,7 +209,8 @@ final class Ideogram4TransformerBlock: Module {
         segmentIds: MLXArray?,
         cos: MLXArray,
         sin: MLXArray,
-        adalnInput: MLXArray
+        adalnInput: MLXArray,
+        useSDPA: Bool = false
     ) -> MLXArray {
         let modulation = adalnModulation(adalnInput)
         let modulationParts = MLX.split(modulation, parts: 4, axis: -1)
@@ -221,7 +232,8 @@ final class Ideogram4TransformerBlock: Module {
             attentionInput,
             segmentIds: segmentIds,
             cos: cos,
-            sin: sin
+            sin: sin,
+            useSDPA: useSDPA
         )
         var out = fusedKernelsEnabled
             ? Ideogram4FusedKernels.gatedResidualRMSNorm(
@@ -280,6 +292,8 @@ public final class Ideogram4Transformer: Module {
     let fusedKernelsEnabled: Bool
 
     @ModuleInfo(key: "input_proj") var inputProj: Linear
+    @ModuleInfo(key: "ref_latent_proj") var referenceProjection: Linear?
+    @ModuleInfo(key: "reference_latent_indicator") var referenceIndicatorEmbedding: Embedding?
     @ModuleInfo(key: "llm_cond_norm") var llmCondNorm: RMSNorm
     @ModuleInfo(key: "llm_cond_proj") var llmCondProj: Linear
     @ModuleInfo(key: "t_embedding") var timeEmbedding: Ideogram4EmbedScalar
@@ -288,7 +302,7 @@ public final class Ideogram4Transformer: Module {
     @ModuleInfo(key: "layers") var layers: [Ideogram4TransformerBlock]
     @ModuleInfo(key: "final_layer") var finalLayer: Ideogram4FinalLayer
 
-    let rotaryEmbedding: Qwen3VLRotaryEmbedding
+    let rotaryEmbedding: IdeogramRotaryEmbedding
 
     public convenience init(configuration: Ideogram4TransformerConfiguration) {
         self.init(
@@ -297,8 +311,18 @@ public final class Ideogram4Transformer: Module {
         )
     }
 
-    init(configuration: Ideogram4TransformerConfiguration, fusedKernelsEnabled: Bool) {
+    package init(
+        configuration: Ideogram4TransformerConfiguration,
+        fusedKernelsEnabled: Bool,
+        referenceChannels: Int? = nil
+    ) {
         self.configuration = configuration
+        self._referenceProjection.wrappedValue = referenceChannels.map {
+            Linear($0, configuration.embeddingDim, bias: true)
+        }
+        self._referenceIndicatorEmbedding.wrappedValue = referenceChannels.map { _ in
+            Embedding(embeddingCount: 2, dimensions: configuration.embeddingDim)
+        }
         self.fusedKernelsEnabled = fusedKernelsEnabled
         self._inputProj.wrappedValue = Linear(configuration.inChannels, configuration.embeddingDim, bias: true)
         self._llmCondNorm.wrappedValue = RMSNorm(dimensions: configuration.llmFeaturesDim, eps: 1e-6)
@@ -317,7 +341,7 @@ public final class Ideogram4Transformer: Module {
             outChannels: configuration.inChannels,
             adalnDim: configuration.adalnDim
         )
-        self.rotaryEmbedding = Qwen3VLRotaryEmbedding(
+        self.rotaryEmbedding = IdeogramRotaryEmbedding(
             dim: configuration.attentionHeadDim,
             base: configuration.ropeTheta,
             mropeSection: configuration.mropeSection
@@ -356,7 +380,7 @@ public final class Ideogram4Transformer: Module {
         )
     }
 
-    func callAsFunction(
+    package func callAsFunction(
         llmFeatures: MLXArray,
         x: MLXArray,
         timestep: MLXArray,
@@ -394,6 +418,55 @@ public final class Ideogram4Transformer: Module {
             )
         }
         return finalLayer(hidden, conditioning: adalnInput).asType(.float32)
+    }
+
+    package struct PreparedConditioning {
+        let tokens: MLXArray
+        let imageRole: MLXArray
+        let referenceRole: MLXArray
+        let cos: MLXArray
+        let sin: MLXArray
+    }
+
+    package func prepareConditioning(
+        textFeatures: MLXArray,
+        references: [Ideogram46Reference],
+        output: Ideogram46Grid
+    ) -> PreparedConditioning {
+        let text = llmCondProj(llmCondNorm(textFeatures))
+        let roleIds = MLXArray([Int32(0), Int32(1)])
+        let imageRoles = imageIndicatorEmbedding(roleIds)
+        let referenceRoles = referenceIndicatorEmbedding!(roleIds)
+        var tokens = [text + imageRoles[0] + referenceRoles[0]]
+        if !references.isEmpty {
+            let referenceTokens = MLX.concatenated(references.map(\.tokens), axis: 1)
+            tokens.append(referenceProjection!(referenceTokens.asType(text.dtype)) + imageRoles[0] + referenceRoles[1])
+        }
+        let conditioning = MLX.concatenated(tokens, axis: 1)
+        let positions = Ideogram46Grid.positions(
+            textCount: textFeatures.dim(1), references: references.map(\.grid), output: output
+        )
+        let (cos, sin) = rotaryEmbedding(positionIds: positions, dtype: conditioning.dtype)
+        eval(conditioning, imageRoles, referenceRoles, cos, sin)
+        return PreparedConditioning(
+            tokens: conditioning, imageRole: imageRoles[1], referenceRole: referenceRoles[0], cos: cos, sin: sin
+        )
+    }
+
+    package func velocity(
+        latents: MLXArray, timestep: MLXArray, conditioning: PreparedConditioning
+    ) -> MLXArray {
+        let image = inputProj(latents) + conditioning.imageRole + conditioning.referenceRole
+        var hidden = MLX.concatenated([conditioning.tokens, image], axis: 1)
+        let time = timeEmbedding(timestep.asType(latents.dtype)).expandedDimensions(axis: 1)
+        let adaln = MLXNN.silu(adalnProj(time))
+        for layer in layers {
+            hidden = layer(
+                hidden, segmentIds: nil, cos: conditioning.cos, sin: conditioning.sin, adalnInput: adaln, useSDPA: true
+            )
+        }
+        let output = hidden[0..., conditioning.tokens.dim(1)..., 0...]
+        return finalLayer(output, conditioning: adaln).asType(.float32)
     }
 
     private func roleMask(_ indicator: MLXArray, role: Int, dtype: DType) -> MLXArray {

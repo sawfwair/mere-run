@@ -3,20 +3,20 @@ import MereRunEnvironment
 import MLX
 import MLXFast
 
-enum Ideogram4FusedKernelPolicy {
+package enum Ideogram4FusedKernelPolicy {
     /// Opt-in for the experimental Apple-Silicon fused denoiser kernels.
     /// The exact portable MLX graph remains the production default until the
     /// custom kernels demonstrate an end-to-end checkpoint win.
-    static let enabled: Bool = MereRunEnvironmentSwitch.isEnabled("MERERUN_IDEOGRAM4_FUSED_KERNELS", default: false)
+    package static let enabled: Bool = MereRunEnvironmentSwitch.isEnabled("MERERUN_IDEOGRAM4_FUSED_KERNELS", default: false)
 }
 
-struct Ideogram4FusedKernelSavings: Equatable, Sendable {
-    let explicitDispatchesPerLayer: Int
-    let stridedQKElementsPerLayer: Int
-    let uniformMaskElementsPerLayer: Int
-    let maskedScoreElementsPerLayer: Int
+package struct Ideogram4FusedKernelSavings: Equatable, Sendable {
+    package let explicitDispatchesPerLayer: Int
+    package let stridedQKElementsPerLayer: Int
+    package let uniformMaskElementsPerLayer: Int
+    package let maskedScoreElementsPerLayer: Int
 
-    static func estimate(batch: Int, sequence: Int, heads: Int, headDim: Int) -> Self {
+    package static func estimate(batch: Int, sequence: Int, heads: Int, headDim: Int) -> Self {
         // q/k normalization: 2 -> 1 dispatch. Two pre-norm modulations and
         // two gated residuals each collapse a norm plus elementwise dispatch
         // into one dispatch: five explicit launches removed per layer.
@@ -29,7 +29,7 @@ struct Ideogram4FusedKernelSavings: Equatable, Sendable {
     }
 }
 
-enum Ideogram4FusedKernels {
+package enum Ideogram4FusedKernels {
     private enum Kind: Hashable {
         case qkvNorms
         case scaledRMSNorm
@@ -80,7 +80,7 @@ enum Ideogram4FusedKernels {
     /// Split a packed QKV projection directly into attention layout while
     /// applying q/k RMSNorm. This replaces two normalization dispatches and
     /// avoids materializing the strided q/k slices that those kernels require.
-    static func qkvNorms(
+    package static func qkvNorms(
         qkv: MLXArray,
         qWeight: MLXArray,
         kWeight: MLXArray,
@@ -209,7 +209,7 @@ enum Ideogram4FusedKernels {
     /// `RMSNorm(x, weight) * (1 + modulation[index])` in one Metal dispatch.
     /// The explicit cast preserves normalization output rounding before the
     /// modulation that the portable graph would otherwise launch separately.
-    static func scaledRMSNorm(
+    package static func scaledRMSNorm(
         _ x: MLXArray,
         weight: MLXArray,
         modulation: MLXArray,
@@ -309,7 +309,7 @@ enum Ideogram4FusedKernels {
 
     /// `residual + tanh(modulation[index]) * RMSNorm(x, weight)` in one
     /// Metal dispatch.
-    static func gatedResidualRMSNorm(
+    package static func gatedResidualRMSNorm(
         _ x: MLXArray,
         residual: MLXArray,
         weight: MLXArray,

@@ -16,10 +16,11 @@ public struct Ideogram4Scheduler: Sendable, Hashable {
         mean: Double,
         std: Double,
         logSNRMin: Double = -15.0,
-        logSNRMax: Double = 18.0
+        logSNRMax: Double = 18.0,
+        resolutionShift: Double = 0.5
     ) {
         self.steps = steps
-        self.mean = mean + 0.5 * Foundation.log(Double(width * height) / Double(512 * 512))
+        self.mean = mean + resolutionShift * Foundation.log(Double(width * height) / Double(512 * 512))
         self.std = std
         self.guidanceSchedule = Ideogram4Scheduler.guidanceSchedule(steps: steps, guidanceScale: Float(guidanceScale))
         self.logSNRMin = logSNRMin
@@ -64,6 +65,16 @@ public struct Ideogram4Scheduler: Sendable, Hashable {
                 mean: 0.0,
                 std: 1.75
             )
+        }
+    }
+
+    package static func distilledTimesteps(width: Int, height: Int) -> [Float] {
+        let schedule = Ideogram4Scheduler(
+            steps: 12, width: width, height: height, guidanceScale: 1,
+            mean: 1.25, std: 2.25, resolutionShift: 0.25
+        )
+        return (0...schedule.steps).reversed().map {
+            schedule.value(at: Double(Float(schedule.interval($0))))
         }
     }
 

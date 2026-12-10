@@ -1060,6 +1060,85 @@ extension ManagedModelCatalog {
                 recommended: 64
             )
         ),
+        ManagedModelSpec(
+            id: Ideogram46Resources.modelID,
+            category: .image,
+            installShape: .directoryRoot,
+            hubFallback: HubFallbackConfig(
+                repoId: Ideogram46Resources.repoID,
+                revision: Ideogram46Resources.revision,
+                patterns: Ideogram46Resources.snapshotPatterns
+            ),
+            upstreamRepoId: Ideogram46Resources.repoID,
+            upstreamRevision: Ideogram46Resources.revision,
+            usageRestriction: usageRestriction(
+                summary: "Ideogram 4.6 Dev weights are subject to the publisher's model agreement.",
+                license: "Ideogram 4.6 Non-Commercial Model Agreement",
+                sourceRepoId: Ideogram46Resources.repoID,
+                sourceRevision: Ideogram46Resources.revision,
+                licenseURL: Ideogram46Resources.licenseURL
+            ),
+            validationKind: .ideogram46,
+            runtimeAutoDownloadAllowed: false,
+            estimatedDownloadBytes: 35_032_704_476,
+            defaultCLICommands: ["image generate"],
+            manifestTemplate: .init(
+                engine: .ideogram4,
+                family: .ideogram,
+                tier: .latest,
+                variant: .distilled,
+                precision: .bf16,
+                defaults: .init(steps: 12, cfg: 1.0),
+                supports: [.txt2img, .img2img, .referenceEdit],
+                components: .diffusers
+            ),
+            capability: .init(
+                "Image generation and editing, Ideogram 4.6 Dev",
+                "Runs the gated BF16 image generation and multi-reference editing checkpoint.",
+                minimum: 64,
+                recommended: 128
+            )
+        ),
+        ManagedModelSpec(
+            id: Ideogram46Resources.mlx8BitModelID,
+            category: .image,
+            installShape: .directoryRoot,
+            hubFallback: HubFallbackConfig(
+                repoId: Ideogram46Resources.mlx8BitRepoID,
+                revision: Ideogram46Resources.mlx8BitRevision,
+                patterns: Ideogram46Resources.mlx8BitSnapshotPatterns
+            ),
+            upstreamRepoId: Ideogram46Resources.mlx8BitRepoID,
+            upstreamRevision: Ideogram46Resources.mlx8BitRevision,
+            usageRestriction: usageRestriction(
+                summary: "Ideogram 4.6 Dev weights are subject to the publisher's model agreement.",
+                license: "Ideogram 4.6 Non-Commercial Model Agreement",
+                sourceRepoId: Ideogram46Resources.repoID,
+                sourceRevision: Ideogram46Resources.revision,
+                licenseURL: Ideogram46Resources.licenseURL
+            ),
+            validationKind: .ideogram46,
+            runtimeAutoDownloadAllowed: false,
+            estimatedDownloadBytes: 26_910_790_946,
+            defaultCLICommands: ["image generate"],
+            manifestTemplate: .init(
+                engine: .ideogram4, family: .ideogram, tier: .latest, variant: .distilled,
+                precision: .int8, quantization: .init(bits: 8, groupSize: Ideogram46Resources.mlx8BitGroupSize, scheme: "affine"),
+                defaults: .init(steps: 12, cfg: 1), supports: [.txt2img, .img2img, .referenceEdit],
+                components: .init(
+                    tokenizer: .local(path: "tokenizer"),
+                    textEncoder: .local(path: "text_encoder"),
+                    transformer: .local(path: Ideogram46Resources.mlx8BitTransformer),
+                    vae: .local(path: "vae"),
+                    scheduler: .local(path: "scheduler")
+                )
+            ),
+            capability: .init(
+                "Image generation and editing, Ideogram 4.6 Dev MLX 8-bit",
+                "Runs a smaller affine 8-bit transformer with a BF16 text encoder and VAE.",
+                minimum: 48, recommended: 64
+            )
+        ),
     ]
 
     private static let diffusersImageSnapshotPatterns = [

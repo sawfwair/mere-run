@@ -746,6 +746,7 @@ targets.append(
     exclude: [
       "README.md",
       "Flux2/Transformer/README.md",
+      "Ideogram/README.md",
       "Idol/README.md",
       "QwenImage21/README.md",
       "ZImage/README.md",

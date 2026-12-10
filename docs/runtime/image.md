@@ -162,6 +162,8 @@ models. Choose **Use model default** to clear it. For example, Qwen Image Edit
 | `image-krea2-turbo` | Krea 2 eight-step text-to-image and Raw-trained LoRAs | 8, 0 | 38.7 GB | 96 / 128 GB |
 | `image-krea2-raw` | Krea 2 base checkpoint for LoRA training | 52, 3.5 | 38.7 GB | 96 / 128 GB |
 | `image-ideogram4-sdnq-uint4` | Ideogram 4 typography-focused text-to-image (SDNQ uint4) | 20, 7.0 | 17.2 GB | 48 / 64 GB |
+| `image-ideogram4-6-dev` | Experimental Ideogram 4.6 Dev generation and multi-reference editing (BF16) | 12, 1 | 35.0 GB | 64 / 128 GB (estimates) |
+| `image-ideogram4-6-dev-mlx-8bit` | Ideogram 4.6 Dev with an affine 8-bit transformer (MLX) | 12, 1 | 26.9 GB | 48 / 64 GB (estimates) |
 | `image-cosmos3-super-t2i-4step` | Distilled Cosmos3-Super four-step text-to-image (MLX 4-bit) | 4, 1 | 37.0 GB | 64 / 128 GB (estimates) |
 
 The 3D reconstruction models are listed in
@@ -746,6 +748,55 @@ guidance 0, and weight 1.0. To train your own, see
 `--krea-base-quantization-bits` (4 or 8), which quantizes the frozen
 transformer and loads generation phases sequentially.
 
+### Ideogram 4.6 Dev
+
+To install the smaller MLX variant, pull the 8-bit transformer and its BF16 text
+encoder, VAE, and tokenizer together. The MLX download is public. Review the
+model terms before passing `--accept-model-license`.
+
+```bash
+mere.run model pull image-ideogram4-6-dev-mlx-8bit --accept-model-license
+mere.run image generate --model image-ideogram4-6-dev-mlx-8bit \
+  --prompt 'A blue steam locomotive on a coastal viaduct' --output atlantic.png
+```
+
+If you downloaded the TAR bundle from Hugging Face, extract it and pass the
+extracted model directory to `--model`. The smaller transformer reduces the
+weight footprint. On the M5 Max, it averaged 71.7 s versus 68.0 s for BF16 in
+two paired warm 1024×1024 trials. [Model card](https://huggingface.co/Sawfwair/Ideogram-4.6-dev-MLX-8bit)
+
+Accept the [publisher's model agreement](https://huggingface.co/ideogram-ai/Ideogram-4.6-dev)
+in Hugging Face and configure your token before pulling the BF16 checkpoint.
+
+```bash
+mere.run model pull image-ideogram4-6-dev --accept-model-license
+
+mere.run image generate --model image-ideogram4-6-dev \
+  --prompt "Design a travel poster with the title ATLANTIC" \
+  --width 1024 --height 1024 --seed 42 --output ./poster.png
+
+mere.run image generate --model image-ideogram4-6-dev \
+  --input ./poster.png --ref-image ./palette.png \
+  --prompt "Keep the lettering and layout from image 1. Recolor it using image 2." \
+  --width 1024 --height 1024 --seed 42 --output ./edited-poster.png
+```
+
+The experimental Swift runtime uses the distilled 12-step sampler with CFG 1.
+It accepts plain or structured prompts. The runtime projects text and
+reference tokens once per request, then reuses their projections and rotary
+embeddings for each denoising step. The reference order starts with `--input`,
+when supplied, followed by each `--ref-image`. Reference images share a
+20,480-token budget. Output dimensions use the CLI's normal width and height
+settings and must be multiples of 16, from 256 to 8192 pixels per side, with
+at most 16,777,216 total pixels and a maximum aspect ratio of 6:1.
+
+The upstream Magic Prompt LoRA and post-decode Snapback compositor are pending.
+Checkpoint-level parity and Apple Silicon latency and memory measurements are
+also pending. Add `--progress-json` to record text encoding, reference
+encoding, denoising, and decoding stages for the two fixed-seed examples.
+On macOS, prefix the generation command with `/usr/bin/time -lp` to record
+elapsed time and peak resident memory.
+
 ### Ideogram 4 SDNQ
 
 `image-ideogram4-sdnq-uint4` maps to `WaveCut/ideogram-4-sdnq-uint4`. The pull
@@ -1092,7 +1143,7 @@ runs, and the decoder writes the image. The internals differ by family:
 | HiDream O1 | `Sources/MereRunCore/HiDreamO1/` |
 | SenseNova U1.5 | `Sources/MereRunCore/SenseNovaU15/` |
 | Krea 2 | `Sources/MereRunCore/Krea2/` |
-| Ideogram 4 | `Sources/MereRunCore/Ideogram4/` |
+| Ideogram 4 and 4.6 Dev | `Sources/MereRunImageModels/Ideogram/`, `Sources/MereRunCore/Ideogram4/` |
 | Cosmos3-Super | `Sources/MereRunVideo/Cosmos3/` |
 | LoRA training options | `Sources/MereRunCore/LoRA/` |
 | 3D reconstruction | `Sources/MereRun3D/TripoSR/`, `Trellis2/`, `InstantMesh/` |
