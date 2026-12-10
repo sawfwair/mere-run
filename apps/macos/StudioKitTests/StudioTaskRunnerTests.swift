@@ -79,6 +79,21 @@ final class StudioTaskRunnerTests: XCTestCase {
         XCTAssertNil(runner.currentJob(for: .audioEnhance), "a cancelled job is no longer the task's current one")
     }
 
+    func testLayersLeavesTheDestinationDirectoryForTheCLI() throws {
+        controller.readinessByTask[.imageDecompose] = .ready
+        let input = root.appendingPathComponent("poster.png")
+        try Data().write(to: input)
+        var draft = StudioTaskDraft(templateID: .imageDecompose)
+        draft.setArgument(0, input.path)
+
+        let request = try runner.run(draft, task: .imageDecompose)
+        let output = URL(fileURLWithPath: request.draft.outputPath, isDirectory: true)
+        XCTAssertTrue(FileManager.default.fileExists(atPath: output.deletingLastPathComponent().path))
+        XCTAssertFalse(FileManager.default.fileExists(atPath: output.path))
+        let launch = try XCTUnwrap(processRunner.starts.first)
+        XCTAssertTrue(launch.configuration.arguments.contains(output.path))
+    }
+
     /// The Command view's "Command to run" is the launch preview: the draft's own blank destination
     /// named the way the runner names it, so the argv it shows is the argv that runs.
     func testTheLaunchPreviewShowsTheDestinationTheRunWrites() throws {

@@ -44,4 +44,12 @@ final class ImageDecomposeCommandParsingTests: XCTestCase {
         XCTAssertEqual(plan.count, 3)
         XCTAssertTrue(plan.prompt.contains("Number of layers: 3"))
     }
+
+    func testLayerPlanCountsCommaSeparatedLayersAndKeepsDescriptionCommas() throws {
+        let plan = try ImageLayerPlan(
+            specification: "layer 1: a man, wearing a helmet, layer 2: a racecar, layer 3: the background"
+        )
+        XCTAssertEqual(plan.count, 3)
+        XCTAssertTrue(plan.prompt.hasSuffix("layer 1: a man, wearing a helmet\nlayer 2: a racecar\nlayer 3: the background"))
+    }
 }

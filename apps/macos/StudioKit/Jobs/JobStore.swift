@@ -482,7 +482,7 @@ package final class JobStore: ObservableObject {
         let outputURL = URL(fileURLWithPath: NSString(string: draft.outputPath).expandingTildeInPath)
         let directoryURL: URL
         switch template.outputKind {
-        case .file:
+        case .file, .newDirectory:
             directoryURL = outputURL.deletingLastPathComponent()
         case .directory:
             directoryURL = outputURL
