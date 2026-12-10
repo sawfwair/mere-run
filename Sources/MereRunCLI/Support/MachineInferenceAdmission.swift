@@ -89,6 +89,7 @@ enum CLIInferenceAdmissionClassifier {
             return MachineInferenceRequest(label: label, resourceClass: .small)
         case "image":
             let large = [
+                "decompose",
                 "reconstruct-3d",
                 "reconstruct-3d-multiview",
                 "reconstruct-3d-trellis2",

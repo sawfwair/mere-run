@@ -297,6 +297,33 @@ extension CommandFlags {
     }
 }
 
+// MARK: - image decompose
+
+extension CommandFlags {
+    /// `mere.run image decompose` — Decompose an image into layers
+    package enum ImageDecompose: CommandFlagNamespace {
+        package static let command = ["image", "decompose"]
+        package static let defaultValues = [
+            "--resolution": "512",
+            "--seed": "42",
+            "--steps": "12",
+            "--cfg": "2.0"
+        ]
+
+        package static let prompt = "--prompt"
+        package static let box = "--box"
+        package static let numLayers = "--num-layers"
+        package static let resolution = "--resolution"
+        package static let seed = "--seed"
+        package static let steps = "--steps"
+        package static let cfg = "--cfg"
+        package static let model = "--model"
+        package static let outputDir = "--output-dir"
+        package static let progressJSON = "--progress-json"
+        package static let receipt = "--receipt"
+    }
+}
+
 // MARK: - image train-lora
 
 extension CommandFlags {

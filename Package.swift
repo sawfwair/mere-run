@@ -410,6 +410,9 @@ var mereRunCLIDependencies: [Target.Dependency] = [
 if hasMediaIOTarget {
   mereRunCLIDependencies.append("MediaIO")
 }
+if !isLinuxPackage {
+  mereRunCLIDependencies.append(.target(name: "MereRunMingModel", condition: .when(platforms: [.macOS])))
+}
 
 var mereRunAudioModelsDependencies: [Target.Dependency] = []
 mereRunAudioModelsDependencies.append(contentsOf: mlxDependency("MLX"))
@@ -752,6 +755,23 @@ targets.append(
     swiftSettings: commonSwiftSettings
   )
 )
+
+if !isLinuxPackage {
+  targets.append(
+    .target(
+      name: "MereRunMingModel",
+      dependencies: [
+        .target(name: "MereRunQwenModel"),
+        .target(name: "MereRunTextEncoder"),
+        .product(name: "Hub", package: "swift-transformers"),
+        .product(name: "Tokenizers", package: "swift-transformers")
+      ] + mlxDependency("MLX") + mlxDependency("MLXFast") + mlxDependency("MLXNN") + mlxDependency("MLXRandom"),
+      path: "Sources/MereRunMingModel",
+      exclude: ["README.md"],
+      swiftSettings: commonSwiftSettings
+    )
+  )
+}
 
 targets.append(
   .target(

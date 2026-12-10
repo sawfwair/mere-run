@@ -102,6 +102,7 @@ Use `mere.run guide --model text-chat-gemma4-26b-a4b-bf16` for its text workflow
 | Catalog category | Model ID |
 | --- | --- |
 | `image` | `image-kandinsky-imagesr-2` |
+| `image` | `image-ming-design-layer` |
 | `image` | `image-nemotron-labs-30b-a3b-q6` |
 | `image` | `image-nemotron-labs-30b-a3b-q8` |
 | `image` | `image-nemotron-labs-30b-a3b` |

@@ -5,6 +5,7 @@ extension CommandTemplateID {
     package var studioTask: StudioTask {
         switch self {
         case .imageGenerate, .imageUpscale: return .imageGenerate
+        case .imageDecompose: return .imageDecompose
         case .imageValidate, .imageDatasetDiscover, .imageRunPlan: return .imageDatasets
         case .imageTrainLoRA, .imageVisualizeRun: return .imageTrain
         case .videoGenerate: return .videoGenerate

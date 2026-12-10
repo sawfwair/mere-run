@@ -58,6 +58,7 @@ public enum QuantizedModelManifestWriter {
             case .kandinskyImageSR: return .kandinskyImageSR
             case .flux1: return .flux1
             case .flux2Klein: return .klein
+            case .mingDesignLayer: return .mingDesignLayer
             case .nemotronImage: return .nemotronImage
             case .miniMaxH3Image: return .h3Image
             case .flux3: return .flux3
@@ -144,6 +145,7 @@ public enum QuantizedModelManifestWriter {
                     return [.txt2img, .img2img, .referenceEdit, .subjectPersonalization]
                 case .krea2, .cosmos3Super:
                     return [.txt2img]
+                case .mingDesignLayer: return [.layerDecomposition]
                 case .nemotronImage: return [.txt2img]
                 case .qwenImage21:
                     return [.txt2img, .referenceEdit]
@@ -321,6 +323,8 @@ public enum QuantizedModelManifestWriter {
                 )
             case .qwenImage21:
                 manifest.defaults = MereRunModelManifest.Defaults(steps: 40, cfg: 1.0)
+            case .mingDesignLayer:
+                manifest.defaults = MereRunModelManifest.Defaults(steps: 12, cfg: 2)
             case .nemotronImage, .kandinskyImageSR:
                 manifest.defaults = MereRunModelManifest.Defaults(steps: 1, cfg: 1)
             case .miniMaxH3Image:

@@ -237,6 +237,10 @@ public enum ManagedModelCapabilityCatalog {
             reasons.append("Magenta RT3 requires Apple Silicon macOS.")
         }
 
+        if spec.validationKind == .mingDesignLayer && !machine.isAppleSiliconMac {
+            reasons.append("Ming Image Design Layer requires Apple Silicon macOS.")
+        }
+
         if spec.validationKind == .magentaRT2 && !machine.isAppleSiliconMac {
             reasons.append("Magenta RT2 requires Apple Silicon macOS.")
         }

@@ -7,6 +7,9 @@ import MereRunContract
 /// and name the contract family that runtime is.
 extension ModelFamilyIdentifier {
     static let imageProbes: [String: Probe] = [
+        "image.decompose": { model, _ in
+            MingDesignLayerResources.isLayerCheckpoint(URL(fileURLWithPath: model)) ? .family("ming-design-layer") : nil
+        },
         "image.generate": { model, _ in imageManifest(for: model).flatMap(imageGenerateFamily).map { .family($0) } },
         "image.train-lora": { model, _ in imageManifest(for: model).flatMap(imageTrainLoRAFamily).map { .family($0) } },
     ]

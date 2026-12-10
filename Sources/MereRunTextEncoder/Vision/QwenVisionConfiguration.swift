@@ -22,6 +22,7 @@ public struct QwenVisionConfiguration {
   public var fullAttentionBlockIndices: [Int]
   public var patchEmbedBias: Bool
   public var normBias: Bool
+  public var usesRMSNorm: Bool
   /// Qwen3-VL: number of learned position embeddings (e.g. 2304 = 48*48)
   public var numPositionEmbeddings: Int?
   /// Qwen3-VL: use learned position embeddings + rotary (vs rotary-only for Qwen2-VL)
@@ -51,6 +52,7 @@ public struct QwenVisionConfiguration {
     fullAttentionBlockIndices: [Int] = [7, 15, 23, 31],
     patchEmbedBias: Bool = false,
     normBias: Bool = true,
+    usesRMSNorm: Bool = false,
     numPositionEmbeddings: Int? = nil,
     useLearnedPosEmbed: Bool = false,
     deepstackVisualIndexes: [Int] = []
@@ -71,6 +73,7 @@ public struct QwenVisionConfiguration {
     self.fullAttentionBlockIndices = fullAttentionBlockIndices
     self.patchEmbedBias = patchEmbedBias
     self.normBias = normBias
+    self.usesRMSNorm = usesRMSNorm
     self.numPositionEmbeddings = numPositionEmbeddings
     self.useLearnedPosEmbed = useLearnedPosEmbed
     self.deepstackVisualIndexes = deepstackVisualIndexes

@@ -241,6 +241,14 @@ package enum StudioConsoleCommand {
                 return "\(label) \(issue.message)."
             }
         }
+        if capability.id == "image.decompose" {
+            do {
+                _ = try ImageLayerPlan(
+                    specification: draft.text("--prompt"), count: Int(draft.text("--num-layers")),
+                    boxes: values(capability.options.first { $0.flag == "--box" }, in: draft)
+                )
+            } catch { return error.localizedDescription }
+        }
         if let message = StudioCommandChecks.message(for: capability, draft: draft) { return message }
         // A launch waits for the CLI's answer about a command line only it can place.
         if scope?.awaitsCLI == true { return StudioOptionScope.awaitingCLIMessage }

@@ -222,6 +222,11 @@ enum InstalledModelSmokePlans {
                 try await runner.installedKandinskyImageSRCheck(model: spec.id)
             }
 
+        case .mingDesignLayer:
+            return direct(spec, route: "image decompose") { runner in
+                try await runner.installedImageLayersCheck(model: spec.id)
+            }
+
         case .qwenImageEdit:
             return direct(spec, route: "image generate --input") { runner in
                 try await runner.installedQwenImageEditCheck(model: spec.id)
@@ -1272,6 +1277,21 @@ extension GateRunner {
             timeout: 1_800
         )
         return stdoutObservation(run, label: "SVG output")
+    }
+
+    func installedImageLayersCheck(model: String) async throws -> GateObservation {
+        let image = try fixtureImage()
+        let output = workDirectory.appendingPathComponent("\(safeName(model))-layers-\(UUID())", isDirectory: true)
+        let run = try await exec(
+            [
+                "image", "decompose", image.path, "--model", model, "--output-dir", output.path,
+                "--box", "188,188,812,812,cube", "--steps", "2", "--seed", "7",
+            ],
+            timeout: 3_600
+        )
+        _ = try MediaImageIO.decode(output.appendingPathComponent("composite.png"))
+        _ = try MediaImageIO.decode(output.appendingPathComponent("layer-01.png"))
+        return try jsonFileObservation(output.appendingPathComponent("layers.json"), run: run, label: "Layer manifest")
     }
 
     func installedSegmentationCheck(model: String) async throws -> GateObservation {

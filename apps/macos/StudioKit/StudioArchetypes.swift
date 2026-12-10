@@ -27,7 +27,7 @@ extension StudioTask {
     /// The shell this task renders in. Exhaustive so a new task must say what it is.
     package var archetype: StudioSurfaceArchetype {
         switch self {
-        case .imageGenerate, .videoGenerate, .videoEdit, .videoCosmos, .musicCompose, .musicAccompany, .soundGenerate,
+        case .imageGenerate, .imageDecompose, .videoGenerate, .videoEdit, .videoCosmos, .musicCompose, .musicAccompany, .soundGenerate,
              .voiceSpeak, .voiceEdit, .soundFoley, .threeDFromImage:
             return .generate
         case .chatChat, .chatCode:
@@ -58,7 +58,7 @@ extension StudioTask {
         .musicAccompany, .musicAnalyze, .musicTranscribe,
         .visionDocument, .visionDepth, .visionPose, .visionFaces, .visionFlow, .visionGeometry, .visionLive,
         .audioWhoSpoke, .audioEnhance, .musicSeparate, .audioLive, .voiceVoices,
-        .textEmbeddings, .textAnonymize, .imageDatasets,
+        .textEmbeddings, .textAnonymize, .imageDatasets, .imageDecompose,
         .threeDFromImage,
         .earthFlood, .earthFire, .earthTessera, .earthOlmoEarth,
         .imageTrain, .chatTrain, .musicTrain, .chatConversation,
@@ -207,6 +207,19 @@ extension StudioTask {
     package var presentation: StudioTaskPresentation {
         if let mode { return StudioTaskPresentation(mode: mode) }
         switch self {
+        case .imageDecompose:
+            return StudioTaskPresentation(
+                title: title, systemImage: "square.3.layers.3d",
+                emptyTitle: "Separate an image into layers",
+                emptyMessage: "Choose a flat design or character illustration. Run automatic decomposition, write a front-to-back layer plan, or draw boxes around specific objects.",
+                promptPlaceholder: "Optional layer plan, front to back",
+                examplePrompts: [
+                    "Layer 1: Headline and captions\nLayer 2: Logo\nLayer 3: Main illustration\nLayer 4: Background",
+                    "Layer 1: Front hair\nLayer 2: Face and head\nLayer 3: Arms and clothing\nLayer 4: Back hair\nLayer 5: Background"
+                ],
+                requiresAttachment: true,
+                attachLabel: "Choose image…"
+            )
         case .imageDatasets:
             return StudioTaskPresentation(
                 title: title, systemImage: "folder.badge.questionmark",

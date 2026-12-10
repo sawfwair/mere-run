@@ -105,6 +105,7 @@ public enum MereRunModelValidator {
             case .directoryRoot, .structuredRoot:
                 return spec.validationKind != .codegenGGUF
                     && spec.validationKind != .embeddingGemma2CoreML
+                    && spec.validationKind != .mingDesignLayer
                     && spec.validationKind != .laya
                     && spec.validationKind != .roFormer
                     && spec.validationKind != .auk

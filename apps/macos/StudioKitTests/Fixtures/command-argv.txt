@@ -438,6 +438,28 @@ imageDatasetDiscover	videoOutputMode=video-only	image dataset discover --root 1 
 imageDatasetDiscover	videoQuality=draft	image dataset discover --root 1 --max-depth 5 --min-usable-pairs 2 --training-output-root 1 --training-model 1 --training-recipe 1 --exclude-preview-images --json 1
 imageDatasetDiscover	videoQuality=final	image dataset discover --root 1 --max-depth 5 --min-usable-pairs 2 --training-output-root 1 --training-model 1 --training-recipe 1 --exclude-preview-images --json 1
 imageDatasetDiscover	voiceMode=clone	image dataset discover --root 1 --max-depth 5 --min-usable-pairs 2 --training-output-root 1 --training-model 1 --training-recipe 1 --exclude-preview-images --json 1
+imageDecompose	default	image decompose '' --model image-ming-design-layer --output-dir ~/Documents/mere.run/Image/decompose-into-layers-<stamp>
+imageDecompose	maximal	image decompose 1 --prompt 1 --model 1 --output-dir 1 1
+imageDecompose	maximal-booleans-off	image decompose 1 --prompt 1 --model 1 --output-dir 1 1
+imageDecompose	modelRoot=video-minimax-h3-ref2va	image decompose 1 --prompt 1 --model 1 --output-dir 1 1
+imageDecompose	modelRoot=video-wan22-ti2v-5b-mlx	image decompose 1 --prompt 1 --model 1 --output-dir 1 1
+imageDecompose	musicLMMode=disable	image decompose 1 --prompt 1 --model 1 --output-dir 1 1
+imageDecompose	musicLMMode=use	image decompose 1 --prompt 1 --model 1 --output-dir 1 1
+imageDecompose	musicMIDINoteOffset=-12	image decompose 1 --prompt 1 --model 1 --output-dir 1 1
+imageDecompose	musicTask=lego	image decompose 1 --prompt 1 --model 1 --output-dir 1 1
+imageDecompose	musicTask=repaint	image decompose 1 --prompt 1 --model 1 --output-dir 1 1
+imageDecompose	musicTrainingKind=lokr	image decompose 1 --prompt 1 --model 1 --output-dir 1 1
+imageDecompose	renderProfile=quality	image decompose 1 --prompt 1 --model 1 --output-dir 1 1
+imageDecompose	responseFormat=json_object	image decompose 1 --prompt 1 --model 1 --output-dir 1 1
+imageDecompose	responseFormat=text	image decompose 1 --prompt 1 --model 1 --output-dir 1 1
+imageDecompose	thinkingMode=automatic	image decompose 1 --prompt 1 --model 1 --output-dir 1 1
+imageDecompose	thinkingMode=hide	image decompose 1 --prompt 1 --model 1 --output-dir 1 1
+imageDecompose	thinkingMode=show	image decompose 1 --prompt 1 --model 1 --output-dir 1 1
+imageDecompose	videoOutputMode=audio-video	image decompose 1 --prompt 1 --model 1 --output-dir 1 1
+imageDecompose	videoOutputMode=video-only	image decompose 1 --prompt 1 --model 1 --output-dir 1 1
+imageDecompose	videoQuality=draft	image decompose 1 --prompt 1 --model 1 --output-dir 1 1
+imageDecompose	videoQuality=final	image decompose 1 --prompt 1 --model 1 --output-dir 1 1
+imageDecompose	voiceMode=clone	image decompose 1 --prompt 1 --model 1 --output-dir 1 1
 imageGenerate	default	image generate --prompt 'a ceramic coffee mug in soft morning light' --output ~/Pictures/mere.run/Image/generate-or-edit-<stamp>.png --width 1024 --height 1024 --model image-zimage-nano
 imageGenerate	maximal	image generate --prompt 1 --output 1 --width 1025 --height 1025 --steps 5 --model 1 --negative-prompt 1 --cfg 1.5 --sigma-shift 0.5 --seed 1 --input 1 --strength 1.25 --mask 1 --outpaint 1 --mask-feather 1 --ref-image 1 --keep-original-aspect --max-sequence-length 513 --structured-prompt --structured-prompt-model 1 --structured-prompt-model-root 1 --structured-prompt-max-tokens 2049 --structured-prompt-output 1 --lora 1 --lora-scale 1.5 --krea-conditioning-multiplier 0.5 --krea-conditioning-layer-weights 1 --krea-base-quantization-bits 1 --preflight --json --progress-json --quiet 1
 imageGenerate	maximal-booleans-off	image generate --prompt 1 --output 1 --width 1025 --height 1025 --steps 5 --model 1 --negative-prompt 1 --cfg 1.5 --sigma-shift 0.5 --seed 1 --input 1 --strength 1.25 --mask 1 --outpaint 1 --mask-feather 1 --ref-image 1 --max-sequence-length 513 --lora 1 --lora-scale 1.5 --krea-conditioning-multiplier 0.5 --krea-conditioning-layer-weights 1 --krea-base-quantization-bits 1 1

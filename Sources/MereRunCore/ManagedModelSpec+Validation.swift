@@ -124,6 +124,8 @@ public extension ManagedModelSpec {
                 var directory: ObjCBool = false
                 return !fileManager.fileExists(atPath: $0.path, isDirectory: &directory) || directory.boolValue
             }
+        case .mingDesignLayer:
+            return MingDesignLayerResources.missingFiles(in: rootURL, fileManager: fileManager)
         case .flux1:
             return Flux1Resources(rootURL: rootURL).validate(fileManager: fileManager)
         case .nemotronImage:

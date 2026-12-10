@@ -38,6 +38,7 @@ package enum CommandTemplateID: String, CaseIterable, Codable {
     case modelOptimize
     case imageGenerate
     case imageUpscale
+    case imageDecompose
     case imageTrainLoRA
     case imageValidate
     case imageDatasetDiscover
@@ -192,6 +193,7 @@ package enum CommandTemplateID: String, CaseIterable, Codable {
         case .modelOptimize: return "model.optimize"
         case .imageGenerate: return "image.generate"
         case .imageUpscale: return "image.upscale"
+        case .imageDecompose: return "image.decompose"
         case .imageTrainLoRA: return "image.train-lora"
         case .imageValidate: return "image.validate"
         case .imageDatasetDiscover: return "image.dataset.discover"
@@ -1144,6 +1146,7 @@ package struct CommandTemplate: Identifiable, Equatable {
             && id != .custom
             && id != .musicRealtime
             && id != .visionEmbed
+            && id != .imageDecompose
             && id != .visionSegment
             && id != .visionTrack
             && draft.prompt.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
@@ -1265,6 +1268,7 @@ extension CommandTemplate {
         switch id {
         case .imageGenerate,
              .imageUpscale,
+             .imageDecompose,
              .imageTrainLoRA,
              .imageValidate,
              .imageDatasetDiscover,

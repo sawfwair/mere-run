@@ -17,6 +17,53 @@ mere.run image generate --prompt "A ceramic mug in soft morning light" \
 The command prints the output path to stdout. Progress and diagnostics go to
 stderr.
 
+## Decompose an image into layers
+
+Ming Image 0.2 Design Layer runs locally on Apple silicon through Swift and
+MLX. The managed 4-bit checkpoint uses about 20.5 GB of disk space. Start with
+the 512 resolution bucket for previews and use 1024 for finer detail.
+
+In macOS Studio, open **Image > Layers**. Attach an image and install the model
+from the workspace if prompted. Leave the plan empty for automatic separation,
+describe layers in front-to-back order, or use **Draw boxes** to isolate
+specific objects. A character-rigging plan can list hair, face, limbs, and
+garments in the order they overlap.
+
+Open a finished result to compare the source with the model composite and view
+the generated stack over a transparency grid. Drag a visible part of any layer
+to reposition it. Layers can extend past the dashed canvas edge, and their
+positions are saved with the run. Select a layer to edit its X and Y offsets,
+or use its solo button to inspect it on its own. Drag a thumbnail into Finder
+or another app to copy its transparent PNG. **Show files** opens the full bundle.
+Choose **Export > PNG** to flatten the visible stack at its original canvas
+size with transparency. Choose **Export > Photoshop (PSD)** to keep each
+layer editable, including hidden layers and pixels beyond the canvas edge.
+Both formats use the edited positions. Solo only affects the preview.
+
+From the CLI, install the model and decompose the source image.
+
+```bash
+mere.run model pull image-ming-design-layer
+mere.run image decompose poster.png --num-layers 4 --output-dir poster-layers
+```
+
+Use `--prompt` for a written plan or pass a UTF-8 `.txt` plan. Repeat
+`--box x1,y1,x2,y2,label` for box-guided separation, with top-left origin and
+coordinates from 0 through 999. The model gets one layer per box and a final
+layer for the remaining background. This example extracts a logo and an illustration.
+
+```bash
+mere.run image decompose poster.png \
+  --box 120,160,460,560,logo \
+  --box 310,300,910,870,illustration \
+  --resolution 1024 --output-dir selected-layers
+```
+
+Each bundle includes `composite.png`, front-to-back `layer-01.png` onward,
+and `layers.json`. The PNGs preserve the source aspect ratio and carry a
+straight alpha channel. Pass `--receipt` for the complete artifact list or
+`--progress-json` for progress events on stderr.
+
 ## Nemotron Labs Image 30B-A3B
 
 The native raster generator samples visual tokens with the Nemotron-H model and

@@ -129,7 +129,7 @@ package enum StudioDomain: String, CaseIterable, Codable, Identifiable {
     /// than under the prompt mode a specialist view happened to attribute them to.
     package init(templateID: CommandTemplateID) {
         switch templateID {
-        case .imageGenerate, .imageUpscale, .imageTrainLoRA, .imageValidate, .imageDatasetDiscover, .imageRunPlan,
+        case .imageGenerate, .imageUpscale, .imageDecompose, .imageTrainLoRA, .imageValidate, .imageDatasetDiscover, .imageRunPlan,
              .imageVisualizeRun:
             self = .image
         case .imageReconstruct3D, .imageReconstruct3DTrellis2, .imageReconstruct3DMultiview, .visionImageTo3DIdol,
@@ -186,6 +186,7 @@ package enum StudioDomain: String, CaseIterable, Codable, Identifiable {
 /// sheet inline in the detail area.
 package enum StudioTask: String, CaseIterable, Codable, Identifiable {
     case imageGenerate = "image.generate"
+    case imageDecompose = "image.decompose"
     case imageDatasets = "image.datasets"
     case imageTrain = "image.train"
 
@@ -267,7 +268,7 @@ package enum StudioTask: String, CaseIterable, Codable, Identifiable {
 
     package var domain: StudioDomain {
         switch self {
-        case .imageGenerate, .imageDatasets, .imageTrain: return .image
+        case .imageGenerate, .imageDecompose, .imageDatasets, .imageTrain: return .image
         case .videoGenerate, .videoEdit, .videoCosmos, .videoSubjects: return .video
         case .musicCompose, .musicAccompany, .musicRealtime, .musicAnalyze, .musicTranscribe, .musicSeparate, .musicTrain:
             return .music
@@ -292,6 +293,7 @@ package enum StudioTask: String, CaseIterable, Codable, Identifiable {
     package var title: String {
         switch self {
         case .imageGenerate, .videoGenerate, .soundGenerate: return "Generate"
+        case .imageDecompose: return "Layers"
         case .imageDatasets: return "Datasets"
         case .imageTrain, .musicTrain, .chatTrain: return "Train"
         case .videoEdit: return "Edit"

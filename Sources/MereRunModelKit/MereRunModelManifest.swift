@@ -15,6 +15,7 @@ public struct MereRunModelManifest: Codable, Hashable, Sendable {
 
     public enum Engine: String, Codable, CaseIterable, Hashable, Sendable {
         case kandinskyImageSR = "kandinsky-imagesr"
+        case mingDesignLayer = "ming-design-layer"
         case nemotronImage = "nemotron-image"
         case miniMaxH3Image = "minimax-h3-image"
         case flux3 = "flux3-klein"
@@ -158,6 +159,7 @@ public struct MereRunModelManifest: Codable, Hashable, Sendable {
 
     public enum Family: String, Codable, CaseIterable, Hashable, Sendable {
         case kandinskyImageSR = "kandinsky-imagesr"
+        case mingDesignLayer = "ming-design-layer"
         case nemotronImage = "nemotron-image"
         case h3Image = "h3-image"
         case flux3
@@ -241,6 +243,7 @@ public struct MereRunModelManifest: Codable, Hashable, Sendable {
     }
 
     public enum Capability: String, Codable, CaseIterable, Hashable, Sendable {
+        case layerDecomposition = "layer_decomposition"
         case txt2img = "txt2img"
         case img2img = "img2img"
         case imageSuperResolution = "image_super_resolution"

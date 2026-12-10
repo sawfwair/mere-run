@@ -1248,6 +1248,19 @@ package struct StudioMessage: Codable, Identifiable, Equatable {
     }
 }
 
+/// Translation from a layer’s generated position in output pixels, measured from the top left.
+package struct StudioLayerOffset: Codable, Equatable, Sendable {
+    package let x: Int
+    package let y: Int
+
+    package init(x: Int, y: Int) {
+        self.x = x
+        self.y = y
+    }
+
+    package static let zero = Self(x: 0, y: 0)
+}
+
 package struct StudioLibraryItem: Codable, Identifiable, Equatable {
     package let id: UUID
     package var mode: StudioMode
@@ -1278,6 +1291,8 @@ package struct StudioLibraryItem: Codable, Identifiable, Equatable {
     /// guessing from the file extension. Absent for rows written before receipts and for files
     /// whose role could not be determined. See `StudioArtifactRole`.
     package var artifactRoles: [String: String]? = nil
+    /// Manual layer placements keyed by filename so a moved result bundle keeps its arrangement.
+    package var layerOffsets: [String: StudioLayerOffset]? = nil
     // Conversation channel — non-nil only for .chat / .code threads. Optional + additive so
     // legacy library.json rows (which lack these keys) decode unchanged with nil.
     package var messages: [StudioMessage]? = nil
@@ -1368,6 +1383,10 @@ package struct StudioLibraryItem: Codable, Identifiable, Equatable {
 
     /// The receipt role recorded for one artifact, or nil for the primary output and for rows
     /// whose run predates receipts.
+    package func layerOffset(for url: URL) -> StudioLayerOffset {
+        layerOffsets?[url.lastPathComponent] ?? .zero
+    }
+
     package func artifactRole(for url: URL) -> String? {
         artifactRoles?[url.standardizedFileURL.path]
     }

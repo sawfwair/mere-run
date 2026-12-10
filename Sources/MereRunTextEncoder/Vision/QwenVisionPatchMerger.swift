@@ -12,7 +12,7 @@ final class QwenVisionPatchMerger: Module {
 
   private let mergeUnit: Int
 
-  @ModuleInfo(key: "ln_q") private var norm: LayerNorm
+  @ModuleInfo(key: "ln_q") private var norm: any UnaryLayer
   @ModuleInfo(key: "mlp_0") private var mlpInput: Linear
   @ModuleInfo(key: "mlp_2") private var mlpOutput: Linear
 
@@ -21,7 +21,8 @@ final class QwenVisionPatchMerger: Module {
     outputDim: Int,
     spatialMergeSize: Int,
     usePostshuffleNorm: Bool = false,
-    normBias: Bool = true
+    normBias: Bool = true,
+    usesRMSNorm: Bool = false
   ) {
     self.contextDim = contextDim
     self.outputDim = outputDim
@@ -32,7 +33,9 @@ final class QwenVisionPatchMerger: Module {
 
     // For deepstack (postshuffle norm), the norm operates on hiddenDim instead of contextDim
     let normDim = usePostshuffleNorm ? contextDim * mergeUnit : contextDim
-    self._norm.wrappedValue = LayerNorm(
+    self._norm.wrappedValue = usesRMSNorm
+      ? RMSNorm(dimensions: normDim, eps: 1e-6)
+      : LayerNorm(
       dimensions: normDim,
       eps: 1e-6,
       affine: true,

@@ -42,6 +42,7 @@ struct StudioTaskWorkspace: View {
     @State private var highlightedCardID: UUID?
     @State private var newResultID: UUID?
     @State private var isDropTargeted = false
+    @State private var showsLayerBoxes = false
     /// A batch some of whose files can't run, waiting on the user's answer.
     @State private var pendingBatch: StudioBatchReview?
 
@@ -118,9 +119,19 @@ struct StudioTaskWorkspace: View {
                     onKeep: { library.setFavorite(id: $0.id, isFavorite: !$0.isStarred) }, onUseSettings: useSettings)
                 .id(compared.map(\.id))
             } else if let selection = focusedResult, let item = library.items.first(where: { $0.id == selection.itemID }) {
-                StudioResultWorkspaceView(item: item, url: selection.url, items: library.items,
-                    onClose: { focusedResult = nil; promptFocused = true }, onVary: vary,
-                    onSave: saveOutput, onContinue: { _, _, _ in })
+                if item.templateID == .imageDecompose {
+                    StudioLayerResultView(
+                        item: item, selectedURL: selection.url,
+                        onClose: { focusedResult = nil; promptFocused = true }, onSave: saveOutput,
+                        onMove: { url, offset in library.setLayerOffset(offset, for: url, in: item.id) },
+                        onExport: { composition, format in exportComposition(composition, as: format, input: item.inputURL) }
+                    )
+                    .id(item.id)
+                } else {
+                    StudioResultWorkspaceView(item: item, url: selection.url, items: library.items,
+                        onClose: { focusedResult = nil; promptFocused = true }, onVary: vary,
+                        onSave: saveOutput, onContinue: { _, _, _ in })
+                }
             } else {
                 canvas
             }
@@ -128,6 +139,16 @@ struct StudioTaskWorkspace: View {
             if focusedResult == nil && comparedItems == nil {
                 if let batch = runner?.activeBatch(for: task) {
                     StudioBatchStatusBar(progress: batch, onStop: { runner?.stopBatch(batch.group) })
+                }
+                if task == .imageDecompose, !draft.primaryInputPath.isBlank {
+                    HStack {
+                        Spacer()
+                        Button { showsLayerBoxes = true } label: {
+                            Label(draft.text("--box").isBlank ? "Draw boxes" : "Edit boxes", systemImage: "rectangle.dashed")
+                        }
+                        .buttonStyle(.mereSecondary)
+                    }
+                    .padding(.horizontal, 24)
                 }
                 composer
             }
@@ -191,6 +212,19 @@ struct StudioTaskWorkspace: View {
             StudioAttachmentPaste.paste(into: &draft, slots: draft.slots(source: scopeSource), allowsText: false)
         }
         .studioBatchConfirmation($pendingBatch, onRun: runBatch)
+        .sheet(isPresented: $showsLayerBoxes) {
+            StudioLayerBoxEditor(
+                url: URL(fileURLWithPath: draft.primaryInputPath), initialBoxes: draft.text("--box")
+            ) { boxes in
+                var next = draft
+                next.form["--box"] = boxes.isEmpty ? .unset : .text(boxes)
+                if !boxes.isEmpty {
+                    next.form["--prompt"] = .unset
+                    next.form["--num-layers"] = .unset
+                }
+                draft = next
+            }
+        }
     }
 
     var body: some View {
@@ -530,6 +564,18 @@ struct StudioTaskWorkspace: View {
             try StudioFileExport.copy(url, to: destination)
         } catch {
             self.error = "Couldn't save \(url.lastPathComponent). \(error.localizedDescription)"
+        }
+    }
+
+    private func exportComposition(_ composition: StudioLayerComposition, as format: StudioLayerExportFormat, input: URL?) {
+        let name = input?.deletingPathExtension().lastPathComponent ?? "composition"
+        guard let destination = StudioFilePanels.saveFile(
+            title: "Export composition", suggestedName: "\(name)-edited.\(format.rawValue)", allowedContentTypes: [format.contentType]
+        ) else { return }
+        do {
+            try format.data(for: composition).write(to: destination, options: .atomic)
+        } catch {
+            self.error = "Couldn't export \(format.rawValue.uppercased()). \(error.localizedDescription)"
         }
     }
 
