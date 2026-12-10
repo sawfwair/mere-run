@@ -5,7 +5,7 @@ Music generation, sound-effects synthesis, stem separation, music transcription,
 - `ACEStep/`, `MiniMaxMusic3/`, `YuE2/`, and `MagentaRT2/` cover music
   generation, adapter training, and realtime music synthesis.
 - `MagentaRT3/` generates accompaniment from audio files or live input on
-  Apple Silicon macOS. The Magenta framework is scoped to this target.
+  Apple Silicon macOS. This target loads the Magenta runtimes from the model store.
 - `MuScriptor/` and `RoFormer/`: music transcription and BS-RoFormer / MelBand-RoFormer stem separation.
 - `MMAudio/` and `Woosh/`: video-to-audio and text-to-SFX generation.
 - `APBWE/` and `UniverSR/`: audio bandwidth extension and restoration.

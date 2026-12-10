@@ -240,6 +240,7 @@ public enum ManagedModelResolver {
                 )
             }
 
+            try await MagentaRuntime.forModel(spec.id)?.installIfNeeded()
             let snapshotURL = try await downloadHubSnapshot(config: hubFallback, progress: progress)
             try normalizeManagedLayoutIfNeeded(for: spec, in: snapshotURL, fileManager: fileManager)
             let normalized = spec.normalizedRootURL(snapshotURL, fileManager: fileManager)
@@ -278,6 +279,7 @@ public enum ManagedModelResolver {
         }
 
         if !force, isManagedInstallComplete(spec: spec, at: modelDir, fileManager: fileManager) {
+            try await MagentaRuntime.forModel(spec.id)?.installIfNeeded()
             let manifest = try? MereRunModelManifest.loadIfPresent(from: modelDir, fileManager: fileManager)
             return InstallResult(spec: spec, installURL: modelDir, manifest: manifest, wasAlreadyInstalled: true)
         }
@@ -291,6 +293,8 @@ public enum ManagedModelResolver {
                 ManagedModelCatalog.missingHubSourceMessage(for: spec.id)
             )
         }
+
+        try await MagentaRuntime.forModel(spec.id)?.installIfNeeded()
 
         let reuseRoots = fileManager.fileExists(atPath: modelDir.path) ? [modelDir] : []
         let snapshotURL = try await downloadHubSnapshotWithByteProgress(

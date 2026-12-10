@@ -12,7 +12,6 @@ esac
 
 repo_root="$(cd "$(dirname "$0")/.." && pwd)"
 cd "$repo_root"
-bash ./scripts/check_magentart_framework.sh
 
 # Version/build derive from git when not provided, so the bundle has a single source of
 # truth in CI. Fall back to a pinned value when git metadata is unavailable.
@@ -207,8 +206,6 @@ fi
 # lookup and is verified below.
 for asset in \
   "${build_dir}/llama.framework" \
-  "${build_dir}/magentart.framework" \
-  "${build_dir}/magentart3.framework" \
   "${build_dir}/Resources" \
   "${build_dir}"/*.dylib
 do
@@ -216,7 +213,6 @@ do
     cp -R "$asset" "$cli_payload/"
   fi
 done
-bash ./scripts/check_magentart_framework.sh "$cli_payload"
 
 # Ship the complete third-party notices with the app so licenses for loose
 # runtime libraries remain available after the source checkout is gone.

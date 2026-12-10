@@ -6,7 +6,7 @@ tokens, conditions on MusicCoCa style and role tokens, and emits stereo PCM.
 Both exports retain their own state for the lifetime of a session.
 
 The C bridge in `scripts/magentart` loads the pinned Google exports and their
-state. `scripts/rebuild_magentart3_xcframework.sh` builds the bundled framework
+state. `scripts/rebuild_magentart3_xcframework.sh` builds the downloadable framework
 with upstream MLX, TensorFlow Lite, and SentencePiece. The Swift runtime in
 this directory owns framing, stream lifetime, capture, and playback.
 

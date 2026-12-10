@@ -211,7 +211,7 @@ public enum MagentaRT2Error: LocalizedError, Sendable {
     public var errorDescription: String? {
         switch self {
         case .unsupportedRuntime:
-            return "Magenta RT2 requires Apple Silicon macOS and a built Magenta framework. Run scripts/rebuild_magentart_xcframework.sh, then rebuild mere.run."
+            return "Magenta RT2 requires Apple Silicon macOS."
         case .invalidDuration(let duration):
             return "Duration must be > 0 seconds; received \(duration)."
         case .invalidControl(let message):
@@ -221,11 +221,7 @@ public enum MagentaRT2Error: LocalizedError, Sendable {
         case .engineInitializationFailed(let path):
             return "Failed to initialize Magenta RT2 assets from \(path)."
         case .modelLoadFailed(let path):
-            return "Failed to load Magenta RT2 model from \(path). "
-                + "If the engine reported a metallib failure, the vendored "
-                + "magentart.xcframework Metal libraries are Git LFS objects "
-                + "and may be un-hydrated pointer stubs — run "
-                + "`git lfs install --local && git lfs pull` in the repo and rebuild."
+            return "Failed to load Magenta RT2 model from \(path)."
         case .promptEncodingFailed:
             return "Magenta RT2 prompt encoding failed."
         case .generationFailed(let frame):

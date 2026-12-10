@@ -78,6 +78,7 @@ set(CMAKE_POSITION_INDEPENDENT_CODE ON)
 add_subdirectory("${src_dir}" magenta-realtime)
 
 add_library(magentart3 SHARED "${ROOT_DIR}/scripts/magentart/mrt3_c_api.cpp")
+target_include_directories(magentart3 PRIVATE "${ROOT_DIR}/Sources/CMereRunMagenta/include")
 target_link_libraries(magentart3 PRIVATE magentart::core)
 target_compile_options(magentart3 PRIVATE -fvisibility=hidden -fvisibility-inlines-hidden)
 target_link_options(magentart3 PRIVATE "LINKER:-exported_symbol,_mrt3_*")
@@ -100,7 +101,7 @@ cmake --build "$build_dir" --config "$CMAKE_BUILD_TYPE" --target magentart3 --pa
 mkdir -p "$framework_dir/Headers" "$framework_dir/Modules" "$framework_dir/Resources"
 cp "$build_dir/libmagentart3.dylib" "$framework_dir/magentart3"
 install_name_tool -id "@rpath/magentart3.framework/magentart3" "$framework_dir/magentart3"
-cp "$ROOT_DIR/scripts/magentart/mrt3_c_api.h" "$framework_dir/Headers/"
+cp "$ROOT_DIR/Sources/CMereRunMagenta/include/mrt3_c_api.h" "$framework_dir/Headers/"
 mlx_metallib="$(find "$build_dir" -name 'mlx.metallib' -type f -print -quit)"
 if [[ -z "$mlx_metallib" ]]; then
   echo "[magentart3-xcframework] error: mlx.metallib was not produced by the MLX build." >&2

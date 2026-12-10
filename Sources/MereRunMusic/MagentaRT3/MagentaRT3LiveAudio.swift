@@ -1,4 +1,4 @@
-#if MERERUN_MAGENTA_RT3
+#if os(macOS) && arch(arm64)
 import AVFoundation
 import Darwin
 import Foundation
