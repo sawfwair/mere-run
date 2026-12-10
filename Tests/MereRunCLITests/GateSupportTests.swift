@@ -26,6 +26,15 @@ final class GateSupportTests: XCTestCase {
         XCTAssertEqual(gate.onlyModel, DeepseekV4FlashResources.defaultModelId)
     }
 
+    func testInstalledIdeogramGateUsesFixedStepsForBothCheckpoints() {
+        let output = URL(fileURLWithPath: "/tmp/ideogram-gate.png")
+        let models: [ModelResolver.ModelID] = [.ideogram46Dev, .ideogram46DevMLX8Bit]
+        for model in models.map(\.rawValue) {
+            let arguments = GateRunner.installedImageArguments(model: model, output: output)
+            XCTAssertFalse(arguments.contains("--steps"), model)
+        }
+    }
+
     func testInstalledGateOrdersDeepSeekLastAndSelectsExactRerun() throws {
         let ids = Set(ManagedModelCatalog.allSpecs.map(\.id))
         let checks = ManagedModelCatalog.allSpecs.compactMap {
