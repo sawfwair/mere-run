@@ -936,9 +936,8 @@ hosted without it offers the disk alone.
 Library rows and tiles, feed output tiles, result rows, and Foley's audio all
 drag through one modifier, `studioFileDrag`. It provides the file's own type,
 so Finder copies the file, and its file URL, so a Studio drop target reads the
-original path. Wells, the composer, and the task workspace's canvas take the
-drop through their existing `dropDestination(for: URL.self)`, which routes the
-file to the first slot that accepts it and refuses anything else.
+original path. Dropping on an attachment slot uses that slot. Dropping on a
+workspace canvas routes the file to the first slot that accepts it.
 
 ## Send to and Share
 

@@ -723,14 +723,12 @@ struct StudioAttachmentSlotView<Draft: StudioAttachmentDraft>: View {
         }
         .focusable()
         .onHover { hovering = $0 }
-        .dropDestination(for: URL.self) { urls, _ in
-            let accepted = urls.filter(slot.accepts)
-            guard !accepted.isEmpty else { return false }
-            slot.attach(accepted, to: &draft)
-            return true
-        } isTargeted: { targeted in
-            withAnimation(MereRunTheme.Motion.quick) { isDropTargeted = targeted }
+        .onDrop(of: [.fileURL], isTargeted: $isDropTargeted) { providers in
+            StudioFileDrop.receive(providers) { urls in
+                slot.attach(urls, to: &draft)
+            }
         }
+        .animation(MereRunTheme.Motion.quick, value: isDropTargeted)
         .onPasteCommand(of: [.fileURL, .image, .audio]) { _ in
             StudioAttachmentPaste.paste(into: &draft, slots: [slot], allowsText: false)
         }
