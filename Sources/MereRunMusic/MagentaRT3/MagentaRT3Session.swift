@@ -1,7 +1,7 @@
 import Foundation
 import MereRunCore
 
-#if MERERUN_MAGENTA_RT3
+#if os(macOS) && arch(arm64)
 import AudioCodecs
 import AVFoundation
 import Darwin
@@ -55,7 +55,7 @@ extension MagentaRT3 {
         duration: Double? = nil, output: URL? = nil, play: Bool = false, calibrate: Bool = false,
         liveSteering: LiveSteering? = nil
     ) async throws -> Result {
-        #if MERERUN_MAGENTA_RT3
+        #if os(macOS) && arch(arm64)
         try controls.validate()
         let maxSamples = (Int(UInt32.max) - 36) / (channels * MemoryLayout<Float>.size)
         let limit: Int
@@ -114,7 +114,7 @@ extension MagentaRT3 {
         #endif
     }
 
-    #if MERERUN_MAGENTA_RT3
+    #if os(macOS) && arch(arm64)
     private static func runSession(
         _ input: Input, resources: MagentaRT3Resources, style: Style?, controls: Controls,
         limit: Int, output: URL?, play: Bool, calibrate: Bool,
@@ -220,7 +220,7 @@ extension MagentaRT3 {
     #endif
 }
 
-#if MERERUN_MAGENTA_RT3
+#if os(macOS) && arch(arm64)
 final class MagentaRT3Cancellation: Sendable {
     private let cancelled = OSAllocatedUnfairLock(initialState: false)
 

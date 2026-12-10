@@ -5,10 +5,6 @@ import MereRunCore
 import Darwin
 #endif
 
-#if canImport(magentart)
-@preconcurrency import magentart
-#endif
-
 public struct MagentaRT2RenderRequest: Hashable, Sendable {
     public let prompt: String
     public let resources: MagentaRT2Resources
@@ -113,31 +109,32 @@ public enum MagentaRT2Renderer {
         liveControls: (@Sendable (Int) throws -> MagentaRT2LiveControlSnapshot?)? = nil,
         consumeFrame: @escaping @Sendable (Int, MagentaRT2Frame) throws -> [Float]
     ) async throws -> [Float] {
-        #if canImport(magentart)
+        #if os(macOS) && arch(arm64)
         return try await Task.detached(priority: .userInitiated) {
-            try withSuppressedNativeStdout {
-                guard let engine = mrt2_engine_create() else {
+            let native = try MagentaRT2Native(modelID: request.resources.modelID)
+            return try withSuppressedNativeStdout {
+                guard let engine = native.create() else {
                     throw MagentaRT2Error.engineInitializationFailed(request.resources.resourcesURL.path)
                 }
-                defer { mrt2_engine_destroy(engine) }
+                defer { native.destroy(engine) }
 
-                guard mrt2_engine_init_assets(engine, request.resources.resourcesURL.path, "musiccoca") else {
+                guard native.initAssets(engine, request.resources.resourcesURL.path, "musiccoca") else {
                     throw MagentaRT2Error.engineInitializationFailed(request.resources.resourcesURL.path)
                 }
-                guard mrt2_engine_load_model(engine, request.resources.modelURL.path) else {
+                guard native.loadModel(engine, request.resources.modelURL.path) else {
                     throw MagentaRT2Error.modelLoadFailed(request.resources.modelURL.path)
                 }
 
-                applyControls(request.controls, to: engine)
+                applyControls(request.controls, to: engine, native: native)
                 if request.controls.prefillSilence {
                     let frames = max(1, Int32(request.controls.prefillDurationSeconds * Float(MagentaRT2Resources.frameRate)))
-                    guard mrt2_engine_prefill_silence(engine, frames) else {
+                    guard native.prefillSilence(engine, frames) else {
                         throw MagentaRT2Error.engineInitializationFailed("silent prefill")
                     }
                 }
-                mrt2_engine_reset_state(engine)
-                mrt2_engine_set_text_prompt(engine, request.prompt)
-                try waitForPrompt(engine)
+                native.resetState(engine)
+                native.setTextPrompt(engine, request.prompt)
+                try waitForPrompt(engine, native: native)
 
                 var rendered: [Float] = []
                 rendered.reserveCapacity(frameCount * MagentaRT2Resources.frameSamples * MagentaRT2Resources.channels)
@@ -150,21 +147,21 @@ public enum MagentaRT2Renderer {
                             throw CancellationError()
                         }
                         if let controls = snapshot.controls {
-                            applyControls(controls, to: engine)
+                            applyControls(controls, to: engine, native: native)
                         }
                         if let onsetMode = snapshot.onsetMode {
-                            mrt2_engine_set_onset_mode(engine, onsetMode)
+                            native.setOnsetMode(engine, onsetMode)
                         }
                         for event in snapshot.noteEvents {
                             switch event {
                             case .on(let note):
-                                mrt2_engine_set_note_on(engine, note)
+                                native.setNoteOn(engine, note)
                             case .off(let note):
-                                mrt2_engine_set_note_off(engine, note)
+                                native.setNoteOff(engine, note)
                             }
                         }
                         if snapshot.resetState {
-                            mrt2_engine_reset_state(engine)
+                            native.resetState(engine)
                         }
                         if let prompt = snapshot.prompt {
                             // The wait is mandatory: overlapping
@@ -175,13 +172,13 @@ public enum MagentaRT2Renderer {
                             // render loop for the encode. The engine's
                             // mrt2_runner_* API with its buffered audio ring
                             // is the path to stall-free swaps.
-                            mrt2_engine_set_text_prompt(engine, prompt)
-                            try waitForPrompt(engine)
+                            native.setTextPrompt(engine, prompt)
+                            try waitForPrompt(engine, native: native)
                         }
                     }
                     let didGenerate = left.withUnsafeMutableBufferPointer { leftBuffer in
                         right.withUnsafeMutableBufferPointer { rightBuffer in
-                            mrt2_engine_generate_frame(
+                            native.generateFrame(
                                 engine,
                                 leftBuffer.baseAddress,
                                 rightBuffer.baseAddress,
@@ -206,31 +203,31 @@ public enum MagentaRT2Renderer {
         #endif
     }
 
-    #if canImport(magentart)
+    #if os(macOS) && arch(arm64)
     private static let nativeStdoutLock = NSLock()
 
-    private static func applyControls(_ controls: MagentaRT2Controls, to engine: OpaquePointer) {
-        mrt2_engine_set_musiccoca_token_count(engine, controls.styleConditioning.musicCoCaTokenCount)
-        mrt2_engine_set_temperature(engine, controls.temperature)
-        mrt2_engine_set_top_k(engine, controls.topK)
-        mrt2_engine_set_cfg_musiccoca(engine, controls.cfgMusicCoCa)
-        mrt2_engine_set_cfg_notes(engine, controls.cfgNotes)
-        mrt2_engine_set_cfg_drums(engine, controls.cfgDrums)
-        mrt2_engine_set_drumless(engine, controls.drumless)
-        mrt2_engine_set_unmask_width(engine, controls.unmaskWidth)
-        mrt2_engine_set_seed_rotation(engine, controls.seedRotation)
+    private static func applyControls(_ controls: MagentaRT2Controls, to engine: OpaquePointer, native: MagentaRT2Native) {
+        native.setMusicCoCaTokenCount(engine, controls.styleConditioning.musicCoCaTokenCount)
+        native.setTemperature(engine, controls.temperature)
+        native.setTopK(engine, controls.topK)
+        native.setCFGMusicCoCa(engine, controls.cfgMusicCoCa)
+        native.setCFGNotes(engine, controls.cfgNotes)
+        native.setCFGDrums(engine, controls.cfgDrums)
+        native.setDrumless(engine, controls.drumless)
+        native.setUnmaskWidth(engine, controls.unmaskWidth)
+        native.setSeedRotation(engine, controls.seedRotation)
     }
 
-    private static func waitForPrompt(_ engine: OpaquePointer) throws {
+    private static func waitForPrompt(_ engine: OpaquePointer, native: MagentaRT2Native) throws {
         let deadline = Date().addingTimeInterval(30)
-        while mrt2_engine_get_text_encoder_status(engine) == 1 || mrt2_engine_get_quantizer_status(engine) == 1 {
+        while native.textEncoderStatus(engine) == 1 || native.quantizerStatus(engine) == 1 {
             if Date() > deadline {
                 throw MagentaRT2Error.promptEncodingFailed
             }
             Thread.sleep(forTimeInterval: 0.001)
         }
-        guard mrt2_engine_get_text_encoder_status(engine) != 3,
-              mrt2_engine_get_quantizer_status(engine) != 3 else {
+        guard native.textEncoderStatus(engine) != 3,
+              native.quantizerStatus(engine) != 3 else {
             throw MagentaRT2Error.promptEncodingFailed
         }
     }

@@ -38,7 +38,6 @@ bash ./scripts/check-evaluation-boundary.sh
 bash ./scripts/check-docs-examples.sh
 bash ./scripts/check-model-boundaries.sh
 bash ./scripts/check-package-policy.sh
-bash ./scripts/check_magentart_framework.sh
 swiftpm() {
   local subcommand="$1"
   shift

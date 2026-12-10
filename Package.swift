@@ -84,9 +84,6 @@ let commonSwiftSettings: [SwiftSetting] = [
   .interoperabilityMode(.Cxx)
 ] + prebuiltMLXSwiftSettings + linuxPackageSwiftSettings
 let hasMediaIOTarget = packageDirectoryContainsSwiftSources("Sources/MediaIO")
-let magentaRuntimes = isLinuxPackage ? [] : ["magentart", "magentart3"].filter {
-  packagePathExists("vendor/\($0).xcframework")
-}
 
 func mlxDependency(_ name: String) -> [Target.Dependency] {
   useLinuxPrebuiltMLX ? [] : [.product(name: name, package: "mlx-swift")]
@@ -282,14 +279,7 @@ if isLinuxPackage {
   // phone app.
   mereRunCoreDependencies.append(.target(name: "llama", condition: .when(platforms: [.macOS])))
 }
-for runtime in magentaRuntimes {
-  targets.append(
-    .binaryTarget(
-      name: runtime,
-      path: "vendor/\(runtime).xcframework"
-    )
-  )
-}
+targets.append(.target(name: "CMereRunMagenta", path: "Sources/CMereRunMagenta"))
 if !isLinuxPackage {
   targets.append(
     .target(
@@ -1097,9 +1087,7 @@ mereRunMusicDependencies.append(.product(name: "Transformers", package: "swift-t
 if hasMediaIOTarget {
   mereRunMusicDependencies.append("MediaIO")
 }
-for runtime in magentaRuntimes {
-  mereRunMusicDependencies.append(.target(name: runtime, condition: .when(platforms: [.macOS])))
-}
+mereRunMusicDependencies.append(.target(name: "CMereRunMagenta", condition: .when(platforms: [.macOS])))
 var mereRunMusicLinkerSettings: [LinkerSetting] = linuxNativeLinkerSettings
 if !isLinuxPackage {
   mereRunMusicLinkerSettings.append(.linkedFramework("Metal"))
@@ -1126,7 +1114,7 @@ targets.append(
       "Woosh/README.md",
       "YuE2/README.md"
     ],
-    swiftSettings: commonSwiftSettings + (magentaRuntimes.contains("magentart3") ? [.define("MERERUN_MAGENTA_RT3", .when(platforms: [.macOS]))] : []),
+    swiftSettings: commonSwiftSettings,
     linkerSettings: mereRunMusicLinkerSettings
   )
 )

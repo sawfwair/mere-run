@@ -140,6 +140,7 @@ struct ModelPull: AsyncParsableCommand {
             try acknowledgeInstalledUsageTerms(for: spec, at: modelDir)
         }
         if !force, isInstalledInUnifiedCatalog(spec) {
+            try await MagentaRuntime.forModel(spec.id)?.installIfNeeded()
             if !quiet {
                 let resolution = spec.modelID.flatMap { ModelResolver().resolveIfPresent($0) }
                 if let resolution, resolution.isExternallyManaged {
@@ -151,6 +152,7 @@ struct ModelPull: AsyncParsableCommand {
             return
         }
         if !force, ManagedModelResolver.isManagedInstallComplete(spec: spec, at: modelDir) {
+            try await MagentaRuntime.forModel(spec.id)?.installIfNeeded()
             if !quiet {
                 if !spec.isManagedRuntimeReady(modelDir),
                    let guidance = spec.managedConversionGuidance(at: modelDir) {

@@ -12,6 +12,10 @@ The format is based on Keep a Changelog.
   stack as a PNG or a layered Photoshop document. The CLI command is
   `mere.run image decompose`.
 
+- Install native Magenta RealTime runtimes on demand with `mere.run model pull`.
+  RT2 Small and Base share one runtime. Pull an existing Magenta model again
+  to install its runtime and reuse its weights.
+
 ## 0.81.0 - 2026-12-09
 
 - Generate native Magenta RealTime 3 accompaniment from an audio file or a

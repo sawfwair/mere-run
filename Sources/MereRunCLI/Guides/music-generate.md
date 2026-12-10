@@ -438,9 +438,10 @@ mere.run music realtime \
   ACE-Step reports `planning`, `denoising` across ranked candidates, a
   `decoding` milestone per candidate, and `stems`.
 - Audio decode memory pressure: keep tiled VAE enabled, reduce duration, or tune VAE chunk size.
-- Magenta RT2 unsupported runtime. Build the Magenta framework with
-  `scripts/rebuild_magentart_xcframework.sh` on Apple Silicon macOS, then
-  rebuild `mere.run`.
+- Magenta RT2 runtime missing. On Apple Silicon macOS, run
+  `mere.run model pull music-magenta-rt2-small` for Small or
+  `mere.run model pull music-magenta-rt2-base` for Base. The pull reuses any
+  installed weights.
 - Magenta RT2 missing assets: pull the managed model or provide a local root
   with exported `.mlxfn` files plus `resources/musiccoca` and
   `resources/spectrostream`.

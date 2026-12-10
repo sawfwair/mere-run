@@ -579,8 +579,10 @@ separate 48 kHz stereo accompaniment. Apple Silicon macOS runs inference
 locally through the Magenta MLX and TensorFlow Lite runtime. Google's live
 streaming table lists M2 Max, M3 Max, M4 Pro, and M5 Max for MRT3.
 
-The Apple Silicon CLI and app include the native Magenta runtimes. Review
-Google's model terms before installing the managed MLX export.
+Pull the model to install its weights and the 158 MB native runtime. The runtime
+is cached with your models. If the weights are already installed, pull the same
+model again to install only the runtime. Review Google's terms before
+installing the managed MLX export.
 
 ```bash
 mere.run model pull music-magenta-rt3-base --accept-model-license
@@ -621,10 +623,13 @@ preserves Google's `models/` and `resources/` layout.
 
 ## Magenta RT2 real-time steering
 
-Magenta RT2 is a native Apple Silicon macOS runtime. The managed model layout
-contains exported `.mlxfn` models, matching state files, and shared MusicCoCa and
-SpectroStream resources; raw upstream checkpoint files aren't enough for
-`mere.run`.
+On Apple Silicon macOS, pull `music-magenta-rt2-small` or
+`music-magenta-rt2-base` to install the model and its 133 MB native runtime.
+Both models share the runtime in the model store. Pull an existing RT2 model
+again to install its runtime without downloading the weights again.
+
+The managed model layout contains exported `.mlxfn` models, matching state
+files, and shared MusicCoCa and SpectroStream resources.
 
 `--style-conditioning streaming` matches upstream's real-time C++ path by using
 the coarsest MusicCoCa style tokens. `--style-conditioning full` uses all style
@@ -722,9 +727,13 @@ and measured performance.
 ## Contributor notes
 
 - This is a native Swift/MLX path, not a Python bridge.
-- The bundled Magenta runtimes use pinned C bridges built by
+- The Magenta runtimes use C bridges built by
   `scripts/rebuild_magentart_xcframework.sh` and
   `scripts/rebuild_magentart3_xcframework.sh`. Each uses the MLX version
-  compatible with its published checkpoints.
+  compatible with its published checkpoints. `MagentaRuntime.swift` pins the
+  native library and Metal shader by SHA-256. Pulls cache these files in
+  `.runtimes/magenta` under the active model store.
+  Publish each pinned file under
+  `releases/runtimes/magenta/<runtime>/<sha256>/<path>` in the release bucket.
 - Model resolution and storage follow the same canonical public rules as the
   rest of the repository.

@@ -1341,8 +1341,10 @@ SOFTWARE.
   (MIT, copyright © 2023 Apple Inc.), [SentencePiece v0.2.0](https://github.com/google/sentencepiece/tree/v0.2.0)
   (Apache License 2.0), and [TensorFlow Lite v2.21.0](https://github.com/tensorflow/tensorflow/tree/v2.21.0/tensorflow/lite)
   (Apache License 2.0)
-- Metal resources: each framework includes matching `Resources/mlx.metallib`
-  and `Resources/default.metallib` Git LFS objects. The SHA-256 is
+- Native runtime distribution: `mere.run model pull` downloads the pinned
+  library and one matching `Resources/mlx.metallib` per runtime. The source
+  XCFrameworks store matching `mlx.metallib` and `default.metallib` files in
+  Git LFS for rebuilding and publishing. The shader SHA-256 is
   `8a3a3b6c8b433adc2201f59e417619a6351e55d848ff23559803bab59a543a99` for RT2
   and `f8687ada60ab28d6512c2a0fb5ad0448d9533ff420f787130849461a6353aae2` for RT3.
 

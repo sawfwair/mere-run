@@ -6,8 +6,8 @@ Native Magenta RealTime 2 support for Apple Silicon macOS.
 
 - `MagentaRT2Resources.swift` resolves managed or local Magenta RT2 model roots,
   validates exported `.mlxfn` assets, and defines generation controls.
-- `MagentaRT2Renderer.swift` owns the C ABI bridge to `magentart.xcframework`
-  and renders deterministic frame batches.
+- `MagentaRT2Native.swift` binds the C ABI from the verified runtime in the
+  model store. `MagentaRT2Renderer.swift` renders deterministic frame batches.
 - `MagentaRT2RealtimeSession.swift` adapts the renderer into a paced realtime
   frame stream for CLI playback, capture, and live steering.
 

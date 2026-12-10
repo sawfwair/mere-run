@@ -1,8 +1,8 @@
 import Foundation
 import MereRunCore
 
-#if MERERUN_MAGENTA_RT3
-import magentart3
+#if os(macOS) && arch(arm64)
+import CMereRunMagenta
 #endif
 
 public enum MagentaRT3 {
@@ -11,7 +11,7 @@ public enum MagentaRT3 {
     public static let frameSamples = 1_920
 
     public static var isAvailable: Bool {
-        #if MERERUN_MAGENTA_RT3
+        #if os(macOS) && arch(arm64)
         true
         #else
         false
@@ -78,7 +78,7 @@ public enum MagentaRT3 {
         public var errorDescription: String? {
             switch self {
             case .unavailable:
-                "Magenta RT3 is available in Apple Silicon macOS builds of mere.run with the bundled Magenta runtime."
+                "Magenta RT3 is available in Apple Silicon macOS builds of mere.run."
             case .missingAssets(let urls):
                 "Missing Magenta RT3 assets\n" + urls.map(\.path).joined(separator: "\n")
             case .invalid(let message), .native(let message):
@@ -88,9 +88,10 @@ public enum MagentaRT3 {
     }
 }
 
-#if MERERUN_MAGENTA_RT3
+#if os(macOS) && arch(arm64)
 /// Used exclusively by the synchronous inference worker.
 final class MagentaRT3Engine {
+    private let native: MagentaRT3Native
     private let engine: OpaquePointer
     private var diagnostics = [CChar](repeating: 0, count: 2048)
     private var generated = [Float](repeating: 0, count: MagentaRT3.frameSamples * MagentaRT3.channels)
@@ -98,26 +99,28 @@ final class MagentaRT3Engine {
     init(resources: MagentaRT3Resources) throws {
         let missing = resources.validate()
         guard missing.isEmpty else { throw MagentaRT3.Failure.missingAssets(missing) }
-        guard let engine = mrt3_engine_create(resources.rootURL.path, &diagnostics, diagnostics.count) else {
+        let native = try MagentaRT3Native()
+        guard let engine = native.create(resources.rootURL.path, &diagnostics, diagnostics.count) else {
             throw MagentaRT3.Failure.native(Self.message(diagnostics, fallback: "Unable to load Magenta RT3."))
         }
+        self.native = native
         self.engine = engine
     }
 
     deinit {
-        mrt3_engine_destroy(engine)
+        native.destroy(engine)
     }
 
     func setStyle(_ style: MagentaRT3.Style) throws {
         let status: Int32
         switch style {
         case .text(let prompt):
-            status = mrt3_engine_set_text(engine, prompt, &diagnostics, diagnostics.count)
+            status = native.setText(engine, prompt, &diagnostics, diagnostics.count)
         case .audio(let url):
             let source = try MagentaRT3AudioFile(url: url, rate: 16_000, channels: 1)
             let samples = try source.read(maxFrames: 160_000)
             guard !samples.isEmpty else { throw MagentaRT3.Failure.invalid("The style file contains no audio.") }
-            status = mrt3_engine_set_style_audio(engine, samples, samples.count, &diagnostics, diagnostics.count)
+            status = native.setStyleAudio(engine, samples, samples.count, &diagnostics, diagnostics.count)
         }
         guard status == 0 else {
             throw MagentaRT3.Failure.native(Self.message(diagnostics, fallback: "Unable to set the Magenta RT3 style."))
@@ -131,7 +134,7 @@ final class MagentaRT3Engine {
             role_guidance: controls.roleGuidance, role: controls.role.token,
             style_levels: Int32(controls.styleLevels)
         )
-        let result = mrt3_engine_process(engine, frame, &generated, options, &diagnostics, diagnostics.count)
+        let result = native.process(engine, frame, &generated, options, &diagnostics, diagnostics.count)
         guard result >= 0 else {
             throw MagentaRT3.Failure.native(Self.message(diagnostics, fallback: "Magenta RT3 inference failed."))
         }
