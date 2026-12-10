@@ -186,20 +186,17 @@ struct StudioTaskWorkspace: View {
             }
             .ignoresSafeArea()
         }
-        .dropDestination(for: URL.self) { urls, _ in
+        .onDrop(of: [.fileURL], isTargeted: $isDropTargeted) { providers in
             // A file dropped anywhere on the canvas lands in the first well slot that takes it.
-            var next = draft
-            guard next.attach(dropped: urls, slots: next.slots(source: scopeSource)) else { return false }
-            draft = next
-            error = nil
-            return true
-        } isTargeted: { targeted in
-            withAnimation(MereRunTheme.Motion.quick) {
-                isDropTargeted = targeted && !draft.slots(source: scopeSource).isEmpty
+            StudioFileDrop.receive(providers) { urls in
+                var next = draft
+                guard next.attach(dropped: urls, slots: next.slots(source: scopeSource)) else { return }
+                draft = next
+                error = nil
             }
         }
         .overlay {
-            if isDropTargeted {
+            if isDropTargeted, !draft.slots(source: scopeSource).isEmpty {
                 RoundedRectangle(cornerRadius: MereRunTheme.Radius.xl)
                     .strokeBorder(MereRunTheme.accent, style: StrokeStyle(lineWidth: 2, dash: [8, 6]))
                     .padding(8)
@@ -207,6 +204,7 @@ struct StudioTaskWorkspace: View {
                     .transition(.opacity)
             }
         }
+        .animation(MereRunTheme.Motion.quick, value: isDropTargeted)
         .onPasteCommand(of: [.fileURL, .image, .audio]) { _ in
             // The canvas takes a paste the way it takes a drop: into the first slot that fits.
             StudioAttachmentPaste.paste(into: &draft, slots: draft.slots(source: scopeSource), allowsText: false)

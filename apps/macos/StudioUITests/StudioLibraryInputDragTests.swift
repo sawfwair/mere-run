@@ -1,6 +1,7 @@
 @testable import StudioUI
 import AppKit
 import CoreTransferable
+import StudioKit
 import UniformTypeIdentifiers
 import XCTest
 
@@ -27,5 +28,23 @@ final class StudioLibraryInputDragTests: XCTestCase {
             _ = provider.loadTransferable(type: URL.self) { continuation.resume(with: $0) }
         }
         XCTAssertEqual(received.standardizedFileURL.path, url.standardizedFileURL.path)
+    }
+
+    func testDroppedLibraryPNGBecomesLayerSourceImage() async throws {
+        let url = FileManager.default.temporaryDirectory
+            .appendingPathComponent("layer-source-\(UUID().uuidString).png")
+        try Data([0x89, 0x50, 0x4e, 0x47]).write(to: url)
+        defer { try? FileManager.default.removeItem(at: url) }
+
+        let provider = StudioFileDragSource.provider(for: url)
+        let received: [URL] = await withCheckedContinuation { continuation in
+            if !StudioFileDrop.receive([provider], attach: { continuation.resume(returning: $0) }) {
+                continuation.resume(returning: [])
+            }
+        }
+        var draft = try XCTUnwrap(StudioTaskDraft(task: .imageDecompose))
+        let slot = try XCTUnwrap(draft.slots(source: .contract).first)
+        slot.attach(received, to: &draft)
+        XCTAssertEqual(draft.primaryInputPath, url.path)
     }
 }
