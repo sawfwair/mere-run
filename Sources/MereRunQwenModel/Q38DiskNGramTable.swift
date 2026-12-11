@@ -136,6 +136,7 @@ package final class Q38DiskNGramTable: @unchecked Sendable {
     )
 
     private let shards: [Shard]
+    private let bf16Shards: [Tensor]
     let rowCount: Int
     let dimensions: Int
     let bits: Int
@@ -144,6 +145,7 @@ package final class Q38DiskNGramTable: @unchecked Sendable {
     let tableByteCount: Int
 
     package enum Layout {
+        case bf16RowShards(Int)
         case rowShards(Int)
         case headTables([Int])
     }
@@ -173,6 +175,22 @@ package final class Q38DiskNGramTable: @unchecked Sendable {
         let shardCount: Int
         let headRows: [Int]?
         switch layout {
+        case .bf16RowShards(let count):
+            let parts = try (0..<count).map { try tensor("\(base).shard_\($0).weight") }
+            guard let first = parts.first, first.metadata.shape[1] == dimensions,
+                  parts.allSatisfy({ $0.metadata.dtype == .bfloat16 && $0.metadata.shape == first.metadata.shape }),
+                  count * first.metadata.shape[0] >= minimumRowCount else {
+                throw LoadError.invalidLayout(base)
+            }
+            bf16Shards = parts
+            self.shards = []
+            self.dimensions = dimensions
+            rowCount = count * first.metadata.shape[0]
+            dtype = .bfloat16
+            bits = 16
+            groupSize = 0
+            tableByteCount = rowCount * first.rowBytes
+            return
         case .rowShards(let count): (shardCount, headRows) = (count, nil)
         case .headTables(let counts): (shardCount, headRows) = (counts.count, counts)
         }
@@ -209,6 +227,7 @@ package final class Q38DiskNGramTable: @unchecked Sendable {
         guard [2, 3, 4, 5, 6, 8].contains(bits), [32, 64, 128].contains(groupSize) else {
             throw LoadError.invalidLayout(base)
         }
+        bf16Shards = []
         self.shards = shards
         self.rowCount = rows
         self.dimensions = dimensions
@@ -238,6 +257,18 @@ package final class Q38DiskNGramTable: @unchecked Sendable {
     }
 
     private func copyRows(_ ids: [Int32]) -> PackedRows {
+        if let first = bf16Shards.first {
+            let rows = first.metadata.shape[0]
+            var weights = Data(count: ids.count * first.rowBytes)
+            weights.withUnsafeMutableBytes { buffer in
+                for (position, id) in ids.enumerated() {
+                    bf16Shards[Int(id) / rows].copy(
+                        row: Int(id) % rows, to: buffer.baseAddress!.advanced(by: position * first.rowBytes)
+                    )
+                }
+            }
+            return PackedRows(weights: weights, scales: Data(), biases: Data())
+        }
         let first = shards[0]
         var weights = Data(count: ids.count * first.weight.rowBytes)
         var scales = Data(count: ids.count * first.scales.rowBytes)
@@ -265,6 +296,7 @@ package final class Q38DiskNGramTable: @unchecked Sendable {
 
     private func dequantized(_ rows: PackedRows, rowCount: Int) -> MLXArray {
         guard rowCount > 0 else { return MLXArray.zeros([0, dimensions], dtype: dtype) }
+        if !bf16Shards.isEmpty { return MLXArray(rows.weights, [rowCount, dimensions], dtype: .bfloat16) }
         let first = shards[0]
         return MLX.dequantized(
             MLXArray(rows.weights, [rowCount, first.weight.metadata.shape[1]], dtype: .uint32),

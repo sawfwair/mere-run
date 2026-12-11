@@ -234,6 +234,7 @@ Use `mere.run guide --model text-chat-gemma4-26b-a4b-bf16` for its text workflow
 | `text-decide` | `text-decide-clef-4bit` |
 | `text-decide` | `text-decide-clef-flash-4bit` |
 | `text-decide` | `text-decide-clef-omni` |
+| `text-decide` | `text-decide-clef-2` |
 | `text-extract` | `text-extract-clairic-flash-bf16` |
 | `text-extract` | `text-extract-clairic-bf16` |
 | `vision-vectorize` | `vision-vectorize-unlimited-svg` |
@@ -2272,6 +2273,7 @@ review the upstream repository's license before you use the weights.
 | `text-decide-clef-4bit` | `mlx-community/clef-4bit` | 16.31 GB | Not required |
 | `text-decide-clef-flash-4bit` | `mlx-community/clef-flash-4bit` | 6.21 GB | Not required |
 | `text-decide-clef-omni` | `Cloudflare/clef-omni` | 70.80 GB | Not required |
+| `text-decide-clef-2` | `Cloudflare/clef-2` | 113.86 GB | Not required |
 | `text-extract-clairic-flash-bf16` | `Cloudflare/clairic-flash` | 19.33 GB | Not required |
 | `text-extract-clairic-bf16` | `Cloudflare/clairic` | 55.59 GB | Not required |
 | `vision-vectorize-unlimited-svg` | `baidu/Unlimited-SVG` | 6.69 GB | Not required |

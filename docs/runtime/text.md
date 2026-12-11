@@ -44,7 +44,7 @@ validation results:
 | [GLiNER2.5 Decide](./gliner25-decide.md) | `text-classify-gliner25-decide` | Label classification and schema extraction |
 | [Clairic](./clairic.md) | `text-extract-clairic-flash-bf16`, `text-extract-clairic-bf16` | Typed extraction from documents |
 | [Laya](./laya.md) | `text-decide-laya`, `text-decide-laya-multilingual`, `text-decide-laya-typed-decisions` | Typed decisions over plain text; the `text decide` default |
-| [Clef](./clef.md) | `text-decide-clef-4bit`, `text-decide-clef-flash-4bit`, `text-decide-clef-omni` | Typed decisions over JSON state, images, video, and audio |
+| [Clef](./clef.md) | `text-decide-clef-2`, `text-decide-clef-4bit`, `text-decide-clef-flash-4bit`, `text-decide-clef-omni` | Typed decisions over JSON state, images, video, and audio |
 | [D1](./d1.md) | `text-decide-d1-3b-bf16`, `text-decide-d1-omni-600m-fp32` | Typed decisions over text, JSON, images, or audio |
 
 For pinned sources, licenses, and sizes of every managed model, see
@@ -120,7 +120,7 @@ groups the chat model IDs by family:
 
 - Laya: `text-decide-laya` (the `text decide` default),
   `text-decide-laya-multilingual`, and `text-decide-laya-typed-decisions`
-- Clef: `text-decide-clef-4bit`, `text-decide-clef-flash-4bit`, and
+- Clef: `text-decide-clef-2`, `text-decide-clef-4bit`, `text-decide-clef-flash-4bit`, and
   `text-decide-clef-omni`
 - D1: `text-decide-d1-3b-bf16` and `text-decide-d1-omni-600m-fp32`
 - GLiNER2.5 Decide: `text-classify-gliner25-decide`

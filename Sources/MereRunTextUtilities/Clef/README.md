@@ -53,9 +53,23 @@ Flash full-checkpoint parity is covered by the opt-in
 `native-runtime.json` in the parity directory; it does not exercise CLI admission.
 See `docs/benchmarks/clef-flash-native-qualification-2026-10-02.md` for results.
 
+## Clef 2
+
+`text-decide-clef-2` uses Qwen4-35B-A3B with the original BF16 weights.
+`Clef2Tokenizer` reads the ranked byte vocabulary and Qwen4 special tokens.
+The split processor files supply image and video sizes. `Clef2Catalog`
+streams the active text weights and maps the n-gram table through
+`Q38DiskNGramTable`. Chunked prefill keeps the causal cache local to one
+request and retains every hidden state for the joint head.
+
+Set `MERERUN_CLEF2_ROOT` to a directory containing the pinned configuration
+files, `tokenizer_config.json`, and `tiktoken.model` to run the optional
+token and preflight regression. `Fixtures/Clef2` includes configuration
+provenance and expected token IDs. Full-checkpoint parity is unverified.
+
 ## Omni thinker
 
-`ClefDecisionOperation` dispatches dense Clef/Flash to `ClefDenseDecisionOperation`
+`ClefDecisionOperation` dispatches Clef, Flash, and Clef 2 to `ClefQwenDecisionOperation`
 and Qwen3-Omni to `ClefOmniDecisionOperation` using the typed checkpoint identity.
 Omni's MoE text computation and vision/deepstack layers belong to
 `MereRunQwenModel`; its audio encoder belongs to `AudioQwen3ASRModel`. Core owns

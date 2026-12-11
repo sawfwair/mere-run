@@ -6,13 +6,13 @@ text or any JSON value, and requests can include local images and video. Use
 Clef when a decision depends on structured data or media. For plain-text
 decisions, [Laya](./laya.md) is smaller and is the default for `text decide`.
 
-`text decide` runs Clef natively in Swift/MLX: a Qwen3.5 backbone, or a
-Qwen3-Omni thinker for Clef Omni, plus a joint schema head. It doesn't generate
+`text decide` runs Clef natively in Swift/MLX: a Qwen3.5, Qwen4, or
+Qwen3-Omni backbone plus a joint schema head. It doesn't generate
 text.
 
 ## Choose a checkpoint
 
-All three checkpoints are explicit installs and are available only through the
+All four checkpoints are explicit installs and are available only through the
 CLI. The memory columns are the catalog's minimum and recommended unified
 memory.
 
@@ -20,6 +20,7 @@ memory.
 | --- | --- | --- | --- | --- |
 | `text-decide-clef-flash-4bit` | 9B Qwen3.5, 4-bit | Text, JSON, images, video frames | About 6.2 GB | 16 GB / 32 GB |
 | `text-decide-clef-4bit` | 27B Qwen3.5, 4-bit | Text, JSON, images, video frames | About 16.3 GB | 32 GB / 64 GB |
+| `text-decide-clef-2` | Qwen4 35B-A3B MoE, BF16 | Text, JSON, images, video frames | About 114 GB | 96 GB / 128 GB |
 | `text-decide-clef-omni` | Qwen3-Omni 30B-A3B MoE, BF16 | Text, JSON, images, audio, videos | About 70.5 GB | 96 GB / 128 GB |
 
 The CLI also requires 16 GiB of available admission headroom for text
@@ -94,7 +95,7 @@ decimal places. Usage reports input tokens and zero output tokens. The schema
 head evaluates all fields jointly in one backbone pass.
 
 `max_tokens` bounds the complete request; its default and maximum is 16,384 for
-the 4-bit checkpoints. `max_state_tokens` optionally limits the state on its
+Clef, Flash, and Clef 2. `max_state_tokens` optionally limits the state on its
 own. Truncation removes state tokens only; schema and media that exceed the
 budget cause an error. Preflight reports retained and dropped state tokens,
 option IDs, and the half-open question and option token spans without loading
@@ -109,7 +110,7 @@ timestamped temporal patch pairs apply. Use either images or videos in one
 record. Media preprocessing uses the checkpoint settings, and the runtime
 rejects `media_kwargs` overrides.
 
-The 4-bit checkpoints accept up to the following limits:
+Clef, Flash, and Clef 2 accept up to the following limits:
 
 - 16 images
 - Four videos, with up to 768 source frames each
@@ -157,6 +158,26 @@ The implementation lives in `Sources/MereRunTextUtilities/Clef` and
   at `6822f0f244ee9e19df76908ba3302f7fe40ceea6`. It uses the same runtime,
   question format, and media preprocessing, and reads backbone and head
   dimensions from the checkpoint configuration.
+
+## Clef 2
+
+`text-decide-clef-2` pins [`Cloudflare/clef-2`](https://huggingface.co/Cloudflare/clef-2/tree/0fe0dd34811ce7402715d7f37ea48ae3147394df)
+at `0fe0dd34811ce7402715d7f37ea48ae3147394df`. It uses the original BF16
+Qwen4-35B-A3B backbone and joint head. The download is about 114 GB. The
+catalog estimates 96 GB minimum and 128 GB recommended unified memory.
+These estimates and full-checkpoint decision accuracy remain unverified.
+
+Use the same questions object as Clef and Flash. The native tokenizer reads
+`tiktoken.model`. The runtime maps the 41 GB n-gram table from disk and reads
+the rows needed for the request. Keep the checkpoint on a fast local drive.
+It accepts text, JSON, local images or video frame arrays within 16,384 tokens.
+Use Omni for audio or mixed media.
+
+```bash
+mere.run model pull text-decide-clef-2
+mere.run text decide --model text-decide-clef-2 --input request.json --preflight --pretty
+mere.run text decide --model text-decide-clef-2 --input request.json --pretty
+```
 
 ## Clef Omni
 

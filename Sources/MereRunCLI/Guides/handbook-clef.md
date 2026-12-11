@@ -55,7 +55,7 @@ before inference.
   `media_kwargs` overrides are rejected.
 
 Laya uses a different request format and remains the command's default.
-Both Clef checkpoints are available through the CLI; they have no local API route.
+All Clef checkpoints are available through the CLI; they have no local API route.
 Text inference also requires 16 GiB of available admission headroom. Meeting a
 checkpoint's physical-memory minimum alone does not guarantee admission.
 
@@ -82,6 +82,26 @@ memory admission on the test machine. See
 docs/benchmarks/clef-flash-native-qualification-2026-10-02.md for the runtime
 results and the remaining CLI validation gap.
 
+
+## Clef 2
+
+`text-decide-clef-2` pins [`Cloudflare/clef-2`](https://huggingface.co/Cloudflare/clef-2/tree/0fe0dd34811ce7402715d7f37ea48ae3147394df)
+at `0fe0dd34811ce7402715d7f37ea48ae3147394df`. It uses the original BF16
+Qwen4-35B-A3B backbone and joint head. The download is about 114 GB. The
+catalog estimates 96 GB minimum and 128 GB recommended unified memory.
+These estimates and full-checkpoint decision accuracy remain unverified.
+
+Use the same questions object as Clef and Flash. The native tokenizer reads
+`tiktoken.model`. The runtime maps the 41 GB n-gram table from disk and reads
+the rows needed for the request. Keep the checkpoint on a fast local drive.
+It accepts text, JSON, local images or video frame arrays within 16,384 tokens.
+Use Omni for audio or mixed media.
+
+```bash
+mere.run model pull text-decide-clef-2
+mere.run text decide --model text-decide-clef-2 --input clef-request.json --preflight --pretty
+mere.run text decide --model text-decide-clef-2 --input clef-request.json --pretty
+```
 
 ## Clef Omni
 
