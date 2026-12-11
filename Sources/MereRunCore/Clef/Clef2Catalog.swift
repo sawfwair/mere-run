@@ -5,6 +5,10 @@ public enum Clef2Catalog {
     public static let modelID = "text-decide-clef-2"
     public static let repository = "Cloudflare/clef-2"
     public static let revision = "0fe0dd34811ce7402715d7f37ea48ae3147394df"
+    public static let q4ModelID = "text-decide-clef-2-4bit"
+    public static let q4Repository = "Sawfwair/Clef-2-MLX-4bit"
+    public static let q4Revision = "312bb8182df9efa7ced73aee5f56ac8881a34ef6"
+
     static let required = [
         "config.json", "tiktoken.model", "tokenizer_config.json", "processor_config.json",
         "preprocessor_config.json", "video_preprocessor_config.json", "joint_head_config.json",
@@ -13,6 +17,11 @@ public enum Clef2Catalog {
     public static let hubFallback = HubFallbackConfig(
         repoId: repository, revision: revision,
         patterns: required + ["model-*.safetensors", "LICENSE", "README.md"]
+    )
+
+    public static let q4HubFallback = HubFallbackConfig(
+        repoId: q4Repository, revision: q4Revision,
+        patterns: hubFallback.patterns + ["conversion-manifest.json", "qualification.json"]
     )
 
     static func hasBackbone(_ index: HFSafetensorsIndex) -> Bool {

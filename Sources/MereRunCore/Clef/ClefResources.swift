@@ -8,7 +8,7 @@ public enum ClefCatalog {
     public static let flashModelID = "text-decide-clef-flash-4bit"
     public static let flashRepository = "mlx-community/clef-flash-4bit"
     public static let flashRevision = "6822f0f244ee9e19df76908ba3302f7fe40ceea6"
-    public static let modelIDs = [modelID, flashModelID, ClefOmniCatalog.modelID, Clef2Catalog.modelID]
+    public static let modelIDs = [modelID, flashModelID, ClefOmniCatalog.modelID, Clef2Catalog.modelID, Clef2Catalog.q4ModelID]
     public static let files = ["config.json", "tokenizer.json", "tokenizer_config.json", "processor_config.json",
                                "joint_head_config.json", "joint_head.safetensors", "model.safetensors.index.json",
                                "model-*.safetensors", "LICENSE", "README.md"]
@@ -25,8 +25,10 @@ public enum ClefCatalog {
         try modelType(root: root) == "qwen3_omni_moe"
     }
 
-    public static func validate(root: URL, fileManager: FileManager = .default) -> [URL] {
+    public static func validate(root: URL, modelID: String? = nil, fileManager: FileManager = .default) -> [URL] {
         let type = try? modelType(root: root)
+        let managedClef2 = modelID == Clef2Catalog.modelID || modelID == Clef2Catalog.q4ModelID
+        if managedClef2 && type != "qwen4_moe" { return [root.appending(path: "config.json")] }
         if type == "qwen3_omni_moe" { return ClefOmniCatalog.validate(root: root, fileManager: fileManager) }
         let isClef2 = type == "qwen4_moe"
         var missing = isClef2 ? [] : Q35Resources(rootURL: root).validate(fileManager: fileManager)
@@ -43,8 +45,13 @@ public enum ClefCatalog {
             } catch { missing.append(indexURL) }
         }
         guard missing.isEmpty else { return missing }
-        do { _ = try ClefResources(root: root).configuration() }
-        catch { return [root.appending(path: "config.json"), root.appending(path: "joint_head_config.json"), root.appending(path: "processor_config.json")] }
+        do {
+            let config = try ClefResources(root: root).configuration()
+            let packed = config.backbone.quantization != nil
+            if managedClef2 && packed != (modelID == Clef2Catalog.q4ModelID) {
+                return [root.appending(path: "config.json")]
+            }
+        } catch { return [root.appending(path: "config.json"), root.appending(path: "joint_head_config.json"), root.appending(path: "processor_config.json")] }
         return []
     }
 }

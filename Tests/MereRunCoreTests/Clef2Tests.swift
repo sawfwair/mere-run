@@ -35,6 +35,53 @@ final class Clef2Tests: MereRunCoreTestCase {
         XCTAssertEqual(manifest.supports, [.textDecision])
     }
 
+    func testManagedQ4Release() throws {
+        let spec = try XCTUnwrap(ManagedModelCatalog.spec(for: "Sawfwair/Clef-2-MLX-4bit"))
+        XCTAssertEqual(spec, ManagedModelCatalog.spec(for: "text-decide-clef-2-4bit"))
+        XCTAssertEqual(spec.id, Clef2Catalog.q4ModelID)
+        XCTAssertEqual(spec.validationKind, .clef)
+        XCTAssertEqual(spec.upstreamRevision, "312bb8182df9efa7ced73aee5f56ac8881a34ef6")
+        XCTAssertEqual(spec.estimatedDownloadBytes, 39_700_565_750)
+        XCTAssertEqual(spec.apiAvailability, .cliOnly)
+        XCTAssertFalse(spec.runtimeAutoDownloadAllowed)
+        let hub = try XCTUnwrap(spec.hubFallback)
+        XCTAssertEqual(hub.repoId, Clef2Catalog.q4Repository)
+        XCTAssertEqual(hub.revision, spec.upstreamRevision)
+        XCTAssertTrue(Set(Clef2Catalog.required + ["model-*.safetensors", "LICENSE", "conversion-manifest.json",
+                                                   "qualification.json"]).isSubset(of: hub.patterns))
+        XCTAssertFalse(hub.patterns.contains { $0.hasSuffix(".py") })
+        let manifest = MereRunModelManifest.template(for: .clef2Q4)
+        XCTAssertEqual(manifest.id, spec.id)
+        XCTAssertEqual(manifest.engine, .clef)
+        XCTAssertEqual(manifest.precision, .int4)
+        XCTAssertEqual(manifest.supports, [.textDecision])
+        XCTAssertEqual(manifest.upstreamRepoId, hub.repoId)
+    }
+
+    func testManagedPrecisionWhenCheckpointsProvided() throws {
+        let env = ProcessInfo.processInfo.environment
+        guard let original = env["MERERUN_CLEF2_BF16_ROOT"], let packed = env["MERERUN_CLEF2_Q4_ROOT"] else {
+            throw XCTSkip("Set MERERUN_CLEF2_BF16_ROOT and MERERUN_CLEF2_Q4_ROOT for managed checkpoint validation.")
+        }
+        let bf16 = try XCTUnwrap(ManagedModelCatalog.spec(for: Clef2Catalog.modelID))
+        let q4 = try XCTUnwrap(ManagedModelCatalog.spec(for: Clef2Catalog.q4ModelID))
+        let store = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: store) }
+        let resolver = ModelResolver(locations: ModelLocationSnapshot(primaryRoot: store))
+        for (path, correct, other) in [(original, bf16, q4), (packed, q4, bf16)] {
+            let root = URL(fileURLWithPath: path)
+            XCTAssertTrue(correct.missingPaths(in: root).isEmpty)
+            XCTAssertEqual(other.missingPaths(in: root).map(\.lastPathComponent), ["config.json"])
+            let install = store.appending(path: correct.id, directoryHint: .isDirectory)
+            let manifest = try ManagedModelResolver.materializeManagedInstallRoot(
+                for: correct, snapshotURL: root, modelDir: install, fileManager: .default
+            )
+            XCTAssertEqual(manifest?.id, correct.id)
+            let resolution = try resolver.resolve(try XCTUnwrap(correct.modelID))
+            XCTAssertEqual(resolution.rootURL.path, install.path)
+        }
+    }
+
     func testOriginalTokenizerAndWeightFreePreflightWhenProvided() throws {
         guard let directory = ProcessInfo.processInfo.environment["MERERUN_CLEF2_ROOT"] else {
             throw XCTSkip("Set MERERUN_CLEF2_ROOT to the pinned tokenizer and configuration directory.")

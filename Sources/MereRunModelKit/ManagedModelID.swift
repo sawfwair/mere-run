@@ -142,6 +142,7 @@ public enum ManagedModelID: String, CaseIterable, Hashable, Sendable {
     case d1BF16 = "text-decide-d1-3b-bf16"
     case d1OmniFP32 = "text-decide-d1-omni-600m-fp32"
     case clef2 = "text-decide-clef-2"
+    case clef2Q4 = "text-decide-clef-2-4bit"
     case clef4Bit = "text-decide-clef-4bit"
     case clefFlash4Bit = "text-decide-clef-flash-4bit"
     case clefOmni = "text-decide-clef-omni"

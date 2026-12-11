@@ -12,7 +12,7 @@ text.
 
 ## Choose a checkpoint
 
-All four checkpoints are explicit installs and are available only through the
+All five checkpoints are explicit installs and are available only through the
 CLI. The memory columns are the catalog's minimum and recommended unified
 memory.
 
@@ -20,6 +20,7 @@ memory.
 | --- | --- | --- | --- | --- |
 | `text-decide-clef-flash-4bit` | 9B Qwen3.5, 4-bit | Text, JSON, images, video frames | About 6.2 GB | 16 GB / 32 GB |
 | `text-decide-clef-4bit` | 27B Qwen3.5, 4-bit | Text, JSON, images, video frames | About 16.3 GB | 32 GB / 64 GB |
+| `text-decide-clef-2-4bit` | Qwen4 35B-A3B MoE, mixed 4-bit | Text, JSON, images, video frames | 39.70 GB | 48 GB / 64 GB |
 | `text-decide-clef-2` | Qwen4 35B-A3B MoE, BF16 | Text, JSON, images, video frames | About 114 GB | 96 GB / 128 GB |
 | `text-decide-clef-omni` | Qwen3-Omni 30B-A3B MoE, BF16 | Text, JSON, images, audio, videos | About 70.5 GB | 96 GB / 128 GB |
 
@@ -180,15 +181,29 @@ mere.run text decide --model text-decide-clef-2 --input request.json --preflight
 mere.run text decide --model text-decide-clef-2 --input request.json --pretty
 ```
 
-### Local Clef 2 Q4 conversion
+### Install Clef 2 Q4
+
+`text-decide-clef-2-4bit` pins
+[`Sawfwair/Clef-2-MLX-4bit`](https://huggingface.co/Sawfwair/Clef-2-MLX-4bit/tree/312bb8182df9efa7ced73aee5f56ac8881a34ef6).
+It accepts the same requests as BF16. The Q4 process peaked at 30.93 GB
+on the 128 GiB test Mac. The 48 GB minimum and 64 GB recommendation are
+estimates that allow room for the operating system and other applications.
+
+```bash
+mere.run model pull text-decide-clef-2-4bit
+mere.run text decide --model text-decide-clef-2-4bit --input request.json --preflight --pretty
+mere.run text decide --model text-decide-clef-2-4bit --input request.json --pretty
+```
 
 The custom pack is 39.70 GB, 65.1% smaller than the BF16 payload. It scored
 210/220 versus 209/220 for BF16 on a labeled validation set. Three decisions
 changed, including one regression. See the
 [measurements and limitations](../benchmarks/clef-2-q4-qualification-2026-12-11.md).
 
-To use the mixed-precision pack, pass the converted directory to
-`text decide --model`. The managed ID still resolves to BF16. The converter
+### Local Clef 2 Q4 conversion
+
+To reproduce the pack locally, pass the converted directory to
+`text decide --model`. The converter
 checks the pinned Hub file hashes before reading each shard. It packs the
 routed experts and n-gram rows with 4-bit affine codes. Each group of 32
 weights also stores a BF16 scale and bias, for 5 bits per packed weight.

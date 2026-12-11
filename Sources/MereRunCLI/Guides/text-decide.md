@@ -19,7 +19,7 @@ mere.run guide --model text-decide-laya
 Use the model handbook for a complete request example, checkpoint selection,
 API behavior, token budgets, and calibration limits. Output is always JSON.
 
-For `text-decide-clef-2`, `text-decide-clef-4bit`, or `text-decide-clef-flash-4bit`, `state` may be text or structured JSON and `questions`
+For `text-decide-clef-2-4bit`, `text-decide-clef-2`, `text-decide-clef-4bit`, or `text-decide-clef-flash-4bit`, `state` may be text or structured JSON and `questions`
 is an object keyed by question ID. Choice criteria are an object of option IDs
 to descriptions; score criteria are an ordered array. Clef also accepts local
 image paths and video frame-path arrays, and evaluates all fields jointly.
@@ -38,8 +38,9 @@ mere.run text decide --model text-decide-clef-flash-4bit --input clef-request.js
 - [Laya SDK reference](https://github.com/NandhaKishorM/laya/tree/573e5b62696ba441230cd6be71d593331b5d23af)
 - [Clef MLX checkpoint](https://huggingface.co/mlx-community/clef-4bit/tree/e0a23bd4406c15075b7473616429c46f3fd130a9)
 
-Clef 2 uses the original BF16 Qwen4 checkpoint (about 114 GB). See
-`mere.run guide --model text-decide-clef-2` for hardware estimates.
+Clef 2 offers a 39.70 GB mixed Q4 pack (`text-decide-clef-2-4bit`) and
+the original 114 GB BF16 checkpoint (`text-decide-clef-2`). See
+`mere.run guide --model text-decide-clef-2-4bit` for hardware estimates.
 
 Clef Omni (`text-decide-clef-omni`) adds mixed local audio, image, and video
 inputs to Clef's question object, with a 64,000-token context. Its original BF16

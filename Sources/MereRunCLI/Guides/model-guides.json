@@ -888,7 +888,8 @@
       "text-decide-clef-4bit",
       "text-decide-clef-flash-4bit",
       "text-decide-clef-omni",
-      "text-decide-clef-2"
+      "text-decide-clef-2",
+      "text-decide-clef-2-4bit"
     ],
     "resourceName": "handbook-clef.md"
   },

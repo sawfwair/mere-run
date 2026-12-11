@@ -89,15 +89,26 @@ results and the remaining CLI validation gap.
 at `0fe0dd34811ce7402715d7f37ea48ae3147394df`. It uses the original BF16
 Qwen4-35B-A3B backbone and joint head. The download is about 114 GB. The
 catalog estimates 96 GB minimum and 128 GB recommended unified memory.
-These estimates and full-checkpoint decision accuracy remain unverified.
+The native checkpoint comparison ran on a 128 GiB M5 Max.
+
+`text-decide-clef-2-4bit` pins
+[`Sawfwair/Clef-2-MLX-4bit`](https://huggingface.co/Sawfwair/Clef-2-MLX-4bit/tree/312bb8182df9efa7ced73aee5f56ac8881a34ef6).
+This 39.70 GB conversion packs routed experts and n-gram rows at 4 bits.
+The catalog estimates 48 GB minimum and 64 GB recommended unified memory.
+On 220 labeled questions, Q4 scored 210 correct and BF16 scored 209.
+Three answers changed, including one regression. Check your probability
+thresholds before switching.
 
 Use the same questions object as Clef and Flash. The native tokenizer reads
-`tiktoken.model`. The runtime maps the 41 GB n-gram table from disk and reads
+`tiktoken.model`. The runtime maps the n-gram table from disk and reads
 the rows needed for the request. Keep the checkpoint on a fast local drive.
 It accepts text, JSON, local images or video frame arrays within 16,384 tokens.
 Use Omni for audio or mixed media.
 
 ```bash
+mere.run model pull text-decide-clef-2-4bit
+mere.run text decide --model text-decide-clef-2-4bit --input clef-request.json --pretty
+
 mere.run model pull text-decide-clef-2
 mere.run text decide --model text-decide-clef-2 --input clef-request.json --preflight --pretty
 mere.run text decide --model text-decide-clef-2 --input clef-request.json --pretty

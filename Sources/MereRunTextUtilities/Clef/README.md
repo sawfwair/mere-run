@@ -56,6 +56,9 @@ See `docs/benchmarks/clef-flash-native-qualification-2026-10-02.md` for results.
 ## Clef 2
 
 `text-decide-clef-2` uses Qwen4-35B-A3B with the original BF16 weights.
+`text-decide-clef-2-4bit` pins the Sawfwair mixed-precision pack. Its
+group-32 affine Q4 layout covers routed experts and n-grams. The runtime
+checks the configured precision against the requested managed ID.
 `Clef2Tokenizer` reads the ranked byte vocabulary and Qwen4 special tokens.
 The split processor files supply image and video sizes. `Clef2Catalog`
 streams the active text weights and maps the n-gram table through
@@ -65,7 +68,9 @@ request and retains every hidden state for the joint head.
 Set `MERERUN_CLEF2_ROOT` to a directory containing the pinned configuration
 files, `tokenizer_config.json`, and `tiktoken.model` to run the optional
 token and preflight regression. `Fixtures/Clef2` includes configuration
-provenance and expected token IDs. Full-checkpoint parity is unverified.
+provenance and expected token IDs. See the
+[BF16 and Q4 comparison](../../../docs/benchmarks/clef-2-q4-qualification-2026-12-11.md)
+for native checkpoint results and the limits of the evaluation.
 
 ## Omni thinker
 
