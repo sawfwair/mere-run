@@ -1,5 +1,6 @@
 import Foundation
 import MLX
+import MLXNN
 import MLXRandom
 import XCTest
 @testable import MereRunCore
@@ -85,11 +86,28 @@ final class Clef2Tests: MereRunCoreTestCase {
         XCTAssertTrue(Clef2Catalog.mapWeight("mtp.norm.weight", weights).isEmpty)
     }
 
-    func testTinyShardedBackboneAndJointHead() throws {
-        let config = try JSONDecoder().decode(Q35Config.self, from: Data(#"""
-        {"model_type":"qwen4_moe","text_config":{
-          "model_type":"qwen4_moe_text","hidden_size":8,"num_hidden_layers":2,
-          "intermediate_size":8,"num_experts":4,"num_experts_per_tok":2,
+    func testQuantizationScope() throws {
+        let original = try String(contentsOf: fixture.appending(path: "config.json"), encoding: .utf8)
+        func check(_ scope: String, _ bits: Int, _ size: Int) throws {
+            let policy = #"{"mode":"affine","bits":\#(bits),"group_size":\#(size),"scope":"\#(scope)"}"#
+            let data = Data((#"{ "quantization": "# + policy + "," + original.dropFirst()).utf8)
+            let config = try JSONDecoder().decode(Q35Config.self, from: data)
+            try Clef2Catalog.validate(config, data: data)
+        }
+        let scope = "clef2_experts_and_ngrams"
+        try check(scope, 4, 32)
+        XCTAssertThrowsError(try check("all", 4, 32))
+        XCTAssertThrowsError(try check(scope, 4, 64))
+        XCTAssertThrowsError(try check(scope, 8, 32))
+    }
+
+    private func tinyConfig(quantized: Bool) throws -> Q35Config {
+        let size = quantized ? 32 : 8
+        let policy = quantized ? #""quantization":{"mode":"affine","bits":4,"group_size":32,"scope":"clef2_experts_and_ngrams"},"# : ""
+        let json = #"""
+        {\#(policy)"model_type":"qwen4_moe","text_config":{
+          "model_type":"qwen4_moe_text","hidden_size":\#(size),"num_hidden_layers":2,
+          "intermediate_size":\#(size),"num_experts":4,"num_experts_per_tok":2,
           "num_attention_heads":2,"num_key_value_heads":1,"head_dim":4,
           "layer_types":["linear_attention","full_attention"],"linear_num_value_heads":1,
           "linear_num_key_heads":1,"linear_key_head_dim":4,"linear_value_head_dim":4,
@@ -103,7 +121,42 @@ final class Clef2Tests: MereRunCoreTestCase {
           "vocab_size":32,"eos_token_id":31,
           "rope_parameters":{"rope_theta":10000000,"partial_rotary_factor":0.5}
         }}
-        """#.utf8))
+        """#
+        return try JSONDecoder().decode(Q35Config.self, from: Data(json.utf8))
+    }
+
+    func testOriginalQwen4OffsetsPreserveGroupNormalizationAndFloatScale() throws {
+        let model = Q35Model(config: try tinyConfig(quantized: false))
+        model.useTransformersQwen4Norms()
+        let group = try XCTUnwrap(model.model.hyperConnectionMixer).norm
+        let values = MLXArray((0..<32).map { Float(1 + $0 / 8) }).asType(.bfloat16)
+        let groupWeight = MLXArray(Array(repeating: Float(0.25), count: 32)).asType(.bfloat16)
+        try group.update(parameters: ModuleParameters.unflattened([("weight", groupWeight)]), verify: .all)
+        let normalized = group(values)
+        XCTAssertEqual(normalized.dtype, .bfloat16)
+        XCTAssertEqual(normalized.asArray(Float.self), Array(repeating: 1.25, count: 32))
+        let query = model.model.layers[1].selfAttention.qNorm
+        let queryWeight = MLXArray(Array(repeating: Float(0.001), count: 4)).asType(.bfloat16)
+        try query.update(parameters: ModuleParameters.unflattened([("weight", queryWeight)]), verify: .all)
+        XCTAssertEqual(query.resolvedWeight().dtype, .float32)
+        XCTAssertEqual(query.resolvedWeight()[0].item(Float.self), 1.001, accuracy: 0.00001)
+    }
+
+    func testTinyQuantizedExpertAndDiskRows() throws {
+        let root = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
+        try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let model = Q35Model(config: try tinyConfig(quantized: true))
+        _ = try writeTinyCheckpoint(model: model, root: root)
+        try Clef2Catalog.loadWeights(into: model, root: root)
+        let ids = MLXArray([Int32(0), 1, 2, 3]).reshaped(1, 4)
+        let hidden = model.decisionHiddenStates(ids, cache: nil)[0]
+        XCTAssertEqual(hidden.shape, [4, 32])
+        XCTAssertTrue(hidden.asArray(Float.self).allSatisfy(\.isFinite))
+    }
+
+    func testTinyShardedBackboneAndJointHead() throws {
+        let config = try tinyConfig(quantized: false)
         let root = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
         try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
         defer { try? FileManager.default.removeItem(at: root) }
@@ -142,7 +195,20 @@ final class Clef2Tests: MereRunCoreTestCase {
             tensors[key] = value.asType(.bfloat16)
         }
         var table: [String: MLXArray] = [:]
+        func pack(_ value: MLXArray, _ prefix: String) throws -> [String: MLXArray] {
+            let (weight, scales, biases) = MLX.quantized(value, groupSize: 32, bits: 4)
+            return [prefix + ".weight": weight, prefix + ".scales": scales, prefix + ".biases": try XCTUnwrap(biases)]
+        }
         for index in 0..<2 {
+            if model.config.quantization != nil {
+                for projection in ["gate", "up", "down"] {
+                    let prefix = "model.language_model.layers.\(index).mlp.switch_mlp.\(projection)_proj"
+                    tensors.merge(try pack(MLXRandom.normal([4, 32, 32]).asType(.bfloat16), prefix)) { _, new in new }
+                }
+                let row = "model.language_model.layers.0.ple.ple_embedding.ngram_embedding.shard_\(index)"
+                table.merge(try pack(MLXRandom.normal([18, 32]).asType(.bfloat16), row)) { _, new in new }
+                continue
+            }
             let prefix = "model.language_model.layers.\(index).mlp.experts"
             tensors["\(prefix).gate_up_proj"] = MLXArray.ones([4, 16, 8], dtype: .bfloat16) * 0.01
             tensors["\(prefix).down_proj"] = MLXArray.ones([4, 8, 8], dtype: .bfloat16) * 0.02

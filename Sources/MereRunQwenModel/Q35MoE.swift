@@ -11,16 +11,15 @@ private func q35Swiglu(_ gate: MLXArray, _ up: MLXArray) -> MLXArray {
     Q35CompiledOperations.current.swiglu(gate, up)
 }
 
-/// MLX `gatherMM` currently accepts dense float32 expert banks only. Preserve
-/// native BF16 checkpoints by gathering just the routed expert matrices and
-/// applying the regular batched matmul path, which supports BF16 on Metal.
+/// Metal supports BF16 gatherMM directly. Avoid expanding a bank of selected
+/// expert weights for every token. The MLX CPU kernel requires float32.
 func q35DenseExpertMM(
     _ x: MLXArray,
     weight: MLXArray,
     indices: MLXArray,
     sortedIndices: Bool
 ) -> MLXArray {
-    if weight.dtype == .float32 {
+    if weight.dtype == .float32 || (weight.dtype == .bfloat16 && Device.defaultDevice().deviceType == .gpu) {
         return gatherMM(
             x,
             weight.swappedAxes(-1, -2),

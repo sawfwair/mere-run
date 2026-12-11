@@ -165,7 +165,8 @@ The implementation lives in `Sources/MereRunTextUtilities/Clef` and
 at `0fe0dd34811ce7402715d7f37ea48ae3147394df`. It uses the original BF16
 Qwen4-35B-A3B backbone and joint head. The download is about 114 GB. The
 catalog estimates 96 GB minimum and 128 GB recommended unified memory.
-These estimates and full-checkpoint decision accuracy remain unverified.
+The [native checkpoint comparison](../benchmarks/clef-2-q4-qualification-2026-12-11.md)
+ran on a 128 GiB M5 Max. The 96 GB minimum remains an estimate.
 
 Use the same questions object as Clef and Flash. The native tokenizer reads
 `tiktoken.model`. The runtime maps the 41 GB n-gram table from disk and reads
@@ -178,6 +179,39 @@ mere.run model pull text-decide-clef-2
 mere.run text decide --model text-decide-clef-2 --input request.json --preflight --pretty
 mere.run text decide --model text-decide-clef-2 --input request.json --pretty
 ```
+
+### Local Clef 2 Q4 conversion
+
+The custom pack is 39.70 GB, 65.1% smaller than the BF16 payload. It scored
+210/220 versus 209/220 for BF16 on a labeled validation set. Three decisions
+changed, including one regression. See the
+[measurements and limitations](../benchmarks/clef-2-q4-qualification-2026-12-11.md).
+
+To use the mixed-precision pack, pass the converted directory to
+`text decide --model`. The managed ID still resolves to BF16. The converter
+checks the pinned Hub file hashes before reading each shard. It packs the
+routed experts and n-gram rows with 4-bit affine codes. Each group of 32
+weights also stores a BF16 scale and bias, for 5 bits per packed weight.
+Attention, routing, shared experts, token embeddings, the vision encoder and
+the decision head retain BF16 weights. The pack omits unused multi-token
+prediction weights and regenerates deterministic n-gram hash buffers at load.
+
+Run from the repository root on Apple Silicon with `hf` and `uv` installed.
+Choose a new output directory and allow about 160 GB for both checkpoints.
+
+```bash
+rev=0fe0dd34811ce7402715d7f37ea48ae3147394df
+hf download Cloudflare/clef-2 --revision "$rev" --exclude '*.py' --local-dir clef-2-bf16
+curl -fsSL "https://huggingface.co/api/models/Cloudflare/clef-2/revision/$rev?blobs=true" -o clef-2-source.json
+uv run --no-project --python 3.13 --with mlx==0.32.5 python scripts/model-conversion/convert_clef2_mlx.py \
+  --metadata clef-2-source.json --source clef-2-bf16 --output clef-2-mlx-q4
+mere.run text decide --model "$PWD/clef-2-mlx-q4" --input request.json --pretty
+```
+
+The conversion manifest records source and output hashes and compares
+sampled reconstruction error with standard MLX affine Q4. Quantization
+can change option probabilities and decisions. Check labeled examples
+from your workload before switching.
 
 ## Clef Omni
 

@@ -56,11 +56,12 @@ package struct ClefResources {
 
     package func configuration() throws -> (backbone: Q35Config, head: ClefHeadConfiguration, processor: ClefProcessorConfiguration) {
         let decoder = JSONDecoder()
-        let backbone = try decoder.decode(Q35Config.self, from: Data(contentsOf: root.appending(path: "config.json")))
+        let data = try Data(contentsOf: root.appending(path: "config.json"))
+        let backbone = try decoder.decode(Q35Config.self, from: data)
         let head = try decoder.decode(ClefHeadConfiguration.self, from: Data(contentsOf: root.appending(path: "joint_head_config.json")))
         let processor: ClefProcessorConfiguration
         if backbone.modelType == "qwen4_moe" {
-            try Clef2Catalog.validate(backbone)
+            try Clef2Catalog.validate(backbone, data: data)
             processor = try Clef2Catalog.processor(root: root)
         } else {
             guard backbone.modelType == "qwen3_5", !backbone.textConfig.usesMoE,

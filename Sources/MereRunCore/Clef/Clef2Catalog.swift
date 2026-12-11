@@ -22,10 +22,21 @@ public enum Clef2Catalog {
             && (0..<128).allSatisfy { keys.contains("model.language_model.layers.1.ple.ple_embedding.ngram_embedding.shard_\($0).weight") }
     }
 
-    static func validate(_ backbone: Q35Config) throws {
+    static func validate(_ backbone: Q35Config, data: Data) throws {
+        if let packing = backbone.quantization {
+            struct Config: Decodable {
+                struct Policy: Decodable { let scope: String? }
+                let quantization: Policy
+            }
+            let policy = try JSONDecoder().decode(Config.self, from: data).quantization
+            guard packing.mode == "affine", packing.bits == 4, packing.groupSize == 32,
+                  policy.scope == "clef2_experts_and_ngrams" else {
+                throw ClefError.invalidConfiguration("Clef 2 supports affine Q4 group 32 for routed experts and n-grams only.")
+            }
+        }
         let text = backbone.textConfig
         guard backbone.modelType == "qwen4_moe", text.modelType == "qwen4_moe_text",
-              backbone.quantization == nil, !backbone.tieWordEmbeddings,
+              !backbone.tieWordEmbeddings,
               text.hiddenSize == 2048, text.numHiddenLayers == 40,
               text.layerTypes == (1...40).map({ $0.isMultiple(of: 4) ? "full_attention" : "linear_attention" }),
               text.numExperts == 256, text.numExpertsPerTok == 8, text.hyperConnectionCount == 4,
@@ -35,7 +46,7 @@ public enum Clef2Catalog {
               text.vocabSize == 248_320, text.eosTokenId == 248_044,
               backbone.imageTokenId == 248_056, backbone.videoTokenId == 248_057,
               backbone.visionConfig?.outHiddenSize == text.hiddenSize else {
-            throw ClefError.invalidConfiguration("Clef 2 requires the original BF16 Qwen4-35B-A3B vision checkpoint.")
+            throw ClefError.invalidConfiguration("Clef 2 requires the Qwen4-35B-A3B vision checkpoint.")
         }
     }
 

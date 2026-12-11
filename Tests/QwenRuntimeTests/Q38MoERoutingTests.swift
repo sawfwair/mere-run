@@ -9,6 +9,20 @@ import MereRunMLXTestSupport
 @testable import MereRunQwenModel
 
 final class Q38MoERoutingTests: MLXTestCase {
+    func testBF16GatherMatchesSelectedExpertsForSortedAndRepeatedRoutes() {
+        MLXRandom.seed(78)
+        let weights = (MLXRandom.normal([4, 128, 512]) * 0.01).asType(.bfloat16)
+        let inputs = MLXRandom.normal([128, 1, 512]).asType(.bfloat16)
+        for sorted in [false, true] {
+            let routes = MLXArray((0..<128).map { Int32(sorted ? $0 / 32 : $0 % 4) })
+            let reference = MLX.matmul(inputs, weights.take(routes, axis: 0).swappedAxes(-1, -2))
+            let actual = q35DenseExpertMM(inputs, weight: weights, indices: routes, sortedIndices: sorted)
+            XCTAssertEqual(actual.dtype, .bfloat16)
+            XCTAssertEqual(actual.shape, reference.shape)
+            XCTAssertLessThan((actual - reference).abs().max().item(Float.self), 0.01)
+        }
+    }
+
     func testQwen4KeepsSeparateExpertWeightsDuringPreparation() throws {
         let experts = Q35SwitchGLU(config: try routingConfig(modelType: "qwen4_moe", topK: 2))
         let sourceElements = experts.sourceGateUpElementCount

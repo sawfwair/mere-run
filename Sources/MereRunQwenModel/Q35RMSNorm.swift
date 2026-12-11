@@ -38,7 +38,7 @@ final class Q35RMSNorm: Module {
     func resolvedWeight() -> MLXArray {
         if effectiveWeight == nil {
             let source = usesUnroundedOffset ? weight.asType(.float32) : weight
-            let scale = zeroCenteredWeight
+            let scale = zeroCenteredWeight || usesUnroundedOffset
                 ? source + MLXArray(1.0).asType(source.dtype)
                 : source
             MLX.eval(scale)
@@ -49,7 +49,7 @@ final class Q35RMSNorm: Module {
 
     func callAsFunction(_ x: MLXArray) -> MLXArray {
         let scale = resolvedWeight()
-        if useFloat32Scale || usesUnroundedOffset {
+        if groupSize == nil && (useFloat32Scale || usesUnroundedOffset) {
             return MLXFast.rmsNorm(x.asType(.float32), weight: scale, eps: eps).asType(x.dtype)
         }
         guard let groupSize else {
@@ -58,7 +58,7 @@ final class Q35RMSNorm: Module {
         precondition(x.dim(-1).isMultiple(of: groupSize))
         let groupCount = x.dim(-1) / groupSize
         let grouped = x.reshaped(Array(x.shape.dropLast()) + [groupCount, groupSize])
-        if scaleAfterGroupNormalization {
+        if scaleAfterGroupNormalization && !usesUnroundedOffset {
             // The released Qwen4 checkpoint applies the learned scale after the unweighted RMSNorm rounds.
             let unitScale = MLXArray.ones([groupSize], dtype: x.dtype)
             return MLXFast.rmsNorm(grouped, weight: unitScale, eps: eps).reshaped(x.shape) * scale
@@ -72,5 +72,15 @@ final class Q35RMSNorm: Module {
             .asType(.float32)
             .reshaped(groupCount, groupSize)
         return (normalized * groupedWeight).asType(x.dtype).reshaped(x.shape)
+    }
+}
+
+extension Q35Model {
+    /// Transformers Qwen4 uses (1 + weight) in float32 for ordinary RMSNorm.
+    /// Gated DeltaNet normalization is a different module with direct scales.
+    package func useTransformersQwen4Norms() {
+        for case let norm as Q35RMSNorm in modules() {
+            norm.useUnroundedOffset()
+        }
     }
 }

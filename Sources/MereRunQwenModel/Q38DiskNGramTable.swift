@@ -139,8 +139,8 @@ package final class Q38DiskNGramTable: @unchecked Sendable {
     private let bf16Shards: [Tensor]
     let rowCount: Int
     let dimensions: Int
-    let bits: Int
-    let groupSize: Int
+    package let bits: Int
+    package let groupSize: Int
     let dtype: DType
     let tableByteCount: Int
 

@@ -103,13 +103,14 @@ final class ClefQwenDecisionOperation {
         guard model.config.usesReleasedQwen4 else {
             return model.decisionHiddenStates(ids, cache: nil, inputEmbeddings: embeddings, positionIds: positions)[0]
         }
-        // Each BF16 expert gather selects eight matrices per token. Bound the
-        // temporary allocation while preserving causal history across chunks.
+        // On CPU the dense expert fallback expands eight matrices per token.
+        // Metal gathers directly, so it can prefill longer chunks.
+        let chunkSize = Device.defaultDevice().deviceType == .gpu ? 512 : 32
         let cache = helper.makeLayerCaches(config: model.config)
         var chunks: [MLXArray] = []
-        for start in stride(from: 0, to: ids.dim(1), by: 32) {
+        for start in stride(from: 0, to: ids.dim(1), by: chunkSize) {
             try Task.checkCancellation()
-            let range = start..<min(start + 32, ids.dim(1))
+            let range = start..<min(start + chunkSize, ids.dim(1))
             let hidden = model.decisionHiddenStates(
                 ids[0..., range], cache: cache, inputEmbeddings: embeddings.map { $0[0..., range, 0...] },
                 positionIds: positions.map { $0[0..., 0..., range] }
