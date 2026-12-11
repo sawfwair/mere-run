@@ -53,6 +53,33 @@ package class ParakeetBaseModel: Module, ParakeetDecodingModel {
         return ParakeetEncoderOutput(features: features, lengths: lengths)
     }
 
+    package func encodeMultiLayer(
+        _ mel: MLXArray,
+        tapLayers: [Int] = ParakeetMelFrameStats.defaultTapLayers
+    ) throws -> ParakeetMultiLayerOutput {
+        guard let encoder else {
+            throw ParakeetError.missingMLXEncoder
+        }
+        let batch = normalizeBatch(mel)
+        let (finalFeatures, lengths, stackedTaps) = try encoder.encodeWithTaps(
+            batch,
+            tapLayers: tapLayers
+        )
+        let frameCount = finalFeatures.dim(1)
+        let melStats = ParakeetMelFrameStats.pool(
+            batch,
+            frameCount: frameCount,
+            subsamplingFactor: config.encoder.subsamplingFactor
+        )
+        return ParakeetMultiLayerOutput(
+            finalFeatures: finalFeatures,
+            lengths: lengths,
+            tapLayers: tapLayers,
+            stackedTaps: stackedTaps,
+            melFrameStats: melStats
+        )
+    }
+
     var timePerEncoderStep: TimeInterval {
         TimeInterval(config.encoder.subsamplingFactor * config.preprocessor.hopLength)
             / TimeInterval(config.preprocessor.sampleRate)
