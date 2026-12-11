@@ -102,6 +102,9 @@ against the CLI and fails if they disagree.
   - `mere.run audio edit` — Generate or edit speech with native AuK instruction conditioning.
 - [`mere.run music`](/runtime/music) — Generate, accompany, analyze, transcribe, and separate music locally.
   - `mere.run music accompany` — Generate Magenta RealTime 3 accompaniment from a file or live audio.
+  - `mere.run music ace` — Generate music with native ACE Music V1 Flash.
+  - `mere.run music ace-serve` — Run a local queue for native ACE Music generation.
+  - `mere.run music ace-examples` — List the built-in ACE Music V1 Flash examples.
   - `mere.run music analyze` — Analyze source audio with ACE-Step audio understanding.
   - `mere.run music generate` — Generate audio from a music prompt.
   - `mere.run music realtime` — Run Magenta RealTime 2 music generation.
@@ -2513,6 +2516,11 @@ swift run mere.run music analyze ./song.mp3 \
   --lm-model music-acestep-lm-1.7b
 swift run mere.run music analyze ./song.mp3 --duration 30 > ./song-analysis.json
 ```
+
+### `mere.run music ace`
+
+Generate local audio or ABC scores using an ACE Music V1 Flash checkpoint.
+[ACE Music](https://acemusic.ai) · [Checkpoint setup and example](./runtime/music.md#ace-music-v1-flash).
 
 ### `mere.run music generate`
 

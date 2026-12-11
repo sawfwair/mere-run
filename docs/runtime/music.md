@@ -17,6 +17,9 @@ vocoder stack locally; Magenta RT2 takes CC knobs while it is still generating.
 
 | Command | What it does |
 | --- | --- |
+| `mere.run music ace` | Generate music or an ABC score from a local ACE Music V1 Flash checkpoint. |
+| `mere.run music ace-examples` | Browse the 200 built-in song prompts. |
+| `mere.run music ace-serve` | Queue songs and stream audio over a local HTTP API. |
 | `mere.run music generate` | Generate audio from a music prompt. |
 | `mere.run music analyze` | Analyze source audio with ACE-Step audio understanding. |
 | `mere.run music serve` | Keep an ACE-Step or MiniMax Music 3 pipeline resident behind a local generation API. |
@@ -40,6 +43,73 @@ metrics, and run comparison. **Music ▸ Separate** runs stem separation and
 restoration and lists every stem with its own player. The Command Console
 remains available for raw command-level control.
 App-to-CLI tests reject any emitted flag absent from `mere.run catalog --json`.
+
+## ACE Music V1 Flash
+
+`mere.run music ace` uses the native Swift/MLX runtime for
+[ACE Music](https://acemusic.ai) V1 Flash. Review the
+[Community License Agreement](https://huggingface.co/ACE-Music/ACE-Music-V1-Flash/blob/main/LICENSE)
+before downloading the checkpoint. Keep the released
+[`lm/`, `dit/`, and `decoder/`](https://huggingface.co/ACE-Music/ACE-Music-V1-Flash/tree/5d871e9)
+subdirectories together. For DSpark, include `drafter/`. Set `--draft-tokens 4`
+for music and `--draft-text-tokens 7` for plans and scores.
+
+```bash
+mere.run music ace "Fingerpicked acoustic guitar with brushed drums" \
+  --model ./ACE-Music-V1-Flash --output ./song.wav \
+  --duration 45 --seed 42 --play --session ./my-song --accept-model-license
+```
+
+On macOS, `--play` queues stable stereo audio as soon as a render window
+finishes. Use `--lyrics-file` for lyrics. `--output` accepts WAV, FLAC, MP3,
+or ABC. FLAC and MP3 export uses FFmpeg. An ABC destination runs only the
+score planner. Studio exposes the generation, examples, and server commands
+in the Command Console.
+
+| Workflow | Options |
+| --- | --- |
+| Browse or render a built-in prompt | `music ace-examples --language en --json`, or `music ace --example 009 …` |
+| Generate audio and save the score | `--abc --score-output song.abc` |
+| Render a supplied or edited score | `--score-file song.abc` |
+| Cover a recording | `--cover source.wav --transcriber-model music-sheetsage2`. Add `--full-score` to keep its harmony. SheetSage2 and MERT2 have separate noncommercial terms. |
+| Configure inference | `--solver ab3\|euler\|euler50`, `--steps`, `--guidance`, and `--settings settings.json` for per-stage sampling. |
+| Pause and resume | Give a new `--session` directory and a `--pause-file`. Creating the marker pauses at the next safe point. Remove it and pass `--session DIR --resume` without a prompt. |
+| Retake from a completed session | `--retake DIR --at 20 --session NEW-DIR --seed 43`. PCM before the cut stays intact and the following audio crossfades into the new take. |
+
+The settings file accepts `planSampling`, `scoreSampling`, and `musicSampling`.
+Each sampler accepts `temperature`, `topK`, `topP`, `repetitionPenalty`, and
+`repetitionWindow`. For example:
+
+```json
+{
+  "musicSampling": {
+    "temperature": 0.9,
+    "topK": 80,
+    "topP": 0.95,
+    "repetitionPenalty": 1.2,
+    "repetitionWindow": 50
+  },
+  "solver": "ab3",
+  "guidance": 1.3,
+  "redoFrames": 16
+}
+```
+
+Start a persistent local queue with `music ace-serve --model DIR --output JOBS
+--accept-model-license`. The service binds to `127.0.0.1:8083` by default.
+Use `POST /v1/jobs` with JSON such as `{"caption":"Warm jazz trio","duration":45}`.
+The optional `options` object takes the same settings as the CLI.
+
+- `GET /v1/jobs` lists jobs and `GET /v1/jobs/{id}` reports status.
+- `POST /v1/jobs/{id}/pause`, `/resume`, and `/cancel` control a job.
+- `POST /v1/jobs/{id}/retake` takes `{"at":20,"seed":43}` and creates a new job.
+- `GET /v1/jobs/{id}/pcm?offset=0` returns up to one second of stable 48 kHz interleaved stereo float32 PCM. Pass the `X-ACE-Next-Frame` response value as the next offset.
+- `GET /v1/jobs/{id}/audio` downloads the completed WAV. `/score` returns ABC when available.
+- `GET /v1/examples` lists the built-in examples.
+
+Jobs and generation stages are saved under the supplied directory. Paused
+jobs reuse confirmed music tokens and saved render windows. The service
+resumes interrupted jobs on request.
 
 ## Model families
 

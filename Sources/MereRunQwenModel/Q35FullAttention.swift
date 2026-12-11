@@ -52,7 +52,7 @@ final class Q35FullAttention: Module {
     private let mropeRotary: Qwen3VLRotaryEmbedding?
     private let verificationQueryLimit: Int
 
-    init(config: Q35Config) {
+    init(config: Q35Config, useFloat32NormScale: Bool = false) {
         let text = config.textConfig
         self.usesReleasedQwen4 = config.usesReleasedQwen4
         self.numHeads = text.numAttentionHeads
@@ -75,13 +75,15 @@ final class Q35FullAttention: Module {
             dimensions: text.headDim,
             eps: text.rmsNormEps,
             zeroCenteredWeight: !text.usesQwen4Architecture && config.modelType != "prism_hadamard_qwen35",
-            useFloat32Scale: config.modelType == "haru"
+            useFloat32Scale: useFloat32NormScale || config.modelType == "haru",
+            addOffsetInFloat32: useFloat32NormScale
         )
         self._kNorm.wrappedValue = Q35RMSNorm(
             dimensions: text.headDim,
             eps: text.rmsNormEps,
             zeroCenteredWeight: !text.usesQwen4Architecture && config.modelType != "prism_hadamard_qwen35",
-            useFloat32Scale: config.modelType == "haru"
+            useFloat32Scale: useFloat32NormScale || config.modelType == "haru",
+            addOffsetInFloat32: useFloat32NormScale
         )
         self._indexer.wrappedValue = text.usesQwen4Architecture ? Q38QSAIndexer(config: config) : nil
 
@@ -105,6 +107,11 @@ final class Q35FullAttention: Module {
         }
 
         super.init()
+    }
+
+    func aceMusicRefinerQuery(_ input: MLXArray) -> MLXArray {
+        let q = qProj(input).reshaped(input.dim(0), input.dim(1), numHeads, 2 * headDim)[.ellipsis, 0..<headDim]
+        return rope(qNorm(q).transposed(0, 2, 1, 3), offset: 0).transposed(0, 2, 1, 3)
     }
 
     func callAsFunction(

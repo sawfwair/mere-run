@@ -51,6 +51,9 @@ import Testing
         "audio.generate",
         "music.generate",
         "music.accompany",
+        "music.ace",
+        "music.ace-serve",
+        "music.ace-examples",
         "music.analyze",
         "music.transcribe",
         "music.separate",
@@ -163,7 +166,7 @@ import Testing
         "music.yue2.cover",
         "music.yue2.serve"
     ])
-    #expect(document.commands.count == 156)
+    #expect(document.commands.count == 159)
 
     let data = try JSONEncoder().encode(document)
     let decoded = try JSONDecoder().decode(MereRunCapabilityDocument.self, from: data)

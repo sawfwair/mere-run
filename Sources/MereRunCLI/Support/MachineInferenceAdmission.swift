@@ -37,6 +37,7 @@ enum CLIInferenceAdmissionClassifier {
         let subcommand = commandTokens.dropFirst().first
         let nestedSubcommand = commandTokens.dropFirst(2).first
         let label = [topLevel, subcommand].compactMap { $0 }.joined(separator: " ")
+        if topLevel == "music", subcommand == "ace-examples" { return nil }
         if topLevel == "music", subcommand == "yue2",
            ["inspect", "validate", "instrumentalize", "export"].contains(nestedSubcommand)
             || (nestedSubcommand == "batch" && tokens.contains("--validate-only")) {

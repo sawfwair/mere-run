@@ -200,6 +200,9 @@ final class MusicAnalyzeCommandParsingTests: XCTestCase {
             commandNames,
             Set([
                 "accompany",
+                "ace",
+                "ace-serve",
+                "ace-examples",
                 "analyze",
                 "generate",
                 "realtime",

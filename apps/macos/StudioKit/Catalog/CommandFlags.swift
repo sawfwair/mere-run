@@ -1261,6 +1261,78 @@ extension CommandFlags {
     }
 }
 
+// MARK: - music ace
+
+extension CommandFlags {
+    /// `mere.run music ace` — ACE Music
+    package enum MusicAce: CommandFlagNamespace {
+        package static let command = ["music", "ace"]
+        package static let defaultValues = [
+            "--seed": "0",
+            "--transcriber-model": "music-sheetsage2"
+        ]
+
+        package static let model = "--model"
+        package static let output = "--output"
+        package static let lyricsFile = "--lyrics-file"
+        package static let duration = "--duration"
+        package static let seed = "--seed"
+        package static let example = "--example"
+        package static let settings = "--settings"
+        package static let abc = "--abc"
+        package static let scoreFile = "--score-file"
+        package static let scoreOutput = "--score-output"
+        package static let cover = "--cover"
+        package static let transcriberModel = "--transcriber-model"
+        package static let fullScore = "--full-score"
+        package static let play = "--play"
+        package static let session = "--session"
+        package static let resume = "--resume"
+        package static let retake = "--retake"
+        package static let at = "--at"
+        package static let pauseFile = "--pause-file"
+        package static let draftTokens = "--draft-tokens"
+        package static let draftTextTokens = "--draft-text-tokens"
+        package static let solver = "--solver"
+        package static let steps = "--steps"
+        package static let guidance = "--guidance"
+        package static let acceptModelLicense = "--accept-model-license"
+    }
+}
+
+// MARK: - music ace-serve
+
+extension CommandFlags {
+    /// `mere.run music ace-serve` — ACE Music server
+    package enum MusicAceServe: CommandFlagNamespace {
+        package static let command = ["music", "ace-serve"]
+        package static let defaultValues = [
+            "--port": "8083",
+            "--max-pending": "16"
+        ]
+
+        package static let model = "--model"
+        package static let output = "--output"
+        package static let port = "--port"
+        package static let maxPending = "--max-pending"
+        package static let apiKey = "--api-key"
+        package static let acceptModelLicense = "--accept-model-license"
+    }
+}
+
+// MARK: - music ace-examples
+
+extension CommandFlags {
+    /// `mere.run music ace-examples` — ACE Music examples
+    package enum MusicAceExamples: CommandFlagNamespace {
+        package static let command = ["music", "ace-examples"]
+
+        package static let language = "--language"
+        package static let family = "--family"
+        package static let json = "--json"
+    }
+}
+
 // MARK: - music analyze
 
 extension CommandFlags {

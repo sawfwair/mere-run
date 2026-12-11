@@ -138,7 +138,7 @@ package enum StudioDomain: String, CaseIterable, Codable, Identifiable {
         case .videoGenerate, .videoRetake, .videoDubIt, .videoAnimate, .videoCosmos3, .videoPrepareMasks,
              .videoExportLatents, .videoSession:
             self = .video
-        case .musicGenerate, .musicAccompany, .musicAnalyze, .musicTranscribe, .musicSeparate, .musicRealtime,
+        case .musicGenerate, .musicAccompany, .musicACE, .musicACEExamples, .musicAnalyze, .musicTranscribe, .musicSeparate, .musicRealtime,
              .musicTrainAdapter, .musicYue2Plan, .musicYue2Semantic, .musicYue2Synthesize, .musicYue2Decode,
              .musicYue2Inspect, .musicYue2Validate, .musicYue2Instrumentalize, .musicYue2Transcribe,
              .musicYue2Cover, .musicYue2Export, .musicYue2Batch:
@@ -169,7 +169,7 @@ package enum StudioDomain: String, CaseIterable, Codable, Identifiable {
              .modelBenchmarkGemma4KV, .modelBenchmarkGemma4MTP, .modelBenchmarkParakeetCoreML,
              .modelBenchmarkAPIWorkload:
             self = .models
-        case .apiServe, .visionServe, .musicServe, .musicYue2Serve, .openWebui, .worldServe, .statusSnapshot, .agentOnboard,
+        case .apiServe, .visionServe, .musicServe, .musicYue2Serve, .musicACEServe, .openWebui, .worldServe, .statusSnapshot, .agentOnboard,
              .agentStatus, .agentInstallPi, .agentStart, .setup, .graphStudio, .nodeConsole, .custom:
             self = .server
         case .runList, .runInspect, .runWatch, .runFetch, .runCancel, .runRetry, .evaluationPackValidate,

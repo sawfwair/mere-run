@@ -1318,6 +1318,72 @@ modelStorage	videoOutputMode=video-only	model storage --json 1
 modelStorage	videoQuality=draft	model storage --json 1
 modelStorage	videoQuality=final	model storage --json 1
 modelStorage	voiceMode=clone	model storage --json 1
+musicACE	default	music ace --output ~/Music/mere.run/Music/ace-music-<stamp>.wav
+musicACE	maximal	music ace 1 --model 1 --output 1 --lyrics-file 1 --duration 10.5 --seed 1 --accept-model-license 1
+musicACE	maximal-booleans-off	music ace 1 --model 1 --output 1 --lyrics-file 1 --seed 1 1
+musicACE	modelRoot=video-minimax-h3-ref2va	music ace 1 --model 1 --output 1 --lyrics-file 1 --duration 10.5 --seed 1 --accept-model-license 1
+musicACE	modelRoot=video-wan22-ti2v-5b-mlx	music ace 1 --model 1 --output 1 --lyrics-file 1 --duration 10.5 --seed 1 --accept-model-license 1
+musicACE	musicLMMode=disable	music ace 1 --model 1 --output 1 --lyrics-file 1 --duration 10.5 --seed 1 --accept-model-license 1
+musicACE	musicLMMode=use	music ace 1 --model 1 --output 1 --lyrics-file 1 --duration 10.5 --seed 1 --accept-model-license 1
+musicACE	musicMIDINoteOffset=-12	music ace 1 --model 1 --output 1 --lyrics-file 1 --duration 10.5 --seed 1 --accept-model-license 1
+musicACE	musicTask=lego	music ace 1 --model 1 --output 1 --lyrics-file 1 --duration 10.5 --seed 1 --accept-model-license 1
+musicACE	musicTask=repaint	music ace 1 --model 1 --output 1 --lyrics-file 1 --duration 10.5 --seed 1 --accept-model-license 1
+musicACE	musicTrainingKind=lokr	music ace 1 --model 1 --output 1 --lyrics-file 1 --duration 10.5 --seed 1 --accept-model-license 1
+musicACE	renderProfile=quality	music ace 1 --model 1 --output 1 --lyrics-file 1 --duration 10.5 --seed 1 --accept-model-license 1
+musicACE	responseFormat=json_object	music ace 1 --model 1 --output 1 --lyrics-file 1 --duration 10.5 --seed 1 --accept-model-license 1
+musicACE	responseFormat=text	music ace 1 --model 1 --output 1 --lyrics-file 1 --duration 10.5 --seed 1 --accept-model-license 1
+musicACE	thinkingMode=automatic	music ace 1 --model 1 --output 1 --lyrics-file 1 --duration 10.5 --seed 1 --accept-model-license 1
+musicACE	thinkingMode=hide	music ace 1 --model 1 --output 1 --lyrics-file 1 --duration 10.5 --seed 1 --accept-model-license 1
+musicACE	thinkingMode=show	music ace 1 --model 1 --output 1 --lyrics-file 1 --duration 10.5 --seed 1 --accept-model-license 1
+musicACE	videoOutputMode=audio-video	music ace 1 --model 1 --output 1 --lyrics-file 1 --duration 10.5 --seed 1 --accept-model-license 1
+musicACE	videoOutputMode=video-only	music ace 1 --model 1 --output 1 --lyrics-file 1 --duration 10.5 --seed 1 --accept-model-license 1
+musicACE	videoQuality=draft	music ace 1 --model 1 --output 1 --lyrics-file 1 --duration 10.5 --seed 1 --accept-model-license 1
+musicACE	videoQuality=final	music ace 1 --model 1 --output 1 --lyrics-file 1 --duration 10.5 --seed 1 --accept-model-license 1
+musicACE	voiceMode=clone	music ace 1 --model 1 --output 1 --lyrics-file 1 --duration 10.5 --seed 1 --accept-model-license 1
+musicACEExamples	default	music ace-examples
+musicACEExamples	maximal	music ace-examples --json 1
+musicACEExamples	maximal-booleans-off	music ace-examples 1
+musicACEExamples	modelRoot=video-minimax-h3-ref2va	music ace-examples --json 1
+musicACEExamples	modelRoot=video-wan22-ti2v-5b-mlx	music ace-examples --json 1
+musicACEExamples	musicLMMode=disable	music ace-examples --json 1
+musicACEExamples	musicLMMode=use	music ace-examples --json 1
+musicACEExamples	musicMIDINoteOffset=-12	music ace-examples --json 1
+musicACEExamples	musicTask=lego	music ace-examples --json 1
+musicACEExamples	musicTask=repaint	music ace-examples --json 1
+musicACEExamples	musicTrainingKind=lokr	music ace-examples --json 1
+musicACEExamples	renderProfile=quality	music ace-examples --json 1
+musicACEExamples	responseFormat=json_object	music ace-examples --json 1
+musicACEExamples	responseFormat=text	music ace-examples --json 1
+musicACEExamples	thinkingMode=automatic	music ace-examples --json 1
+musicACEExamples	thinkingMode=hide	music ace-examples --json 1
+musicACEExamples	thinkingMode=show	music ace-examples --json 1
+musicACEExamples	videoOutputMode=audio-video	music ace-examples --json 1
+musicACEExamples	videoOutputMode=video-only	music ace-examples --json 1
+musicACEExamples	videoQuality=draft	music ace-examples --json 1
+musicACEExamples	videoQuality=final	music ace-examples --json 1
+musicACEExamples	voiceMode=clone	music ace-examples --json 1
+musicACEServe	default	music ace-serve --output ~/Documents/mere.run/Server/ace-music-server-<stamp>
+musicACEServe	maximal	music ace-serve --model 1 --output 1 --accept-model-license 1
+musicACEServe	maximal-booleans-off	music ace-serve --model 1 --output 1 1
+musicACEServe	modelRoot=video-minimax-h3-ref2va	music ace-serve --model 1 --output 1 --accept-model-license 1
+musicACEServe	modelRoot=video-wan22-ti2v-5b-mlx	music ace-serve --model 1 --output 1 --accept-model-license 1
+musicACEServe	musicLMMode=disable	music ace-serve --model 1 --output 1 --accept-model-license 1
+musicACEServe	musicLMMode=use	music ace-serve --model 1 --output 1 --accept-model-license 1
+musicACEServe	musicMIDINoteOffset=-12	music ace-serve --model 1 --output 1 --accept-model-license 1
+musicACEServe	musicTask=lego	music ace-serve --model 1 --output 1 --accept-model-license 1
+musicACEServe	musicTask=repaint	music ace-serve --model 1 --output 1 --accept-model-license 1
+musicACEServe	musicTrainingKind=lokr	music ace-serve --model 1 --output 1 --accept-model-license 1
+musicACEServe	renderProfile=quality	music ace-serve --model 1 --output 1 --accept-model-license 1
+musicACEServe	responseFormat=json_object	music ace-serve --model 1 --output 1 --accept-model-license 1
+musicACEServe	responseFormat=text	music ace-serve --model 1 --output 1 --accept-model-license 1
+musicACEServe	thinkingMode=automatic	music ace-serve --model 1 --output 1 --accept-model-license 1
+musicACEServe	thinkingMode=hide	music ace-serve --model 1 --output 1 --accept-model-license 1
+musicACEServe	thinkingMode=show	music ace-serve --model 1 --output 1 --accept-model-license 1
+musicACEServe	videoOutputMode=audio-video	music ace-serve --model 1 --output 1 --accept-model-license 1
+musicACEServe	videoOutputMode=video-only	music ace-serve --model 1 --output 1 --accept-model-license 1
+musicACEServe	videoQuality=draft	music ace-serve --model 1 --output 1 --accept-model-license 1
+musicACEServe	videoQuality=final	music ace-serve --model 1 --output 1 --accept-model-license 1
+musicACEServe	voiceMode=clone	music ace-serve --model 1 --output 1 --accept-model-license 1
 musicAccompany	default	music accompany --model music-magenta-rt3-base --output ~/Music/mere.run/Music/accompany-music-<stamp>.wav
 musicAccompany	maximal	music accompany --input-audio 1 --prompt 1 --model 1 --output 1 --duration 10.5 1
 musicAccompany	maximal-booleans-off	music accompany --input-audio 1 --prompt 1 --model 1 --output 1 1

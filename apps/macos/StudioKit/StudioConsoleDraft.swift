@@ -217,6 +217,9 @@ package enum StudioConsoleCommand {
                 return "\(option.label) (\(option.flag)) is required."
             }
         }
+        if ["music.ace", "music.ace-serve"].contains(capability.id), draft[CommandFlags.MusicAce.acceptModelLicense].flag != true {
+            return "Accept the ACE Music V1 Flash Community License Agreement before generating."
+        }
         for option in capability.options where carries(option, in: draft) {
             for value in values(option, in: draft) {
                 if option.kind == .integer, Int(value) == nil {

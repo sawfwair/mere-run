@@ -16,7 +16,7 @@ final class Q35RMSNorm: Module {
 
     init(
         dimensions: Int, eps: Float, groupSize: Int? = nil, zeroCenteredWeight: Bool = true,
-        useFloat32Scale: Bool = false, scaleAfterGroupNormalization: Bool = false
+        useFloat32Scale: Bool = false, scaleAfterGroupNormalization: Bool = false, addOffsetInFloat32: Bool = false
     ) {
         self._weight.wrappedValue = zeroCenteredWeight
             ? MLXArray.zeros([dimensions])
@@ -25,6 +25,7 @@ final class Q35RMSNorm: Module {
         self.groupSize = groupSize
         self.useFloat32Scale = useFloat32Scale
         self.scaleAfterGroupNormalization = scaleAfterGroupNormalization
+        self.usesUnroundedOffset = addOffsetInFloat32
         self.zeroCenteredWeight = zeroCenteredWeight
         super.init()
     }

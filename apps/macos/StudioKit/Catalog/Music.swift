@@ -27,6 +27,23 @@ extension CommandCatalog {
             defaultModel: "music-magenta-rt3-base"
         ),
         CommandTemplate(
+            id: .musicACE,
+            category: .media,
+            title: "ACE Music",
+            subtitle: "Generate a stereo WAV with a local V1 Flash checkpoint",
+            systemImage: "music.note",
+            promptLabel: "Song description",
+            outputKind: .file("wav")
+        ),
+        CommandTemplate(
+            id: .musicACEServe, category: .server, title: "ACE Music server",
+            subtitle: "Queue ACE Music jobs on this Mac", systemImage: "server.rack", outputKind: .directory
+        ),
+        CommandTemplate(
+            id: .musicACEExamples, category: .media, title: "ACE Music examples",
+            subtitle: "Browse the built-in V1 Flash prompts", systemImage: "music.note.list"
+        ),
+        CommandTemplate(
             id: .musicAnalyze,
             category: .media,
             title: "Analyze music",
@@ -98,6 +115,35 @@ extension CommandArguments {
         if !draft.model.isBlank { args.option(F.model, draft.model) }
         if !draft.outputPath.isBlank { args.option(F.output, draft.outputPath) }
         if draft.useDuration { args.option(F.duration, format(draft.durationSeconds)) }
+        return args.arguments
+    }
+
+    package static func musicACE(_ draft: CommandDraft) -> [String] {
+        typealias F = CommandFlags.MusicAce
+        var args = ArgumentBuilder(F.self)
+        if !draft.prompt.isBlank { args.value(draft.prompt) }
+        if !draft.model.isBlank { args.option(F.model, draft.model) }
+        if !draft.outputPath.isBlank { args.option(F.output, draft.outputPath) }
+        if !draft.musicLyricsFile.isBlank { args.option(F.lyricsFile, draft.musicLyricsFile) }
+        if draft.useDuration { args.option(F.duration, format(draft.durationSeconds)) }
+        if !draft.seed.isBlank { args.option(F.seed, draft.seed) }
+        if draft.acceptModelLicense { args.flag(F.acceptModelLicense) }
+        return args.arguments
+    }
+
+    package static func musicACEServe(_ draft: CommandDraft) -> [String] {
+        typealias F = CommandFlags.MusicAceServe
+        var args = ArgumentBuilder(F.self)
+        if !draft.model.isBlank { args.option(F.model, draft.model) }
+        if !draft.outputPath.isBlank { args.option(F.output, draft.outputPath) }
+        if draft.acceptModelLicense { args.flag(F.acceptModelLicense) }
+        return args.arguments
+    }
+
+    package static func musicACEExamples(_ draft: CommandDraft) -> [String] {
+        typealias F = CommandFlags.MusicAceExamples
+        var args = ArgumentBuilder(F.self)
+        if draft.json { args.flag(F.json) }
         return args.arguments
     }
 
