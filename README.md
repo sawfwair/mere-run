@@ -187,6 +187,11 @@ follow these steps:
 For multiple references, structured prompts, Krea and Klein LoRA training, and
 3D reconstruction, see the [image guide](./docs/runtime/image.md).
 
+### Generate a song with ACE Music
+
+Use `music ace` with a local ACE Music V1 Flash checkpoint for experimental
+native song generation. [ACE Music](https://acemusic.ai) · [Checkpoint setup](./docs/runtime/music.md#ace-music-v1-flash).
+
 ### Compose a song with MiniMax Music 3
 
 This workflow uses a chat model to plan the song and a music model to generate

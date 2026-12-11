@@ -1429,6 +1429,14 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ```
 
+## ACE Music V1 Flash native music runtime
+
+- Reference source: [ACE Music V1 Flash](https://github.com/ACE-Music/ACE-Music-V1-Flash/tree/6306d0472ba8d428ebc0b2f7b1be8683edd108f0), Apache License 2.0, copyright 2026 TimeDomain, Inc.
+- Native adaptations: `Sources/MereRunMusic/ACEMusic/` and `Sources/MereRunQwenModel/Q35ACEMusic*.swift`. The CLI bundles the upstream prompt examples in `Sources/MereRunCLI/Resources/ACEMusicExamples.json`.
+- DSpark reference source: [mlx-dspark 0.21.3](https://pypi.org/project/mlx-dspark/0.21.3/).
+- The spectral decoder architecture incorporates [EAR_VAE2](https://github.com/Eps-Acoustic-Revolution-Lab/EAR_VAE2/tree/a0a2f6537037e86391c63e72915913c3d1c4d2ce), Apache License 2.0, as attributed in the upstream ACE Music distribution. The Apache License 2.0 text appears in the YuE2 notice below.
+- ACE Music v1 Flash is licensed under the ACE Music v1 Flash Community License Agreement, Copyright © 2026 TimeDomain, Inc. All Rights Reserved. The model weights are downloaded separately under [that agreement](https://huggingface.co/ACE-Music/ACE-Music-V1-Flash/blob/main/LICENSE).
+
 ## YuE2 native music runtime
 
 - Source: [multimodal-art-projection/YuE](https://github.com/multimodal-art-projection/YuE),

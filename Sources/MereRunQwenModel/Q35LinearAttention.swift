@@ -7,7 +7,7 @@ import MLXNN
 
 final class Q35RMSNormGated: Module {
     @ModuleInfo(key: "weight") var weight: MLXArray
-    private let eps: Float
+    fileprivate let eps: Float
     private let activation: String
 
     init(hiddenSize: Int, eps: Float, activation: String = "silu") {
@@ -1095,5 +1095,33 @@ final class Q35LinearAttention: Module {
         let result = outProj(normalized.reshaped(batch, sequence, valueDim))
         Q35VerificationAttribution.observer?(.linearOutput, [result])
         return result
+    }
+}
+
+extension Q35LinearAttention {
+    /// Flash's acoustic GDN normalizes with a sum epsilon before widening to FP32.
+    func aceMusicForward(_ x: MLXArray) -> (output: MLXArray, query: MLXArray) {
+        let batch = x.dim(0)
+        let count = x.dim(1)
+        let qkv = inProjQKV(x)
+        let padding = MLXArray.zeros([batch, convKernelSize - 1, convDim], dtype: x.dtype)
+        let convolved = silu(conv1d(concatenated([padding, qkv], axis: 1)))
+        let qRaw = convolved[.ellipsis, 0..<keyDim].reshaped(batch, count, numKeyHeads, keyHeadDim)
+        let kRaw = convolved[.ellipsis, keyDim..<(2 * keyDim)].reshaped(qRaw.shape)
+        let v = convolved[.ellipsis, (2 * keyDim)...].reshaped(batch, count, numValueHeads, valueHeadDim)
+        let q = (qRaw * rsqrt(square(qRaw).sum(axis: -1, keepDims: true) + 1e-6)).asType(.float32)
+            / sqrt(Float(keyHeadDim))
+        let k = (kRaw * rsqrt(square(kRaw).sum(axis: -1, keepDims: true) + 1e-6)).asType(.float32)
+        let (y, _) = q35GatedDeltaUpdate(
+            q: q, k: k, v: v.asType(.float32), a: inProjA(x), b: inProjB(x),
+            aLog: aLog, dtBias: dtBias, state: nil,
+            numKeyHeads: numKeyHeads, numValueHeads: numValueHeads, valueHeadDim: valueHeadDim
+        )
+        let normalized = MLXFast.rmsNorm(
+            y.asType(x.dtype).asType(.float32), weight: MLXArray.ones([valueHeadDim]), eps: norm.eps
+        )
+            .asType(x.dtype) * norm.weight
+        let gate = silu(inProjZ(x).reshaped(v.shape).asType(.float32))
+        return (outProj((normalized * gate).asType(x.dtype).reshaped(batch, count, valueDim)), qRaw)
     }
 }

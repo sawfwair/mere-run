@@ -3,6 +3,8 @@ import MereRunContract
 import UniformTypeIdentifiers
 
 package enum StudioProductBoundary {
+    package static let aceMusicURL = URL(string: "https://acemusic.ai")!
+    package static let aceMusicLicenseURL = URL(string: "https://huggingface.co/ACE-Music/ACE-Music-V1-Flash/blob/main/LICENSE")!
     package static let dioramaURL = URL(string: "https://diorama.mere.run")!
 }
 
@@ -90,6 +92,9 @@ package enum CommandTemplateID: String, CaseIterable, Codable {
     case audioGenerate
     case musicGenerate
     case musicAccompany
+    case musicACE
+    case musicACEServe
+    case musicACEExamples
     case musicAnalyze
     case musicTranscribe
     case musicSeparate
@@ -245,6 +250,9 @@ package enum CommandTemplateID: String, CaseIterable, Codable {
         case .audioGenerate: return "audio.generate"
         case .musicGenerate: return "music.generate"
         case .musicAccompany: return "music.accompany"
+        case .musicACE: return "music.ace"
+        case .musicACEServe: return "music.ace-serve"
+        case .musicACEExamples: return "music.ace-examples"
         case .musicAnalyze: return "music.analyze"
         case .musicTranscribe: return "music.transcribe"
         case .musicSeparate: return "music.separate"
@@ -1331,12 +1339,15 @@ extension CommandTemplate {
 
         case .musicGenerate,
              .musicAccompany,
+             .musicACE,
+             .musicACEExamples,
              .musicAnalyze,
              .musicTranscribe,
              .musicSeparate,
              .musicRealtime,
              .musicTrainAdapter,
              .musicServe,
+             .musicACEServe,
              .musicYue2Plan,
              .musicYue2Semantic,
              .musicYue2Synthesize,
@@ -1442,7 +1453,7 @@ package enum CommandLaunchEnvironment {
     /// there travels the same way one typed anywhere else in the app does.
     package static func secretFlags(for templateID: CommandTemplateID) -> [String: WritableKeyPath<CommandDraft, String>] {
         switch templateID {
-        case .apiServe, .musicServe, .musicYue2Serve, .worldServe, .visionServe, .statusSnapshot:
+        case .apiServe, .musicServe, .musicYue2Serve, .musicACEServe, .worldServe, .visionServe, .statusSnapshot:
             return ["--api-key": \.apiKey]
         case .openWebui:
             return ["--api-key": \.apiKey, "--admin-password": \.openWebUIAdminPassword]
@@ -1459,6 +1470,7 @@ package enum CommandLaunchEnvironment {
             || templateID == .openWebui
             || templateID == .musicServe
             || templateID == .musicYue2Serve
+            || templateID == .musicACEServe
             || templateID == .worldServe
             || templateID == .visionServe
             || templateID == .statusSnapshot else { return [:] }

@@ -1071,6 +1071,7 @@ targets.append(
 
 var mereRunMusicDependencies: [Target.Dependency] = [
   "MereRunCore",
+  "MereRunExecution",
   "AudioCore",
   "AudioCodecs",
   "MereRunAudioModels",
@@ -1100,6 +1101,7 @@ targets.append(
     path: "Sources/MereRunMusic",
     exclude: [
       "README.md",
+      "ACEMusic/README.md",
       "ACEStep/Model/README.md",
       "ACEStep/README.md",
       "ACEStep/VAE/README.md",
@@ -1344,6 +1346,7 @@ targets.append(
     ],
     resources: [
       .process("Guides"),
+      .copy("Resources/ACEMusicExamples.json"),
       .process("BenchmarkSuites"),
       .copy("VoiceRouting")
     ],

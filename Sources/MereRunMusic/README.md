@@ -2,6 +2,7 @@
 
 Music generation, sound-effects synthesis, stem separation, music transcription, and audio super-resolution runtimes carved out of `MereRunCore`.
 
+- `ACEMusic/` runs the native ACE Music V1 Flash song pipeline.
 - `ACEStep/`, `MiniMaxMusic3/`, `YuE2/`, and `MagentaRT2/` cover music
   generation, adapter training, and realtime music synthesis.
 - `MagentaRT3/` generates accompaniment from audio files or live input on

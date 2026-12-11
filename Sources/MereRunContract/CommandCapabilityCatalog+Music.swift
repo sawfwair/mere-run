@@ -5,6 +5,65 @@ private typealias P = MereRunCapabilityCatalog.MusicSeparateFamily
 private typealias S = MereRunCapabilityCatalog.MusicServeFamily
 
 extension MereRunCapabilityCatalog {
+    public static let musicACE = MereRunCommandCapability(
+        id: "music.ace", command: ["music", "ace"],
+        title: "ACE Music", summary: "Generate audio or ABC scores with native ACE Music V1 Flash (acemusic.ai).",
+        arguments: [.init(name: "caption", label: "Song description", kind: .string, required: false)],
+        options: [
+            .init(flag: "--model", aliases: ["-m"], label: "Local checkpoint", kind: .directory, required: true),
+            .init(flag: "--output", aliases: ["-o"], label: "Audio or ABC output", kind: .file, required: true),
+            .init(flag: "--lyrics-file", label: "Lyrics file", kind: .file),
+            .init(flag: "--duration", label: "Maximum seconds", kind: .number),
+            .init(flag: "--seed", label: "Random seed", kind: .integer, defaultValue: "0"),
+            .init(flag: "--example", label: "Example ID", kind: .string),
+            .init(flag: "--settings", label: "Generation settings JSON", kind: .file),
+            .init(flag: "--abc", label: "Plan an ABC score", kind: .boolean),
+            .init(flag: "--score-file", label: "Input ABC score", kind: .file),
+            .init(flag: "--score-output", label: "Output ABC score", kind: .file),
+            .init(flag: "--cover", label: "Source recording", kind: .file),
+            .init(flag: "--transcriber-model", label: "SheetSage2 model", kind: .string, defaultValue: "music-sheetsage2"),
+            .init(flag: "--full-score", label: "Keep the source harmony", kind: .boolean),
+            .init(flag: "--play", label: "Play audio as it is generated", kind: .boolean),
+            .init(flag: "--session", label: "Session directory", kind: .directory),
+            .init(flag: "--resume", label: "Resume the saved session", kind: .boolean),
+            .init(flag: "--retake", label: "Completed session to retake", kind: .directory),
+            .init(flag: "--at", label: "Retake second", kind: .number),
+            .init(flag: "--pause-file", label: "Pause marker file", kind: .file),
+            .init(flag: "--draft-tokens", label: "DSpark music proposals", kind: .integer),
+            .init(flag: "--draft-text-tokens", label: "DSpark plan and score proposals", kind: .integer),
+            .init(flag: "--solver", label: "Diffusion solver", kind: .choice, choices: ["ab3", "euler", "euler50"]),
+            .init(flag: "--steps", label: "Diffusion intervals", kind: .integer),
+            .init(flag: "--guidance", label: "Diffusion guidance scale", kind: .number),
+            .init(flag: "--accept-model-license", label: "Accept the ACE Music model license", kind: .boolean),
+        ],
+        output: .init(kind: .file, flag: "--output")
+    )
+
+    public static let musicACEServe = MereRunCommandCapability(
+        id: "music.ace-serve", command: ["music", "ace-serve"],
+        title: "ACE Music server", summary: "Queue native ACE Music jobs on loopback (acemusic.ai).",
+        options: [
+            .init(flag: "--model", aliases: ["-m"], label: "Local checkpoint", kind: .directory, required: true),
+            .init(flag: "--output", aliases: ["-o"], label: "Job directory", kind: .directory, required: true),
+            .init(flag: "--port", label: "Loopback port", kind: .integer, defaultValue: "8083"),
+            .init(flag: "--max-pending", label: "Queue capacity", kind: .integer, defaultValue: "16"),
+            .init(flag: "--api-key", label: "Local bearer token", kind: .string),
+            .init(flag: "--accept-model-license", label: "Accept the ACE Music model license", kind: .boolean),
+        ],
+        output: .init(kind: .service, flag: "--output")
+    )
+
+    public static let musicACEExamples = MereRunCommandCapability(
+        id: "music.ace-examples", command: ["music", "ace-examples"],
+        title: "ACE Music examples", summary: "Browse the built-in ACE Music prompts (acemusic.ai).",
+        options: [
+            .init(flag: "--language", label: "Language code", kind: .string),
+            .init(flag: "--family", label: "Genre family", kind: .string),
+            .init(flag: "--json", label: "Print JSON", kind: .boolean),
+        ],
+        output: .init(kind: .text)
+    )
+
     /// Option scopes follow `MusicGenerateCommand`: MiniMax Music 3 and YuE2 refuse an ACE-Step or
     /// Magenta option unless it carries that runtime's own default (`onlyDefaultFor`), while
     /// ACE-Step never reads Magenta's controls and Magenta never reads most of ACE-Step's.

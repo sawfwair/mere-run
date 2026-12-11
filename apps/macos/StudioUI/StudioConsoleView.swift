@@ -314,6 +314,14 @@ private struct StudioConsoleForm: View {
                     if let url = template.externalURL {
                         externalSection(url)
                     } else if let capability {
+                        if [.musicACE, .musicACEServe].contains(template.id) {
+                            Link("ACE Music V1 Flash Community License Agreement",
+                                 destination: StudioProductBoundary.aceMusicLicenseURL)
+                                .font(.callout)
+                                .frame(maxWidth: .infinity, alignment: .leading)
+                                .padding(.horizontal, 16)
+                                .padding(.top, 14)
+                        }
                         if let notice = scope?.notice(form: draft) {
                             StudioScopeNote(notice: notice)
                                 .padding(.horizontal, 16)
@@ -344,9 +352,14 @@ private struct StudioConsoleForm: View {
                 .foregroundStyle(MereRunTheme.accent)
                 .frame(width: 22, height: 22)
             VStack(alignment: .leading, spacing: 1) {
-                Text(template.title)
-                    .font(.callout.weight(.semibold))
-                    .foregroundStyle(MereRunTheme.textPrimary)
+                if [.musicACE, .musicACEServe].contains(template.id) {
+                    Link("ACE Music", destination: StudioProductBoundary.aceMusicURL)
+                        .font(.callout.weight(.semibold))
+                } else {
+                    Text(template.title)
+                        .font(.callout.weight(.semibold))
+                        .foregroundStyle(MereRunTheme.textPrimary)
+                }
                 Text(template.subtitle)
                     .font(.caption.weight(.medium))
                     .foregroundStyle(MereRunTheme.textMuted)
