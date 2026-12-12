@@ -4,9 +4,7 @@ import MLX
 enum Inkling2ExpertEpilogues {
     private static let useScaleTable = GPU.deviceInfo().architecture == "applegpu_g17s"
 
-    // Match the transposed packed gathers' FP32 dot-product order.
-    private static let packedHeader = """
-        // MLX_INCLUDE_FP_QUANTIZED_HEADERS
+    static let scaleTable = """
         // FP16 bit patterns from the MLX E4M3 scale decoder.
         constant ushort inkling_scale_table[256] = {
             0x0000, 0x1800, 0x1c00, 0x1e00, 0x2000, 0x2100, 0x2200, 0x2300,
@@ -42,6 +40,12 @@ enum Inkling2ExpertEpilogues {
             0xd800, 0xd880, 0xd900, 0xd980, 0xda00, 0xda80, 0xdb00, 0xdb80,
             0xdc00, 0xdc80, 0xdd00, 0xdd80, 0xde00, 0xde80, 0xdf00, 0xff80
         };
+        """
+
+    // Match the transposed packed gathers' FP32 dot-product order.
+    private static let packedHeader = """
+        // MLX_INCLUDE_FP_QUANTIZED_HEADERS
+        \(scaleTable)
         template <typename T, int K, int PACK, int BITS, int GROUP, bool LOOKUP>
         inline void inkling2_packed_dot4(const device T* input, const device uint* weights,
                                         const device uchar* scales, uint lane, thread float* acc) {
@@ -86,8 +90,8 @@ enum Inkling2ExpertEpilogues {
                     // Preserve the BF16 projection boundary before activation.
                     const float gate = float(T(acc[2 * pair] * scale));
                     const float up = float(T(acc[2 * pair + 1] * scale));
-                    const float g = gate_cap * tanh(gate / gate_cap);
-                    const float u = up_cap * tanh(up / up_cap);
+                    const float g = gate_cap * metal::precise::tanh(gate / gate_cap);
+                    const float u = up_cap * metal::precise::tanh(up / up_cap);
                     const float sigmoid = 1.0f / (1.0f + exp(-gate));
                     hidden[route * (N / 2) + first / 2 + pair] = T(g * sigmoid * u);
                 }
@@ -172,8 +176,8 @@ enum Inkling2ExpertEpilogues {
             const float scale = SCALED ? float(scales[indices[route]]) : 1.0f;
             const float gate = float(T(float(projected[2 * index]) * scale));
             const float up = float(T(float(projected[2 * index + 1]) * scale));
-            const float g = gate_cap * tanh(gate / gate_cap);
-            const float u = up_cap * tanh(up / up_cap);
+            const float g = gate_cap * metal::precise::tanh(gate / gate_cap);
+            const float u = up_cap * metal::precise::tanh(up / up_cap);
             const float sigmoid = 1.0f / (1.0f + exp(-gate));
             output[index] = T(g * sigmoid * u);
             """

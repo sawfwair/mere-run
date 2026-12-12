@@ -761,7 +761,10 @@ public enum MereRunModelValidator {
         if modelId.hasSuffix("-medium") { return .medium }
         if modelId.hasSuffix("-large") { return .large }
         if modelId.hasSuffix("-max") { return .max }
-        if modelId.hasSuffix("-base") { return .base }
+        // In IDs such as Inkling 2 Mini Base, "base" names the training variant.
+        if modelId.hasSuffix("-base") {
+            return ManagedModelCatalog.spec(forExactID: modelId)?.manifestTemplate?.tier ?? .base
+        }
         return nil
     }
 

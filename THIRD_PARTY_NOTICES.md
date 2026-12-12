@@ -18,6 +18,14 @@ Inkling 2's BF16 global attention. The upstream kernel incorporates Apple MLX
 Metal routines, copyright (c) 2024-25 Apple Inc., under the MIT License.
 Both license texts appear elsewhere in this file.
 
+## Inkling 2 packed expert prefill
+
+`Sources/MereRunInkling2Model/Inkling2ExpertPrefill.swift` adapts the packed
+NVFP4 conversion and MXFP8 scale decoding from Apple MLX's
+`mlx/backend/metal/kernels/fp_quantized_nax.h` and `fp8.h`, copyright
+© 2025–2026 Apple Inc., under the MIT License. The MLX runtime bundle
+notice below includes the license text.
+
 ## Haru
 
 `Sources/AudioHaruModel` adapts the Haru model, MeanFlow head, VibeVoice

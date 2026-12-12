@@ -13,6 +13,10 @@ public struct Inkling2Configuration: Decodable, Sendable {
     public let textConfig: Inkling2TextConfiguration
     public let visionConfig: Inkling2VisionConfiguration?
 
+    package static func isMiniBase(modelType: String, eosTokenID: Int?) -> Bool {
+        modelType == "inkling2_loop" && eosTokenID == 199_999
+    }
+
     public static func decode(_ data: Data) throws -> Self {
         let decoder = JSONDecoder()
         decoder.keyDecodingStrategy = .convertFromSnakeCase

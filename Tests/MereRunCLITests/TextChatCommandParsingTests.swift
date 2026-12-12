@@ -120,7 +120,7 @@ final class TextChatCommandParsingTests: XCTestCase {
     func testTextChatGateRejectsDiffusionOptionsForOtherModels() throws {
         let report = try gate("--model", Gemma4Resources.nanoModelId, "--seed", "123", "--show-unmasking")
         XCTAssertEqual(report.violations, [
-            "--seed is not supported by Gemma 4. It applies to DiffusionGemma, Recursive Flint, Inkling 2 Small, Inkling 2 Mini, Kolibri 1, Qwen3.6 text, Qwen3.6 vision, Qwen3.8, Qwen4 and Bonsai 2.5.",
+            "--seed is not supported by Gemma 4. It applies to DiffusionGemma, Recursive Flint, Inkling 2 Small, Inkling 2 Mini, Inkling 2 Mini Base, Kolibri 1, Qwen3.6 text, Qwen3.6 vision, Qwen3.8, Qwen4 and Bonsai 2.5.",
             "--show-unmasking is not supported by Gemma 4. It applies to DiffusionGemma."
         ])
     }
@@ -688,7 +688,7 @@ final class TextChatCommandParsingTests: XCTestCase {
         }
         XCTAssertEqual(
             try gate("--model", NemotronHResources.modelID, "--image", "a.png").warnings,
-            ["--image has no effect with Nemotron 3.5 Lightning. It applies to Gemma 4 12B vision, MedGemma 2 E4B, MedGemma 2 26B-A4B, Inkling 2 Small, Inkling 2 Mini, Muse Glimmer, Nemotron 3.5 Bolt, Nemotron 3 Nano Omni, LFM2.5-VL, Qwen3.6 vision, Qwen3.8, Qwen4 and Bonsai 2.5."]
+            ["--image has no effect with Nemotron 3.5 Lightning. It applies to Gemma 4 12B vision, MedGemma 2 E4B, MedGemma 2 26B-A4B, Inkling 2 Small, Inkling 2 Mini, Inkling 2 Mini Base, Muse Glimmer, Nemotron 3.5 Bolt, Nemotron 3 Nano Omni, LFM2.5-VL, Qwen3.6 vision, Qwen3.8, Qwen4 and Bonsai 2.5."]
         )
     }
 

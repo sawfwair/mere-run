@@ -1,10 +1,26 @@
 import XCTest
 import MediaIO
+import MLX
 import MereRunInkling2Model
 @testable import MereRunCore
 
 /// Checks that run inside the generator's isolation, so caches never leave the actor.
 extension Inkling2Generator {
+    func checkCachedLogits() {
+        let prompt = [7, 8, 9]
+        storePrefixKVCache(modelPath: "/m", speculative: false, promptTokens: prompt, tokenCount: prompt.count,
+                           cache: Inkling2Cache(layerCount: 2), draft: nil, priority: .semantic, logits: MLXArray(Float(5)))
+        func match(_ tokens: [Int], limit: Int) -> Inkling2PrefixKVCacheSeed? {
+            prefixKVCacheSeed(modelPath: "/m", speculative: false, promptTokens: tokens, reusableTokens: limit)
+        }
+        XCTAssertNil(match(prompt, limit: 2))
+        XCTAssertNil(match([7, 8, 10], limit: 3))
+        XCTAssertEqual(match(prompt, limit: 3)?.logits?.item(Float.self), 5)
+        let longer = match(prompt + [10], limit: 4)
+        XCTAssertEqual(longer?.tokenCount, 3)
+        XCTAssertNil(longer?.logits)
+    }
+
     func store(_ tokens: [Int], count: Int, modelPath: String = "/m", speculative: Bool = false,
                priority: RuntimePrefixCacheEntryPriority = .semantic) {
         storePrefixKVCache(modelPath: modelPath, speculative: speculative, promptTokens: tokens, tokenCount: count,
@@ -25,6 +41,10 @@ extension Inkling2Generator {
 }
 
 final class Inkling2PrefixCacheTests: XCTestCase {
+    func testOnlyExactEligiblePromptsReuseFinalLogits() async {
+        await Inkling2Generator(prefixKVCacheEnabled: true).checkCachedLogits()
+    }
+
     func testPrefillChunksStayOnTheColdGridAndStopAtCheckpoints() {
         func ends(from start: Int, total: Int, checkpoints: Set<Int> = []) -> [Int] {
             var result: [Int] = [], processed = start

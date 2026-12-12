@@ -44,8 +44,9 @@ struct Inkling2LoopController {
             threadgroup float mixed[WIDTH];
             float squares = 0;
             for (uint d = tid; d < WIDTH; d += 128) {
-                const float forget = tanh(gates[2 * base + d]);
-                const float gain = tanh(gates[2 * base + WIDTH + d]);
+                // Fast tanh can overflow on saturated Mini Base gates following image tokens.
+                const float forget = metal::precise::tanh(gates[2 * base + d]);
+                const float gain = metal::precise::tanh(gates[2 * base + WIDTH + d]);
                 const float value = (1 - forget) * float(input[base + d]) + gain * float(message[base + d]);
                 mixed[d] = value;
                 squares += value * value;

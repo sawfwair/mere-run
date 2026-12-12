@@ -181,6 +181,7 @@ public extension ManagedModelSpec {
         case .inkling2:
             return Inkling2Resources.missingFiles(
                 root: rootURL,
+                isBase: id == Inkling2Resources.miniBaseModelID,
                 requiresDraft: id == Inkling2Resources.miniModelID || id == Inkling2Resources.miniQ8HeadModelID,
                 requiresSpeedDraft: id == Inkling2Resources.miniModelID,
                 fileManager: fileManager

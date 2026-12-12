@@ -87,8 +87,7 @@ enum MLXBundleSupport {
       // husk without a metallib inside): copy one in, preferring candidates
       // whose stamp matches this binary.
       if let source = locateCandidateBundle(executableDir: execDir) {
-        try installBundleIfMissing(from: source, to: destBundleURL)
-        if !quiet {
+        if try installBundle(from: source, to: destBundleURL), !quiet {
           CLIStderr.write(
             "[mererun] Installed \(bundleName) for mlx-swift Metal shaders (from \(source.path)).\n"
           )
@@ -195,12 +194,11 @@ enum MLXBundleSupport {
         if !justInstalled,
           let replacement = locateCandidateBundle(executableDir: executableDir, matchedOnly: true)
         {
-          let fm = FileManager.default
-          try? fm.removeItem(at: bundleURL)
-          try fm.copyItem(at: replacement, to: bundleURL)
-          CLIStderr.write(
-            "[mererun] Replaced unstamped MLX metallib bundle with stamped copy from \(replacement.path).\n"
-          )
+          if try installBundle(from: replacement, to: bundleURL, repairing: true) {
+            CLIStderr.write(
+              "[mererun] Replaced unstamped MLX metallib bundle with stamped copy from \(replacement.path).\n"
+            )
+          }
           try installCompatibilityMetallibs(bundleURL: bundleURL, executableDir: executableDir)
           return
         }
@@ -216,12 +214,11 @@ enum MLXBundleSupport {
         if !justInstalled,
           let replacement = locateCandidateBundle(executableDir: executableDir, matchedOnly: true)
         {
-          let fm = FileManager.default
-          try? fm.removeItem(at: bundleURL)
-          try fm.copyItem(at: replacement, to: bundleURL)
-          CLIStderr.write(
-            "[mererun] Replaced stale MLX metallib (\(mismatchSummary(mismatches))) with matching copy from \(replacement.path).\n"
-          )
+          if try installBundle(from: replacement, to: bundleURL, repairing: true) {
+            CLIStderr.write(
+              "[mererun] Replaced stale MLX metallib (\(mismatchSummary(mismatches))) with matching copy from \(replacement.path).\n"
+            )
+          }
           try installCompatibilityMetallibs(bundleURL: bundleURL, executableDir: executableDir)
           return
         }
@@ -510,7 +507,7 @@ enum MLXBundleSupport {
         destination
         .deletingLastPathComponent()
         .appendingPathComponent(
-          ".\(destination.lastPathComponent).tmp-\(getpid())", isDirectory: false)
+          ".\(destination.lastPathComponent).tmp-\(UUID().uuidString)", isDirectory: false)
       try? fm.removeItem(at: tmp)
       do {
         try fm.copyItem(at: source, to: tmp)
@@ -529,12 +526,9 @@ enum MLXBundleSupport {
       }
     }
 
-    /// Installs a missing Cmlx bundle through a unique staging directory. Two
-    /// CLI processes may reach first-run bootstrap together (for example,
-    /// parallel workflow nodes). The winner moves its complete bundle into
-    /// place; losers accept that complete destination instead of surfacing
-    /// Cocoa's "item already exists" copy error.
-    static func installBundleIfMissing(from source: URL, to destination: URL) throws {
+    /// Startup and repair share a lock. Recheck the winner's stamp under the lock,
+    /// then publish a complete directory in one operation for concurrent readers.
+    static func installBundle(from source: URL, to destination: URL, repairing: Bool = false) throws -> Bool {
       let fm = FileManager.default
       let lockURL = destination.deletingLastPathComponent().appendingPathComponent(
         ".\(bundleName).install.lock",
@@ -554,35 +548,25 @@ enum MLXBundleSupport {
       }
       defer { flock(descriptor, LOCK_UN) }
 
-      if hasMetallib(destination) {
-        return
+      if hasMetallib(destination), !repairing || stampStatus(bundleURL: destination) == .matched {
+        return false
       }
 
-      let staged =
-        destination
-        .deletingLastPathComponent()
-        .appendingPathComponent(
-          ".\(bundleName).tmp-\(getpid())-\(UUID().uuidString)",
-          isDirectory: true
-        )
-      try? fm.removeItem(at: staged)
+      let staged = destination.deletingLastPathComponent()
+        .appendingPathComponent(".\(bundleName).tmp-\(UUID().uuidString)", isDirectory: true)
       defer { try? fm.removeItem(at: staged) }
       try fm.copyItem(at: source, to: staged)
-
-      if hasMetallib(destination) {
-        return
+      if repairing, stampStatus(bundleURL: staged) != .matched {
+        throw ValidationError("Replacement MLX bundle failed validation at \(source.path)")
       }
       if fm.fileExists(atPath: destination.path) {
-        try? fm.removeItem(at: destination)
-      }
-      do {
-        try fm.moveItem(at: staged, to: destination)
-      } catch {
-        if hasMetallib(destination) {
-          return
+        guard renamex_np(staged.path, destination.path, UInt32(RENAME_SWAP)) == 0 else {
+          throw POSIXError(POSIXErrorCode(rawValue: errno) ?? .EIO)
         }
-        throw error
+      } else {
+        try fm.moveItem(at: staged, to: destination)
       }
+      return true
     }
 
     private static func executableDirectory() -> URL {

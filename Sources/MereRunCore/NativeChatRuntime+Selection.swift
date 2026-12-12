@@ -111,7 +111,7 @@ extension NativeChatRuntime {
             )
         case .gemma4, .gemma4Unified, .medGemma2E4B, .medGemma2A4B:
             engine = .textChatGemma4
-        case .inkling2, .inkling2Mini:
+        case .inkling2, .inkling2Mini, .inkling2MiniBase:
             engine = .textChatInkling2
         case .flint:
             engine = .textChatFlint

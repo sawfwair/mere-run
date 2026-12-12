@@ -40,8 +40,22 @@ extension APIServerContract {
             capabilities: capabilities
         )
 
-        var messages = try openaiRequest.messages.flatMap { msg in
-            try chatMessages(from: msg, capabilities: capabilities)
+        let rawPrompt = servedModelID == Inkling2Resources.miniBaseModelID
+        var messages = try openaiRequest.messages.flatMap { msg -> [ChatMessage] in
+            if rawPrompt, let parts = msg.decodedParts {
+                var message = try chatMessage(from: msg, capabilities: capabilities, imageURL: msg.imageURLs.first)
+                message.contentBlocks = try parts.map { part in
+                    if let reference = part.image_url?.url ?? part.input_image?.url {
+                        return .image(reference: reference, identity: reference)
+                    }
+                    if let text = part.text, part.type == nil || part.type == "text" || part.type == "input_text" {
+                        return .text(text)
+                    }
+                    throw APIRequestValidationError.invalidField("messages.content", "expected text or image parts")
+                }
+                return [message]
+            }
+            return try chatMessages(from: msg, capabilities: capabilities)
         }
         if let instruction = toolChoiceInstruction(
             choice: toolChoice,

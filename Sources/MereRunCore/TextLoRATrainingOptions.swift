@@ -90,7 +90,7 @@ public struct TextLoRATrainingOptions: Sendable {
         guard !resolvedTargetModules().isEmpty else {
             throw TextLoRATrainingIssue("--target-modules must include at least one target suffix")
         }
-        if Inkling2Resources.isMini(modelSpec: model), resolvedTargetModules() != ["unembed"] {
+        if Inkling2Resources.family(for: model) == .inkling2Mini, resolvedTargetModules() != ["unembed"] {
             throw TextLoRATrainingIssue("Inkling 2 Mini supports --target-modules unembed")
         }
         if let resumeStep {
@@ -164,7 +164,7 @@ public struct TextLoRATrainingOptions: Sendable {
     }
 
     public static func defaultTargetModules(for model: String) -> [String] {
-        if Inkling2Resources.isMini(modelSpec: model) { return ["unembed"] }
+        if Inkling2Resources.family(for: model) == .inkling2Mini { return ["unembed"] }
         if InklingResources.handles(modelSpec: model) {
             return InklingTextLoRAInjector.defaultTargetSuffixes
         }
@@ -188,7 +188,7 @@ public struct TextLoRATrainingOptions: Sendable {
         if LagunaResources.managedModelID(for: model) == LagunaResources.xsModelID {
             return .lagunaXS
         }
-        if Inkling2Resources.isMini(modelSpec: model) { return .inkling2Mini }
+        if Inkling2Resources.family(for: model) == .inkling2Mini { return .inkling2Mini }
         if InklingResources.handles(modelSpec: model) {
             return .inkling
         }

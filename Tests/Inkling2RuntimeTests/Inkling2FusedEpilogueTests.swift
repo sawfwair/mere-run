@@ -150,6 +150,34 @@ final class Inkling2FusedEpilogueTests: MLXTestCase {
         }
     }
 
+    func testTiledExpertPrefillMatchesSortedGatherWithEmptyAndPartialTiles() throws {
+        try XCTSkipUnless(Device.defaultDevice().deviceType == .gpu && Inkling2PackedExperts.reorderPrefill)
+        // Include empty experts, exact tiles, a long run and a final one-row
+        // tile that must read back into a preceding expert's input range.
+        let runs = [(1, 1), (8, 31), (9, 32), (17, 33), (90, 458), (127, 1)]
+        let ids = MLXArray(runs.flatMap { Array(repeating: Int32($0.0), count: $0.1) })
+        let plan = Inkling2ExpertPrefill(sorted: ids)
+        for nvfp4 in [true, false] {
+            for width in [64, 128] {
+                let rows = 128, bytes = nvfp4 ? width / 2 : width
+                let codes = MLXArray((0..<(128 * rows * bytes)).map { i -> UInt8 in
+                    let code = i * 47 + i / bytes
+                    return nvfp4 ? UInt8(truncatingIfNeeded: code) : UInt8(code % 16 + 48) | UInt8(code % 3 == 0 ? 128 : 0)
+                }).reshaped(128, rows, bytes).view(dtype: .uint32)
+                let groups = width / (nvfp4 ? 16 : 32)
+                let scales = MLXArray((0..<(128 * rows * groups)).map { UInt8((nvfp4 ? 48 : 125) + $0 % 4) })
+                    .reshaped(128, rows, groups)
+                let bank = Inkling2PackedExperts.Projection(packed: codes, scales: scales,
+                                                            expertScales: nvfp4 ? MLXArray.ones([128]) : nil)
+                let input = values([ids.size, 1, width], stride: 19).asType(.bfloat16)
+                let expected = bank.rawMatmul(input, indices: ids, sortedIndices: true)
+                let actual = plan.apply(input, bank)
+                XCTAssertEqual(actual.dtype, expected.dtype)
+                assertClose(actual, expected, tolerance: 1e-5)
+            }
+        }
+    }
+
     func testSortedPrefillGatherMatchesIndividualRoutes() throws {
         try XCTSkipUnless(Device.defaultDevice().deviceType == .gpu)
         let counts = [1, 11, 4, 22, 5, 6, 9, 6]
@@ -170,6 +198,28 @@ final class Inkling2FusedEpilogueTests: MLXTestCase {
             let actual = projection.rawMatmul(inputs, indices: indices, sortedIndices: true)
             assertClose(actual, expected, tolerance: nvfp4 ? 0.0002 : 0.032)
         }
+    }
+
+    func testSaturatedLoopGatesPassThroughTheMessage() throws {
+        try XCTSkipUnless(Device.defaultDevice().deviceType == .gpu)
+        // Both gates saturate at +1, so (1 - forget) * input + gain * message == message.
+        let width = 128
+        let controller = Inkling2LoopController(
+            down: MLXArray.ones([1, 2 * width, 1], dtype: .bfloat16),
+            up: MLXArray.ones([1, 1, 2 * width]), normWeights: MLXArray.ones([1, width]))
+        let input = MLXArray.ones([1, 1, width])
+        let message = values([1, 1, width], stride: 7)
+        let output = controller.apply([input], messages: [message], epsilon: 1e-6, dtype: .bfloat16)
+        assertClose(output[0], Inkling2Math.rms(message).asType(.bfloat16), tolerance: 0.016)
+    }
+
+    func testSaturatedExpertGates() throws {
+        try XCTSkipUnless(Device.defaultDevice().deviceType == .gpu)
+        let indices = MLXArray([UInt32(0)]).reshaped(1, 1)
+        let projected = MLXArray([Float(-1000), 100, -100, 10, 100, -1000, 1000, 1000]).reshaped(1, 1, 1, 8)
+        let output = Inkling2ExpertEpilogues.activate(projected, indices: indices, scales: nil,
+                                                     dtype: .bfloat16, gateCap: 4, upCap: 25)
+        XCTAssertEqual(output.asType(.float32).asArray(Float.self), [0, 0, -100, 100])
     }
 
     func testExpertEpiloguesMatchScaledAndUnscaledReference() throws {

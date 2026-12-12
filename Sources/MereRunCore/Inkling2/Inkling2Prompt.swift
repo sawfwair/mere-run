@@ -38,12 +38,8 @@ enum Inkling2Prompt {
         return tokens
     }
 
-    static func prepare(_ request: ChatRequest, tokenizer: any Tokenizer, template: Inkling2ChatTemplate,
+    static func prepare(_ request: ChatRequest, tokenizer: any Tokenizer, rendered: String,
                         generator: isolated Inkling2Generator, model: Inkling2Model) throws -> Prepared {
-        let effort = request.reasoningEffort ?? 0.9
-        guard effort.isFinite, (0...0.99).contains(effort) else { throw ChatRequestIssue("reasoning_effort", "must be between 0 and 0.99") }
-        // The released template deliberately has no assistant generation suffix.
-        let rendered = try template.render(messages: request.messages, tools: request.tools, effort: effort)
         let raw = tokenizer.encode(text: rendered, addSpecialTokens: false)
         var features: [MLXArray] = [], markers: [Int] = []
         for message in request.messages {

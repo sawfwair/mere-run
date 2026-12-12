@@ -17,6 +17,19 @@ DSpark draft assets. On macOS with enough unified memory, Mini runs packed
 experts on Metal. Small (`vision-chat-inkling-2-small`) occupies about 394 GB
 and streams selected experts from disk.
 
+## Raw completion with Mini Base
+
+```bash
+mere.run model pull vision-chat-inkling-2-mini-base
+mere.run text chat --model vision-chat-inkling-2-mini-base \
+  --prompt "The first sign of spring was" --max-tokens 64
+```
+
+`vision-chat-inkling-2-mini-base` continues one raw prompt. An optional `--image` precedes the text.
+The checkpoint occupies about 19.6 GB and supports up to 524,288 tokens.
+The local API accepts one user message. Base has no chat template, system
+role, reasoning controls, tools, DSpark draft or chat LoRA support.
+
 ## Controls and variants
 
 Use `vision-chat-inkling-2-mini-q8-head` to install Mini with a prepacked 8-bit

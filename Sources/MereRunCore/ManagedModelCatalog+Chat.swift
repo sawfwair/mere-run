@@ -50,6 +50,26 @@ extension ManagedModelCatalog {
             )
         ),
         ManagedModelSpec(
+            id: Inkling2Resources.miniBaseModelID, category: .visionChat, installShape: .directoryRoot,
+            hubFallback: HubFallbackConfig(
+                repoId: Inkling2Resources.miniBaseRepository, revision: Inkling2Resources.miniBaseRevision,
+                patterns: Inkling2Resources.miniBaseSnapshotPatterns
+            ),
+            upstreamRepoId: Inkling2Resources.miniBaseRepository, upstreamRevision: Inkling2Resources.miniBaseRevision,
+            validationKind: .inkling2, runtimeAutoDownloadAllowed: false, estimatedDownloadBytes: 19_550_000_000,
+            defaultCLICommands: ["text chat", "api serve"], apiProfile: .inkling2MiniBase(),
+            manifestTemplate: .init(
+                engine: .inkling2, family: .inkling, tier: .tiny, variant: .base, precision: .int4,
+                quantization: .init(bits: 4, groupSize: 16, scheme: "mixed-nvfp4-mxfp8"),
+                supports: [.chat, .codeGeneration, .visionChat]
+            ),
+            capability: .init(
+                "Inkling 2 Mini Base 26.4B",
+                "Continues a raw text or image prompt without a chat template. For base-model research.",
+                minimum: 32, recommended: 32
+            )
+        ),
+        ManagedModelSpec(
             id: Inkling2Resources.miniOfficialModelID, category: .visionChat, installShape: .directoryRoot,
             hubFallback: HubFallbackConfig(
                 repoId: Inkling2Resources.miniOfficialRepository, revision: Inkling2Resources.miniOfficialRevision,

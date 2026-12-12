@@ -402,6 +402,13 @@ public extension ManagedModelAPIProfile {
         )
     }
 
+    static func inkling2MiniBase() -> ManagedModelAPIProfile {
+        .chat(servingEngine: .textChatInkling2, inputModalities: [.text, .image],
+              contextWindow: Inkling2Resources.miniBaseMaximumContextLength, maximumOutputTokens: 131_072,
+              compatibility: .init(supportsDeveloperRole: false),
+              supportsStopSequences: true, supportsSeed: true, supportsPenalties: true, supportsLogprobs: true)
+    }
+
     static func inkling2() -> ManagedModelAPIProfile {
         .chat(servingEngine: .textChatInkling2, inputModalities: [.text, .image],
               contextWindow: Inkling2Resources.maximumContextLength, maximumOutputTokens: 131_072,

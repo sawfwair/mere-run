@@ -50,6 +50,7 @@ struct TextChat: AsyncParsableCommand {
           - text-chat-laguna-xs-2-1 (Poolside Laguna XS 2.1 33B-A3B NVFP4)
           - text-chat-nemotron-35-lightning (NVIDIA Nemotron 3.5 Lightning 30B-A3B NVFP4 with DSpark)
           - omni-chat-nemotron3-nano-30b-a3b-bf16 (NVIDIA Nemotron 3 Nano Omni BF16)
+          - vision-chat-inkling-2-mini-base (raw text and image completion, explicit model pull)
           - text-chat-inkling-small (Inkling-Small 276B-A12B mixed MLX: routed-expert q2, non-routed BF16)
           - text-chat-lfm25-1.2b-bf16 (LiquidAI LFM2.5 1.2B Instruct BF16 with DSpark)
           - text-chat-lfm25-1.2b-qad-4bit (LiquidAI LFM2.5 1.2B QAD 4-bit native MLX)
@@ -527,7 +528,7 @@ struct TextChat: AsyncParsableCommand {
                 }
 
                 if !wroteStreamedOutput {
-                    print(cleanResponse(result.response, showThinking: request.showThinking))
+                    print(family == .inkling2MiniBase ? result.response : cleanResponse(result.response, showThinking: request.showThinking))
                 }
             }
         } cleanup: {
