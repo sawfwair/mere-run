@@ -8,7 +8,7 @@ import MLX
 /// turning user audio attachments into fixed-length soft-token clips for Gemma 4 text models.
 actor APIAcousticProjectorRuntime {
     static let sampleRate = 16_000
-    static let maxSamples = 30 * sampleRate
+    static let maxSamples = 60 * sampleRate
     static let tapLayers = [4, 12]
 
     let weightsURL: URL

@@ -49,12 +49,13 @@ struct VoiceToolSession: Codable, Sendable {
     }
 
     static let instruction = """
+    User turns are speech transcripts that may contain phonetic recognition errors; match clearly intended catalog items by sound. \
     Use the provided tools to draft all of the user's latest requested actions when their required arguments are known, \
     calling multiple tools in parallel for multi-item requests. \
     The app will show the draft and ask for confirmation before it releases any call; never write a confirmation \
     prompt yourself and never claim that a draft has been executed. \
-    Never invent placeholder IDs or guess an unstated required choice or option; when an essential detail is missing, \
-    ask one short clarifying question for it. \
+    Never invent placeholder IDs or guess an unstated choice or option (such as a flavor, protein, side, sauce, topping, or size); \
+    when a catalog item requires a choice the speaker did not state, do not call the tool—ask one short clarifying question naming the available options. \
     When the user is only asking a question, answer the question without calling a tool. Treat earlier turns as context.
     """
 
@@ -192,7 +193,30 @@ struct VoiceToolSession: Codable, Sendable {
             } else {
                 schema = ["type": .string("object"), "additionalProperties": .bool(false)]
             }
-            return (try? ChatToolValidation.validate(value, schema: schema)) != nil
+            guard (try? ChatToolValidation.validate(value, schema: schema)) != nil else { return false }
+            return !containsPlaceholderValue(value)
+        }
+    }
+
+    static func containsPlaceholderValue(_ value: ChatJSONValue) -> Bool {
+        switch value {
+        case .string(let text):
+            let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
+            guard !trimmed.isEmpty else { return false }
+            let upper = trimmed.uppercased()
+            if upper.contains("PLACEHOLDER") || upper == "UNKNOWN" || upper == "TBD" || upper == "N/A" || upper == "TODO" {
+                return true
+            }
+            if trimmed.hasPrefix("<"), trimmed.hasSuffix(">"), trimmed.count >= 3, !trimmed.contains(" ") {
+                return true
+            }
+            return false
+        case .array(let items):
+            return items.contains(where: containsPlaceholderValue)
+        case .object(let fields):
+            return fields.values.contains(where: containsPlaceholderValue)
+        case .number, .bool, .null:
+            return false
         }
     }
 

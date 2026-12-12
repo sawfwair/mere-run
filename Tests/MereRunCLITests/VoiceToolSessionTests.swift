@@ -155,4 +155,45 @@ final class VoiceToolSessionTests: XCTestCase {
             XCTAssertThrowsError(try SpeechRoute.Manifest.read(at: path), invalid)
         }
     }
+
+    func testRejectsPlaceholderToolArguments() async throws {
+        let tool = OpenAIChatTool(
+            type: "function",
+            function: OpenAIChatToolFunction(
+                name: "compare_specs",
+                description: "Compare specs",
+                parameters: .object([
+                    "type": .string("object"),
+                    "properties": .object([
+                        "product_ids": .object(["type": .string("array"), "items": .object(["type": .string("string")])]),
+                    ]),
+                    "required": .array([.string("product_ids")]),
+                ])
+            )
+        )
+        let session = VoiceToolSession()
+        let outcome = try await session.respond(
+            transcript: "Compare X1490 with Ultra Slim S15 Pro.",
+            turn: 0,
+            priorReply: nil,
+            tools: [tool]
+        ) { _ in
+            VoiceRouteClient.Reply(
+                answer: "",
+                finishReason: "tool_calls",
+                seconds: 0.2,
+                toolCalls: [
+                    OpenAIChatToolCall(
+                        id: "call_1",
+                        function: .init(name: "compare_specs", arguments: #"{"product_ids":["X1490","S15_PRO_ID_PLACEHOLDER"]}"#)
+                    ),
+                ]
+            )
+        }
+        XCTAssertEqual(outcome.status, .invalidDraft)
+        XCTAssertNil(outcome.state.pending)
+        XCTAssertTrue(VoiceToolSession.containsPlaceholderValue(.string("<user_id>")))
+        XCTAssertTrue(VoiceToolSession.containsPlaceholderValue(.string("TBD")))
+        XCTAssertFalse(VoiceToolSession.containsPlaceholderValue(.string("Pad Thai")))
+    }
 }
