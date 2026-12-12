@@ -8,7 +8,7 @@ import MereRunInkling2Model
 public actor Inkling2Generator: ChatGenerator {
     var model: Inkling2Model?
     var tokenizer: (any Tokenizer)?
-    var template: Inkling2ChatTemplate?
+    var format: Inkling2Format?
     var loadedRoot: String?
     private var dspark: Inkling2DSpark?
     private var lastDSparkStats: Inkling2DSparkStats?
@@ -43,19 +43,19 @@ public actor Inkling2Generator: ChatGenerator {
         guard let loopCDStrength = Float(ProcessInfo.processInfo.environment[loopCDKey] ?? "0") else {
             throw Inkling2Error.invalid("invalid \(loopCDKey)")
         }
+        let loadedFormat = try Inkling2Format.load(root: root, modelType: config.modelType, eosTokenID: config.eosTokenId)
         let weights = try Inkling2Weights(root: root)
         let loaded = try Inkling2Model(config: config, weights: weights, loopCDStrength: loopCDStrength)
         let loadedTokenizer = try await AutoTokenizer.from(modelFolder: root)
-        let loadedTemplate = try Inkling2ChatTemplate(source: String(contentsOf: root.appendingPathComponent("chat_template.jinja"), encoding: .utf8))
         try Task.checkCancellation()
         model = loaded
         tokenizer = loadedTokenizer
-        template = loadedTemplate
+        format = loadedFormat
         loadedRoot = root.path
     }
 
     public func unload() {
-        model = nil; tokenizer = nil; template = nil; loadedRoot = nil
+        model = nil; tokenizer = nil; format = nil; loadedRoot = nil
         dspark = nil; lastDSparkStats = nil
         resetPrefixKVCache()
         imageFeatureCache.removeAll(); imageFeatureOrder.removeAll()
@@ -124,14 +124,22 @@ public actor Inkling2Generator: ChatGenerator {
                 adapterFile = nil
             }
             try await ensureLoaded(modelPath, progress: progressHandler)
-            guard let model, let tokenizer, let template else { throw ChatRequestIssue("model", "Inkling 2 is not loaded") }
+            guard let model, let tokenizer, let format else { throw ChatRequestIssue("model", "Inkling 2 is not loaded") }
+            let rendered = try format.render(request)
             let adapter = try adapterFile.map { try Inkling2MiniLoRALayer.load(from: $0.url, for: model.config, scale: $0.scale) }
-            let draft = try draftForRequest(request, model: model)
+            let draft = format.usesChatProtocol ? try draftForRequest(request, model: model) : nil
             let loadSeconds = Date().timeIntervalSince(loadStart)
             if let seed = request.seed { MLXRandom.seed(seed) }
             let context = min(request.maxContextTokens ?? Inkling2Resources.defaultContextLength, model.config.textConfig.modelMaxLength)
+            #if os(macOS)
+            // As global KV tensors grow, their old buffers are rarely reusable.
+            // Share the allocator lease with any concurrent Speed sessions.
+            let boundAllocator = !format.usesChatProtocol && model.usePackedExperts
+            if boundAllocator { Inkling2Allocator.enter() }
+            defer { if boundAllocator { Inkling2Allocator.leave() } }
+            #endif
             let prefillStart = Date()
-            let prompt = try Inkling2Prompt.prepare(request, tokenizer: tokenizer, template: template,
+            let prompt = try Inkling2Prompt.prepare(request, tokenizer: tokenizer, rendered: rendered,
                                                     generator: self, model: model)
             guard !prompt.tokens.isEmpty, prompt.tokens.count < context else {
                 throw ChatRequestIssue("max-context-tokens", "the complete Inkling 2 prompt must fit with space for output")
@@ -143,11 +151,11 @@ public actor Inkling2Generator: ChatGenerator {
             let modelRoot = loadedRoot ?? ""
             let seed = prefixKVCacheSeed(modelPath: modelRoot, speculative: draft != nil,
                                          promptTokens: keyTokens, reusableTokens: keyTokens.count)
-            let checkpoints = semanticPrefixCheckpoints(request, template: template, promptTokens: keyTokens,
+            let checkpoints = semanticPrefixCheckpoints(request, format: format, promptTokens: keyTokens,
                                                         imageMarkers: prompt.imageMarkers, imageCounts: prompt.images.map(\.count))
             let cache = seed?.cache ?? model.makeCache()
             let speculation = draft.map { Inkling2DSparkSession(draft: $0, cache: cache, prefix: seed?.draft) }
-            var initial: MLXArray?
+            var initial = seed?.logits
             let chunkSize = model.prefillChunkSize(for: prompt.tokens.count)
             var start = seed?.tokenCount ?? 0
             if start > 0 {
@@ -164,14 +172,19 @@ public actor Inkling2Generator: ChatGenerator {
                         embedding[0, (lo - start)..<(hi - start), 0...] = image.embeddings[(lo - image.offset)..<(hi - image.offset), 0...].asType(embedding.dtype)
                     }
                 }
-                initial = try speculation?.prefill(embedding) ?? model.forward(embeddings: embedding, cache: cache, outputDelta: adapter?.callAsFunction)
-                if let initial { eval(initial) }
+                if !format.usesChatProtocol, end < prompt.tokens.count {
+                    try model.prefillCache(embeddings: embedding, cache: cache)
+                } else {
+                    initial = try speculation?.prefill(embedding) ?? model.forward(embeddings: embedding, cache: cache, outputDelta: adapter?.callAsFunction)
+                    if let initial { eval(initial) }
+                }
                 // Keep the conversation before the final message and the exact prompt, which the next
                 // agent turn extends because the template adds no generation suffix. Both rank equally,
                 // so pruning drops the least recently used and keeps the latest turn's exact prompt.
                 if checkpoints.contains(end) || end == prompt.tokens.count {
                     storePrefixKVCache(modelPath: modelRoot, speculative: speculation != nil, promptTokens: keyTokens,
-                                       tokenCount: end, cache: cache, draft: speculation?.prefix, priority: .semantic)
+                                       tokenCount: end, cache: cache, draft: speculation?.prefix, priority: .semantic,
+                                       logits: format.usesChatProtocol ? nil : initial)
                 }
                 progressHandler?(ChatProgress(stage: .encoding, message: "Prefilled \(end)/\(prompt.tokens.count) tokens"))
                 start = end
@@ -184,7 +197,8 @@ public actor Inkling2Generator: ChatGenerator {
                 repetitionContextSize: Int.max, presencePenalty: Float(request.presencePenalty), frequencyPenalty: Float(request.frequencyPenalty),
                 penaltyPromptTokenCount: prompt.tokens.count)
             var raw = ""
-            let eos = Set([model.config.eosTokenId, tokenizer.convertTokenToId("<|content_model_end_sampling|>")].compactMap { $0 })
+            let eos = format.eosTokens(configured: model.config.eosTokenId,
+                                       endSampling: tokenizer.convertTokenToId("<|content_model_end_sampling|>"))
             let decoded: AutoregressiveDecodeResult
             if let draft, let speculation {
                 let configured = ProcessInfo.processInfo.environment["MERERUN_INKLING2_DSPARK_TOKENS"].flatMap(Int.init)
@@ -206,17 +220,19 @@ public actor Inkling2Generator: ChatGenerator {
             } else {
                 decoded = try AutoregressiveDecodeEngine.decode(
                     .init(initialLogits: initial, generationConfig: sampling, eosTokens: request.stopOnEOS ? eos : [], tokenBudget: budget,
-                          historySeedTokens: prompt.tokens, logprobCapture: request.logprobCapture, logprobRegion: request.logprobRegionHint ?? .visible),
+                          historySeedTokens: prompt.tokens, logprobCapture: request.logprobCapture, logprobRegion: request.logprobRegionHint ?? .visible,
+                          classifyChatMarkup: format.usesChatProtocol),
                     stepForward: { try model.forward(embeddings: model.embeddings($0), cache: cache, outputDelta: adapter?.callAsFunction) }, decodeToken: { tokenizer.decode(tokens: [$0]) },
                     decodeTokens: { tokenizer.decode(tokens: $0) },
                     emitPiece: { _, piece in raw += piece },
                     shouldContinue: { _, _ in
-                        let parsed = Inkling2OutputParser.parse(raw)
-                        return TextGenerationStopSequences.trimming(parsed.visible, sequences: request.stopSequences).matchedSequence == nil
+                        guard !request.stopSequences.isEmpty else { return true }
+                        let visible = format.usesChatProtocol ? Inkling2OutputParser.parse(raw).visible : raw
+                        return TextGenerationStopSequences.firstMatch(in: visible, sequences: request.stopSequences) == nil
                     }, checkCancellation: { try Task.checkCancellation() })
             }
-            let parsed = Inkling2OutputParser.parse(tokenizer.decode(tokens: decoded.generatedTokens), tools: request.tools ?? [], parallel: request.parallelToolCalls)
-            let trimmed = TextGenerationStopSequences.trimming(parsed.visible, sequences: request.stopSequences)
+            let parsed = format.parse(tokenizer.decode(tokens: decoded.generatedTokens), request: request)
+            let trimmed = format.trimming(parsed.visible, sequences: request.stopSequences)
             let visible = request.showThinking && parsed.reasoning != nil
                 ? "<think>\n\(parsed.reasoning ?? "")\n</think>\n\(trimmed.text)" : trimmed.text
             var response = ChatResponse(response: visible, tokensGenerated: decoded.generatedTokens.count,
@@ -226,6 +242,7 @@ public actor Inkling2Generator: ChatGenerator {
                 finishReason: trimmed.matchedSequence != nil ? .stopSequence : (decoded.generatedTokens.count == budget ? .length : .stop),
                 reasoningContent: parsed.reasoning, reasoningBlockCount: parsed.reasoning == nil ? 0 : 1, logprobs: decoded.logprobs)
             response.matchedStopSequence = trimmed.matchedSequence
+            response.cacheReadTokens = seed?.tokenCount ?? 0
             return Attempt(response: response, reasoning: parsed.reasoning, text: trimmed.text)
         }
     }

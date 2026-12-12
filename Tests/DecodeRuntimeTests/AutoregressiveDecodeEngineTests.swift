@@ -36,7 +36,8 @@ final class AutoregressiveDecodeEngineTests: XCTestCase {
     private func request(
         firstToken: Int,
         budget: Int,
-        logprobCapture: ChatLogprobCapture = .none
+        logprobCapture: ChatLogprobCapture = .none,
+        classifyChatMarkup: Bool = true
     ) -> AutoregressiveDecodeRequest {
         AutoregressiveDecodeRequest(
             initialLogits: oneHotLogits(firstToken),
@@ -49,7 +50,7 @@ final class AutoregressiveDecodeEngineTests: XCTestCase {
             ),
             eosTokens: [eos],
             tokenBudget: budget,
-            logprobCapture: logprobCapture
+            logprobCapture: logprobCapture, classifyChatMarkup: classifyChatMarkup
         )
     }
 
@@ -210,6 +211,17 @@ final class AutoregressiveDecodeEngineTests: XCTestCase {
         XCTAssertNil(tokens[1].token)
         XCTAssertEqual(tokens[3].token, "answer")
         XCTAssertEqual(tokens[3].topLogprobs.count, 3)
+    }
+
+    func testRawCompletionLogprobsKeepLiteralChannelText() throws {
+        let names = [3: "<|content_thinking|>", 4: "literal"]
+        let result = try AutoregressiveDecodeEngine.decode(
+            request(firstToken: 3, budget: 4, logprobCapture: .tokens, classifyChatMarkup: false),
+            stepForward: scriptedModel([4, eos]), decodeToken: { names[$0] ?? "" }
+        )
+        let tokens = try XCTUnwrap(result.logprobs?.tokens)
+        XCTAssertEqual(tokens.map(\.region), [.visible, .visible])
+        XCTAssertEqual(tokens.last?.token, "literal")
     }
 
     func testInklingChannelsClassifyLogprobsAndRedactReasoning() throws {

@@ -13,6 +13,7 @@ struct Inkling2PrefixKVCacheKey: Hashable {
 struct Inkling2PrefixKVCacheEntry {
     let cache: Inkling2Cache
     let draft: Inkling2DSparkPrefix?
+    let logits: MLXArray?
     let priority: RuntimePrefixCacheEntryPriority
     var lastAccess: Date
 }
@@ -21,6 +22,7 @@ struct Inkling2PrefixKVCacheSeed {
     let tokenCount: Int
     let cache: Inkling2Cache
     let draft: Inkling2DSparkPrefix?
+    let logits: MLXArray?
 }
 
 extension Inkling2Generator {
@@ -30,9 +32,9 @@ extension Inkling2Generator {
 
     /// The end of every message but the last, when it is an exact prefix of the prompt's key tokens.
     /// Earlier messages hold the prompt's first images, in order.
-    func semanticPrefixCheckpoints(_ request: ChatRequest, template: Inkling2ChatTemplate, promptTokens: [Int],
+    func semanticPrefixCheckpoints(_ request: ChatRequest, format: Inkling2Format, promptTokens: [Int],
                                    imageMarkers: [Int], imageCounts: [Int]) -> Set<Int> {
-        guard prefixKVCacheEnabled, request.messages.count > 1, let tokenizer else { return [] }
+        guard prefixKVCacheEnabled, case .chat(let template) = format, request.messages.count > 1, let tokenizer else { return [] }
         let effort = request.reasoningEffort ?? 0.9
         guard let rendered = try? template.render(messages: Array(request.messages.dropLast()), tools: request.tools, effort: effort) else {
             return []
@@ -59,15 +61,15 @@ extension Inkling2Generator {
         return encoded
     }
 
-    /// The longest stored prefix of this prompt, leaving at least one token to prefill.
+    /// Exact reuse also needs the distribution immediately after the prompt.
     func prefixKVCacheSeed(modelPath: String, speculative: Bool, promptTokens: [Int],
                            reusableTokens: Int) -> Inkling2PrefixKVCacheSeed? {
         guard prefixKVCacheEnabled else { return nil }
-        let limit = min(reusableTokens, promptTokens.count - 1)
-        let match = prefixKVCache.keys
-            .filter { $0.modelPath == modelPath && $0.speculative == speculative && $0.tokens.count <= limit
-                && promptTokens.starts(with: $0.tokens) }
-            .max { $0.tokens.count < $1.tokens.count }
+        let match = prefixKVCache.lazy.filter { key, entry in
+            key.modelPath == modelPath && key.speculative == speculative && key.tokens.count <= reusableTokens
+                && (key.tokens.count < promptTokens.count || entry.logits != nil)
+                && promptTokens.starts(with: key.tokens)
+        }.max { $0.key.tokens.count < $1.key.tokens.count }?.key
         guard let match, var entry = prefixKVCache[match] else {
             prefixKVCacheMisses += 1
             return nil
@@ -76,14 +78,17 @@ extension Inkling2Generator {
         prefixKVCache[match] = entry
         prefixKVCacheHits += 1
         prefixKVCacheReusedTokens += match.tokens.count
-        return Inkling2PrefixKVCacheSeed(tokenCount: match.tokens.count, cache: entry.cache.copy(), draft: entry.draft)
+        return Inkling2PrefixKVCacheSeed(tokenCount: match.tokens.count, cache: entry.cache.copy(), draft: entry.draft,
+                                        logits: match.tokens.count == promptTokens.count ? entry.logits : nil)
     }
 
     func storePrefixKVCache(modelPath: String, speculative: Bool, promptTokens: [Int], tokenCount: Int,
-                            cache: Inkling2Cache, draft: Inkling2DSparkPrefix?, priority: RuntimePrefixCacheEntryPriority) {
+                            cache: Inkling2Cache, draft: Inkling2DSparkPrefix?, priority: RuntimePrefixCacheEntryPriority,
+                            logits: MLXArray? = nil) {
         guard prefixKVCacheEnabled, tokenCount > 0, !speculative || draft != nil else { return }
         let key = Inkling2PrefixKVCacheKey(modelPath: modelPath, speculative: speculative, tokens: Array(promptTokens.prefix(tokenCount)))
-        prefixKVCache[key] = Inkling2PrefixKVCacheEntry(cache: cache.copy(), draft: draft, priority: priority, lastAccess: Date())
+        prefixKVCache[key] = Inkling2PrefixKVCacheEntry(cache: cache.copy(), draft: draft, logits: logits,
+                                                       priority: priority, lastAccess: Date())
         prefixKVCacheStores += 1
         while prefixKVCache.count > Self.prefixKVCacheMaxEntries {
             let metadata = prefixKVCache.mapValues { RuntimePrefixCacheRetentionMetadata(priority: $0.priority, lastAccess: $0.lastAccess) }

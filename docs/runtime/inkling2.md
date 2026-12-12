@@ -2,11 +2,13 @@
 
 `mere.run` runs text and image chat with Inkling 2 Mini and Small through
 Swift/MLX. The native runtime reads the original mixed NVFP4/MXFP8
-checkpoints and supports reasoning and tool calls.
+checkpoints. Mini Base continues raw prompts. The chat checkpoints also
+support reasoning and tool calls.
 
 | Model | Managed ID | Parameters | Checkpoint disk space |
 | --- | --- | --- | --- |
 | Mini Speed (default) | `vision-chat-inkling-2-mini` | 26.4B total, 5.4B effective active per token | About 18.4 GB |
+| Mini Base | `vision-chat-inkling-2-mini-base` | 26.4B total, 5.4B effective active per token | About 19.6 GB |
 | Mini Official | `vision-chat-inkling-2-mini-official` | 26.4B total, 5.4B effective active per token | About 20 GB |
 | Mini Q8 Head | `vision-chat-inkling-2-mini-q8-head` | 26.4B total, 5.4B effective active per token | About 19.8 GB |
 | Small | `vision-chat-inkling-2-small` | 594B total, 17B active per token | About 394 GB |
@@ -16,6 +18,33 @@ fits within three quarters of unified memory. Small uses a reference path
 that streams selected experts from disk. Mini also uses that path on other
 devices, on smaller memory configurations, or when launched with
 `MERERUN_INKLING2_PACKED_EXPERTS=0`.
+
+## Complete a prompt with Mini Base
+
+[Inkling 2 Mini Base](https://thinkingmachines.ai/news/inkling-2-mini-base/)
+predicts what comes next. Give it a passage to continue. A question may
+produce another question. The checkpoint has no assistant or safety
+post-training.
+
+```bash
+mere.run model pull vision-chat-inkling-2-mini-base
+mere.run text chat --model vision-chat-inkling-2-mini-base \
+  --prompt "The first sign of spring was" --max-tokens 64 --seed 42
+```
+
+The CLI sends the prompt verbatim. With `--image ./photo.png`, the image
+precedes the text. You can also pass the original checkpoint directory to
+`--model`. The native decoder uses the checkpoint's end-of-text token,
+preserves whitespace in the continuation and applies no chat template.
+Prompt and output share 8,192 tokens by default, up to 524,288 with
+`--context-size`. Temperature and top-p both default to 1.
+
+For the local API, start `mere.run api serve --engine text-chat-inkling2 --model vision-chat-inkling-2-mini-base`.
+Send one user message to `/v1/chat/completions`. Its content supplies the
+raw prompt. Base accepts no system message, conversation history, reasoning
+controls, tools or chat LoRA adapters. It uses standard autoregressive decoding
+without a DSpark draft. The chat controls and training examples below apply
+to the post-trained checkpoints.
 
 ## Install and chat
 
@@ -139,9 +168,9 @@ installation.
 
 ## Runtime behavior
 
-Chat uses an 8,192-token context by default. Prompt and output share the limit;
-oversized prompts fail without truncating history. You can set
-`--context-size` up to the checkpoint's 1,048,576-token architectural limit.
+Chat uses an 8,192-token context by default. Prompt and output share the limit.
+Oversized prompts fail without truncating history. The maximum
+`--context-size` is 524,288 for Mini Base and 1,048,576 for the chat checkpoints.
 Global attention cache and attention workspace grow with context. The
 catalog lists an estimated 32 GB minimum for both checkpoints and recommends
 64 GB for Small. Full-checkpoint memory fit remains unmeasured.
@@ -177,11 +206,40 @@ top-eight expert routing and combines scaling with the activation and
 weighted reduction around the expert matmuls. The reference path dequantizes
 one selected expert at a time.
 Both use BF16 activations and FP32 routing and accumulation.
-On M5 Max, packed Metal prefill uses 256-token chunks for prompts from
-1,025 through 131,072 tokens. `MERERUN_INKLING2_PREFILL_CHUNK` sets another
-chunk size from 8 through 512, for benchmarks. MLX groups sorted token routes that use the same
-expert so its matmul can reuse the packed weights. Chunk size and kernel
-rounding can change sampled tokens.
+On M5 Max, packed Mini Base processes prompts of at least 256 tokens in
+chunks of up to 1,024 tokens. MLX groups routes by expert so more tokens
+share the same weight reads. Both sliding-window and global attention use
+tiles for chunks of at least 256 tokens. Global attention also uses tiles
+for smaller chunks above eight tokens once the history exceeds 8,192 keys.
+Mini Base skips the vocabulary projection on intermediate chunks.
+Set `MERERUN_INKLING2_NAX_LOCAL_PREFILL=0` to disable sliding-window tiling
+or `MERERUN_INKLING2_NAX_PREFILL=0` to disable both.
+
+Mini chat uses 256-token chunks for prompts from 1,025 through 131,072
+tokens on M5 Max. For benchmarks, `MERERUN_INKLING2_PREFILL_CHUNK` accepts
+8 through 512 tokens, or up to 1,024 for tiled Mini Base. Chunk size and
+kernel rounding can change sampled tokens.
+
+On M5 Max, packed Mini Base also uses Metal matrix operations for expert
+projections on chunks of at least 256 tokens. Each layer groups sorted
+routes into tiles and reuses that grouping for the gate, up and down
+projections. The kernel unpacks NVFP4 or MXFP8 weights a block at a time
+and accumulates in FP32. Set `MERERUN_INKLING2_NAX_EXPERT_PREFILL=0` to
+use MLX's sorted gather for these projections. This switch leaves attention,
+short chunks and single-token generation unchanged.
+
+During packed Mini Base inference, the runtime limits unused MLX buffers
+to 4 GiB or the previous limit if lower. Active weights and KV tensors
+are separate. The last session restores the earlier allocator limit.
+
+For repeated prompts in one long-lived generator, enable
+`MERERUN_INKLING2_PREFIX_KV_CACHE=1`. Mini Base keeps the final next-token
+scores alongside the prompt KV state. An exact match can sample again
+without running the prompt through the model. An extension reuses only
+the matching KV state and processes the new tokens. The cache holds up
+to four entries and can increase memory use for long prompts. A fresh
+CLI process starts with an empty cache.
+
 Set `MERERUN_INKLING2_NAX_PREFILL=1` to try tiled global attention during
 Inkling 2 Mini Speed prefill on M5 Max. This experimental path computes the
 relative bias and causal mask inside the Metal kernel.
@@ -231,7 +289,49 @@ activation and reduction against the reference arithmetic.
 Core and CLI tests cover model identification, native serving selection,
 the released chat template, tool-call filtering, and local paths with mixed
 case. Short text and image prompts have been smoke-tested with the original
-Mini checkpoint on an Apple M5 Max.
+Mini and Mini Base checkpoints on an Apple M5 Max. For Mini Base, the CLI and
+local API produced identical greedy continuations for text and image prompts.
+With the same question and two 512×512 photos, the model identified the camera
+top as gold in one image and blue in the other.
+
+To run the Metal tests with the same FP32 reference precision as the repository
+checks, use
+
+```bash
+MLX_ENABLE_TF32=0 MERERUN_TEST_MLX_DEVICE=gpu swift test \
+  --filter 'Inkling2RuntimeTests|Inkling2MiniBaseTests|Inkling2CommandTests'
+```
+
+### Reproduce the Mini Base checks
+
+Point the tests at an installed checkpoint. These checks never pull weights.
+The long test places a fact at the beginning of the prompt, leaves two tokens
+for the answer and requests three to exercise the context limit. Select
+8,192, 32,768, 131,072, 262,144 or 524,288 tokens. Longer runs can take
+considerable time and memory.
+
+```bash
+export MERERUN_TEST_INKLING2_BASE_CHECKPOINT="$HOME/Library/Application Support/MereRun/models/vision-chat-inkling-2-mini-base"
+export MERERUN_TEST_MLX_DEVICE=gpu
+MERERUN_TEST_INKLING2_BASE_CONTEXT=8192 swift test --filter Inkling2BaseCheckpointTests
+```
+
+For an independent reference, use Transformers 5.26.0, PyTorch 2.15.0,
+torchvision and Pillow on a machine with enough memory for about 53 GB of
+BF16 weights plus temporary buffers. The Python script reads the installed
+checkpoint on CPU. The Metal test uses the same input IDs and normalized
+image patches. It checks the top token, root-mean-square error and KL
+divergence across all 200,058 vocabulary entries on three text and two image
+prompts. The longer lighthouse text exercises packed expert prefill. Regenerate
+older reference directories to include it. The native runtime itself has no
+Python dependency.
+
+```bash
+export MERERUN_TEST_INKLING2_BASE_REFERENCE="$(mktemp -d)"
+HF_DEACTIVATE_ASYNC_LOAD=1 python3 scripts/inkling2-base-reference.py \
+  "$MERERUN_TEST_INKLING2_BASE_CHECKPOINT" "$MERERUN_TEST_INKLING2_BASE_REFERENCE"
+swift test --filter Inkling2BaseReferenceTests
+```
 
 The [model source list](../model-sources.md#inkling-2) records the pinned
 Apache-2.0 checkpoints. The architecture follows the Transformers

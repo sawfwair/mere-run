@@ -113,6 +113,7 @@ enum MereRunEnvironmentCatalog {
         .init(name: "MERERUN_INKLING2_EMPTY_REPLY_RETRIES", category: .runtimeTuning, valueKind: .integer, owner: "inkling2", summary: "Runtime tuning knob for inkling2 (Inkling2Generator)."),
         .init(name: "MERERUN_INKLING2_LONG_DSPARK", category: .runtimeTuning, valueKind: .string, owner: "inkling2", summary: "Runtime tuning knob for inkling2 (Inkling2CompiledVerifier)."),
         .init(name: "MERERUN_INKLING2_LOOPCD_STRENGTH", category: .experimental, valueKind: .number, owner: "inkling2", summary: "Experimental inkling2 runtime ablation toggle (Inkling2Generator)."),
+        .init(name: "MERERUN_INKLING2_NAX_EXPERT_PREFILL", category: .runtimeTuning, valueKind: .bool, owner: "inkling2", summary: "Tile Mini Base packed expert projections on M5 Max during prefill."),
         .init(name: "MERERUN_INKLING2_NAX_LOCAL_PREFILL", category: .experimental, valueKind: .bool, owner: "inkling2", summary: "Experimental inkling2 runtime ablation toggle (Inkling2BandedPrefill)."),
         .init(name: "MERERUN_INKLING2_NAX_PREFILL", category: .experimental, valueKind: .bool, owner: "inkling2", summary: "Experimental inkling2 runtime ablation toggle (Inkling2BandedPrefill)."),
         .init(name: "MERERUN_INKLING2_PACKED_EXPERTS", category: .runtimeTuning, valueKind: .bool, owner: "inkling2", summary: "Runtime tuning knob for inkling2 (Inkling2Model)."),

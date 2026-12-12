@@ -19,17 +19,29 @@ public final class Inkling2Model {
     var loopControllerBatches: [String: Inkling2LoopController] = [:]
     #endif
     private lazy var clipThresholds = MLXArray([config.textConfig.qkL2ClipThreshold, config.textConfig.relL2ClipThreshold])
+    private var isMiniBase: Bool {
+        Inkling2Configuration.isMiniBase(modelType: config.modelType, eosTokenID: config.eosTokenId)
+    }
+    private static let tiledExperts = MereRunEnvironmentSwitch.isEnabled("MERERUN_INKLING2_NAX_EXPERT_PREFILL", default: true)
     public var prefillChunkSize: Int { usePackedExperts ? 32 : 8 }
 
-    /// The longest prompt that prefills with 256-token chunks on M5 Max.
+    /// Upper limit for the dense 256-token prefill path on M5 Max.
     package static let longPrefillMaxTokens = 131_072
 
     package func prefillChunkSize(for tokenCount: Int) -> Int {
+        #if os(macOS)
+        let tiledBase = isMiniBase && usePackedExperts && Inkling2BandedPrefill.baseEnabled
+        #else
+        let tiledBase = false
+        #endif
         if let forced = ProcessInfo.processInfo.environment["MERERUN_INKLING2_PREFILL_CHUNK"].flatMap(Int.init),
-           (8...512).contains(forced) {
+           (8...(tiledBase ? 1_024 : 512)).contains(forced) {
             return forced
         }
         #if os(macOS)
+        // Tiling both attention types avoids dense masks as we group more
+        // routes per expert. Keep short prompts on the small-chunk path.
+        if tiledBase, tokenCount >= 256 { return 1_024 }
         // Larger chunks reuse routed expert weights. Through 131,072 tokens, 256-token chunks prefill
         // 2.4-2.7x faster than 32-token chunks on M5 Max, and peak memory stays at MLX's cache limit.
         if usePackedExperts, Inkling2PackedExperts.reorderPrefill,
@@ -112,6 +124,13 @@ public final class Inkling2Model {
 
     public func makeCache() -> Inkling2Cache {
         Inkling2Cache(layerCount: config.textConfig.cacheLayerCount)
+    }
+
+    /// Intermediate chunks only contribute to the cache. Avoid reading the entire
+    /// vocabulary projection until a caller needs next-token logits.
+    package func prefillCache(embeddings input: MLXArray, cache: Inkling2Cache) throws {
+        let hidden = try hiddenStates(embeddings: input, cache: cache)
+        eval([hidden] + cache.layers.flatMap(\.arrays))
     }
 
     public func forward(embeddings input: MLXArray, cache: Inkling2Cache, lastPositionOnly: Bool = true) throws -> MLXArray {
@@ -311,10 +330,13 @@ public final class Inkling2Model {
         let keyCount = stored.0.dim(2)
         let profiles = try weights.read(p + "rel_logits_proj.proj")
         #if os(macOS)
-        if usesSpeedPack, usePackedExperts, sharedCache.isVerifying, b == 1, (4...8).contains(n),
-           d == 128, h == 24, kv == 8, q.dtype == .bfloat16,
-           stored.0.dtype == q.dtype, stored.1.dtype == q.dtype,
-           keyCount > Inkling2DecodeAttention.maxKeys, keyCount <= Inkling2MaskedAttention.maxKeys {
+        // Split short tails and decode steps across the global KV history. The
+        // dense fallback would cast the entire key bank to FP32 for each token.
+        let longBase = isMiniBase && !local && n <= 8 && keyCount > Inkling2MaskedAttention.maxKeys
+        let verifySpeed = usesSpeedPack && sharedCache.isVerifying && (4...8).contains(n)
+            && keyCount > Inkling2DecodeAttention.maxKeys && keyCount <= Inkling2MaskedAttention.maxKeys
+        if longBase || verifySpeed, usePackedExperts, b == 1, d == 128, h == 24, kv == 8,
+           q.dtype == .bfloat16, stored.0.dtype == q.dtype, stored.1.dtype == q.dtype {
             let attended = Inkling2SplitAttention.apply(
                 query: q, keys: stored.0, values: stored.1, states: r, profiles: profiles,
                 sinks: projected.sinks, gate: projected.gate, window: local ? extent : 0, packQueryRows: true
@@ -329,9 +351,12 @@ public final class Inkling2Model {
         #endif
         let relative = matmul(r.asType(.float32), profiles.asType(.float32))
         #if os(macOS)
-        if usesSpeedPack, usePackedExperts, !sharedCache.isVerifying, b == 1, n > 8,
-           d == 128, q.dtype == .bfloat16, stored.0.dtype == q.dtype, stored.1.dtype == q.dtype,
-           Inkling2BandedPrefill.enabled, !local || Inkling2BandedPrefill.localEnabled {
+        let bandedBase = isMiniBase && Inkling2BandedPrefill.baseEnabled
+            && (local ? n >= 256 && Inkling2BandedPrefill.baseLocalEnabled
+                      : n >= 256 || keyCount > Inkling2MaskedAttention.maxKeys)
+        let bandedSpeed = usesSpeedPack && Inkling2BandedPrefill.enabled && (!local || Inkling2BandedPrefill.localEnabled)
+        if bandedBase || bandedSpeed, usePackedExperts, !sharedCache.isVerifying, b == 1, n > 8,
+           d == 128, q.dtype == .bfloat16, stored.0.dtype == q.dtype, stored.1.dtype == q.dtype {
             let attended = Inkling2BandedPrefill.apply(query: q, keys: stored.0, values: stored.1,
                                                       relative: relative, sinks: projected.sinks, window: local ? extent : 0)
             let gate = sigmoid(projected.gate.asType(.float32))
@@ -491,8 +516,10 @@ public final class Inkling2Model {
                 experts = try Inkling2PackedExperts(weights: weights, prefix: expertPrefix)
                 packedExperts[layer] = experts
             }
+            let tiled = isMiniBase && Self.tiledExperts && c.nRoutedExperts == 128
+                && c.hiddenSize == 2_304 && c.intermediateSize == 1_152
             return experts(flat, indices: selected, routing: routing, gateCap: c.mlpGateSoftcap,
-                           upCap: c.mlpUpSoftcap, verifying: verifying)
+                           upCap: c.mlpUpSoftcap, verifying: verifying, tiledPrefill: tiled)
                 .reshaped(x.shape)
         }
         let indices = selected.asArray(Int32.self)

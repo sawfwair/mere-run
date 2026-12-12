@@ -290,6 +290,10 @@ struct APIServe: AsyncParsableCommand {
             return SOVOmniResources.modelID(at: root)
         }
         if let modelPath, model != nil {
+            // A local Base snapshot needs the raw completion profile even in a renamed directory.
+            if engine == .textChatInkling2, NativeChatRuntime.commandFamily(modelID: modelPath) == .inkling2MiniBase {
+                return Inkling2Resources.miniBaseModelID
+            }
             return URL(fileURLWithPath: modelPath).lastPathComponent
         }
         switch engine {

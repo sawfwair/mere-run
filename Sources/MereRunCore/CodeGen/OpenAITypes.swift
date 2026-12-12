@@ -433,6 +433,8 @@ public struct OpenAIEmbeddingRequest: Codable, Sendable {
 }
 
 public struct OpenAIChatMessage: Codable, Sendable {
+    /// Preserve the wire order for raw multimodal completions.
+    package private(set) var decodedParts: [OpenAIChatContentPart]?
     public var role: String
     public var content: String
     public var reasoning_content: String?
@@ -479,6 +481,7 @@ public struct OpenAIChatMessage: Codable, Sendable {
         role = try container.decode(String.self, forKey: .role)
         let decoded = try container.decodeFlexibleContentIfPresent(forKey: .content)
         content = decoded.text
+        decodedParts = decoded.parts
         imageURLs = decoded.imageURLs
         audioURLs = decoded.audioURLs
         videoURLs = decoded.videoURLs
@@ -656,6 +659,7 @@ public struct OpenAIStreamOptions: Codable, Hashable, Sendable {
 }
 
 private struct OpenAIChatContent: Sendable {
+    var parts: [OpenAIChatContentPart]?
     var text: String
     var imageURLs: [String]
     var audioURLs: [String]
@@ -762,6 +766,7 @@ private extension KeyedDecodingContainer {
             let audioURLs = parts.compactMap(\.extractedAudioURL)
             let videoURLs = parts.compactMap(\.extractedVideoURL)
             return OpenAIChatContent(
+                parts: parts,
                 text: text,
                 imageURLs: imageURLs,
                 audioURLs: audioURLs,

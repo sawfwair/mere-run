@@ -13,6 +13,8 @@ public struct AutoregressiveDecodeRequest {
     public let banMask: MLXArray?
     public let logprobCapture: ChatLogprobCapture
     public let logprobRegion: ChatLogprobRegion
+    /// Raw completions treat channel and reasoning delimiters as ordinary text.
+    public let classifyChatMarkup: Bool
 
     public init(
         initialLogits: MLXArray,
@@ -22,7 +24,8 @@ public struct AutoregressiveDecodeRequest {
         historySeedTokens: [Int] = [],
         banMask: MLXArray? = nil,
         logprobCapture: ChatLogprobCapture = .none,
-        logprobRegion: ChatLogprobRegion = .visible
+        logprobRegion: ChatLogprobRegion = .visible,
+        classifyChatMarkup: Bool = true
     ) {
         self.initialLogits = initialLogits
         self.generationConfig = generationConfig
@@ -32,6 +35,7 @@ public struct AutoregressiveDecodeRequest {
         self.banMask = banMask
         self.logprobCapture = logprobCapture
         self.logprobRegion = logprobRegion
+        self.classifyChatMarkup = classifyChatMarkup
     }
 }
 

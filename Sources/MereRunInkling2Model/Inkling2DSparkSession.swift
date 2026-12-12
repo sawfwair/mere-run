@@ -57,8 +57,8 @@ package final class Inkling2DSparkSession {
         let start = Date()
         #if os(macOS)
         let speedPack = draft.target.usesSpeedPack && draft.target.usePackedExperts
-        if speedPack { Inkling2SpeedPackAllocator.enter() }
-        defer { if speedPack { Inkling2SpeedPackAllocator.leave() } }
+        if speedPack { Inkling2Allocator.enter() }
+        defer { if speedPack { Inkling2Allocator.leave() } }
         if speedPack, budget <= Inkling2CompiledVerifier.capacityLimit - targetCache.offset {
             draft.prepareChronologicalBank(offset: targetCache.offset, budget: budget, caches: &draftCaches)
         }
@@ -247,29 +247,3 @@ enum Inkling2DSparkVerification {
         return (accepted, maximum(target[accepted] - paddedDraft[accepted], 0))
     }
 }
-
-#if os(macOS)
-/// MLX's allocator is shared by sessions on the same device.
-private enum Inkling2SpeedPackAllocator {
-    private static let lock = NSLock()
-    nonisolated(unsafe) private static var users = 0
-    nonisolated(unsafe) private static var originalLimit = 0
-
-    static func enter() {
-        lock.withLock {
-            if users == 0 {
-                originalLimit = Memory.cacheLimit
-                Memory.cacheLimit = min(originalLimit, 4 * 1_024 * 1_024 * 1_024)
-            }
-            users += 1
-        }
-    }
-
-    static func leave() {
-        lock.withLock {
-            users -= 1
-            if users == 0 { Memory.cacheLimit = originalLimit }
-        }
-    }
-}
-#endif

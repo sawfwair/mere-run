@@ -9,7 +9,10 @@ import MLX
 enum Inkling2BandedPrefill {
     static let enabled = MereRunEnvironmentSwitch.isEnabled("MERERUN_INKLING2_NAX_PREFILL", default: false)
         && GPU.deviceInfo().architecture == "applegpu_g17s"
+    static let baseEnabled = MereRunEnvironmentSwitch.isEnabled("MERERUN_INKLING2_NAX_PREFILL", default: true)
+        && GPU.deviceInfo().architecture == "applegpu_g17s"
     static let localEnabled = MereRunEnvironmentSwitch.isEnabled("MERERUN_INKLING2_NAX_LOCAL_PREFILL", default: false)
+    static let baseLocalEnabled = MereRunEnvironmentSwitch.isEnabled("MERERUN_INKLING2_NAX_LOCAL_PREFILL", default: true)
 
     private static let kernel = MLXFast.metalKernel(
         name: "mererun_inkling2_nax_banded_prefill",

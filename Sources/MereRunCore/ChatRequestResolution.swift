@@ -60,9 +60,14 @@ public enum ChatRequestResolver {
             topP = 0.95
             topK = 64
         }
-        if Inkling2Resources.isMini(modelSpec: modelSpec) {
+        let inkling = Inkling2Resources.family(for: modelSpec)
+        if inkling == .inkling2Mini || inkling == .inkling2MiniBase {
             temperature = 1.0
             topP = 1.0
+        }
+        if inkling == .inkling2MiniBase {
+            _ = try Inkling2Format.basePrompt(request)
+            thinking = false
         }
         if flint {
             temperature = 1.0

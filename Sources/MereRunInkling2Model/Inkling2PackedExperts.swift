@@ -16,7 +16,8 @@ struct Inkling2PackedExperts {
     }
 
     func callAsFunction(
-        _ input: MLXArray, indices: MLXArray, routing: MLXArray, gateCap: Float, upCap: Float, verifying: Bool
+        _ input: MLXArray, indices: MLXArray, routing: MLXArray, gateCap: Float, upCap: Float, verifying: Bool,
+        tiledPrefill: Bool = false
     ) -> MLXArray {
         #if os(macOS)
         let fuseProjections = verifying || input.dim(0) == 1
@@ -29,11 +30,12 @@ struct Inkling2PackedExperts {
             let order = argSort(flat)
             let experts = take(flat, order, axis: 0)
             let source = take(input, floorDivide(order, routes), axis: 0).expandedDimensions(axis: 1)
-            let projected = gateUp.rawMatmul(source, indices: experts, sortedIndices: true)
+            let plan = tiledPrefill && input.dim(0) >= 256 ? Inkling2ExpertPrefill(sorted: experts) : nil
+            let projected = plan?.apply(source, gateUp) ?? gateUp.rawMatmul(source, indices: experts, sortedIndices: true)
             let hidden = Inkling2ExpertEpilogues.activate(
                 projected, indices: experts, scales: gateUp.expertScales, dtype: input.dtype, gateCap: gateCap, upCap: upCap
             )
-            let downProjection = down.rawMatmul(hidden, indices: experts, sortedIndices: true)
+            let downProjection = plan?.apply(hidden, down) ?? down.rawMatmul(hidden, indices: experts, sortedIndices: true)
             return Inkling2ExpertEpilogues.reduceReorderedPrefill(
                 downProjection, indices: indices, order: order, scales: down.expertScales,
                 routing: routing, dtype: input.dtype
