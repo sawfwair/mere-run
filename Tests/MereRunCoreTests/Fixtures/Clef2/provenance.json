@@ -1,0 +1,16 @@
+{
+  "repository": "Cloudflare/clef-2",
+  "revision": "0fe0dd34811ce7402715d7f37ea48ae3147394df",
+  "file_sha256": {
+    "config.json": "14f1a7430d1af641c545ad54bff3c0541994dc5a8061cd58245ff6f484a0b1ba",
+    "joint_head_config.json": "3502f367ebca9a2d1f670d9bae1fea20e9bfd3b699107ad0906b0324de2c0e1a",
+    "model.safetensors.index.json": "0e83dee470bca51ebfd44394ac57cd7136e3ce497660af7c47c171348242e947",
+    "preprocessor_config.json": "87f21cf5bc2c54d3932ae6f9c1a7a7bae4fa08f622a78b92242ff291f1aaad3b",
+    "processor_config.json": "7d9a7834fe6f1b1510142f99002d51cef1654761976925642f08997b4dc276af",
+    "tiktoken.model": "0962a705e31bbe4a227efd28017240ad97378a5aeb16ea0fa0b818048dda7315",
+    "tokenizer_config.json": "530726b89874b5718007a8d85e36a05616c370ce236a90dc5c6fcf7d3d7fb589",
+    "video_preprocessor_config.json": "c84e9c5e79d3d05b7cdd19362a03d9b41cc1cc1af4c41b7ddabe399c1628a85a"
+  },
+  "sequence": "Clef/request.json and Clef/sequence.json UTF-8 segments encoded independently with tiktoken CoreBPE and the pinned ranks, special tokens and pattern.",
+  "learned_weights": false
+}

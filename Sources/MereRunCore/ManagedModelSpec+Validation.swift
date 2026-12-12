@@ -354,7 +354,7 @@ public extension ManagedModelSpec {
         case .clairic:
             return ClairicCatalog.validate(root: rootURL, fileManager: fileManager)
         case .clef:
-            return ClefCatalog.validate(root: rootURL, fileManager: fileManager)
+            return ClefCatalog.validate(root: rootURL, modelID: id, fileManager: fileManager)
         case .gliner25Decide:
             return GLiNERCatalog.validate(root: rootURL, fileManager: fileManager)
         case .privacyFilter:
