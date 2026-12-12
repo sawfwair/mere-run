@@ -11,13 +11,15 @@ final class Drama3Tests: MLXTestCase {
         try JSONDecoder().decode(Drama3Config.self, from: Data(contentsOf: fixtures.appendingPathComponent(file)))
     }
 
-    func testSemanticSamplingKeepsBroadMainCandidatesAndCapsRASAndAcousticHeads() {
+    func testSemanticSamplingKeepsBroadMainAndRASCandidatesAndCapsAcousticHeads() {
         let logits = MLXArray((0..<100).map { -Float($0) * 0.001 })
         let main = Drama3Model.semanticCandidates(logits, temperature: 1)
         let redraw = Drama3Model.semanticCandidates(logits, temperature: 0.6, redraw: true)
         let acoustic = Drama3Model.samplingCandidates(logits, temperature: 1)
         XCTAssertGreaterThan(main.logits.asArray(Float.self).filter(\.isFinite).count, 30)
-        XCTAssertEqual(redraw.logits.asArray(Float.self).filter(\.isFinite).count, 30)
+        // A capped redraw keeps a pause in silence: repeated silence frames route
+        // nearly every draw through RAS.
+        XCTAssertGreaterThan(redraw.logits.asArray(Float.self).filter(\.isFinite).count, 30)
         XCTAssertEqual(acoustic.logits.asArray(Float.self).filter(\.isFinite).count, 30)
     }
 

@@ -25,9 +25,11 @@ public final class Drama3Model: Module {
     package static func semanticCandidates(_ logits: MLXArray, temperature: Float,
                                            redraw: Bool = false) -> (ids: MLXArray, logits: MLXArray) {
         // Upstream 444001b0: top-k 30 on the main draw can stall after the first
-        // phrase. Only the RAS redraw and acoustic heads retain that cap.
+        // phrase. The RAS redraw needs the same breadth: silence frames repeat, so
+        // a pause hands nearly every draw to the redraw, and a capped redraw
+        // stays in silence until EOS. Only the acoustic heads keep the cap.
         samplingCandidates(logits, temperature: redraw ? 1 : temperature,
-            topK: redraw ? 30 : logits.size, topP: redraw ? 0.95 : 0.9, keepCrossingToken: true)
+            topK: logits.size, topP: redraw ? 0.95 : 0.9, keepCrossingToken: true)
     }
 
     package static func samplingCandidates(_ logits: MLXArray, temperature: Float, topK: Int = 30,
