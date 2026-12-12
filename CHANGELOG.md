@@ -6,6 +6,24 @@ The format is based on Keep a Changelog.
 
 ## Unreleased
 
+## 0.83.0 - 2026-12-11
+
+- Use LTX 2.5 for video generation by default. macOS Studio starts with
+  Full and adds controls for first and last frames, timed keyframes,
+  source audio, video references, and retaking a section of a clip.
+  The CLI selects Distilled for plain generation and Full for final quality
+  or workflows that require it. Native BF16 video generation reuses guidance
+  work and uses faster Metal kernels.
+  [Video guide](docs/runtime/video.md#direct-a-shot-in-macos-studio)
+- Run Cloudflare Clef 2 locally with `mere.run text decide`. Choose the
+  original BF16 checkpoint or the 39.7 GB mixed 4-bit MLX checkpoint to make
+  structured decisions from text, JSON, images, or video frames.
+  [Clef guide](docs/runtime/clef.md#choose-a-checkpoint)
+- Generate music or ABC scores from a local ACE Music V1 Flash checkpoint
+  with `mere.run music ace`. Play finished audio as it renders, resume a
+  session, or retake part of a track.
+  [ACE Music guide](docs/runtime/music.md#ace-music-v1-flash)
+
 ## 0.82.1 - 2026-12-10
 
 - Attach images by dragging them from the macOS Studio Library onto the **Source
