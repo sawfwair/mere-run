@@ -8,6 +8,25 @@ struct RuntimeChatConfiguration: Sendable {
     let profile: ManagedModelAPIProfile
     let contextSize: Int
     let fallbackLoraPath: String?
+    let supportsAcousticProjector: Bool
+
+    init(
+        modelID: String,
+        engine: RuntimeServingEngine,
+        settings: RuntimeModelSettings,
+        profile: ManagedModelAPIProfile,
+        contextSize: Int,
+        fallbackLoraPath: String?,
+        supportsAcousticProjector: Bool = false
+    ) {
+        self.modelID = modelID
+        self.engine = engine
+        self.settings = settings
+        self.profile = profile
+        self.contextSize = contextSize
+        self.fallbackLoraPath = fallbackLoraPath
+        self.supportsAcousticProjector = supportsAcousticProjector
+    }
 }
 
 struct RuntimePreparedChat: Sendable {
@@ -31,7 +50,13 @@ struct RuntimeChatRequest: Sendable {
             if effective.temperature == nil { effective.temperature = settings.temperature }
             if effective.top_p == nil { effective.top_p = settings.topP }
             if effective.min_p == nil { effective.min_p = settings.minP }
-            let capabilities = APIEngineCapabilities.catalog(configuration.profile)
+            var capabilities = APIEngineCapabilities.catalog(configuration.profile)
+            let acousticProjectorActive = configuration.supportsAcousticProjector
+                && configuration.engine == .textChatGemma4
+                && !SOVOmniResources.handles(modelSpec: configuration.modelID)
+            if acousticProjectorActive {
+                capabilities.supportsAudioContentParts = true
+            }
             let request = try APIServerContract.chatRequest(
                 from: effective, fallbackLoraPath: configuration.fallbackLoraPath,
                 contextSize: configuration.contextSize, capabilities: capabilities,
@@ -40,7 +65,12 @@ struct RuntimeChatRequest: Sendable {
             return RuntimePreparedChat(
                 request: request,
                 includeUsage: try APIServerContract.includeUsageInStreaming(effective, capabilities: capabilities),
-                scope: try APIModelScope.chat(wire, resolved: request, modelID: configuration.modelID)
+                scope: try APIModelScope.chat(
+                    wire,
+                    resolved: request,
+                    modelID: configuration.modelID,
+                    supportsAcousticProjector: acousticProjectorActive
+                )
             )
         }
     }

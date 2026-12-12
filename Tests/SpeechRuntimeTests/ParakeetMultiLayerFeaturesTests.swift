@@ -59,6 +59,12 @@ final class ParakeetMultiLayerFeaturesTests: MLXTestCase {
         let lastTapDiff = MLX.max(MLX.abs(multi.stackedTaps[2] - standard.features.asType(.float32))).item(Float.self)
         XCTAssertLessThan(lastTapDiff, 1e-5)
 
+        let earlyStop = try model.encodeMultiLayer(mel, tapLayers: [1, 3], stopAtMaxTap: true)
+        MLX.eval(earlyStop.stackedTaps, earlyStop.melFrameStats)
+        XCTAssertEqual(earlyStop.stackedTaps.shape, [2, 1, standard.features.dim(1), 16])
+        let earlyTapDiff = MLX.max(MLX.abs(earlyStop.stackedTaps - multi.stackedTaps[0..<2])).item(Float.self)
+        XCTAssertLessThan(earlyTapDiff, 1e-5)
+
         XCTAssertThrowsError(try model.encodeMultiLayer(mel, tapLayers: [0, 4])) { error in
             guard case ParakeetError.invalidEncoderTapLayer(layer: 0, totalLayers: 4) = error else {
                 return XCTFail("Unexpected error: \(error)")

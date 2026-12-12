@@ -411,16 +411,31 @@ final class SpeechRouteCommandTests: XCTestCase {
         XCTAssertEqual(command.fallbackEndpoint, "http://127.0.0.1:18971")
         XCTAssertFalse(command.releaseTranscription)
         XCTAssertFalse(command.verifyBystanders)
+        XCTAssertFalse(command.attachAudio)
+        XCTAssertNil(command.compactModel)
         XCTAssertTrue(try SpeechRoute.parse(["conversation.json", "--release-transcription"]).releaseTranscription)
         XCTAssertTrue(try SpeechRoute.parse(["conversation.json", "--verify-bystanders"]).verifyBystanders)
+        XCTAssertTrue(try SpeechRoute.parse(["conversation.json", "--attach-audio"]).attachAudio)
+        XCTAssertEqual(
+            try SpeechRoute.parse(["conversation.json", "--compact-model", "text-chat-gemma4-turbo"]).compactModel,
+            "text-chat-gemma4-turbo"
+        )
+        XCTAssertEqual(
+            try APIServe.parse(["--acoustic-projector", "/tmp/projector.safetensors"]).acousticProjector,
+            "/tmp/projector.safetensors"
+        )
         XCTAssertEqual(
             MereRunCapabilityCatalog.speechRoute.options.map(\.flag),
-            ["--compact-endpoint", "--fallback-endpoint", "--max-tokens", "--timeout", "--release-transcription", "--verify-bystanders"]
+            [
+                "--compact-endpoint", "--fallback-endpoint", "--compact-model", "--max-tokens",
+                "--timeout", "--release-transcription", "--verify-bystanders", "--attach-audio",
+            ]
         )
         XCTAssertNil(CLIInferenceAdmissionClassifier.request(arguments: ["mere.run", "speech", "route", "conversation.json"]))
         XCTAssertThrowsError(try SpeechRoute.parse(["conversation.json", "--fallback-endpoint", "http://example.test:18971"]))
         XCTAssertThrowsError(try SpeechRoute.parse(["conversation.json", "--compact-endpoint", "http://127.0.0.1:18970/api"]))
         XCTAssertThrowsError(try SpeechRoute.parse(["conversation.json", "--timeout", "0"]))
+        XCTAssertThrowsError(try SpeechRoute.parse(["conversation.json", "--compact-model", "  "]))
     }
 
     func testBystanderCheckKeepsCorrectionsAndRelatedStatements() {

@@ -137,11 +137,20 @@ struct VoiceRouteClient {
     private let apiKey: String?
     let compactEndpoint: URL
     let fallbackEndpoint: URL
+    let defaultCompactModel: String
 
-    init(compactEndpoint: URL, fallbackEndpoint: URL, timeout: Int, apiKey: String? = nil) {
+    init(
+        compactEndpoint: URL,
+        fallbackEndpoint: URL,
+        timeout: Int,
+        apiKey: String? = nil,
+        compactModel: String? = nil
+    ) {
         self.compactEndpoint = compactEndpoint
         self.fallbackEndpoint = fallbackEndpoint
         self.apiKey = apiKey
+        let trimmedModel = compactModel?.trimmingCharacters(in: .whitespacesAndNewlines)
+        self.defaultCompactModel = (trimmedModel?.isEmpty == false ? trimmedModel : nil) ?? Self.compactModel
         let config = URLSessionConfiguration.ephemeral
         config.timeoutIntervalForRequest = Double(timeout)
         config.timeoutIntervalForResource = Double(timeout)
@@ -233,8 +242,8 @@ struct VoiceRouteClient {
         tools: [OpenAIChatTool]? = nil, toolChoice: OpenAIChatToolChoice? = nil,
         responseFormat: OpenAIResponseFormat? = nil, model: String? = nil
     ) async throws -> Reply {
-        let modelID = fallback ? Self.fallbackModel : model ?? Self.compactModel
-        let stage = fallback ? "SOV Mixed" : model ?? "Gemma 4 12B"
+        let modelID = fallback ? Self.fallbackModel : model ?? defaultCompactModel
+        let stage = fallback ? "SOV Mixed" : model ?? defaultCompactModel
         let started = ContinuousClock.now
         let request = OpenAIChatRequest(
             model: modelID,

@@ -17,7 +17,8 @@ public protocol ParakeetDecodingModel: AnyObject {
     ) throws -> [ParakeetAlignedResult]
     func encodeMultiLayer(
         _ mel: MLXArray,
-        tapLayers: [Int]
+        tapLayers: [Int],
+        stopAtMaxTap: Bool
     ) throws -> ParakeetMultiLayerOutput
 }
 
@@ -47,6 +48,14 @@ public extension ParakeetDecodingModel {
     func encodeMultiLayer(
         _ mel: MLXArray,
         tapLayers: [Int] = ParakeetMelFrameStats.defaultTapLayers
+    ) throws -> ParakeetMultiLayerOutput {
+        try encodeMultiLayer(mel, tapLayers: tapLayers, stopAtMaxTap: false)
+    }
+
+    func encodeMultiLayer(
+        _ mel: MLXArray,
+        tapLayers: [Int] = ParakeetMelFrameStats.defaultTapLayers,
+        stopAtMaxTap: Bool = false
     ) throws -> ParakeetMultiLayerOutput {
         throw ParakeetError.missingMLXEncoder
     }

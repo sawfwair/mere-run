@@ -199,7 +199,8 @@ final class ParakeetConformer: Module {
     func encodeWithTaps(
         _ x: MLXArray,
         lengths: [Int]? = nil,
-        tapLayers: [Int]
+        tapLayers: [Int],
+        stopAtMaxTap: Bool = false
     ) throws -> (finalFeatures: MLXArray, lengths: [Int], stackedTaps: MLXArray) {
         guard !tapLayers.isEmpty else {
             throw ParakeetError.invalidEncoderTapLayer(layer: 0, totalLayers: layers.count)
@@ -209,6 +210,7 @@ final class ParakeetConformer: Module {
         }
 
         let requested = Set(tapLayers)
+        let maxTap = requested.max() ?? layers.count
         let inLengths = lengths ?? Array(repeating: x.dim(1), count: x.dim(0))
         var (hidden, outLengths) = preEncode(x, lengths: inLengths)
 
@@ -226,6 +228,9 @@ final class ParakeetConformer: Module {
             let oneIndexed = index + 1
             if requested.contains(oneIndexed) {
                 captured[oneIndexed] = hidden.asType(.float32)
+                if stopAtMaxTap, oneIndexed >= maxTap {
+                    break
+                }
             }
         }
 

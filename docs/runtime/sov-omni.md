@@ -280,3 +280,61 @@ SOV-Omni reply or one that reaches the token limit also exits with an
 error.
 
 [Speech evaluation results and reproduction steps](./sov-omni-validation.md)
+
+### Confirm tool calls across recorded turns
+
+To use a tool session in Studio's **Route recorded conversation** view or
+from the CLI, add a nonempty `tools` array and `"tool_session": {}` to the
+conversation manifest. Leave `tool_choice` unset or set it to `"auto"`.
+Set `compact_model` if your loopback server serves a different compact model.
+The tool session uses only that server.
+
+For each new recording, carry forward the previous result's `tool_session`
+and add the actual previous `reply.answer` as `assistant_text`. You can
+include the corresponding prior `transcript` to avoid transcribing an
+earlier recording again. The router always transcribes the latest recording.
+
+When Gemma proposes valid calls, the router stores them as a draft and returns
+a confirmation question. The immediately following user turn can confirm or
+decline it without a Gemma request. A correction uses one request and requires
+a new confirmation. A brief ambiguous reply such as “go” repeats the same
+confirmation question. An unrelated answer, a missing draft, or a changed
+confirmation question cannot release an earlier draft.
+
+Read `tool_session_status` and `model_requests` in the result. Only dispatch
+`reply.tool_calls` when the status is `confirmed`. Keep the returned state
+and deduplicate confirmed call IDs if you retry a turn. The router returns
+calls for your application to dispatch.
+
+### Try structured first replies
+
+To try structured first replies, set `tool_session.first_reply` to
+`"structured"` in the manifest. Use a compact server that supports JSON-object
+mode. The model answers, asks for a required detail, or proposes a tool draft
+in one request. The router validates the proposed calls against the declared
+tools and arguments before it asks for confirmation.
+
+A reply that asks for a required detail returns `needs_clarification` in
+`tool_session_status`. Include the question as `assistant_text` when you add
+the next recording. The returned `tool_session` carries the setting across
+turns. The default first reply uses the model's native tool calls.
+
+### Attach an acoustic prefix projector to Gemma 4
+
+To pass Parakeet multi-layer acoustic cues into a Gemma 4 text model (such as
+`text-chat-gemma4-turbo`) alongside transcripts, start `mere.run api serve`
+with `--acoustic-projector`:
+
+```bash
+mere.run api serve --engine text-chat-gemma4 --model text-chat-gemma4-turbo \
+  --acoustic-projector /path/to/acoustic_prefix_26b_nvfp4_q32-best.safetensors \
+  --host 127.0.0.1 --port 18970
+```
+
+The server loads the `.safetensors` weights and sibling `.config.json`, extracts
+Parakeet 80 ms log-mel statistics and FastConformer layers 4 and 12 from inline
+`input_audio` or `audio_url` parts, and projects them into Gemma 4 audio soft
+tokens. Pass `--compact-model text-chat-gemma4-turbo` on `mere.run speech route`
+to target that server, and add `--attach-audio` when you want final-turn user
+audio attached on conversational replies (tool sessions remain transcript-only
+to preserve tool-call grammar).

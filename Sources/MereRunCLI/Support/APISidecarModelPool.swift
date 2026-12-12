@@ -405,6 +405,61 @@ struct APISidecarModelPool: Sendable, CLIASRTranscriptionExecutor {
         )
     }
 
+    func extractParakeetMultiLayer(
+        samples: [Float],
+        tapLayers: [Int] = [4, 12]
+    ) async throws -> ParakeetMultiLayerOutput {
+        let location = SpeechTranscriptionResolver.defaultParakeetModelLocation()
+        let key = APISidecarASRKey(
+            backend: .parakeet,
+            modelID: location.modelID,
+            modelPath: location.modelPath.map(normalizedPath)
+        )
+        return try await withSidecarPressureCoordination(excluding: [.transcription]) {
+            let lifecycle = lifecycleSettings(modelID: key.modelID, settings: loadedSettings())
+            return try await asrSlot.withValue(
+                for: key,
+                idleTTL: .seconds(lifecycle.ttlSeconds),
+                pinned: lifecycle.pinned,
+                currentIdlePolicy: { key in
+                    let current = lifecycleSettings(
+                        modelID: key.modelID,
+                        settings: loadedSettings()
+                    )
+                    return APISidecarResidentIdlePolicy(
+                        pinned: current.pinned,
+                        ttl: .seconds(current.ttlSeconds)
+                    )
+                },
+                operationCoordinator: operationCoordinator,
+                prepareForColdOperation: { _ in
+                    try await prepareForColdSidecarLoad(
+                        excluding: [.transcription],
+                        estimatedLoadBytes: estimatedLoadBytes(
+                            modelID: key.modelID,
+                            modelPath: key.modelPath,
+                            minimumBytes: 5 * 1_073_741_824
+                        )
+                    )
+                },
+                make: {
+                    .parakeet(ParakeetGenerator(modelId: key.modelID))
+                },
+                unload: { generator in await Self.unloadASR(generator) },
+                operation: { generator in
+                    guard case .parakeet(let parakeet) = generator else {
+                        throw ParakeetError.modelNotLoaded
+                    }
+                    return try await parakeet.extractMultiLayerFeatures(
+                        samples: samples,
+                        modelPath: key.modelPath,
+                        tapLayers: tapLayers
+                    )
+                }
+            )
+        }
+    }
+
     func transcribeParakeet(
         request: ASRRequest,
         modelID: String,

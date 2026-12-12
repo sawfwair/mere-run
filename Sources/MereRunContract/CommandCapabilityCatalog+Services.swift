@@ -73,6 +73,7 @@ extension MereRunCapabilityCatalog {
                 ]
             ),
             .init(flag: "--lora", label: "Adapter", kind: .string),
+            .init(flag: "--acoustic-projector", label: "Acoustic projector", kind: .file, group: Group.modelAndAdapters, tier: .expert),
             .init(flag: "--api-key", label: "API key", kind: .string),
             .init(flag: "--rate-limit-per-minute", label: "Rate limit", kind: .integer),
             .init(flag: "--max-active-requests", label: "Active requests", kind: .integer),

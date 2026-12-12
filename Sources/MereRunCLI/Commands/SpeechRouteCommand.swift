@@ -17,6 +17,9 @@ struct SpeechRoute: AsyncParsableCommand {
     @Option(help: "Loopback mere.run API serving SOV Mixed.")
     var fallbackEndpoint = VoiceRouteClient.fallbackAddress
 
+    @Option(help: "Override the compact chat model ID sent to the compact server.")
+    var compactModel: String?
+
     @Option(help: "Maximum tokens for the final reply.")
     var maxTokens = VoiceRouteClient.defaultMaxTokens
 
@@ -28,6 +31,9 @@ struct SpeechRoute: AsyncParsableCommand {
 
     @Flag(help: "Experimentally check the final recording for bystander speech before a compact conversational reply.")
     var verifyBystanders = false
+
+    @Flag(help: "Attach final-turn user audio alongside the transcript for conversational replies on acoustic-projector-enabled compact servers.")
+    var attachAudio = false
 
     struct Manifest: Decodable {
         struct Turn: Decodable {
@@ -132,6 +138,9 @@ struct SpeechRoute: AsyncParsableCommand {
         guard maxTokens > 0, timeout > 0 else {
             throw ValidationError("--max-tokens and --timeout must be positive.")
         }
+        if let compactModel, compactModel.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+            throw ValidationError("--compact-model must not be empty.")
+        }
     }
 
     func run() async throws {
@@ -144,7 +153,8 @@ struct SpeechRoute: AsyncParsableCommand {
         let audio = try manifest.audioURLs(relativeTo: path)
         let client = VoiceRouteClient(
             compactEndpoint: compact, fallbackEndpoint: fallback, timeout: timeout,
-            apiKey: ProcessInfo.processInfo.environment["MERERUN_API_KEY"]
+            apiKey: ProcessInfo.processInfo.environment["MERERUN_API_KEY"],
+            compactModel: compactModel
         )
         let result = try await route(manifest: manifest, audio: audio, client: client, policy: SpokenCorrectionPolicy())
         let encoder = JSONEncoder()
@@ -188,7 +198,7 @@ struct SpeechRoute: AsyncParsableCommand {
                 throw VoiceRouteClient.ServiceError(stage: "Tool session", detail: "Could not transcribe the recording.")
             }
             return try await routeToolSession(
-                session, manifest: manifest, transcripts: transcripts, latest: latest,
+                session, manifest: manifest, audio: audio, transcripts: transcripts, latest: latest,
                 client: client, transcriptionSeconds: transcriptionSeconds, started: started
             )
         }
@@ -262,6 +272,9 @@ struct SpeechRoute: AsyncParsableCommand {
                     replyMessages[latest].content = edit.transcript
                     replyMessages[0].content = policy.compactReplyInstruction(for: edit.transcript, turnCount: transcripts.count)
                 }
+                if attachAudio, conversational, let recording = audio.last, let latest = replyMessages.indices.last {
+                    replyMessages[latest].audioURLs = [recording.absoluteString]
+                }
                 let reply = try await compactReply(
                     replyMessages, manifest: manifest, client: client, policy: policy, closing: closing,
                     repairTranscripts: conversational && edit == nil ? transcripts : nil
@@ -324,12 +337,13 @@ struct SpeechRoute: AsyncParsableCommand {
     }
 
     private func routeToolSession(
-        _ session: VoiceToolSession, manifest: Manifest, transcripts: [String], latest: String,
+        _ session: VoiceToolSession, manifest: Manifest, audio: [URL], transcripts: [String], latest: String,
         client: VoiceRouteClient, transcriptionSeconds: Double, started: ContinuousClock.Instant
     ) async throws -> Result {
         let tools = manifest.tools ?? []
         let turn = manifest.turns.count - 1
         let priorReply = turn > 0 ? manifest.turns[turn - 1].assistantText : nil
+        let targetModel = compactModel ?? manifest.compactModel
         let outcome = try await session.respond(transcript: latest, turn: turn, priorReply: priorReply, tools: tools) { revision in
             if session.firstReply == .structured && revision == nil {
                 let prompt = try VoiceToolFirstReply.instruction(tools: tools)
@@ -337,7 +351,7 @@ struct SpeechRoute: AsyncParsableCommand {
                     OpenAIChatMessage(role: "user", content: transcripts[$0])
                 }
                 return try await client.complete(
-                    messages, maxTokens: maxTokens, responseFormat: .init(type: "json_object"), model: manifest.compactModel
+                    messages, maxTokens: maxTokens, responseFormat: .init(type: "json_object"), model: targetModel
                 )
             }
             var prompt = VoiceToolSession.instruction
@@ -353,7 +367,7 @@ struct SpeechRoute: AsyncParsableCommand {
                 OpenAIChatMessage(role: "user", content: transcripts[$0])
             }
             return try await client.complete(
-                messages, maxTokens: maxTokens, tools: available, toolChoice: choice, model: manifest.compactModel
+                messages, maxTokens: maxTokens, tools: available, toolChoice: choice, model: targetModel
             )
         }
         let reason = outcome.status.rawValue
@@ -386,9 +400,14 @@ struct SpeechRoute: AsyncParsableCommand {
         }
         if conversational, manifest.turns.count > 1, maxTokens >= VoiceRouteClient.defaultMaxTokens {
             let dialogue = Array(messages.dropFirst())
+            var structuredMessages = try policy.structuredReplyMessages(for: dialogue, retainFoodRestrictions: true)
+            if let finalAudioURLs = messages.last?.audioURLs, !finalAudioURLs.isEmpty,
+               let targetIndex = structuredMessages.lastIndex(where: { $0.role == "user" }) {
+                structuredMessages[targetIndex].audioURLs = finalAudioURLs
+            }
             let structured = try await VoiceRouteClient.attemptOptionalReply {
                 try await client.complete(
-                    policy.structuredReplyMessages(for: dialogue, retainFoodRestrictions: true), maxTokens: maxTokens,
+                    structuredMessages, maxTokens: maxTokens,
                     responseFormat: OpenAIResponseFormat(type: "json_object")
                 )
             }

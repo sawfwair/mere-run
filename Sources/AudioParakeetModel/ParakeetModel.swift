@@ -55,7 +55,8 @@ package class ParakeetBaseModel: Module, ParakeetDecodingModel {
 
     package func encodeMultiLayer(
         _ mel: MLXArray,
-        tapLayers: [Int] = ParakeetMelFrameStats.defaultTapLayers
+        tapLayers: [Int] = ParakeetMelFrameStats.defaultTapLayers,
+        stopAtMaxTap: Bool = false
     ) throws -> ParakeetMultiLayerOutput {
         guard let encoder else {
             throw ParakeetError.missingMLXEncoder
@@ -63,7 +64,8 @@ package class ParakeetBaseModel: Module, ParakeetDecodingModel {
         let batch = normalizeBatch(mel)
         let (finalFeatures, lengths, stackedTaps) = try encoder.encodeWithTaps(
             batch,
-            tapLayers: tapLayers
+            tapLayers: tapLayers,
+            stopAtMaxTap: stopAtMaxTap
         )
         let frameCount = finalFeatures.dim(1)
         let melStats = ParakeetMelFrameStats.pool(
