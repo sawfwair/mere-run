@@ -270,6 +270,47 @@ final class MLXBundleSupportTests: XCTestCase {
     )
   }
 
+  func testConcurrentRepairPublishesOnlyCompleteMatchedBundles() throws {
+    let fm = FileManager.default
+    let root = fm.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+    defer { try? fm.removeItem(at: root) }
+    let source = root.appendingPathComponent("source.bundle")
+    let resources = source.appendingPathComponent("Contents/Resources")
+    try fm.createDirectory(at: resources, withIntermediateDirectories: true)
+    let bytes = Data("valid kernels".utf8)
+    let digest = SHA256.hash(data: bytes).map { String(format: "%02x", $0) }.joined()
+    let stamp = try provenanceWithoutBinaryDigest() + "metallib-sha256: \(digest)\n"
+    try stamp.write(to: resources.appendingPathComponent("default.metallib.version"), atomically: true, encoding: .utf8)
+    try bytes.write(to: resources.appendingPathComponent("default.metallib"))
+    for stamped in [true, false] {
+      let destination = root.appendingPathComponent("destination-\(stamped).bundle")
+      try fm.copyItem(at: source, to: destination)
+      let library = destination.appendingPathComponent("Contents/Resources/default.metallib")
+      try Data("stale".utf8).write(to: library)
+      if !stamped { try fm.removeItem(at: library.appendingPathExtension("version")) }
+      let invalid = root.appendingPathComponent("bad-\(stamped).bundle")
+      try fm.copyItem(at: destination, to: invalid)
+      XCTAssertThrowsError(try MLXBundleSupport.installBundle(from: invalid, to: destination, repairing: true))
+      XCTAssertEqual(try Data(contentsOf: library), Data("stale".utf8))
+      let results = ConcurrentBundleInstallResults()
+      DispatchQueue.concurrentPerform(iterations: 8) { _ in
+        do {
+          let installed = try MLXBundleSupport.installBundle(from: source, to: destination, repairing: true)
+          XCTAssertEqual(MLXBundleSupport.stampStatus(bundleURL: destination), .matched)
+          results.recordSuccess(installed: installed)
+        } catch {
+          results.recordFailure(error)
+        }
+      }
+      XCTAssertEqual(results.failures, [])
+      XCTAssertEqual(results.successCount, 8)
+      XCTAssertEqual(results.installationCount, 1)
+      XCTAssertEqual(try Data(contentsOf: library), bytes)
+      // A later caller must reuse the winner even if its source has gone away.
+      XCTAssertFalse(try MLXBundleSupport.installBundle(from: root.appendingPathComponent("gone"), to: destination, repairing: true))
+    }
+  }
+
   func testConcurrentFirstRunBundleInstallIsIdempotent() throws {
     let root = FileManager.default.temporaryDirectory.appendingPathComponent(
       "mere-run-mlx-bundle-race-\(UUID().uuidString)",
@@ -290,14 +331,15 @@ final class MLXBundleSupportTests: XCTestCase {
 
     DispatchQueue.concurrentPerform(iterations: 8) { _ in
       do {
-        try MLXBundleSupport.installBundleIfMissing(from: source, to: destination)
-        results.recordSuccess()
+        let installed = try MLXBundleSupport.installBundle(from: source, to: destination)
+        results.recordSuccess(installed: installed)
       } catch {
         results.recordFailure(error)
       }
     }
 
     XCTAssertEqual(results.successCount, 8)
+    XCTAssertEqual(results.installationCount, 1)
     XCTAssertEqual(results.failures, [])
     XCTAssertEqual(
       try Data(contentsOf: destination.appendingPathComponent("Contents/Resources/default.metallib")),
@@ -309,13 +351,19 @@ final class MLXBundleSupportTests: XCTestCase {
 private final class ConcurrentBundleInstallResults: @unchecked Sendable {
   private let lock = NSLock()
   private var successes = 0
+  private var installations = 0
   private var recordedFailures: [String] = []
 
   var successCount: Int { lock.withLock { successes } }
   var failures: [String] { lock.withLock { recordedFailures } }
 
-  func recordSuccess() {
-    lock.withLock { successes += 1 }
+  var installationCount: Int { lock.withLock { installations } }
+
+  func recordSuccess(installed: Bool) {
+    lock.withLock {
+      successes += 1
+      if installed { installations += 1 }
+    }
   }
 
   func recordFailure(_ error: Error) {
