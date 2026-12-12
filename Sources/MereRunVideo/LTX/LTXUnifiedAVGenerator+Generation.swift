@@ -72,9 +72,13 @@ extension LTXUnifiedAVGenerator {
             throw LTXUnifiedAVGeneratorError.emptyPrompt
         }
         let usesDFR = options.dfr != nil
-        let stage1DistilledLoRAStrength = usesDFR && options.distilledLoRAStrengthStage1 == 0
-            ? 1
-            : options.distilledLoRAStrengthStage1
+        let videoFPS = usesDFR ? LTX25DFRLayout.conditioningFPS(options.fps) : options.fps
+        let stage1DistilledLoRAStrength = options.distilledLoRAStrengthStage1
+        if options.dfr?.detailingLoRAs.isEmpty == true {
+            throw LTXUnifiedAVGeneratorError.incompatibleLTX25Workflows(
+                "DFR requires a spatial detailing IC-LoRA."
+            )
+        }
         let usesHDRICLoRA = options.hdrICLoRA != nil
         let resolutionMultiple = options.retake == nil ? 64 : 32
         let generationWidth = usesHDRICLoRA
@@ -408,10 +412,10 @@ extension LTXUnifiedAVGenerator {
                 )
             }
         }
-        let usesPlainLTX25DistilledPipeline = ltx25UsesDistilledAncestralStage1(
+        let ancestralSeeds = LTX25AncestralSeeds(
+            seed: options.seed,
             isLTX25: loadedForLTX25,
             isFullTwoStage: usesFullTwoStage,
-            usesDFR: usesDFR,
             usesHDRICLoRA: usesHDRICLoRA,
             usesRetake: options.retake != nil,
             usesDubIt: options.dubIt != nil,
@@ -439,7 +443,7 @@ extension LTXUnifiedAVGenerator {
             throw LTXUnifiedAVGeneratorError.generatorNotLoaded
         }
         if let transformerV2 = transformer as? LTXUnifiedAVTransformerV2 {
-            transformerV2.execution = options.transformerExecution
+            transformerV2.execution = options.resolvedExecution(reusableFull: usesReusableFullTwoStage)
         }
         if needsTextEncoder, textEncoder == nil {
             throw LTXUnifiedAVGeneratorError.generatorNotLoaded
@@ -559,17 +563,26 @@ extension LTXUnifiedAVGenerator {
             videoFrames: generationFrameCount,
             fps: max(1, options.fps)
         )
+        // Standard TI2Vid uses the scheduler's default token count and
+        // clean stage-one audio during refinement. HQ has its own recipe.
+        let standardFull = loadedForLTX25 && usesGuidedFullTwoStage
+            && options.pipeline == .twoStage && options.sampler.mode == .euler
+            && options.retake == nil && referenceVideos.isEmpty
         let stage1Sigmas = try validatedLTXSigmaSchedule(
             options.sigmas ?? (usesGuidedFullTwoStage
                 ? LTX2DiffusionScheduler.sigmas(
                     steps: options.inferenceSteps,
-                    tokenCount: latentFrames * stage1H * stage1W
+                    tokenCount: standardFull ? 4_096 : latentFrames * stage1H * stage1W
                 )
                 : STAGE1Sigmas)
         )
         let stage2Sigmas = try validatedLTXSigmaSchedule(options.stage2Sigmas ?? STAGE2Sigmas)
 
-        MLXRandom.seed(UInt64(bitPattern: Int64(options.seed)))
+        let initialNoise = loadedForLTX25
+            ? MLXRandom.RandomState(seed: UInt64(bitPattern: Int64(options.seed))) : nil
+        if initialNoise == nil {
+            MLXRandom.seed(UInt64(bitPattern: Int64(options.seed)))
+        }
         let modelDType = videoContext.dtype
 
         let isImageToVideo = options.sourceImageURL != nil
@@ -694,7 +707,7 @@ extension LTXUnifiedAVGenerator {
             width: stage1W,
             temporalScale: 8,
             spatialScale: 32,
-            fps: Float(max(1, options.fps)),
+            fps: Float(max(1, videoFPS)),
             causalFix: true
         )
         if usesLTX25TokenState {
@@ -707,7 +720,7 @@ extension LTXUnifiedAVGenerator {
                 encoder: encoder,
                 pixelWidth: generationWidth / (usesTargetResolutionStageOne ? 1 : 2),
                 pixelHeight: generationHeight / (usesTargetResolutionStageOne ? 1 : 2),
-                fps: options.fps,
+                fps: videoFPS,
                 replaceFirstImage: !usesKeyframeInterpolation,
                 hdrColorSpace: options.hdrColorSpace
             )
@@ -716,7 +729,7 @@ extension LTXUnifiedAVGenerator {
                     cleanVideoLatent: stage1RetakeLatent,
                     startTime: retake.startTime,
                     endTime: retake.endTime,
-                    fps: options.fps,
+                    fps: videoFPS,
                     regenerate: retake.regenerateVideo
                 )
             }
@@ -753,7 +766,7 @@ extension LTXUnifiedAVGenerator {
                         strength: reference.strength,
                         attentionStrength: reference.attentionStrength,
                         attentionWeights: attentionWeights,
-                        fps: options.fps
+                        fps: videoFPS
                     )
                     if !options.skipStage2 {
                         let stage2PixelVideo = try loadVideoForEncoding(
@@ -783,7 +796,7 @@ extension LTXUnifiedAVGenerator {
                     }
                 }
             }
-            state.addNoise(scale: stage1Sigmas[0])
+            state.addNoise(scale: stage1Sigmas[0], generator: initialNoise)
             MLX.eval(state.latent)
             stage1TokenState = state
             if !usesDevOneStage, !imageConditionings.isEmpty {
@@ -809,11 +822,11 @@ extension LTXUnifiedAVGenerator {
         Memory.clearCache()
         ltxTraceMemory("image-conditioning-ready")
 
-        if usesGuidedFullTwoStage {
+        if usesGuidedFullTwoStage, !loadedForLTX25 {
             MLXRandom.seed(UInt64(bitPattern: Int64(options.seed &+ 1)))
         }
         var audioLatents = MLXRandom.normal(
-            [1, LTXAudioLatentChannels, audioFrames, LTXAudioLatentMelBins]
+            [1, LTXAudioLatentChannels, audioFrames, LTXAudioLatentMelBins], key: initialNoise
         ).asType(modelDType)
         var stage1AudioConditioning: LTXLatentConditioningState?
         var stage1DubItAudioReference: LTXAudioReferenceConditioningState?
@@ -974,9 +987,7 @@ extension LTXUnifiedAVGenerator {
                     audioContext: audioContext,
                     transformer: transformer,
                     sigmas: stage1Sigmas,
-                    ancestralNoiseSeed: usesPlainLTX25DistilledPipeline
-                        ? options.seed &+ 10_000
-                        : nil,
+                    ancestralNoiseSeed: ancestralSeeds?.coarse,
                     audioConditioning: stage1AudioConditioning
                 )
             }
@@ -1017,10 +1028,7 @@ extension LTXUnifiedAVGenerator {
                 audioContext: audioContext,
                 transformer: transformer,
                 sigmas: stage1Sigmas,
-                videoConditioning: stage1ConditioningState,
-                ancestralNoiseSeed: usesPlainLTX25DistilledPipeline
-                    ? options.seed &+ 10_000
-                    : nil
+                videoConditioning: stage1ConditioningState
             )
         }
         if let stage1DubItAudioReference {
@@ -1030,8 +1038,8 @@ extension LTXUnifiedAVGenerator {
             audioLatents = mainAudio
         }
         MLX.eval(videoLatents, audioLatents)
-        // The official full/HQ two-stage pipelines refine stage-two video only
-        // and decode the full-context stage-one audio. DFR follows the same rule.
+        // Full, HQ and DFR export stage-one audio. HQ and DFR still
+        // re-noise the working audio latent during spatial refinement.
         let preservedStage1AudioLatents = (usesDFR || usesFullTwoStage) ? audioLatents : nil
         let dfrDetailingReferenceLatent = options.dfr?.detailingLoRAs.isEmpty == false
             ? videoLatents[0..<1, 0..., 0..., 0..., 0...]
@@ -1085,7 +1093,7 @@ extension LTXUnifiedAVGenerator {
             width: stage2W,
             temporalScale: 8,
             spatialScale: 32,
-            fps: Float(max(1, options.fps)),
+            fps: Float(max(1, videoFPS)),
             causalFix: true
         )
         var stage2AudioConditioning = stage1AudioConditioning
@@ -1103,7 +1111,7 @@ extension LTXUnifiedAVGenerator {
                     encoded,
                     pixelFrameIndex: input.pixelFrameIndex,
                     strength: input.strength,
-                    fps: options.fps,
+                    fps: videoFPS,
                     replaceFirstFrame: !usesKeyframeInterpolation
                 )
             }
@@ -1117,14 +1125,14 @@ extension LTXUnifiedAVGenerator {
                     strength: reference.strength,
                     attentionStrength: reference.attentionStrength,
                     attentionWeights: stage2LTX25ReferenceAttentionWeights[index],
-                    fps: options.fps
+                    fps: videoFPS
                 )
             }
             if !generatedIndices.isEmpty {
                 state.appendGeneratedKeyframeSlots(
                     pixelFrameIndices: generatedIndices,
                     initialKeyframes: stage2InitialGeneratedKeyframes,
-                    fps: options.fps
+                    fps: videoFPS
                 )
             }
             if let dfrDetailingReferenceLatent, let dfr = options.dfr {
@@ -1132,24 +1140,18 @@ extension LTXUnifiedAVGenerator {
                     dfrDetailingReferenceLatent,
                     downscaleFactor: dfr.resolvedDetailingReferenceDownscaleFactor,
                     strength: 1,
-                    fps: options.fps
+                    fps: videoFPS
                 )
             }
-            if usesFullTwoStage {
-                MLXRandom.seed(UInt64(bitPattern: Int64(options.seed &+ 2)))
-            }
-            state.addNoise(scale: stage2Sigmas[0])
+            state.addNoise(scale: stage2Sigmas[0], generator: initialNoise)
             MLX.eval(state.latent)
             stage2TokenState = state
 
-            if stage1DubItAudioLatent == nil {
-                if usesFullTwoStage {
-                    MLXRandom.seed(UInt64(bitPattern: Int64(options.seed &+ 2)))
-                }
-                let noiseScale = MLXArray(stage2Sigmas[0]).asType(modelDType)
-                let audioNoise = MLXRandom.normal(audioLatents.shape).asType(modelDType)
-                audioLatents = audioNoise * noiseScale
-                    + audioLatents * (MLXArray(1).asType(modelDType) - noiseScale)
+            if stage1DubItAudioLatent == nil, !standardFull {
+                let scale = stage2Sigmas[0]
+                let noise = MLXRandom.normal(audioLatents.shape, key: initialNoise).asType(modelDType)
+                audioLatents = (noise.asType(.float32) * scale + audioLatents.asType(.float32) * (1 - scale))
+                    .asType(modelDType)
                 MLX.eval(audioLatents)
             }
         } else if let stage2State = stage2ConditioningLatent.map({
@@ -1255,6 +1257,17 @@ extension LTXUnifiedAVGenerator {
                 fps: options.fps,
                 seed: options.seed
             )
+        } else if standardFull, let tokenState = stage2TokenState {
+            let refined = denoiseFrozenLTX25AudioVideoTokenLoop(
+                videoState: tokenState, audioLatents: audioLatents,
+                videoRope: stage2VideoRope, audioRope: stage2AudioRope,
+                videoCrossRope: stage2VideoCrossRope, audioCrossRope: stage2AudioRope,
+                positiveVideoContext: videoContext, negativeVideoContext: nil,
+                audioContext: audioContext, transformer: transformer,
+                sigmas: stage2Sigmas, guidance: nil
+            )
+            videoLatents = refined.mainLatent()
+            generatedKeyframeLatents = refined.generatedKeyframes()
         } else if let tokenState = stage2TokenState {
             let result: (video: LTX25VideoTokenState, audio: MLXArray)
             if usesGuidedFullTwoStage, options.sampler.mode == .res2s {
@@ -1305,6 +1318,7 @@ extension LTXUnifiedAVGenerator {
                     audioContext: audioContext,
                     transformer: transformer,
                     sigmas: stage2Sigmas,
+                    ancestralNoiseSeed: ancestralSeeds?.detail,
                     audioConditioning: stage2AudioConditioning
                 )
             }
@@ -1340,7 +1354,7 @@ extension LTXUnifiedAVGenerator {
         var finalFPS = options.fps
         var outputGeneratedIndices = generatedIndices
         if let dfr = options.dfr, dfr.temporalUpsampleRounds > 0 {
-            guard let temporalUpsampler,
+            guard let temporalUpsampler, let preservedStage1AudioLatents,
                   let transformerV2 = transformer as? LTXUnifiedAVTransformerV2,
                   var carryKeyframes = generatedKeyframeLatents,
                   !generatedIndices.isEmpty else {
@@ -1390,7 +1404,7 @@ extension LTXUnifiedAVGenerator {
                         width: stage2W,
                         temporalScale: 8,
                         spatialScale: 32,
-                        fps: Float(min(finalFPS, 60)),
+                        fps: Float(LTX25DFRLayout.conditioningFPS(finalFPS)),
                         causalFix: true
                     )
                     var state = LTX25VideoTokenState(
@@ -1399,19 +1413,25 @@ extension LTXUnifiedAVGenerator {
                     )
 
                     for (input, encoded) in zip(imageConditionings, stage2LTX25ImageLatents) {
-                        if range.pixelStart == 0
-                            || (input.pixelFrameIndex >= range.pixelStart
-                                && input.pixelFrameIndex <= range.pixelEnd) {
+                        let frame = input.pixelFrameIndex * (1 << roundIndex)
+                        if (range.pixelStart...range.pixelEnd).contains(frame) {
                             state.applyImageLatent(
                                 encoded,
-                                pixelFrameIndex: input.pixelFrameIndex - range.pixelStart,
+                                pixelFrameIndex: frame - range.pixelStart,
                                 strength: input.strength,
-                                fps: min(finalFPS, 60)
+                                fps: LTX25DFRLayout.conditioningFPS(finalFPS)
                             )
                         }
                     }
 
-                    for globalPosition in range.anchorKeyframes {
+                    // The overlap belongs to the previous tile. Keep its
+                    // finished cells clean through every noise injection.
+                    if let previous = tileLatents.last, range.dropLatentPrefix > 0 {
+                        let start = previous.dim(2) - range.dropLatentPrefix
+                        state.pinPrefix(previous[0..., 0..., start..., 0..., 0...])
+                    }
+                    let resumeFrame = range.pixelStart + range.dropLatentPrefix * 8
+                    for globalPosition in range.anchorKeyframes where globalPosition >= resumeFrame {
                         guard let index = seamIndex[globalPosition] else {
                             throw LTX25DFRLayoutError.invalidSeams(seamPositions)
                         }
@@ -1419,7 +1439,7 @@ extension LTXUnifiedAVGenerator {
                             carryKeyframes[0..., 0..., index..<index + 1, 0..., 0...],
                             pixelFrameIndex: globalPosition - range.pixelStart,
                             strength: 0.95,
-                            fps: min(finalFPS, 60),
+                            fps: LTX25DFRLayout.conditioningFPS(finalFPS),
                             replaceFirstFrame: false
                         )
                     }
@@ -1442,10 +1462,10 @@ extension LTXUnifiedAVGenerator {
                         state.appendGeneratedKeyframeSlots(
                             pixelFrameIndices: localSlots,
                             initialKeyframes: initials,
-                            fps: min(finalFPS, 60)
+                            fps: LTX25DFRLayout.conditioningFPS(finalFPS)
                         )
                     }
-                    state.addNoise(scale: temporalSigmas[0])
+                    state.addNoise(scale: temporalSigmas[0], generator: initialNoise)
                     let rope = precomputeSplitRope(
                         positions: state.positions,
                         dim: 4096,
@@ -1453,14 +1473,26 @@ extension LTXUnifiedAVGenerator {
                         maxPos: [20, 2048, 2048],
                         numHeads: 32
                     )
-                    state = denoiseLTX25VideoTokenLoop(
-                        videoState: state,
-                        videoRope: rope,
-                        videoContext: videoContext,
-                        transformer: transformerV2,
-                        sigmas: temporalSigmas,
-                        ancestralNoiseSeed: options.seed + 1_000 * roundIndex + tileIndex,
-                        ancestralEta: 0.5
+                    let tileAudio = LTX25DFRLayout.audioForTile(
+                        preservedStage1AudioLatents, range: range, playbackFPS: finalFPS,
+                        sourceDuration: Double(generationFrameCount) / options.fps
+                    )
+                    let audioRope = precomputeSplitRope(
+                        positions: createAudioPositionGrid(batchSize: 1, audioFrames: tileAudio.dim(2)),
+                        dim: 2048, theta: 10_000, maxPos: [20], numHeads: 32
+                    )
+                    let videoCrossRope = precomputeSplitRope(
+                        positions: state.positions[0..., 0..<1, 0..., 0...],
+                        dim: 2048, theta: 10_000, maxPos: [20], numHeads: 32
+                    )
+                    state = denoiseFrozenLTX25AudioVideoTokenLoop(
+                        videoState: state, audioLatents: tileAudio,
+                        videoRope: rope, audioRope: audioRope,
+                        videoCrossRope: videoCrossRope, audioCrossRope: audioRope,
+                        positiveVideoContext: videoContext, negativeVideoContext: nil,
+                        audioContext: audioContext, transformer: transformerV2,
+                        sigmas: temporalSigmas, guidance: nil,
+                        temporalNoiseSeed: options.seed &+ (1_000 * roundIndex + tileIndex)
                     )
                     tileLatents.append(state.mainLatent())
                     if let generated = state.generatedKeyframes() {
@@ -1560,6 +1592,8 @@ extension LTXUnifiedAVGenerator {
             runtimeLoRAAdapter?.setActive(false)
         }
 
+        // Capture the pre-decode state even when an experimental decoder fails.
+        saveLTXAVDebugArray(videoLatents, suffix: "video_latents")
         let videoDecodeStart = ltxMonotonicSeconds()
         let decodedVideo: MLXArray?
         var frames: MLXArray
@@ -1668,7 +1702,6 @@ extension LTXUnifiedAVGenerator {
                 try? MLX.save(array: decodedVideo, url: parent.appendingPathComponent("\(stem)_decoded.npy"))
             }
             try? MLX.save(array: frames, url: parent.appendingPathComponent("\(stem)_frames_postprocess.npy"))
-            try? MLX.save(array: videoLatents, url: parent.appendingPathComponent("\(stem)_video_latents.npy"))
             try? MLX.save(array: audioLatents, url: parent.appendingPathComponent("\(stem)_audio_latents.npy"))
         }
 

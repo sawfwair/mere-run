@@ -95,9 +95,7 @@ public enum VideoGenerationOperation {
             : profile.isLTX25 ? ModelResolver.ModelID.ltxVideo25DistilledBF16.rawValue
             : options.resolvedRequestedModel
         let loras = try arguments.parseLTXLoRAConfigurations(options.loras, optionName: "--lora", baseModelID: baseModelID)
-        let detailingLoRAs = try arguments.parseLTXLoRAConfigurations(
-            options.detailingLoRAs, optionName: "--detailing-lora", baseModelID: ModelResolver.ModelID.ltxVideo25FullBF16.rawValue
-        )
+        let detailingLoRAs = try arguments.parseDetailingLoRAs(modelRoot: root)
         let preparation = try VideoGenerationLTXPreparation(options: options, profile: profile, loras: loras, detailingLoRAs: detailingLoRAs)
         let referenceVideos = try arguments.parseLTXReferenceVideoConditionings(
             downscaleFactor: preparation.referenceDownscaleFactor, temporalScaleFactor: preparation.referenceTemporalScaleFactor

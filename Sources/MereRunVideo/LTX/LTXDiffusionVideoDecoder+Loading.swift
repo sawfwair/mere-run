@@ -13,20 +13,9 @@ extension LTXDiffusionVideoDecoder {
             throw LTXDiffusionVideoDecoderError.missingWeights(weightsURL)
         }
         let decoder = LTXDiffusionVideoDecoder()
-        let statistics = try SafetensorsStreamingLoader.loadArrays(
-            url: weightsURL,
-            where: {
-                $0 == "per_channel_statistics.mean-of-means"
-                    || $0 == "per_channel_statistics.std-of-means"
-            },
-            dtype: .float32
-        )
-        if let mean = statistics["per_channel_statistics.mean-of-means"] {
-            decoder.latentsMean = mean
-        }
-        if let standardDeviation = statistics["per_channel_statistics.std-of-means"] {
-            decoder.latentsStd = standardDeviation
-        }
+        let statistics = try loadLTXVideoLatentStatistics(weightsURL: weightsURL)
+        if let mean = statistics.mean { decoder.latentsMean = mean }
+        if let std = statistics.std { decoder.latentsStd = std }
         try SafetensorsStreamingLoader.applyWeightsStreaming(
             url: weightsURL,
             to: decoder,

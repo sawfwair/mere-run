@@ -43,7 +43,8 @@ func predictJointAVDenoised(
         videoCrossRope: videoCrossRope,
         audioCrossRope: audioCrossRope,
         audioSigma: globalTimestep,
-        perturbation: perturbation
+        perturbation: perturbation,
+        guidanceStep: nil
     )
     let videoFlat = (
         flatVideo.asType(.float32)

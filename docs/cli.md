@@ -3172,8 +3172,8 @@ a canonical hashed manifest.
 
 Generate MP4 video with the native LTX 2.3, LTX 2.5, MiniMax-H3, and Wan2.2
 pipelines. The command prints the output MP4 path to stdout; progress and
-diagnostics go to stderr. The default is a fast LTX 2.3 draft checkpoint with
-video-only output, and the default model depends on the operation.
+diagnostics go to stderr. The default is LTX 2.5 Distilled with video-only output.
+LTX 2.3 remains available through explicit model selection.
 
 ```bash
 swift run mere.run video generate "<prompt>" [options]
@@ -3183,9 +3183,7 @@ Key options:
 
 - `--model`, `-m`: managed video model id or local model root.
   `--model-root` takes precedence over `--model`.
-- `--quality`: `draft` selects the fast LTX 2.3 standalone-distilled
-  checkpoint; `final` selects the LTX 2.3 dev + distilled-LoRA pipeline or
-  LTX 2.5 distilled
+- `--quality` defaults to `draft` for LTX 2.5 Distilled. Use `final` for LTX 2.5 Full.
 - `--output-mode`: `video-only` (default) or synchronized `audio-video`
 - `--variant`: compatibility selector; `distilled` defaults to draft
   video-only and `unified-av` defaults to final audio-video. Don't combine it
@@ -3217,7 +3215,7 @@ Key options:
   to `5.0`
 - `--negative-prompt`: negative prompt for Wan or full LTX generation;
   defaults to the selected pipeline's official prompt
-- `--audio`: source audio path; automatically selects native LTX 2.3 A2Vid
+- `--audio`: source audio path; automatically selects native LTX 2.5 Full A2Vid
 - `--audio-start-time`: source segment offset in seconds (default `0`)
 - `--a2v-guidance-scale`: audio-modality guidance (default `3`)
 - `--video-cfg-guidance-scale`: full/A2Vid video text CFG (default `3`)
@@ -3233,7 +3231,7 @@ Key options:
   `image:path`, `video:path`, or `audio:path` form
 - `--preflight`: print a structured plan without loading a model
 - `--json`: only with `--preflight`
-- `--timings`: native LTX 2.3 split-distilled, unified-AV, or A2Vid phase
+- `--timings`: native LTX split-distilled, unified-AV, or A2Vid phase
   timings on stderr; unavailable for legacy merged distilled roots
 - `--timings-output`: write those timings as JSON
 - `--quiet`, `-q`: suppress progress output
@@ -3280,7 +3278,7 @@ a retimed clip. LTX 2.3 unified AV is trained around 24 fps; using 8 fps can
 make generated motion look slow while audio remains normal. Use `--duration`
 for clip length so the CLI can choose the nearest legal `8n+1` frame count.
 Use the default `--quality draft` lane for fast iterations. Use `--quality
-final` for the LTX 2.3 high-quality two-stage checkpoint. Output is a separate
+final` for the LTX 2.5 high-quality two-stage checkpoint. Output is a separate
 choice: both qualities default to video-only, and `--output-mode audio-video`
 adds synchronized generated audio. Suppressing audio on the same checkpoint is
 an output contract, not the source of the draft lane's speed advantage.
@@ -3290,10 +3288,10 @@ transformer and preserves its joint audio/video denoising contract because
 audio-to-video cross attention contributes to the video result. It skips
 loading the audio VAE and vocoder, and the resulting MP4 has no audio stream.
 
-With `--audio`, the command resolves `video-ltx23-full-mlx` automatically.
+With `--audio`, the command resolves `video-ltx25-full-bf16` automatically.
 The full/dev transformer performs guided half-resolution denoising with frozen
 source-audio latents; after x2 upsampling, the official distilled LoRA is fused
-for the four-step refinement. The original selected audio segment is muxed into
+for refinement. The original selected audio segment is muxed into
 the MP4. Short inputs and incompatible models fail explicitly; there is no
 soundtrack-only fallback.
 
@@ -3494,20 +3492,20 @@ swift run mere.run video generate \
 
 Keep a standalone distilled or full LTX 2.3 or LTX 2.5 runtime resident while
 processing serial JSONL generation requests. The default model is
-`video-ltx23-av-mlx`.
+`video-ltx25-distilled-bf16`. Two-stage LTX 2.5 requests default to 1536 × 1024.
 
 ```bash
 printf '%s\n' \
   '{"id":"draft-1","prompt":"a fox runs across snow","output":"./draft-1.mp4","width":512,"height":320,"num_frames":33,"fps":24,"seed":7}' \
   '{"id":"draft-2","prompt":"a fox runs across snow","output":"./draft-2.mp4","width":512,"height":320,"num_frames":33,"fps":24,"seed":7}' \
-  | swift run mere.run video session --model video-ltx23-av-mlx
+  | swift run mere.run video session --model video-ltx25-distilled-bf16
 ```
 
 Each stdin line produces one typed result or error line on stdout. A request
 requires `prompt` and `output`; it can override `width`, `height`, `num_frames`,
 `fps`, `seed`, `image`, `image_strength`, `end_image`, and
 `end_image_strength`. Successful responses include phase timings and
-`resident_model_reused`. Pass `--model video-ltx23-full-mlx` for the two-stage
+`resident_model_reused`. Pass `--model video-ltx25-full-bf16` for the two-stage
 quality lane. The full session preserves the dev checkpoint for Stage 1 and
 activates its resident distilled LoRA only during Stage 2, so repeat requests
 don't reload or mutate the base transformer.

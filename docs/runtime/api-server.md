@@ -166,13 +166,13 @@ Send video requests from the serving machine. This route is loopback-only
 because its response contains a server-local MP4 URL. The server retains the
 artifact for one hour and includes its byte count and SHA-256.
 
-With `video-ltx23-av-mlx` installed, send a bounded video-only request:
+With `video-ltx25-distilled-bf16` installed, send a bounded video-only request:
 
 ```bash
 curl http://127.0.0.1:8080/v1/videos/generations \
   -H "Content-Type: application/json" \
   --data '{
-    "model": "video-ltx23-av-mlx",
+    "model": "video-ltx25-distilled-bf16",
     "prompt": "A small wooden boat floats on calm water.",
     "size": "512x320",
     "num_frames": 9,
@@ -182,8 +182,10 @@ curl http://127.0.0.1:8080/v1/videos/generations \
   }'
 ```
 
-If you omit `model`, the API selects `video-ltx25-distilled-bf16`. The default
-canvas is 768 × 512 at 24 fps. Use either `seconds` or `num_frames` to specify
+If you omit `model`, the API selects LTX 2.5 Distilled for drafts and Full
+for final quality, HQ, DFR and keyframe interpolation. Omit `size` or use
+`"auto"` for the recipe canvas, normally 1536 × 1024 or 1920 × 1088 for HQ.
+The default is 24 fps. Use either `seconds` or `num_frames` to specify
 length. The selected model normalizes frame counts to its native cadence.
 
 The optional `options` array accepts additional `video generate` arguments,

@@ -67,8 +67,8 @@ final class VideoInstalledCheckpointRoutingTests: XCTestCase {
         XCTAssertEqual(try report(["video", "generate", "a", "--model", "video-ltx23-full-mlx"]).family, "ltx23-full")
         XCTAssertEqual(try report(["video", "generate", "a", "--model", "video-ltx23-a2vid-mlx"]).family, "ltx23-a2vid")
         let finalDefault = try report(["video", "generate", "a", "--quality", "final"])
-        XCTAssertEqual(finalDefault.family, "ltx23-full")
-        XCTAssertEqual(finalDefault.model, "video-ltx23-full-mlx")
+        XCTAssertEqual(finalDefault.family, "ltx25-full")
+        XCTAssertEqual(finalDefault.model, "video-ltx25-full-bf16")
         XCTAssertEqual(finalDefault.source, .defaultModel)
 
         XCTAssertEqual(try report(["video", "session", "--model", "video-ltx23-full-mlx", "--ltx-teacache"]).warnings.count, 1)
@@ -100,7 +100,11 @@ final class VideoInstalledCheckpointRoutingTests: XCTestCase {
         let generate = try report(["video", "generate", "a", "--model", "video-ltx23-full-mlx"])
         XCTAssertEqual(generate.family, "ltx23-a2vid")
         XCTAssertEqual(generate.source, .identified)
-        XCTAssertEqual(try report(["video", "generate", "a", "--quality", "final"]).family, "ltx23-a2vid")
+        for flags in [["--quality", "final"], ["--audio", "song.wav"]] {
+            let automatic = try report(["video", "generate", "a"] + flags)
+            XCTAssertEqual(automatic.family, "ltx25-full")
+            XCTAssertEqual(automatic.source, .defaultModel)
+        }
         XCTAssertEqual(try report(["video", "session", "--model", "video-ltx23-full-mlx"]).source, .unidentified)
     }
 

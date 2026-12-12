@@ -86,9 +86,9 @@ private func expectRuns(
 /// nor refuses a draft run.
 @Test func blankSourceAudioDoesNotRouteVideo() throws {
     let blank = try report(["video", "generate", "a wave", "--audio", ""])
-    #expect(blank.family == "ltx23-distilled" && blank.violations.isEmpty, "\(blank)")
-    try expectRuns(["video", "generate", "a wave", "--audio", "", "--quality", "draft"], family: "ltx23-distilled")
-    #expect(try report(["video", "generate", "a wave", "--audio", "a.wav"]).family == "ltx23-full")
+    #expect(blank.family == "ltx25-distilled" && blank.violations.isEmpty, "\(blank)")
+    try expectRuns(["video", "generate", "a wave", "--audio", "", "--quality", "draft"], family: "ltx25-distilled")
+    #expect(try report(["video", "generate", "a wave", "--audio", "a.wav"]).family == "ltx25-full")
 }
 
 /// `--stems` splits on commas and drops blanks, so a list with no stem left does nothing.
@@ -113,12 +113,12 @@ private func expectRuns(
 
 // MARK: - Default routing
 
-/// Any positive keyframe count routes to LTX-2.5 Distilled, as the command's `> 0` check does.
+/// Generated keyframes preserve the default LTX 2.5 Distilled selection.
 @Test func anyGeneratedKeyframeCountPicksLTX25Distilled() throws {
     for count in ["1", "16", "17", "20", "64"] {
         try expectRuns(["video", "generate", "p", "--num-generated-keyframes", count], family: "ltx25-distilled")
     }
-    #expect(try report(["video", "generate", "p", "--num-generated-keyframes", "0"]).family == "ltx23-distilled")
+    #expect(try report(["video", "generate", "p", "--num-generated-keyframes", "0"]).family == "ltx25-distilled")
 }
 
 // MARK: - Models the commands accept

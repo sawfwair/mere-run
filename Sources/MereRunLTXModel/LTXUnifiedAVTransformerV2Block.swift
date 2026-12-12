@@ -111,6 +111,7 @@ package final class LTXUnifiedAVTransformerV2Block: Module {
         skipAudioSelfAttention: Bool,
         skipAudioToVideoCrossAttention: Bool,
         skipVideoToAudioCrossAttention: Bool,
+        kernels: LTXVideoBlockKernels? = nil,
         debugSave: ((MLXArray, String) -> Void)? = nil
     ) -> (video: MLXArray, audio: MLXArray) {
         var video = videoHidden
@@ -120,13 +121,14 @@ package final class LTXUnifiedAVTransformerV2Block: Module {
         let aAda = unpackAdaln(audioAdalnParams, table: audioScaleShiftTable, count: 9, dim: audioDim)
 
         if !skipVideoSelfAttention {
-            var videoNorm = rmsNormNoWeight(video)
+            var videoNorm = kernels?.normalize(video) ?? rmsNormNoWeight(video)
             videoNorm = videoNorm * (MLXArray(1.0).asType(videoNorm.dtype) + vAda[1]) + vAda[0]
             video = video + attn1(
                 videoNorm,
                 context: nil,
                 mask: videoSelfAttentionMask,
-                rope: videoRope
+                rope: videoRope,
+                kernels: kernels
             ) * vAda[2]
         }
         debugSave?(video, "video_after_self_attention")
@@ -140,7 +142,7 @@ package final class LTXUnifiedAVTransformerV2Block: Module {
 
         let vPromptAda = unpackAdaln(videoPromptAdalnParams, table: promptScaleShiftTable, count: 2, dim: videoDim)
         let videoText = videoTextEmbeds * (MLXArray(1.0).asType(videoTextEmbeds.dtype) + vPromptAda[1]) + vPromptAda[0]
-        var videoCrossNorm = rmsNormNoWeight(video)
+        var videoCrossNorm = kernels?.normalize(video) ?? rmsNormNoWeight(video)
         videoCrossNorm = videoCrossNorm * (MLXArray(1.0).asType(videoCrossNorm.dtype) + vAda[7]) + vAda[6]
         video = video + attn2(
             videoCrossNorm,
@@ -169,7 +171,7 @@ package final class LTXUnifiedAVTransformerV2Block: Module {
         ) * aAda[8]
         debugSave?(audio, "audio_after_text_attention")
 
-        let videoNorm3 = rmsNormNoWeight(video)
+        let videoNorm3 = kernels?.normalize(video) ?? rmsNormNoWeight(video)
         let audioNorm3 = rmsNormNoWeight(audio)
         let vAV = unpackAdaln(avCaVideoParams, table: scaleShiftTableA2VCAVideo, count: 4, dim: videoDim)
         let aAV = unpackAdaln(avCaAudioParams, table: scaleShiftTableA2VCAAudio, count: 4, dim: audioDim)
@@ -184,7 +186,8 @@ package final class LTXUnifiedAVTransformerV2Block: Module {
                 context: audioKVA2V,
                 mask: nil,
                 rope: videoCrossRope,
-                keyRope: audioCrossRope
+                keyRope: audioCrossRope,
+                kernels: kernels
             ) * a2vGate
         }
         debugSave?(video, "video_after_audio_cross_attention")
@@ -197,14 +200,15 @@ package final class LTXUnifiedAVTransformerV2Block: Module {
                 context: videoKVV2A,
                 mask: nil,
                 rope: audioCrossRope,
-                keyRope: videoCrossRope
+                keyRope: videoCrossRope,
+                kernels: kernels
             ) * v2aGate
         }
         debugSave?(audio, "audio_after_video_cross_attention")
 
-        var videoFFNorm = rmsNormNoWeight(video)
+        var videoFFNorm = kernels?.normalize(video) ?? rmsNormNoWeight(video)
         videoFFNorm = videoFFNorm * (MLXArray(1.0).asType(videoFFNorm.dtype) + vAda[4]) + vAda[3]
-        video = video + ff(videoFFNorm) * vAda[5]
+        video = video + ff(videoFFNorm, kernels: kernels) * vAda[5]
         debugSave?(video, "video_after_feed_forward")
 
         var audioFFNorm = rmsNormNoWeight(audio)

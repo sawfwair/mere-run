@@ -5,7 +5,7 @@ import XCTest
 @testable import MereRunCore
 
 final class VideoGenerationOperationTests: XCTestCase {
-    func testAPIAndCLIKeepCompatibilityDefaults() throws {
+    func testAPIAndCLIShareLTX25Defaults() throws {
         let output = URL(fileURLWithPath: "/tmp/video-defaults.mp4")
         let api = try APIVideoGeneration.options(
             APIServerContract.videoGenerationPlan(from: OpenAIVideoGenerationRequest(prompt: " harbor ")), outputURL: output
@@ -14,18 +14,34 @@ final class VideoGenerationOperationTests: XCTestCase {
         XCTAssertEqual(api.prompt, "harbor")
         XCTAssertEqual(cli.prompt, " harbor ")
         XCTAssertEqual(api.resolvedRequestedModel, ModelResolver.ModelID.ltxVideo25DistilledBF16.rawValue)
-        XCTAssertEqual(cli.resolvedRequestedModel, ModelResolver.ModelID.ltxVideo23AVMLX.rawValue)
+        XCTAssertEqual(cli.resolvedRequestedModel, api.resolvedRequestedModel)
         let apiPlan = try VideoGenerationPlan(options: api, profile: .ltx25Distilled)
-        let cliPlan = try VideoGenerationPlan(options: cli, profile: .ltx23Distilled)
-        XCTAssertEqual(apiPlan.width, 768)
-        XCTAssertEqual(apiPlan.height, 512)
+        let cliPlan = try VideoGenerationPlan(options: cli, profile: .ltx25Distilled)
+        XCTAssertEqual(apiPlan.width, 1536)
+        XCTAssertEqual(apiPlan.height, 1024)
         XCTAssertEqual(apiPlan.seed, 10)
         XCTAssertEqual(apiPlan.autoDuration?.minimumSeconds, 1)
         XCTAssertEqual(apiPlan.autoDuration?.maximumSeconds, 20)
-        XCTAssertEqual(cliPlan.width, 768)
-        XCTAssertEqual(cliPlan.height, 512)
-        XCTAssertEqual(cliPlan.seed, 42)
-        XCTAssertNil(cliPlan.autoDuration)
+        XCTAssertEqual(cliPlan.width, apiPlan.width)
+        XCTAssertEqual(cliPlan.height, apiPlan.height)
+        XCTAssertEqual(cliPlan.seed, apiPlan.seed)
+        XCTAssertEqual(cliPlan.autoDuration?.minimumSeconds, apiPlan.autoDuration?.minimumSeconds)
+        XCTAssertEqual(cliPlan.autoDuration?.maximumSeconds, apiPlan.autoDuration?.maximumSeconds)
+    }
+
+    func testAPIUsesFullRecipesForFinalQualityAndHQWithoutAModelID() throws {
+        let final = try APIServerContract.videoGenerationPlan(from: OpenAIVideoGenerationRequest(
+            prompt: "harbor", quality: "final"
+        ))
+        XCTAssertEqual(final.modelID, ModelResolver.ModelID.ltxVideo25FullBF16.rawValue)
+        XCTAssertEqual(final.width, 1536)
+        XCTAssertEqual(final.height, 1024)
+        let hq = try APIServerContract.videoGenerationPlan(from: OpenAIVideoGenerationRequest(
+            prompt: "harbor", size: "auto", options: ["--ltx-preset", "hq"]
+        ))
+        XCTAssertEqual(hq.modelID, final.modelID)
+        XCTAssertEqual(hq.width, 1920)
+        XCTAssertEqual(hq.height, 1088)
     }
 
     func testAPIJSONFieldsRemainLiteralAndUnknownOptionsAreClientErrors() throws {
@@ -40,10 +56,9 @@ final class VideoGenerationOperationTests: XCTestCase {
         XCTAssertEqual(settings.seed, -42)
         XCTAssertEqual(settings.quality, .final)
         XCTAssertEqual(settings.outputMode, .videoOnly)
-        let invalid = try APIServerContract.videoGenerationPlan(from: OpenAIVideoGenerationRequest(
+        XCTAssertThrowsError(try APIServerContract.videoGenerationPlan(from: OpenAIVideoGenerationRequest(
             prompt: "harbor", options: ["--not-a-video-option"]
-        ))
-        XCTAssertThrowsError(try APIVideoGeneration.options(invalid, outputURL: output)) { error in
+        ))) { error in
             guard case APIRequestValidationError.invalidField(let field, let message) = error else {
                 return XCTFail("Expected an API argument error, got \(error)")
             }

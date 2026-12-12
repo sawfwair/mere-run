@@ -51,11 +51,10 @@ func denoiseLTX25VideoTokenLoop(
     for index in 0..<(max(0, sigmas.count - 1)) {
         let sigma = sigmas[index]
         let nextSigma = sigmas[index + 1]
-        let timesteps = current.denoiseMask.squeezed(axis: -1)
-            * MLXArray(sigma).asType(dtype)
+        let timesteps = ltx25Timesteps(mask: current.denoiseMask, sigma: sigma)
         let globalTimestep = MLX.full(
             [current.targetShape.batch],
-            values: MLXArray(sigma).asType(dtype)
+            values: MLXArray(sigma)
         )
         let velocity = transformer.forwardVideoOnly(
             videoLatent: current.latent,
@@ -66,9 +65,9 @@ func denoiseLTX25VideoTokenLoop(
             videoContext: videoContext,
             videoRope: videoRope
         )
-        var denoised = toDenoised(noisy: current.latent, velocity: velocity, sigma: sigma)
-        let one = MLXArray(1).asType(dtype)
-        denoised = denoised * current.denoiseMask + current.cleanLatent * (one - current.denoiseMask)
+        let prediction = current.latent.asType(.float32)
+            - velocity.asType(.float32) * timesteps.expandedDimensions(axis: 2)
+        let denoised = current.conditioned(prediction.asType(dtype))
         if nextSigma > 0 {
             current.latent = ltxAncestralEulerStep(
                 sample: current.latent,
@@ -78,8 +77,7 @@ func denoiseLTX25VideoTokenLoop(
                 noise: MLXRandom.normal(current.latent.shape).asType(dtype),
                 eta: ancestralEta
             )
-            current.latent = current.latent * current.denoiseMask
-                + current.cleanLatent * (one - current.denoiseMask)
+            current.latent = current.conditioned(current.latent)
         } else {
             current.latent = denoised
         }

@@ -14,9 +14,17 @@ package func rmsNormNoWeight(_ x: MLXArray, eps: Float = 1e-6) -> MLXArray {
 package func applySplitRoPEHeads(
     _ x: MLXArray,
     cosFreq: MLXArray,
-    sinFreq: MLXArray
+    sinFreq: MLXArray,
+    kernels: LTXVideoBlockKernels? = nil
 ) -> MLXArray {
     let dtype = x.dtype
+    #if os(macOS) || os(iOS) || os(tvOS) || os(visionOS)
+    if let kernels, dtype == .bfloat16, cosFreq.dtype == dtype, sinFreq.dtype == dtype,
+       cosFreq.shape == sinFreq.shape, cosFreq.shape == [x.dim(0), x.dim(1), x.dim(2), x.dim(3) / 2],
+       x.dim(3).isMultiple(of: 2) {
+        return kernels.rotate(x, cos: cosFreq, sin: sinFreq)
+    }
+    #endif
     let cos = cosFreq.asType(dtype)
     let sin = sinFreq.asType(dtype)
 

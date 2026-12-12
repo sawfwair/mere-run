@@ -43,17 +43,16 @@ func predictGuidedLTX25AV(
     let flatAudio = audioLatents
         .transposed(0, 2, 1, 3)
         .reshaped(audioShape.batch, audioShape.frames, audioShape.channels * audioShape.melBins)
-    let videoTimesteps = videoState.denoiseMask.squeezed(axis: -1)
-        * MLXArray(sigma).asType(dtype)
+    let videoTimesteps = ltx25Timesteps(mask: videoState.denoiseMask, sigma: sigma)
     let audioTimesteps = audioConditioning.map {
-        $0.denoiseMask[0..., 0, 0..., 0] * MLXArray(sigma).asType(dtype)
+        $0.denoiseMask[0..., 0, 0..., 0].asType(.float32) * MLXArray(sigma)
     } ?? MLX.full(
         [audioShape.batch, audioShape.frames],
-        values: MLXArray(sigma).asType(dtype)
+        values: MLXArray(sigma)
     )
     let globalTimestep = MLX.full(
         [videoState.targetShape.batch],
-        values: MLXArray(sigma).asType(dtype)
+        values: MLXArray(sigma)
     )
 
     let needsUnconditional = forceUnconditional
@@ -64,6 +63,13 @@ func predictGuidedLTX25AV(
     let needsIsolated = videoGuidance.modalityScale != 1 || audioGuidance.modalityScale != 1
     let positivePredictionCount = 1 + (needsPerturbed ? 1 : 0) + (needsIsolated ? 1 : 0)
     let transformerV2 = transformer as? LTXUnifiedAVTransformerV2
+    let stg = LTXAudioToVideoPerturbation.spatioTemporal(
+        videoBlocks: videoGuidance.spatioTemporalBlocks,
+        audioBlocks: audioGuidance.spatioTemporalBlocks
+    )
+    let guidanceStep = teaCacheController == nil
+        ? LTXGuidanceStep(perturbation: needsPerturbed ? stg : .none)
+        : nil
     let cacheDecision = ltxGuidanceProjectionCacheDecision(
         mode: guidanceProjectionCache,
         positivePredictionCount: positivePredictionCount,
@@ -136,6 +142,7 @@ func predictGuidedLTX25AV(
             audioCrossRope: audioCrossRope,
             transformer: transformer,
             perturbation: perturbation,
+            guidanceStep: guidanceStep,
             audioShape: audioShape
         )
     }
@@ -157,10 +164,7 @@ func predictGuidedLTX25AV(
     let perturbed = needsPerturbed ? predict(
         videoContext: positiveVideoContext,
         audioContext: positiveAudioContext,
-        perturbation: .spatioTemporal(
-            videoBlocks: videoGuidance.spatioTemporalBlocks,
-            audioBlocks: audioGuidance.spatioTemporalBlocks
-        ),
+        perturbation: stg,
         usePositiveTextProjectionCache: true,
         teaCacheBranch: .perturbed
     ) : conditioned
@@ -189,8 +193,7 @@ func predictGuidedLTX25AV(
             isolatedModality: isolated.audio
         )
     let one = MLXArray(1).asType(dtype)
-    guidedVideo = guidedVideo * videoState.denoiseMask
-        + videoState.cleanLatent * (one - videoState.denoiseMask)
+    guidedVideo = videoState.conditioned(guidedVideo)
     if let audioConditioning {
         guidedAudio = guidedAudio * audioConditioning.denoiseMask
             + audioConditioning.cleanLatent * (one - audioConditioning.denoiseMask)

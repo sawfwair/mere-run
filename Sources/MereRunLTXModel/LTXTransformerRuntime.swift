@@ -54,7 +54,8 @@ package protocol LTXUnifiedAVTransformerRuntime: Module {
         videoCrossRope: (cos: MLXArray, sin: MLXArray),
         audioCrossRope: (cos: MLXArray, sin: MLXArray),
         audioSigma: MLXArray,
-        perturbation: LTXAudioToVideoPerturbation
+        perturbation: LTXAudioToVideoPerturbation,
+        guidanceStep: LTXGuidanceStep?
     ) -> (videoVelocity: MLXArray, audioVelocity: MLXArray)
 }
 

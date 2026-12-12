@@ -23,9 +23,7 @@ func denoiseLTX25AVTokenLoop(
     var currentVideo = videoState
     var currentAudio = audioLatents
     let dtype = videoState.latent.dtype
-    if let ancestralNoiseSeed {
-        MLXRandom.seed(UInt64(bitPattern: Int64(ancestralNoiseSeed)))
-    }
+    let ancestralNoise = ancestralNoiseSeed.map { MLXRandom.RandomState(seed: UInt64(bitPattern: Int64($0))) }
 
     for index in 0..<(max(0, sigmas.count - 1)) {
         let sigma = sigmas[index]
@@ -39,91 +37,64 @@ func denoiseLTX25AVTokenLoop(
         let flatAudio = currentAudio
             .transposed(0, 2, 1, 3)
             .reshaped(audioShape.batch, audioShape.frames, audioShape.channels * audioShape.melBins)
-        let videoTimesteps = currentVideo.denoiseMask.squeezed(axis: -1)
-            * MLXArray(sigma).asType(dtype)
+        let videoTimesteps = ltx25Timesteps(mask: currentVideo.denoiseMask, sigma: sigma)
         let audioTimesteps = audioConditioning.map {
-            $0.denoiseMask[0..., 0, 0..., 0] * MLXArray(sigma).asType(dtype)
-        } ?? MLX.full(
-            [audioShape.batch, audioShape.frames],
-            values: MLXArray(sigma).asType(dtype)
-        )
-        let globalTimestep = MLX.full(
-            [currentVideo.targetShape.batch],
-            values: MLXArray(sigma).asType(dtype)
-        )
-        let velocity = transformer.forward(
-            videoLatent: currentVideo.latent,
-            videoKeyframesMask: currentVideo.keyframesMask,
-            videoAttentionMask: currentVideo.attentionMask,
-            audioLatent: flatAudio,
-            timestep: globalTimestep,
+            $0.denoiseMask[0..., 0, 0..., 0].asType(.float32) * MLXArray(sigma)
+        } ?? MLX.full([audioShape.batch, audioShape.frames], values: MLXArray(sigma))
+        let prediction = predictLTX25JointAVTokenDenoised(
+            videoState: currentVideo,
+            flatAudio: flatAudio,
             videoTimesteps: videoTimesteps,
             audioTimesteps: audioTimesteps,
+            globalTimestep: MLX.full([currentVideo.targetShape.batch], values: MLXArray(sigma)),
             videoContext: videoContext,
             audioContext: audioContext,
             videoRope: videoRope,
             audioRope: audioRope,
             videoCrossRope: videoCrossRope,
             audioCrossRope: audioCrossRope,
-            audioSigma: globalTimestep,
-            perturbation: .none
+            transformer: transformer,
+            perturbation: .none,
+            audioShape: audioShape
         )
-        var denoisedVideo = toDenoised(
-            noisy: currentVideo.latent,
-            velocity: velocity.videoVelocity,
-            sigma: sigma
-        )
+        let denoisedVideo = currentVideo.conditioned(prediction.video)
+        var denoisedAudio = prediction.audio
         let one = MLXArray(1).asType(dtype)
-        denoisedVideo = denoisedVideo * currentVideo.denoiseMask
-            + currentVideo.cleanLatent * (one - currentVideo.denoiseMask)
-        let audioVelocity = velocity.audioVelocity
-            .reshaped(audioShape.batch, audioShape.frames, audioShape.channels, audioShape.melBins)
-            .transposed(0, 2, 1, 3)
-        var denoisedAudio = toDenoised(
-            noisy: currentAudio,
-            velocity: audioVelocity,
-            sigma: sigma
-        )
         if let audioConditioning {
             denoisedAudio = denoisedAudio * audioConditioning.denoiseMask
                 + audioConditioning.cleanLatent * (one - audioConditioning.denoiseMask)
         }
 
-        if nextSigma > 0, ancestralNoiseSeed != nil {
+        if nextSigma > 0, let ancestralNoise {
             currentVideo.latent = ltxAncestralEulerStep(
                 sample: currentVideo.latent,
                 denoised: denoisedVideo,
                 sigma: sigma,
                 nextSigma: nextSigma,
-                noise: MLXRandom.normal(currentVideo.latent.shape).asType(dtype)
+                noise: MLXRandom.normal(currentVideo.latent.shape, key: ancestralNoise).asType(dtype)
             )
             currentAudio = ltxAncestralEulerStep(
                 sample: currentAudio,
                 denoised: denoisedAudio,
                 sigma: sigma,
                 nextSigma: nextSigma,
-                noise: MLXRandom.normal(currentAudio.shape).asType(dtype)
+                noise: MLXRandom.normal(currentAudio.shape, key: ancestralNoise).asType(dtype)
             )
-            currentVideo.latent = currentVideo.latent * currentVideo.denoiseMask
-                + currentVideo.cleanLatent * (one - currentVideo.denoiseMask)
+            currentVideo.latent = currentVideo.conditioned(currentVideo.latent)
             if let audioConditioning {
                 currentAudio = currentAudio * audioConditioning.denoiseMask
                     + audioConditioning.cleanLatent * (one - audioConditioning.denoiseMask)
             }
         } else if nextSigma > 0 {
-            let sigmaArray = MLXArray(sigma).asType(dtype)
-            let nextArray = MLXArray(nextSigma).asType(dtype)
-            currentVideo.latent = denoisedVideo
-                + nextArray * (currentVideo.latent - denoisedVideo) / sigmaArray
-            currentAudio = denoisedAudio
-                + nextArray * (currentAudio - denoisedAudio) / sigmaArray
+            currentVideo.latent = ltxEulerStep(
+                sample: currentVideo.latent, denoised: denoisedVideo, sigma: sigma, nextSigma: nextSigma
+            )
+            currentAudio = ltxEulerStep(
+                sample: currentAudio, denoised: denoisedAudio, sigma: sigma, nextSigma: nextSigma
+            )
         } else {
             currentVideo.latent = denoisedVideo
             currentAudio = denoisedAudio
-        }
-        if let audioConditioning {
-            currentAudio = currentAudio * audioConditioning.denoiseMask
-                + audioConditioning.cleanLatent * (one - audioConditioning.denoiseMask)
         }
         MLX.eval(currentVideo.latent, currentAudio)
     }
@@ -144,6 +115,7 @@ func predictLTX25JointAVTokenDenoised(
     audioCrossRope: LTXRope,
     transformer: any LTXUnifiedAVTransformerRuntime,
     perturbation: LTXAudioToVideoPerturbation,
+    guidanceStep: LTXGuidanceStep? = nil,
     audioShape: (batch: Int, channels: Int, frames: Int, melBins: Int)
 ) -> (video: MLXArray, audio: MLXArray) {
     let output = transformer.forward(
@@ -161,7 +133,8 @@ func predictLTX25JointAVTokenDenoised(
         videoCrossRope: videoCrossRope,
         audioCrossRope: audioCrossRope,
         audioSigma: globalTimestep,
-        perturbation: perturbation
+        perturbation: perturbation,
+        guidanceStep: guidanceStep
     )
     let video = (
         videoState.latent.asType(.float32)

@@ -123,7 +123,8 @@ enum LTXDiffVAEMetalNeighborhoodAttention {
         query: MLXArray,
         key: MLXArray,
         value: MLXArray,
-        kernel: (Int, Int, Int)
+        kernel: (Int, Int, Int),
+        outputFrames: Range<Int>? = nil
     ) -> MLXArray? {
         #if os(macOS) || os(iOS) || os(tvOS) || os(visionOS)
         guard ProcessInfo.processInfo.environment["MERERUN_LTX_DIFFVAE_ATTENTION"] != "mlx",
@@ -140,12 +141,17 @@ enum LTXDiffVAEMetalNeighborhoodAttention {
               query.dim(3) >= kernel.2 else {
             return nil
         }
-        let tokenCount = query.dim(1) * query.dim(2) * query.dim(3)
+        let frames = outputFrames ?? 0..<query.dim(1)
+        let tokenCount = frames.count * query.dim(2) * query.dim(3)
+        var outputShape = query.shape
+        outputShape[1] = frames.count
         let batchHeads = query.dim(0) * query.dim(4)
         return neighborhoodKernel(
             [query, key, value],
             template: [
                 ("Frames", query.dim(1)),
+                ("StartFrame", frames.lowerBound),
+                ("OutputFrames", frames.count),
                 ("Height", query.dim(2)),
                 ("Width", query.dim(3)),
                 ("Heads", query.dim(4)),
@@ -156,7 +162,7 @@ enum LTXDiffVAEMetalNeighborhoodAttention {
             ],
             grid: (32, tokenCount, batchHeads),
             threadGroup: (32, 1, 1),
-            outputShapes: [query.shape],
+            outputShapes: [outputShape],
             outputDTypes: [query.dtype]
         )[0]
         #else
@@ -166,14 +172,15 @@ enum LTXDiffVAEMetalNeighborhoodAttention {
 
     #if os(macOS) || os(iOS) || os(tvOS) || os(visionOS)
     private static let neighborhoodKernel = MLXFast.metalKernel(
-        name: "mere_ltx_diffvae_neighborhood_attention_3d_d64_v1",
+        name: "mere_ltx_diffvae_neighborhood_attention_3d_d64_v2",
         inputNames: ["queries", "keys", "values"],
         outputNames: ["output"],
         source: """
             constexpr uint HeadDimension = 64;
             uint dimension = thread_position_in_threadgroup.x;
             uint upper_dimension = dimension + 32;
-            uint query_token = threadgroup_position_in_grid.y;
+            uint output_token = threadgroup_position_in_grid.y;
+            uint query_token = output_token + StartFrame * Height * Width;
             uint batch_head = threadgroup_position_in_grid.z;
             uint head = batch_head % Heads;
             uint batch = batch_head / Heads;
@@ -230,8 +237,11 @@ enum LTXDiffVAEMetalNeighborhoodAttention {
                     }
                 }
             }
-            output[query_offset + dimension] = OutputT(accumulated / row_sum);
-            output[query_offset + upper_dimension] = OutputT(upper_accumulated / row_sum);
+            uint output_offset = (
+                (batch * OutputFrames * Height * Width + output_token) * Heads + head
+            ) * HeadDimension;
+            output[output_offset + dimension] = OutputT(accumulated / row_sum);
+            output[output_offset + upper_dimension] = OutputT(upper_accumulated / row_sum);
         """,
         ensureRowContiguous: true
     )

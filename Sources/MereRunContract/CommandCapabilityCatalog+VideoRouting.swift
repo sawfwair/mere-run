@@ -140,8 +140,7 @@ extension MereRunCapabilityCatalog {
 
     /// `--model-root` names a folder whose files decide the family, and wins over `--model`. With
     /// neither, the options pick the checkpoint (`VideoGenerationOptions.resolvedRequestedModel`),
-    /// in order: an LTX-2.5 Full recipe, an LTX-2.5 workflow, source audio or final quality, and
-    /// otherwise the LTX-2.3 draft checkpoint.
+    /// using LTX-2.5 Full for final quality, source audio and Full-only recipes.
     static let videoGenerateRouting = MereRunCapabilityRouting(
         modelFlags: ["--model-root", "--model"],
         defaultModels: [
@@ -152,34 +151,16 @@ extension MereRunCapabilityCatalog {
                     .init(flag: "--ltx-pipeline", values: ["keyframe-interpolation", "dev-one-stage"]),
                     .init(flag: "--ltx-sampler"),
                     .init(flag: "--distilled-lora-strength-stage-1"),
-                    .init(flag: "--distilled-lora-strength-stage-2")
-                ],
-                models: ["video-ltx25-full-bf16"]
-            ),
-            MereRunDefaultModelRule(
-                whenAny: [
-                    .init(flag: "--hdr"),
-                    .init(flag: "--high-quality-hdr"),
-                    .init(flag: "--text-embeddings"),
-                    .init(flag: "--enhance-prompt"),
-                    .init(flag: "--auto-duration"),
-                    .init(flag: "--video-decoder"),
-                    .init(flag: "--image-conditioning"),
-                    .atLeast("--num-generated-keyframes", 1),
-                    .init(flag: "--generated-keyframe"),
-                    .init(flag: "--video-conditioning")
-                ],
-                models: ["video-ltx25-distilled-bf16"]
-            ),
-            MereRunDefaultModelRule(
-                whenAny: [
+                    .init(flag: "--distilled-lora-strength-stage-2"),
+                    .init(flag: "--ltx-sigmas"),
+                    .init(flag: "--ltx-stage-2-sigmas"),
                     .init(flag: "--audio"),
                     .init(flag: "--quality", values: ["final"]),
                     .init(flag: "--variant", values: ["unified-av"])
                 ],
-                models: ["video-ltx23-full-mlx"]
+                models: ["video-ltx25-full-bf16"]
             ),
-            .always("video-ltx23-av-mlx")
+            .always(ltx25DistilledModel)
         ],
         families: [
             .init(VideoGenerateFamily.ltxMerged, title: "LTX (merged)", models: []),
@@ -248,7 +229,7 @@ extension MereRunCapabilityCatalog {
     /// folder they resolve to, which the session may or may not run.
     static let videoSessionRouting = MereRunCapabilityRouting(
         modelFlags: ["--model-root", "--model"],
-        defaultModels: [.always("video-ltx23-av-mlx")],
+        defaultModels: [.always(ltx25DistilledModel)],
         families: [
             .init(VideoSessionFamily.ltx23Distilled, title: "LTX-2.3 Distilled", models: ["video-ltx23-av-mlx"]),
             .init(VideoSessionFamily.ltx23Full, title: "LTX-2.3 Full", models: []),

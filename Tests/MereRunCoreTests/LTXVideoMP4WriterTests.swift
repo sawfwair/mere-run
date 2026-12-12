@@ -177,7 +177,7 @@ final class LTXVideoMP4WriterTests: MereRunCoreTestCase {
         try FFmpegMediaIO.writeMP4(
             bgra32FrameAt: { frameIndex in
                 requestedFrames.append(frameIndex)
-                return [UInt8](repeating: UInt8(frameIndex * 30), count: width * height * 4)
+                return Array(repeating: [UInt8(0), 0, 255, 255], count: width * height).flatMap { $0 }
             },
             width: width,
             height: height,
@@ -188,6 +188,7 @@ final class LTXVideoMP4WriterTests: MereRunCoreTestCase {
 
         XCTAssertEqual(requestedFrames, Array(0..<frameCount))
         XCTAssertEqual(try ffprobeVideoFrameCount(outputURL), frameCount)
+        try assertBT709Red(outputURL)
     }
 
     #if canImport(AVFoundation) && canImport(CoreGraphics)
@@ -208,7 +209,7 @@ final class LTXVideoMP4WriterTests: MereRunCoreTestCase {
         try AppleMediaVideoIO.writeMP4(
             bgra32FrameAt: { frameIndex in
                 requestedFrames.append(frameIndex)
-                return [UInt8](repeating: UInt8(frameIndex * 30), count: width * height * 4)
+                return Array(repeating: [UInt8(0), 0, 255, 255], count: width * height).flatMap { $0 }
             },
             width: width,
             height: height,
@@ -219,8 +220,27 @@ final class LTXVideoMP4WriterTests: MereRunCoreTestCase {
 
         XCTAssertEqual(requestedFrames, Array(0..<frameCount))
         XCTAssertEqual(try ffprobeVideoFrameCount(outputURL), frameCount)
+        try assertBT709Red(outputURL)
     }
     #endif
+
+    private func assertBT709Red(_ url: URL) throws {
+        let matrix = try runTool(MediaTool.ffprobePath, arguments: [
+            "-v", "error", "-select_streams", "v:0", "-show_entries", "stream=color_space",
+            "-of", "default=noprint_wrappers=1:nokey=1", url.path,
+        ])
+        XCTAssertEqual(matrix.trimmingCharacters(in: .whitespacesAndNewlines), "bt709")
+        guard isExecutableAvailable(MediaTool.ffmpegPath) else { return }
+        // Saturated red yields studio-range luma 63 for BT.709 and 81 for BT.601.
+        // Checking the decoded Y plane catches a writer that only changed the tag.
+        let output = try runTool(MediaTool.ffmpegPath, arguments: [
+            "-v", "error", "-i", url.path, "-frames:v", "1",
+            "-vf", "signalstats,metadata=mode=print:key=lavfi.signalstats.YAVG:file=-", "-f", "null", "-",
+        ])
+        let line = try XCTUnwrap(output.split(separator: "\n").first { $0.hasPrefix("lavfi.signalstats.YAVG=") })
+        let luma = try XCTUnwrap(Double(line.dropFirst("lavfi.signalstats.YAVG=".count)))
+        XCTAssertEqual(luma, 63, accuracy: 3)
+    }
 
     private func ffprobeAudioBitRate(_ url: URL) throws -> Int {
         let result = try runTool(

@@ -137,6 +137,13 @@ func denoiseGuidedLTX25AVTokenLoop(
                     stream: &substepNoiseStream
                 )
             )
+            // Res2s injects noise twice. Restore the clean guide before
+            // midpoint evaluation as well as after the full step.
+            midpointVideo = currentVideo.conditioned(midpointVideo).asType(.float32)
+            if let audioConditioning {
+                let mask = audioConditioning.denoiseMask.asType(.float32)
+                midpointAudio = midpointAudio * mask + audioConditioning.cleanLatent.asType(.float32) * (1 - mask)
+            }
             if sampler.res2sBongMath, step < 0.5, sigma > 0.03 {
                 for _ in 0..<sampler.res2sBongMathMaxIterations {
                     anchorVideo = midpointVideo.asType(.float32)
@@ -189,13 +196,12 @@ func denoiseGuidedLTX25AVTokenLoop(
                     stream: &stepNoiseStream
                 )
             )
-            let one = MLXArray(1).asType(dtype)
-            currentVideo.latent = currentVideo.latent * currentVideo.denoiseMask
-                + currentVideo.cleanLatent * (one - currentVideo.denoiseMask)
+            currentVideo.latent = currentVideo.conditioned(currentVideo.latent).asType(dtype)
             if let audioConditioning {
-                currentAudio = currentAudio * audioConditioning.denoiseMask
-                    + audioConditioning.cleanLatent * (one - audioConditioning.denoiseMask)
+                let mask = audioConditioning.denoiseMask.asType(.float32)
+                currentAudio = currentAudio * mask + audioConditioning.cleanLatent.asType(.float32) * (1 - mask)
             }
+            currentAudio = currentAudio.asType(dtype)
             MLX.eval(currentVideo.latent, currentAudio)
         }
         if workingSigmas.last == 0 {
@@ -312,12 +318,15 @@ func denoiseGuidedLTX25AVTokenLoop(
         case .res2s:
             preconditionFailure("Res2s is handled by the dedicated second-order loop.")
         }
-        let one = MLXArray(1).asType(dtype)
-        currentVideo.latent = currentVideo.latent * currentVideo.denoiseMask
-            + currentVideo.cleanLatent * (one - currentVideo.denoiseMask)
-        if let audioConditioning {
-            currentAudio = currentAudio * audioConditioning.denoiseMask
-                + audioConditioning.cleanLatent * (one - audioConditioning.denoiseMask)
+        // Deterministic Euler already blended the denoised prediction.
+        // Only injected noise needs a second mask.
+        if nextSigma > 0, sampler.eta > 0, sampler.mode == .eulerAncestral || sampler.mode == .cfgPlusPlus {
+            currentVideo.latent = currentVideo.conditioned(currentVideo.latent)
+            if let audioConditioning {
+                let one = MLXArray(1).asType(dtype)
+                currentAudio = currentAudio * audioConditioning.denoiseMask
+                    + audioConditioning.cleanLatent * (one - audioConditioning.denoiseMask)
+            }
         }
         MLX.eval(currentVideo.latent, currentAudio)
     }

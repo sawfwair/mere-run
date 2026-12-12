@@ -48,6 +48,18 @@ final class LTX25DFRLayoutTests: MereRunCoreTestCase {
         )
     }
 
+    func testTileAudioUsesPlaybackTimeAndConditioningRate() throws {
+        let ranges = try LTX25DFRLayout.tileRanges(
+            seamPositions: [64, 128, 192], frameCount: 193, tileCount: 2
+        )
+        let audio = MLXArray((0..<100).map(Float.init)).reshaped(1, 1, 100, 1)
+        let tile = LTX25DFRLayout.audioForTile(audio, range: ranges[1], playbackFPS: 48, sourceDuration: 4)
+        // 129 frames at 60 conditioning fps, with a 25 Hz audio latent.
+        XCTAssertEqual(tile.shape, [1, 1, 54, 1])
+        XCTAssertEqual(tile[0, 0, 0, 0].item(Float.self), 100 / 3, accuracy: 1e-5)
+        XCTAssertEqual(tile[0, 0, 53, 0].item(Float.self), 99, accuracy: 1e-5)
+    }
+
     func testStitchDropsLeadInAndSharedSeam() throws {
         let ranges = try LTX25DFRLayout.tileRanges(
             seamPositions: [32, 64],

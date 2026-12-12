@@ -20,7 +20,7 @@ extension WorkflowMaterializationEnvironment {
                 case "image.generate": ImageGenerate.defaultManagedModelID.rawValue
                 case "vision.ground": VisionGround.defaultManagedModelID.rawValue
                 case "vision.segment", "vision.track": VisionSegment.defaultManagedModelID.rawValue
-                case "video.generate": ModelResolver.ModelID.ltxVideo23AVMLX.rawValue
+                case "video.generate": ModelResolver.ModelID.ltxVideo25DistilledBF16.rawValue
                 default: nil
                 }
             },

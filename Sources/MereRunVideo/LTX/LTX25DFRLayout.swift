@@ -111,6 +111,33 @@ public struct LTX25DFRTileRange: Sendable, Equatable {
 }
 
 public enum LTX25DFRLayout {
+    static func conditioningFPS(_ playbackFPS: Double) -> Double {
+        playbackFPS > 30 ? 60 : playbackFPS
+    }
+
+    /// Select the tile by playback time. Its audio token count follows the
+    /// transformer's conditioning rate, which can differ from playback.
+    static func audioForTile(
+        _ audio: MLXArray,
+        range: LTX25DFRTileRange,
+        playbackFPS: Double,
+        sourceDuration: Double
+    ) -> MLXArray {
+        let frames = range.pixelEnd - range.pixelStart + 1
+        let count = computeAudioLatentFrameCount(videoFrames: frames, fps: conditioningFPS(playbackFPS))
+        let cellsPerFrame = Double(audio.dim(2)) / sourceDuration / playbackFPS
+        let positions = (0..<count).map { index in
+            let pixel = Double(range.pixelStart) + Double(index * frames) / Double(count)
+            return min(pixel * cellsPerFrame, Double(audio.dim(2) - 1))
+        }
+        let lower = positions.map { Int32($0) }
+        let upper = lower.map { min($0 + 1, Int32(audio.dim(2) - 1)) }
+        let fractions = zip(positions, lower).map { Float($0 - Double($1)) }
+        let weight = MLXArray(fractions).reshaped(1, 1, count, 1).asType(audio.dtype)
+        return audio[0..., 0..., MLXArray(lower), 0...] * (1 - weight)
+            + audio[0..., 0..., MLXArray(upper), 0...] * weight
+    }
+
     public static let segmentCandidates = [24, 32]
     public static let tileLeadSegments = 1
 

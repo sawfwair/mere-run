@@ -41,7 +41,7 @@ extension LTXUnifiedAVTransformerV2 {
             runner = compiledBlockRunner
         } else {
             let created = LTXUnifiedAVTransformerV2Block(
-                videoFeedForwardBias: videoFeedForwardBias
+                videoFeedForwardBias: checkpointKind.videoFeedForwardBias
             )
             compiledBlockRunner = created
             runner = created

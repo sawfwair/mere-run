@@ -10,6 +10,34 @@ Every command writes its output path to stdout and its progress and diagnostics
 to stderr. To serve a navigable, camera-controlled world instead of finished
 clips, see [Persistent world runtime](./world.md).
 
+## Direct a shot in macOS Studio
+
+Open **Video → Generate** and choose an LTX 2.5 checkpoint. Studio starts with
+Full at 1536 × 1024. Use the format menu beside the recipe to set the canvas
+and frame rate, then choose the length in frames or seconds. **Sound** adds a
+generated soundtrack. For dialogue or music you already have, choose **Audio**.
+
+| Workflow | Controls |
+| --- | --- |
+| **Text** | Describe the scene, action and camera movement. |
+| **Image** | Drop the first frame and adjust how closely the shot follows it. |
+| **First & last** | Set both images and their strengths. The swap button reverses the anchors together with their strengths. |
+| **Keyframes** | Add two or more images. Drag each marker or enter its frame number. Use **Space evenly** to redistribute the images after a length change. |
+| **Audio** | Choose a soundtrack. Drag the selected interval on its waveform or enter the start time, then audition the interval. You can also add first and last frames. |
+| **Video** | Choose a reference clip and a compatible IC-LoRA file. Adjust the reference and adapter strengths separately. The adapter determines which features carry over. |
+| **Retake** | Open **Video → Edit**, select a source clip, set In and Out on the filmstrip, preview the interval, and choose which tracks to regenerate. |
+
+Switching workflows keeps your inputs in the draft. Only the active workflow's
+inputs go to the run. **Audio** and **Keyframes** select Full. **Text**,
+**Image** and **First & last** also offer HQ and DFR. [DFR requires a separate
+detailer](#use-ltx-2-5-pipelines). Studio omits LTX 2.3 from the generation and
+retake pickers. Explicit legacy commands remain available for replay.
+
+After generation, choose **Retake** or **Use as reference** on a video result.
+Retake needs a clip with at least nine frames, a frame count of `8n+1`, and
+dimensions divisible by 32. Regenerating only video preserves the source audio
+and requires an existing soundtrack. Regenerating only audio keeps the picture.
+
 ## Choose a model
 
 The following table maps common goals to the managed model ID and the command
@@ -18,10 +46,8 @@ never downloads weights while it generates.
 
 | Goal | Model ID | Command |
 | --- | --- | --- |
-| Fast drafts for prompt, camera, and composition checks (default) | `video-ltx23-av-mlx` | `video generate` |
-| LTX 2.3 final-quality video, generated audio, or source-audio video | `video-ltx23-full-mlx` | `video generate --quality final` |
-| LTX 2.5 synchronized video and stereo audio in a self-contained, ungated bundle | `video-ltx25-distilled-bf16` | `video generate`, `video retake`, `video dub-it` |
-| LTX 2.5 full, HQ, DFR, keyframe, IC-LoRA, HDR, and source-audio pipelines | `video-ltx25-full-bf16` | `video generate`, `video retake`, `video dub-it` |
+| LTX 2.5 drafts, first and last frames, optional generated audio (CLI default) | `video-ltx25-distilled-bf16` | `video generate`, `video session`, `video retake`, `video dub-it` |
+| LTX 2.5 Full, HQ, DFR, keyframe interpolation and source audio | `video-ltx25-full-bf16` | `video generate --quality final`, `video generate --audio` |
 | Animate a start frame with Wan 2.2 | `video-wan22-ti2v-5b-mlx` | `video generate --image` |
 | Highest-fidelity MiniMax-H3 video with 32 kHz stereo audio | `video-minimax-h3-fl2va-bf16-mlx` | `video generate` |
 | Smaller MiniMax-H3 core with the same adapters | `video-minimax-h3-fl2va-8bit-mlx` | `video generate` |
@@ -31,10 +57,10 @@ never downloads weights while it generates.
 | Animate or replace a masked subject | `video-scail2-14b-mlx` | `video animate` |
 | Navigate a persistent generated world | `video-dreamx-world-5b-ar-mlx` | `world serve` |
 
-Three IDs remain only for compatibility:
+Compatibility models remain available by explicit selection.
 
-- `video-ltx23-a2vid-mlx` preserves existing LTX 2.3 source-audio installs.
-  Use `video-ltx23-full-mlx` for new pulls.
+- `video-ltx23-av-mlx`, `video-ltx23-full-mlx` and `video-ltx23-a2vid-mlx`
+  preserve existing LTX 2.3 workflows.
 - `video-ltx-av` is the legacy merged LTX root, superseded by LTX 2.3. Only
   `video export-latents` still requires it.
 - `video-minimax-h3-fl2va-mlx` is the legacy Q4 FL2VA package. It remains
@@ -71,8 +97,8 @@ cases. For the other two commands:
   `--negative-prompt`, `--steps`, and the video and audio guidance options, and
   runs the convolutional decoder whatever `--video-decoder` says. Every other
   video checkpoint stops immediately.
-- `video session` runs `video-ltx23-av-mlx` (the default),
-  `video-ltx23-full-mlx`, or either LTX 2.5 checkpoint. `--ltx-teacache` stops
+- `video session` defaults to `video-ltx25-distilled-bf16`. It also runs
+  `video-ltx25-full-bf16` and explicit LTX 2.3 Distilled or Full installs. `--ltx-teacache` stops
   the session on the distilled checkpoints before loading, rather than failing
   each request; LTX 2.3 Full warns that TeaCache has no effect. Wan 2.2 and
   MiniMax-H3 stop immediately.
@@ -96,7 +122,7 @@ add `--preflight --json`:
 
 ```bash
 mere.run video generate "A wooden boat floats on calm water" \
-  --model video-ltx23-av-mlx --num-frames 25 \
+  --model video-ltx25-distilled-bf16 --num-frames 25 \
   --output boat.mp4 --preflight --json
 ```
 
@@ -121,7 +147,7 @@ Invalid nonfinite numeric arguments appear as `"Infinity"`, `"-Infinity"`, or
 
 The default `--quality draft` lane is the speed path. It writes video-only MP4s
 by default and is the right first pass for prompt, camera, subject, and
-composition checks. For the split-layout LTX 2.3 model, it retains the joint AV
+composition checks. LTX 2.5 Distilled retains the joint AV
 denoising tokens that influence video through audio-to-video cross attention,
 but skips loading and decoding the audio VAE and vocoder and writes no audio
 stream.
@@ -164,7 +190,7 @@ dev plus distilled-LoRA two-stage pipeline and still writes a video-only MP4 by
 default:
 
 ```bash
-mere.run model pull video-ltx23-full-mlx --accept-model-license
+mere.run model pull video-ltx25-full-bf16 --accept-model-license
 mere.run video generate \
   "a red fox runs across a snowy clearing, detailed winter fur, natural motion" \
   --quality final \
@@ -177,30 +203,29 @@ meaningful speed change comes from choosing the draft checkpoint.
 
 ## Generate synchronized audio and video
 
-For LTX 2.3 audio and video, pull the managed model ID. The pull also installs
-its Gemma 3 text-encoder companion.
+Both LTX 2.5 checkpoints generate synchronized audio. This example uses Full.
 
 ```bash
-mere.run model pull video-ltx23-full-mlx --accept-model-license
+mere.run model pull video-ltx25-full-bf16 --accept-model-license
 mere.run video generate \
   "dialogue with clean background music" \
   --quality final \
   --output-mode audio-video \
   --duration 15 \
   --fps 24 \
-  --output ./ltx23.mp4
+  --output ./ltx25.mp4
 ```
 
 Use `--duration` instead of pairing `--num-frames` and `--fps` manually for
-representative unified AV tests. LTX 2.3 expects 24 frames per second; for
+representative unified AV tests. The default is 24 frames per second. For
 example, 15 seconds resolves to 361 frames at 24 frames per second because LTX
 frame counts must satisfy `8n+1`.
 
 `--quality final --output-mode audio-video` runs the official two-stage quality
 path: guided dev denoising for both audio and video at half resolution, followed
-by x2 latent upscaling and four-step refinement after fusing the distilled LoRA.
+by x2 latent upscaling and video refinement conditioned on the clean audio.
 
-Add `--timings` to print phase timings for native LTX 2.3 draft, final, or A2Vid
+Add `--timings` to print phase timings for native LTX draft, final, or A2Vid
 generation. `--timings-output PATH` writes the same typed report as JSON,
 including model-component loading, text encoding, each denoising stage, LoRA
 fusion where applicable, upsampling, video and audio decode, MP4 writing,
@@ -213,7 +238,7 @@ The requested segment directly conditions video motion, and that same decoded
 source segment becomes the output soundtrack.
 
 ```bash
-mere.run model pull video-ltx23-full-mlx --accept-model-license
+mere.run model pull video-ltx25-full-bf16 --accept-model-license
 mere.run video generate \
   "the singer performs beneath sweeping blue spotlights" \
   --audio ./song.wav \
@@ -239,13 +264,29 @@ at a time, and runs the four upstream distilled sigmas. `--a2v-guidance-scale`,
 advanced controls. The `--a2v-guidance-scale` value is also the video stream's
 audio-to-video modality guidance in full unified AV.
 
-`video-ltx23-av-mlx` and `video-ltx25-distilled-bf16` reject `--audio`; use
-`video-ltx23-full-mlx` or `video-ltx25-full-bf16`.
+Source audio selects LTX 2.5 Full. You can combine it with `--image`,
+`--end-image` and timed image guides. DFR and the dedicated keyframe
+interpolation pipeline generate their own audio.
+
+## Use a source video
+
+For a timed edit, use `video retake --source clip.mp4` with `--start-time`
+and `--end-time`. Add `--preserve-audio` to keep the soundtrack.
+
+For reference-guided generation, both 2.5 checkpoints accept
+`--video-conditioning clip.mp4=1` with a compatible `--lora control.safetensors`.
+The adapter determines how the clip guides the new shot. This path requires
+an IC-LoRA and cannot be combined with DFR. Source-audio generation ignores
+the video reference. There is no generic video restyle strength control.
 
 ## Use LTX 2.5 pipelines
 
-The two LTX 2.5 checkpoints implement the official LTX 2.5 inference family
-directly in Swift and MLX:
+A plain CLI generation selects LTX 2.5 Distilled. `--quality final`, `--audio`,
+HQ, DFR and the keyframe interpolation pipeline select LTX 2.5 Full.
+An explicit model or model root wins. New macOS Studio
+video drafts start with LTX 2.5 Full at 1536 × 1024. The smaller 768 × 512 preset
+reduces memory and runtime but also reduces the first stage to 384 × 256.
+Saved drafts keep their dimensions.
 
 - `video-ltx25-distilled-bf16` is a public, self-contained distribution of
   about 53.9 GB. The transformer, VAEs, upsampler, and duration head stay BF16;
@@ -286,7 +327,19 @@ The following options select the other official pipelines:
 | Diffusion Fidelity Rendering (DFR) | `--dfr`, optional `--detailing-lora` and `--temporal-upsample-rounds` |
 | HDR and EXR output | `--hdr`, `--hdr-transfer`, and the other HDR options |
 
-DFR's spatial detailer is a separately gated adapter:
+For production detail, Lightricks recommends [DFR](https://github.com/Lightricks/LTX-2#dfr-production-quality).
+It uses the standalone distilled transformer inside the Full bundle, generated
+keyframes and an x2 spatial detailer. Start with zero temporal rounds to
+evaluate detail at the original frame rate. One round turns 121 frames at
+24 fps into 241 frames at 48 fps.
+
+DFR requires a separately gated adapter. By default, `--dfr` resolves
+`ltx25-pixel-spatial-upscaler-x2` at strength 0.5. If the managed copy is
+absent, a matching revision under the checkpoint's `adapters/` directory
+can supply it after size and SHA-256 verification. Use `--detailing-lora`
+to specify an installed adapter ID or file and append `=STRENGTH` for
+an explicit weight. Use `--preflight --json` to check the resolved file
+and geometry before loading the model.
 
 ```bash
 mere.run adapter pull ltx25-pixel-spatial-upscaler-x2 --accept-license
@@ -362,10 +415,10 @@ request keys are `prompt` and `output`.
 printf '%s\n' \
   '{"id":"draft-1","prompt":"a fox runs across snow","output":"./draft-1.mp4","width":512,"height":320,"num_frames":33,"fps":24,"seed":7}' \
   '{"id":"draft-2","prompt":"a fox runs across snow","output":"./draft-2.mp4","width":512,"height":320,"num_frames":33,"fps":24,"seed":7}' \
-  | mere.run video session --model video-ltx23-av-mlx
+  | mere.run video session --model video-ltx25-distilled-bf16
 ```
 
-Use `--model video-ltx23-full-mlx` for the two-stage quality lane. That session
+Use `--model video-ltx25-full-bf16` for the two-stage quality lane. That session
 keeps the dev transformer and official distilled LoRA resident, leaves the dev
 weights unchanged for Stage 1, and activates the adapter only during Stage 2.
 This avoids permanent BF16 weight fusion and permits repeat requests without

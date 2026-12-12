@@ -442,18 +442,28 @@ struct LTX25VideoTokenState {
         )
     }
 
-    mutating func addNoise(scale: Float) {
-        let noise = MLXRandom.normal(latent.shape).asType(latent.dtype)
+    mutating func pinPrefix(_ frames: MLXArray) {
+        let tokens = ltxVideoPatchify(frames)
+        cleanLatent = replacingLTXTokenPrefix(cleanLatent, with: tokens)
+        let mask = MLX.zeros([targetShape.batch, tokens.dim(1), 1], dtype: denoiseMask.dtype)
+        denoiseMask = replacingLTXTokenPrefix(denoiseMask, with: mask)
+    }
+
+    func conditioned(_ prediction: MLXArray) -> MLXArray {
+        let mask = denoiseMask.asType(.float32)
+        return (cleanLatent.asType(.float32) * (1 - mask) + prediction.asType(.float32) * mask)
+            .asType(prediction.dtype)
+    }
+
+    mutating func addNoise(scale: Float, generator: MLXRandom.RandomState? = nil) {
+        let noise = MLXRandom.normal(latent.shape, key: generator).asType(latent.dtype)
         addNoise(noise, scale: scale)
     }
 
     mutating func addNoise(_ noise: MLXArray, scale: Float) {
         precondition(noise.shape == latent.shape, "noise must match the token sequence")
-        let scaleArray = MLXArray(scale).asType(latent.dtype)
-        let noised = latent * (MLXArray(1).asType(latent.dtype) - scaleArray)
-            + noise.asType(latent.dtype) * scaleArray
-        latent = cleanLatent * (MLXArray(1).asType(latent.dtype) - denoiseMask)
-            + noised * denoiseMask
+        let noised = latent.asType(.float32) * (1 - scale) + noise.asType(.float32) * scale
+        latent = conditioned(noised).asType(latent.dtype)
     }
 
     func mainLatent() -> MLXArray {
@@ -684,4 +694,10 @@ private func replacingLTXTokenPrefix(_ array: MLXArray, with replacement: MLXArr
         [replacement, array[0..., replacement.dim(1)..., 0...]],
         axis: 1
     )
+}
+
+// Scale in FP32. Rounding sigma to BF16 before multiplying by 1000 changes
+// the phase of the transformer's sinusoidal timestep embeddings.
+func ltx25Timesteps(mask: MLXArray, sigma: Float) -> MLXArray {
+    mask.squeezed(axis: -1).asType(.float32) * MLXArray(sigma)
 }

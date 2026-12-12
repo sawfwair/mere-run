@@ -76,7 +76,8 @@ func denoiseAVLoop(
             videoCrossRope: videoCrossRope,
             audioCrossRope: audioCrossRope,
             audioSigma: globalTimestep,
-            perturbation: .none
+            perturbation: .none,
+            guidanceStep: nil
         )
 
         let videoVelocity = velocity.videoVelocity
