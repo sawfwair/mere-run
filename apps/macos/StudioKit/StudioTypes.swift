@@ -437,6 +437,7 @@ package struct StudioDraft: Codable, Equatable, Sendable {
     package var cohereTranscriptMode: String?
     /// Video's LTX LoRAs as `PATH[=STRENGTH]`, one per line or separated by commas.
     package var videoLoRAs: String?
+    package var videoDirection: StudioVideoDirection?
     package var videoEnhancePrompt: Bool?
     /// Segment's and Track's `--show-boxes`, and Segment's `--multimask`.
     package var visionShowBoxes: Bool?
@@ -466,8 +467,8 @@ package struct StudioDraft: Codable, Equatable, Sendable {
         inputPath = ""
         batchInputs = nil
         model = CommandCatalog.template(id: mode.defaultTemplateID)?.defaultModel ?? ""
-        width = mode == .video ? 768 : 1024
-        height = mode == .video ? 512 : 1024
+        width = mode == .video ? (base?.width ?? 1536) : 1024
+        height = mode == .video ? (base?.height ?? 1024) : 1024
         steps = mode == .music ? 8 : mode == .video ? 40 : 4
         seed = ""
         durationSeconds = 10
@@ -599,6 +600,7 @@ package struct StudioDraft: Codable, Equatable, Sendable {
         speechPackedWeights = nil
         cohereTranscriptMode = nil
         videoLoRAs = nil
+        videoDirection = nil
         videoEnhancePrompt = nil
         visionShowBoxes = nil
         visionMultimask = nil
@@ -673,6 +675,7 @@ package enum StudioCapabilityRequirement: Equatable {
 package enum StudioCommandError: LocalizedError, Equatable {
     case missingPrompt(String)
     case missingInput(String)
+    case invalidVideo(String)
     /// Every drawn prompt is a negative point, which only ever refines a box or a positive point.
     case negativePointsOnly
     case missingTemplate(CommandTemplateID)
@@ -687,6 +690,7 @@ package enum StudioCommandError: LocalizedError, Equatable {
             return "\(label) is required."
         case .missingInput(let label):
             return "Attach \(label.lowercased()) first."
+        case .invalidVideo(let reason): return reason
         case .negativePointsOnly:
             return "Add a box or a positive point for the negative points to refine."
         case .missingTemplate(let id):
@@ -722,6 +726,10 @@ package enum StudioCommandAdapter {
 
         if validating {
             try validate(mode: mode, templateID: templateID, draft: effective)
+            if mode == .video, let scope, scope.supportsVideoDirection,
+               let issue = studioDraft.videoWorkflowIssue(scope: scope) {
+                throw StudioCommandError.invalidVideo(issue)
+            }
             // Scoping would drop a file the model can't read; a run says so instead.
             if let scope, let slot = mode.unreadAttachmentSlots(for: studioDraft, scope: scope).first {
                 throw StudioCommandError.unread(slot, family: scope.family?.title)
@@ -1002,6 +1010,13 @@ package enum StudioCommandAdapter {
             draft.h3Steps = studioDraft.h3Steps
             draft.h3ReferenceInputs = studioDraft.h3ReferenceInputs
             draft.videoLoRAs = studioDraft.videoLoRAs
+            draft.videoDirection = studioDraft.videoDirection?.forRun
+            if let direction = studioDraft.videoDirection {
+                let workflow = direction.workflow
+                if workflow != .audio { draft.audioPath = "" }
+                if workflow != .audio && workflow != .endpoints { draft.endImagePath = "" }
+                if workflow != .audio && workflow != .endpoints && workflow != .image { draft.inputPath = "" }
+            }
             draft.videoEnhancePrompt = studioDraft.videoEnhancePrompt
 
         case .sfx:

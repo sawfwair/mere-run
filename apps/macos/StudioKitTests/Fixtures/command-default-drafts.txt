@@ -262,12 +262,11 @@ videoExportLatents	prompt	a cinematic drone flythrough over snowy mountains
 videoExportLatents	seed	42
 videoExportLatents	width	768
 videoGenerate	cfgScale	5.0
-videoGenerate	height	512
 videoGenerate	model	video-ltx25-full-bf16
 videoGenerate	outputPath	~/Pictures/mere.run/Video/generate-video-<stamp>.mp4
 videoGenerate	prompt	a cinematic drone flythrough over snowy mountains
 videoGenerate	steps	40
-videoGenerate	width	768
+videoGenerate	width	1536
 videoPrepareMasks	model	vision-segment-sam31
 videoPrepareMasks	outputPath	~/Documents/mere.run/Video/prepare-scail-2-masks-<stamp>
 videoRetake	model	video-ltx25-distilled-bf16
@@ -275,7 +274,7 @@ videoRetake	outputPath	~/Pictures/mere.run/Video/retake-video-<stamp>.mp4
 videoRetake	prompt	continue the performance with natural synchronized motion
 videoRetake	seed	42
 videoRetake	steps	30
-videoSession	model	video-ltx23-full-mlx
+videoSession	model	video-ltx25-full-bf16
 visionCaption	maxTokens	96
 visionCaption	outputPath	~/Documents/mere.run/Vision/caption-<stamp>
 visionCaption	prompt	Write a short, concrete caption describing the image for LoRA training. Avoid fluff.

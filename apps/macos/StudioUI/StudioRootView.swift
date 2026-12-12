@@ -32,6 +32,7 @@ private struct StudioWorkspaceView: View {
     @ObservedObject private var controller: MereRunController
     @ObservedObject private var library: StudioLibraryStore
     @ObservedObject private var navigation: NavigationModel
+    @State private var showingVideoInputs = false
     @State private var prompt: StudioPromptTaskController
     @Environment(\.openWindow) private var openWindow
     @Environment(\.controlActiveState) private var controlActiveState
@@ -929,7 +930,11 @@ private struct StudioWorkspaceView: View {
 
     @ViewBuilder
     private var canvas: some View {
-        if showsConversation {
+        if mode == .video, draft.videoWorkflow != .text, !readiness.blocksRun, activePullJob == nil,
+           scopeSource.scope(mode: mode, draft: draft)?.supportsVideoDirection == true,
+           showingVideoInputs || feedCards.isEmpty {
+            StudioVideoSourceCanvas(draft: $prompt.draft)
+        } else if showsConversation {
             StudioConversationView(
                 item: activeConversationItem,
                 liveReply: activeConversationLiveReply,
@@ -1056,7 +1061,7 @@ private struct StudioWorkspaceView: View {
     }
 
     private var feedActions: StudioFeedActions {
-        StudioFeedActions(
+        var actions = StudioFeedActions(
             vary: varyLibraryItem,
             rerun: retryLibraryItem,
             saveTo: saveOutput,
@@ -1072,6 +1077,11 @@ private struct StudioWorkspaceView: View {
             runVariations: runLibraryVariations,
             compare: openComparison
         )
+        if mode == .video {
+            actions.retake = { openVideoRetake(source: $0) }
+            actions.reference = useVideoReference
+        }
+        return actions
     }
 
     /// The Converse archetype: thread header, transcript, and readiness in place of the canvas.
@@ -1112,8 +1122,36 @@ private struct StudioWorkspaceView: View {
             onShowModels: { navigation.open(task: .modelsInstalled) },
             onRecallPrompt: prompt.recallPrompt,
             onRunVariations: prompt.offersVariations ? { runComposerVariations($0) } : nil,
-            showsScopeNote: !showsInspectorColumn && !showsCommandColumn
+            showsScopeNote: !showsInspectorColumn && !showsCommandColumn,
+            onRetake: { openVideoRetake() },
+            videoInputs: mode == .video && !feedCards.isEmpty && !readiness.blocksRun ? $showingVideoInputs : nil
         )
+    }
+
+    private func useVideoReference(_ url: URL) {
+        if scopeSource.scope(mode: mode, draft: draft)?.supportsVideoDirection != true {
+            draft.model = StudioDraft.fullVideoModel
+            draft.videoQuality = .final
+        }
+        draft.selectVideo(.reference, fullAvailable: true)
+        draft.videoReferencePath = url.path
+        showingVideoInputs = true
+    }
+
+    private func openVideoRetake(source: URL? = nil) {
+        let sessions = controller.taskSessions
+        var edit = sessions.taskDraft(for: .videoEdit) ?? StudioTaskDraft(templateID: .videoRetake)
+        edit.switchTemplate(to: .videoRetake)
+        if let source {
+            edit.batchInputPaths = []
+            edit.form["--source"] = .text(source.path)
+        } else if draft.videoWorkflow == .reference, !draft.videoReferencePath.isBlank, edit.text("--source").isBlank {
+            edit.form["--source"] = .text(draft.videoReferencePath)
+        }
+        sessions.setTaskDraft(edit, for: .videoEdit)
+        sessions.setFocus(nil, for: .videoEdit)
+        sessions.setComparison(nil, for: .videoEdit)
+        navigation.open(task: .videoEdit)
     }
 
     // MARK: - Presentation
@@ -1583,6 +1621,7 @@ private struct StudioWorkspaceView: View {
 
     private func runStudioCommand() {
         studioError = nil
+        showingVideoInputs = false
         do {
             if let taskDraft = taskDraftBinding {
                 // The task workspace's Run and the Command view's Run submit the same draft.

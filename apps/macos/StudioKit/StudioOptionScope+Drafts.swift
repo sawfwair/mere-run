@@ -67,9 +67,10 @@ extension StudioDraft {
         guard scope.family != nil else { return self }
         let bindings = StudioContractBindings.bindings(for: mode)
         let withheld = scope.withheld(bindings.keys)
-        guard !withheld.isEmpty else { return self }
-        let baseline = Self.baseline(for: mode)
         var scoped = self
+        if mode == .video && !scope.supportsVideoDirection { scoped.videoDirection = nil }
+        guard !withheld.isEmpty else { return scoped }
+        let baseline = Self.baseline(for: mode)
         for flag in withheld {
             guard let binding = bindings[flag] else { continue }
             if let option = scope.option(flag), option.defaultValue != nil {

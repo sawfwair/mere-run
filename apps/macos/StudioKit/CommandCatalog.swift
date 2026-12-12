@@ -910,6 +910,7 @@ package struct CommandDraft: Equatable, Codable {
     /// LTX runtime LoRAs as `PATH[=STRENGTH]`, one per line or comma-separated, and
     /// `--enhance-prompt`. Optional preserves older Library rows.
     package var videoLoRAs: String?
+    package var videoDirection: StudioVideoDirection?
     package var videoEnhancePrompt: Bool?
     package var modelRoot = ""
     package var referenceMaskPath = ""

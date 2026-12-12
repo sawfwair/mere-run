@@ -274,7 +274,12 @@ struct StudioTaskWorkspace: View {
 
     @ViewBuilder
     private var canvas: some View {
-        if let archetype = task.analyzeArchetype {
+        if draft.templateID == .videoRetake, !draft.text("--source").isBlank,
+           feedCards.isEmpty, !readiness.blocksRun, activePullJob == nil,
+           StudioOutputFileKind.classify(URL(fileURLWithPath: draft.text("--source"))) == .video {
+            StudioSourceMovie(url: URL(fileURLWithPath: draft.text("--source")))
+                .frame(maxWidth: .infinity, maxHeight: .infinity).padding(24)
+        } else if let archetype = task.analyzeArchetype {
             StudioAnalyzeCanvas(
                 archetype: archetype,
                 presentation: presentation,

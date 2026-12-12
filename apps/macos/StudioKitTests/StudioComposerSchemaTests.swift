@@ -261,11 +261,13 @@ final class StudioComposerSchemaTests: XCTestCase {
         XCTAssertFalse(square.matches(draft))
 
         for preset in StudioAspectPreset.presets(for: .video) {
-            XCTAssertEqual(preset.width % 32, 0, "\(preset.label) video width is not a multiple of 32")
-            XCTAssertEqual(preset.height % 32, 0, "\(preset.label) video height is not a multiple of 32")
+            XCTAssertEqual(preset.width % 64, 0, "\(preset.label) video width is not a multiple of 64")
+            XCTAssertEqual(preset.height % 64, 0, "\(preset.label) video height is not a multiple of 64")
         }
         var video = StudioDraft()
         video.reset(for: .video)
+        XCTAssertEqual(video.width, 1536)
+        XCTAssertEqual(video.height, 1024)
         XCTAssertTrue(StudioAspectPreset.presets(for: .video).contains { $0.matches(video) })
     }
 

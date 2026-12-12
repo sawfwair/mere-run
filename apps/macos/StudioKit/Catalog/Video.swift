@@ -93,9 +93,9 @@ extension CommandCatalog {
             id: .videoSession,
             category: .media,
             title: "Resident LTX session",
-            subtitle: "Keep LTX 2.3 warm for JSONL requests",
+            subtitle: "Keep LTX 2.5 warm for JSONL requests",
             systemImage: "bolt.horizontal.circle",
-            defaultModel: "video-ltx23-full-mlx"
+            defaultModel: "video-ltx25-full-bf16"
         )
     ]
 }
@@ -131,6 +131,26 @@ extension CommandArguments {
         if !draft.secondaryText.isBlank { args.option(F.negativePrompt, draft.secondaryText) }
         if draft.videoEnhancePrompt == true { args.flag(F.enhancePrompt) }
         args.repeated(F.lora, pathList(draft.videoLoRAs ?? ""))
+        if let direction = draft.videoDirection, scope.supportsVideoDirection {
+            switch direction.workflow {
+            case .keyframes:
+                args.option(F.ltxPipeline, "keyframe-interpolation")
+                for guide in direction.sortedGuides {
+                    args.option(F.imageConditioning, "\(guide.frame):\(guide.path):\(format(guide.strength))")
+                }
+            case .reference:
+                if !direction.reference.isBlank {
+                    args.option(F.videoConditioning, "\(direction.reference)=\(format(direction.referenceStrength))")
+                }
+                if !direction.adapter.isBlank {
+                    args.option(F.lora, "\(direction.adapter)=\(format(direction.adapterStrength))")
+                }
+            case .image, .endpoints, .text:
+                if direction.recipe == .hq { args.option(F.ltxPreset, "hq") }
+                if direction.recipe == .dfr { args.flag(F.dfr) }
+            case .audio: break
+            }
+        }
         // MiniMax-H3 picks its schedule from the packed geometry unless the draft overrides it.
         if scope.uses(F.h3Acceleration) {
             if let h3Steps = draft.h3Steps { args.option(F.steps, String(h3Steps)) }
@@ -337,6 +357,15 @@ extension CommandCatalog {
             typealias F = CommandFlags.VideoGenerate
             let scope = StudioOptionScope.videoGenerate(draft, source: source)
             if let refusal = scope.blockingReason { return refusal }
+            if let direction = draft.videoDirection, scope.supportsVideoDirection {
+                let last = StudioDraft.videoLastFrame(
+                    frames: draft.numFrames, seconds: draft.useDuration ? draft.durationSeconds : nil, fps: draft.fps
+                )
+                if let issue = direction.issue(start: draft.inputPath, end: draft.endImagePath, audio: draft.audioPath, lastFrame: last) {
+                    return issue
+                }
+                if let issue = direction.modelIssue(scope: scope) { return issue }
+            }
             let model = scope.family?.title ?? "This model"
             if scope.requires(F.reference), (draft.h3ReferenceInputs ?? []).allSatisfy(\.isBlank) {
                 return "\(model) requires at least one ordered reference."

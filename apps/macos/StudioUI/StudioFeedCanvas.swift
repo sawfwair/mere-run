@@ -29,6 +29,8 @@ struct StudioFeedActions {
     var runVariations: ((StudioLibraryItem, StudioVariationCount) -> Void)?
     /// Opens Compare on these rows. nil where the surface does not offer it.
     var compare: (([StudioLibraryItem]) -> Void)?
+    var retake: ((URL) -> Void)?
+    var reference: ((URL) -> Void)?
 }
 
 /// What the readiness card needs to offer the next step itself. The model picker is the
@@ -527,6 +529,14 @@ struct StudioGenerationCard: View {
             StudioCardRenderingView(rendering: card.rendering, item: item)
         } else if !mediaFiles.isEmpty {
             StudioOutputGrid(urls: mediaFiles, tileSide: Self.tileSide, onOpen: { actions.focus(item, $0) })
+            if let url = mediaFiles.first(where: { StudioOutputFileKind.classify($0) == .video }),
+               let retake = actions.retake, let reference = actions.reference {
+                HStack {
+                    Button { retake(url) } label: { Label("Retake", systemImage: "timeline.selection") }
+                    Button { reference(url) } label: { Label("Use as reference", systemImage: "film") }
+                }
+                .controlSize(.small)
+            }
         }
         if let card, card.placement == .belowOutputs {
             StudioResultRendererView(rendering: card.rendering, item: item)

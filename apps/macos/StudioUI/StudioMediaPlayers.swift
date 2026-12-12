@@ -179,6 +179,7 @@ extension StudioWaveformView {
 
 struct StudioVideoPlayerView: View {
     let url: URL
+    var autoplay = false
 
     @State private var player: AVPlayer?
 
@@ -187,6 +188,7 @@ struct StudioVideoPlayerView: View {
             .task(id: url) {
                 player?.pause()
                 player = AVPlayer(url: url)
+                if autoplay { player?.play() }
             }
             .onDisappear { player?.pause() }
     }

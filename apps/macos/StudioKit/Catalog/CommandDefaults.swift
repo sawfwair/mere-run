@@ -179,8 +179,8 @@ package enum CommandDefaults {
 
     private static let video: [(CommandTemplateID, [DraftDefault])] = [
         (.videoGenerate, [
-            .value(\.width, 768),
-            .value(\.height, 512),
+            .value(\.width, 1536),
+            .value(\.height, 1024),
             .value(\.steps, 40),
             .contract(\.cfgScale, CommandFlags.VideoGenerate.guidanceScale),
             .value(\.videoQuality, .final),

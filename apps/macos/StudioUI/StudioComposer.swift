@@ -32,6 +32,13 @@ struct StudioComposer: View {
     /// inspector shows it at its top, beside the controls it explains, and the Command view as
     /// its "Not sent" line.
     var showsScopeNote = true
+    var onRetake: (() -> Void)?
+    var videoInputs: Binding<Bool>?
+    private var videoScope: StudioOptionScope? {
+        guard mode == .video, let scope = scopeSource.scope(mode: mode, draft: draft),
+              scope.supportsVideoDirection else { return nil }
+        return scope
+    }
 
     @EnvironmentObject private var controller: MereRunController
     @Environment(\.studioScopeSource) private var scopeSource
@@ -51,12 +58,16 @@ struct StudioComposer: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: Metrics.rowSpacing) {
-            if mode.showsAttachmentWell(for: draft, source: scopeSource) {
+            if let videoScope {
+                StudioVideoComposer(draft: $draft, scope: videoScope, onRetake: onRetake, inputs: videoInputs)
+            } else if mode.showsAttachmentWell(for: draft, source: scopeSource) {
                 attachmentWell
                     .transition(.opacity.combined(with: .move(edge: .top)))
             }
             promptEntry
-            ForEach(operations) { selection in StudioOperationPicker(selection: selection) }
+            ForEach(operations.filter { videoScope == nil || $0.id != "--quality" }) { selection in
+                StudioOperationPicker(selection: selection)
+            }
             chipStrip
             if showsScopeNote, let notice = StudioInspectorSchema.notice(for: mode, draft: draft, source: scopeSource) {
                 StudioScopeNote(notice: notice)
@@ -125,7 +136,7 @@ struct StudioComposer: View {
             TextField(
                 "",
                 text: $draft.prompt,
-                prompt: Text(mode.promptPlaceholder).foregroundStyle(MereRunTheme.textMuted),
+                prompt: Text(videoScope == nil ? mode.promptPlaceholder : draft.videoWorkflow.promptHint).foregroundStyle(MereRunTheme.textMuted),
                 axis: .vertical
             )
             .textFieldStyle(.plain)
@@ -593,21 +604,23 @@ struct StudioComposer: View {
         .accessibilityHint(accessibilityRunHint)
     }
 
+    private var videoIssue: String? { videoScope.flatMap { draft.videoWorkflowIssue(scope: $0) } }
+
     private var sendEnabled: Bool {
-        !readiness.blocksRun && !sendBlocked
+        !readiness.blocksRun && !sendBlocked && videoIssue == nil
     }
 
     private var sendHelp: String {
         if sendBlocked { return "Waiting for the current reply…" }
         if readiness.blocksRun { return readiness.message(titles: titles) }
-        return "Run (⌘↩)"
+        return videoIssue ?? "Run (⌘↩)"
     }
 
     /// Spoken explanation of why Run is disabled, so the blocked state is not color-only.
     private var accessibilityRunHint: String {
         if sendBlocked { return "Waiting for the current reply to finish" }
         if readiness.blocksRun { return readiness.message(titles: titles) }
-        return ""
+        return videoIssue ?? ""
     }
 }
 
