@@ -8,6 +8,29 @@ import MereRunMLXTestSupport
 @testable import MereRunQwenModel
 
 final class Q38DiskNGramTableTests: MLXTestCase {
+    func testBF16ShardsPreserveRowsAndPrefetchOrder() throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: root) }
+        var keys: [String: String] = [:]
+        let rows = MLXArray(0..<Int32(32)).reshaped(8, 4).asType(.bfloat16)
+        for part in 0..<2 {
+            let key = "table.shard_\(part).weight"
+            let file = "part-\(part).safetensors"
+            keys[key] = file
+            try MLX.save(arrays: [key: rows[(4 * part)..<(4 * part + 4)]], url: root.appending(path: file))
+        }
+        let index = root.appending(path: "model.safetensors.index.json")
+        try JSONEncoder().encode(HFSafetensorsIndex(metadata: nil, weightMap: keys)).write(to: index)
+        let table = try Q38DiskNGramTable(indexURL: index, base: "table", layout: .bf16RowShards(2), dimensions: 4, minimumRowCount: 8)
+        let ids: [Int32] = [7, 4, 3, 4, 0]
+        let expected = rows.take(MLXArray(ids), axis: 0).asArray(Float.self)
+        XCTAssertEqual(table.lookup(ids).asArray(Float.self), expected)
+        XCTAssertEqual(table.prefetch(ids).materialize().asArray(Float.self), expected)
+        XCTAssertEqual(table.tableByteCount, 64)
+        XCTAssertThrowsError(try Q38DiskNGramTable(indexURL: index, base: "table", layout: .bf16RowShards(2), dimensions: 4, minimumRowCount: 9))
+    }
+
     func testPerHeadTablesUseLogicalRowOffsets() throws {
         let fixture = try Fixture(headTables: true)
         defer { fixture.remove() }

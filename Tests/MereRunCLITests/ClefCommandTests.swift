@@ -5,7 +5,11 @@ import MereRunCore
 
 final class ClefCommandTests: XCTestCase {
     func testDecideParsesClefAndPreflightWithExistingOutputOptions() throws {
-        for (id, repository) in [(ClefCatalog.modelID, ClefCatalog.repository), (ClefCatalog.flashModelID, ClefCatalog.flashRepository), (ClefOmniCatalog.modelID, ClefOmniCatalog.repository)] {
+        for (id, repository) in [
+            (ClefCatalog.modelID, ClefCatalog.repository), (ClefCatalog.flashModelID, ClefCatalog.flashRepository),
+            (ClefOmniCatalog.modelID, ClefOmniCatalog.repository), (Clef2Catalog.modelID, Clef2Catalog.repository),
+            (Clef2Catalog.q4ModelID, Clef2Catalog.q4Repository)
+        ] {
             let command = try TextDecide.parse(["--model", id, "--input", "request.json", "--preflight", "--pretty"])
             XCTAssertEqual(command.model, id)
             XCTAssertTrue(command.preflight)

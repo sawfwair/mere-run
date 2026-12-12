@@ -1,0 +1,9 @@
+{
+  "dropout": 0.1,
+  "feedforward": 4096,
+  "heads": 16,
+  "hidden_size": 2048,
+  "layers": 4,
+  "routing_layers": 2,
+  "width": 1024
+}

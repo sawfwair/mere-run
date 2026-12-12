@@ -1,3 +1,2 @@
-// Swift Build links an object for this target even though the Magenta runtime
-// supplies the functions dynamically. Compile the public declarations here.
+// Swift Build links an object for this target even when the runtime is loaded dynamically.
 #include "mrt3_c_api.h"

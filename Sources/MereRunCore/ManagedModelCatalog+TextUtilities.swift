@@ -478,6 +478,54 @@ extension ManagedModelCatalog {
                 minimum: 96,
                 recommended: 128
             )
+        ),
+        ManagedModelSpec(
+            id: Clef2Catalog.modelID, category: .textDecide, installShape: .directoryRoot,
+            hubFallback: Clef2Catalog.hubFallback,
+            upstreamRepoId: Clef2Catalog.repository, upstreamRevision: Clef2Catalog.revision,
+            validationKind: .clef, runtimeAutoDownloadAllowed: false,
+            estimatedDownloadBytes: 113_860_000_000,
+            defaultCLICommands: ["text decide"], apiAvailability: .cliOnly,
+            manifestTemplate: .init(
+                engine: .clef,
+                family: .clef,
+                tier: .base,
+                variant: .standard,
+                precision: .bf16,
+                supports: [.textDecision],
+                components: .rootText,
+                upstream: .spec
+            ),
+            capability: .init(
+                "Clef 2 structured decisions",
+                "Native BF16 Qwen4-35B-A3B decisions over text, JSON, images, or video frames.",
+                minimum: 96,
+                recommended: 128
+            )
+        ),
+        ManagedModelSpec(
+            id: Clef2Catalog.q4ModelID, category: .textDecide, installShape: .directoryRoot,
+            hubFallback: Clef2Catalog.q4HubFallback,
+            upstreamRepoId: Clef2Catalog.q4Repository, upstreamRevision: Clef2Catalog.q4Revision,
+            validationKind: .clef, runtimeAutoDownloadAllowed: false,
+            estimatedDownloadBytes: 39_700_565_750,
+            defaultCLICommands: ["text decide"], apiAvailability: .cliOnly,
+            manifestTemplate: .init(
+                engine: .clef,
+                family: .clef,
+                tier: .base,
+                variant: .standard,
+                precision: .int4,
+                supports: [.textDecision],
+                components: .rootText,
+                upstream: .spec
+            ),
+            capability: .init(
+                "Clef 2 4-bit structured decisions",
+                "Qwen4-35B-A3B with 4-bit routed experts and n-grams for text, JSON, images, or video frames.",
+                minimum: 48,
+                recommended: 64
+            )
         )
     ]
 }
