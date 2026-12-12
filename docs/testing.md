@@ -246,11 +246,10 @@ is kept separate from BWE actually being present in the installed checkpoint.
 Use it to separate waveform/vocoder problems from mux or AAC encoding
 differences.
 
-`video-ltx23-full-mlx` is the managed LTX 2.3 dev + distilled-LoRA checkpoint
-for the high-quality two-stage `--quality final` and A2Vid paths. Generated
-audio is independently selected with `--output-mode audio-video`; leaving it
-off does not turn the full checkpoint into the fast lane. The standalone
-`video-ltx23-av-mlx` distilled split remains the fast `--quality draft` lane.
+`--quality draft` selects `video-ltx25-distilled-bf16` by default.
+`--quality final` and A2Vid select `video-ltx25-full-bf16`.
+Use `--output-mode audio-video` for generated audio. For legacy comparisons
+select `video-ltx23-full-mlx` or `video-ltx23-av-mlx` explicitly.
 Both can be scanned by the comparison script after generating a sample. The
 Unsloth LTX 2.3 GGUF checkpoints are a separate quantized runner shape, not a
 drop-in native MLX model root.

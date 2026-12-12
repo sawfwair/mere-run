@@ -9,36 +9,14 @@ import MLXNN
 func loadLTXVideoDecoder(
     weightsURL: URL,
     dtype: DType,
-    sourceLayout: LTXTensorWeightLayout
+    sourceLayout: LTXTensorWeightLayout,
+    architecture: LTXVideoVAEArchitecture = .ltx23Split
 ) throws -> LTXVideoDecoder {
-    let decoder = LTXVideoDecoder(timestepConditioning: false, architecture: .ltx23Split)
-    let stats = try SafetensorsStreamingLoader.loadArrays(
-        url: weightsURL,
-        where: { key in
-            key == "latents_mean"
-                || key == "latents_std"
-                || key == "vae.per_channel_statistics.mean-of-means"
-                || key == "vae.per_channel_statistics.std-of-means"
-                || key == "vae_decoder.per_channel_statistics.mean-of-means"
-                || key == "vae_decoder.per_channel_statistics.std-of-means"
-                || key == "vae_decoder.per_channel_statistics.mean"
-                || key == "vae_decoder.per_channel_statistics.std"
-        },
-        dtype: .float32
-    )
-
-    if let mean = stats["latents_mean"]
-        ?? stats["vae.per_channel_statistics.mean-of-means"]
-        ?? stats["vae_decoder.per_channel_statistics.mean-of-means"]
-        ?? stats["vae_decoder.per_channel_statistics.mean"] {
-        decoder.latentsMean = mean.asType(.float32)
-    }
-    if let std = stats["latents_std"]
-        ?? stats["vae.per_channel_statistics.std-of-means"]
-        ?? stats["vae_decoder.per_channel_statistics.std-of-means"]
-        ?? stats["vae_decoder.per_channel_statistics.std"] {
-        decoder.latentsStd = std.asType(.float32)
-    }
+    let decoder = LTXVideoDecoder(timestepConditioning: false, architecture: architecture)
+    // Upsampling and image conditioning use these statistics even with DiffVAE output.
+    let statistics = try loadLTXVideoLatentStatistics(weightsURL: weightsURL)
+    if let mean = statistics.mean { decoder.latentsMean = mean }
+    if let std = statistics.std { decoder.latentsStd = std }
 
     try SafetensorsStreamingLoader.applyWeightsStreaming(
         url: weightsURL,
@@ -56,6 +34,27 @@ func loadLTXVideoDecoder(
         batchSize: 24
     )
     return decoder
+}
+
+func loadLTXVideoLatentStatistics(weightsURL: URL) throws -> (mean: MLXArray?, std: MLXArray?) {
+    let means = [
+        "latents_mean", "vae.per_channel_statistics.mean-of-means",
+        "vae_decoder.per_channel_statistics.mean-of-means", "vae_decoder.per_channel_statistics.mean",
+        "per_channel_statistics.mean-of-means",
+        "vae_encoder.per_channel_statistics.mean-of-means", "vae_encoder.per_channel_statistics._mean_of_means",
+    ]
+    let deviations = [
+        "latents_std", "vae.per_channel_statistics.std-of-means",
+        "vae_decoder.per_channel_statistics.std-of-means", "vae_decoder.per_channel_statistics.std",
+        "per_channel_statistics.std-of-means",
+        "vae_encoder.per_channel_statistics.std-of-means", "vae_encoder.per_channel_statistics._std_of_means",
+    ]
+    let stats = try SafetensorsStreamingLoader.loadArrays(
+        url: weightsURL,
+        where: { means.contains($0) || deviations.contains($0) },
+        dtype: .float32
+    )
+    return (means.lazy.compactMap { stats[$0] }.first, deviations.lazy.compactMap { stats[$0] }.first)
 }
 
 func loadLTXVideoUpsampler(

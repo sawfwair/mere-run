@@ -159,7 +159,7 @@ struct VideoSession: AsyncParsableCommand {
     )
 
     @Option(name: [.customShort("m"), .long], help: "Managed standalone or full LTX 2.3/LTX 2.5 model id, or local model root.")
-    var model: String = ModelResolver.ModelID.ltxVideo23AVMLX.rawValue
+    var model: String = ModelResolver.ModelID.ltxVideo25DistilledBF16.rawValue
 
     @Option(name: [.customLong("model-root")], help: "Local standalone or full LTX 2.3/LTX 2.5 model root. Takes precedence over --model.")
     var modelRoot: String?
@@ -301,8 +301,9 @@ struct VideoSession: AsyncParsableCommand {
             throw ValidationError("prompt cannot be empty")
         }
 
-        let width = request.width ?? 768
-        let height = request.height ?? 512
+        let nativeTwoStage = usesLTX25 && request.pipeline != .devOneStage
+        let width = request.width ?? (nativeTwoStage ? 1536 : 768)
+        let height = request.height ?? (nativeTwoStage ? 1024 : 512)
         let numFrames = request.numFrames ?? 65
         let fps = request.fps ?? 24
         let seed = request.seed ?? (usesLTX25 ? 10 : 42)

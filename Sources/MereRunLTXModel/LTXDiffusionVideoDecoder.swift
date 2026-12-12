@@ -92,6 +92,13 @@ public final class LTXDiffusionVideoDecoder: Module {
         guard sample.ndim == 5, sample.dim(1) == 128 else {
             throw LTXDiffusionVideoDecoderError.invalidLatentShape(sample.shape)
         }
+        // Mirror the convolutional decoder's input dump without tracing every transformer pass.
+        if let prefix = ProcessInfo.processInfo.environment["MERERUN_VIDEO_LTX_DEBUG_DECODER_PREFIX"],
+           !prefix.isEmpty {
+            let url = URL(fileURLWithPath: prefix + "_input.npy")
+            try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
+            try MLX.save(array: sample, url: url)
+        }
         let contentFrames = 1 + (sample.dim(2) - 1) * 8
         let contentHeight = sample.dim(3) * 32
         let contentWidth = sample.dim(4) * 32
@@ -137,16 +144,27 @@ public final class LTXDiffusionVideoDecoder: Module {
             pixelHeight,
             pixelWidth,
         ]).asType(sample.dtype)
-        var hiddenPixels = pixelInputProjection(ltxDiffVAEPatchifyPixels(initialNoise))
+        saveLTXAVDebugArray(initialNoise, suffix: "diffusion_noise")
+        let tiles = LTXDiffVAEFrameTile.plan(
+            frames: pixelFrames,
+            tokensPerFrame: sample.dim(0) * context.dim(2) * context.dim(3),
+            kernel: stage5Kernel.0
+        )
+        let noise = ltxDiffVAEPatchifyPixels(initialNoise)
+        MLX.eval(noise)
+        var hiddenPixels = tiles.map { tile in
+            let projected = pixelInputProjection(noise[0..., tile.core, 0..., 0..., 0...])
+            MLX.eval(projected)
+            return projected
+        }
         let timestep = MLX.ones([sample.dim(0)], dtype: sample.dtype)
         let modulation = sharedAdaLN(timestepEmbedder(timestep))
         for block in diffusionBlocks {
-            hiddenPixels = block(hiddenPixels, context: context, modulation: modulation)
-            MLX.eval(hiddenPixels)
+            hiddenPixels = block.evaluateTiles(tiles, inputs: hiddenPixels, context: context, modulation: modulation)
             Memory.clearCache()
         }
-        let patched = outputProjection(outputNorm(hiddenPixels))
-            .transposed(0, 4, 1, 2, 3)
+        let projected = hiddenPixels.map { outputProjection(outputNorm($0)) }
+        let patched = MLX.concatenated(projected, axis: 1).transposed(0, 4, 1, 2, 3)
         var pixels = ltxDiffVAEUnpatchifyPixels(patched)
         let heightStart = resized.heightBefore * 32
         let widthStart = resized.widthBefore * 32
@@ -158,5 +176,51 @@ public final class LTXDiffusionVideoDecoder: Module {
             widthStart..<(widthStart + contentWidth)
         ]
         return pixels
+    }
+}
+
+/// A 121-frame 1536×1024 decoder volume has over 3 billion hidden elements.
+/// Bound projections and rotary embeddings before evaluating the 11³ attention.
+/// Each block reads its complete neighborhood from the preceding block, so
+/// errors cannot accumulate at seams and no frame blending is needed.
+struct LTXDiffVAEFrameTile {
+    let core: Range<Int>
+    let source: Range<Int>
+
+    var localRows: Range<Int> {
+        (core.lowerBound - source.lowerBound)..<(core.upperBound - source.lowerBound)
+    }
+
+    static func plan(frames: Int, tokensPerFrame: Int, kernel: Int, tokenBudget: Int = 1 << 20) -> [Self] {
+        let step = max(1, tokenBudget / tokensPerFrame)
+        let bounds = ltxDiffVAEWindowBounds(length: frames, kernel: kernel)
+        return stride(from: 0, to: frames, by: step).map { start in
+            let end = min(frames, start + step)
+            return Self(core: start..<end, source: bounds.starts[start]..<bounds.ends[end - 1])
+        }
+    }
+}
+
+extension LTXDiffVAEDiffusionBlock {
+    func evaluateTiles(
+        _ tiles: [LTXDiffVAEFrameTile], inputs: [MLXArray], context: MLXArray, modulation: MLXArray
+    ) -> [MLXArray] {
+        tiles.map { tile in
+            let pieces = zip(tiles, inputs).compactMap { other, input -> MLXArray? in
+                let overlap = other.core.clamped(to: tile.source)
+                guard !overlap.isEmpty else { return nil }
+                let start = overlap.lowerBound - other.core.lowerBound
+                return input[0..., start..<(start + overlap.count), 0..., 0..., 0...]
+            }
+            let result = self(
+                MLX.concatenated(pieces, axis: 1),
+                context: context[0..., tile.source, 0..., 0..., 0...],
+                modulation: modulation,
+                frameOffset: tile.source.lowerBound,
+                outputFrames: tile.localRows
+            )
+            MLX.eval(result)
+            return result
+        }
     }
 }

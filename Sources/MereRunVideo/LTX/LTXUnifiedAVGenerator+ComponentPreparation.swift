@@ -57,32 +57,9 @@ extension LTXUnifiedAVGenerator {
             vaeEncoder.latentsMean = decoder.latentsMean.asType(.float32)
             vaeEncoder.latentsStd = decoder.latentsStd.asType(.float32)
         } else {
-            let stats = try SafetensorsStreamingLoader.loadArrays(
-                url: encoderURL,
-                where: { key in
-                    key == "latents_mean"
-                        || key == "latents_std"
-                        || key == "vae.per_channel_statistics.mean-of-means"
-                        || key == "vae.per_channel_statistics.std-of-means"
-                        || key == "vae_encoder.per_channel_statistics.mean-of-means"
-                        || key == "vae_encoder.per_channel_statistics.std-of-means"
-                        || key == "vae_encoder.per_channel_statistics._mean_of_means"
-                        || key == "vae_encoder.per_channel_statistics._std_of_means"
-                },
-                dtype: .float32
-            )
-            if let mean = stats["latents_mean"]
-                ?? stats["vae.per_channel_statistics.mean-of-means"]
-                ?? stats["vae_encoder.per_channel_statistics.mean-of-means"]
-                ?? stats["vae_encoder.per_channel_statistics._mean_of_means"] {
-                vaeEncoder.latentsMean = mean.asType(.float32)
-            }
-            if let std = stats["latents_std"]
-                ?? stats["vae.per_channel_statistics.std-of-means"]
-                ?? stats["vae_encoder.per_channel_statistics.std-of-means"]
-                ?? stats["vae_encoder.per_channel_statistics._std_of_means"] {
-                vaeEncoder.latentsStd = std.asType(.float32)
-            }
+            let stats = try loadLTXVideoLatentStatistics(weightsURL: encoderURL)
+            if let mean = stats.mean { vaeEncoder.latentsMean = mean }
+            if let std = stats.std { vaeEncoder.latentsStd = std }
         }
 
         try SafetensorsStreamingLoader.applyWeightsStreaming(

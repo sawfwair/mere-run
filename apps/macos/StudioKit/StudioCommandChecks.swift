@@ -14,6 +14,8 @@ package enum StudioCommandChecks {
     package static func message(for capability: MereRunCommandCapability, draft: StudioConsoleDraft) -> String? {
         if let problem = renoiseMessage(for: capability, draft: draft) { return problem }
         switch capability.id {
+        case MereRunCapabilityCatalog.videoRetake.id:
+            return draft.retakeIssue
         case MereRunCapabilityCatalog.imageReconstruct3DMultiview.id:
             return instantMeshMessage(draft: draft)
         case MereRunCapabilityCatalog.visionGeometryMultiview.id:

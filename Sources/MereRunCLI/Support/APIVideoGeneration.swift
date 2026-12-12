@@ -5,17 +5,20 @@ import MereRunCore
 /// Translates the API's typed fields and optional CLI syntax into shared settings.
 /// It does not run a command or acquire admission; the HTTP route owns the lease.
 enum APIVideoGeneration {
+    static func parseOptions(_ options: [String]) throws -> VideoGenerate {
+        do {
+            // Parse only the compatibility option array. JSON fields never become argv.
+            return try VideoGenerate.parse(["api-video"] + options)
+        } catch {
+            throw APIRequestValidationError.invalidField("options", VideoGenerate.message(for: error))
+        }
+    }
+
     static func options(
         _ plan: APIServerContract.VideoGenerationPlan,
         outputURL: URL
     ) throws -> VideoGenerationOptions {
-        var arguments: VideoGenerate
-        do {
-            // Parse only the compatibility option array. JSON fields never become argv.
-            arguments = try VideoGenerate.parse(["api-video"] + plan.options)
-        } catch {
-            throw APIRequestValidationError.invalidField("options", VideoGenerate.message(for: error))
-        }
+        var arguments = try parseOptions(plan.options)
         arguments.prompt = plan.prompt
         arguments.model = plan.modelID
         arguments.width = plan.width

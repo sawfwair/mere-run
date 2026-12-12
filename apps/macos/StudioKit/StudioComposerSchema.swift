@@ -306,7 +306,12 @@ extension StudioMode {
     /// the draft, so switching back shows it again, but the run leaves it out.
     package func attachmentSlots(for draft: StudioDraft, source: StudioScopeSource) -> [StudioAttachmentSlot] {
         guard let scope = source.scope(mode: self, draft: draft) else { return attachmentSlots }
-        return attachmentSlots.filter { slot in attachmentFlag(for: slot).map(scope.allows) ?? true }
+        let slots = attachmentSlots.filter { slot in attachmentFlag(for: slot).map(scope.allows) ?? true }
+        if self == .video, scope.supportsVideoDirection, draft.videoDirection != nil,
+           draft.videoWorkflow != .text {
+            return draft.videoInputs(from: slots)
+        }
+        return slots
     }
 
     /// Whether the composer shows the well: any non-transient slot, or a transient one that is filled.
@@ -376,7 +381,12 @@ extension StudioDraft {
     /// needs the audio+video output, and a cloned voice needs clone mode.
     package mutating func didAttach(to slot: StudioAttachmentSlot) {
         switch slot.id {
+        case "startFrame" where videoDirection?.workflow == .text:
+            direction.workflow = .image
+        case "endFrame" where videoDirection?.workflow == .image || videoDirection?.workflow == .text:
+            direction.workflow = .endpoints
         case "audio" where slot.storage == .path(\.audioPath):
+            if videoDirection != nil { direction.workflow = .audio }
             videoQuality = .final
             videoOutputMode = .audioVideo
         case "referenceAudio":
@@ -616,6 +626,10 @@ package struct StudioModelScope: Equatable {
         inventory
             .filter { categories.isEmpty || categories.contains($0.category) }
             .filter { runnableModels?.contains($0.id) ?? true }
+            // Keep legacy commands replayable, but never offer 2.3 as an installed fallback for 2.5.
+            .filter { row in
+                !defaultModelID.hasPrefix("video-ltx25-") || (row.id != "video-ltx-av" && !row.id.hasPrefix("video-ltx23-"))
+            }
             .sorted { lhs, rhs in
                 if lhs.isInstalled != rhs.isInstalled { return lhs.isInstalled }
                 return lhs.id < rhs.id
@@ -715,15 +729,16 @@ package struct StudioAspectPreset: Identifiable, Equatable {
         draft.height = height
     }
 
-    /// Image sizes are the 1024² family; video sizes stay multiples of 32 around LTX's 768×512.
+    /// Image sizes are the 1024² family; LTX two-stage video needs both dimensions divisible by 64.
     package static func presets(for mode: StudioMode) -> [StudioAspectPreset] {
         switch mode {
         case .video:
             return [
-                StudioAspectPreset(label: "3:2", width: 768, height: 512),
-                StudioAspectPreset(label: "16:9", width: 832, height: 480),
+                StudioAspectPreset(label: "3:2", width: 1536, height: 1024),
+                StudioAspectPreset(label: "3:2 small", width: 768, height: 512),
+                StudioAspectPreset(label: "16:9", width: 1024, height: 576),
                 StudioAspectPreset(label: "1:1", width: 512, height: 512),
-                StudioAspectPreset(label: "9:16", width: 480, height: 832),
+                StudioAspectPreset(label: "9:16", width: 576, height: 1024),
                 StudioAspectPreset(label: "2:3", width: 512, height: 768),
             ]
         default:

@@ -83,7 +83,8 @@ func predictFrozenAudioVideoDenoised(
         videoCrossRope: videoCrossRope,
         audioCrossRope: audioCrossRope,
         audioSigma: audioSigma,
-        perturbation: perturbation
+        perturbation: perturbation,
+        guidanceStep: nil
     )
     let denoisedFlat = (
         flatVideo.asType(.float32)

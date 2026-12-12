@@ -367,8 +367,9 @@ final class MereRunControllerTests: XCTestCase {
         controller.draft.imagePath = "/tmp/start.png"
         controller.draft.endImagePath = "/tmp/end.png"
         controller.draft.seed = "73"
-        // The session's default model runs whichever LTX-2.3 folder is installed; a launch waits
-        // until `catalog resolve` says which.
+        // Exercise the install-dependent identity of an explicitly selected legacy session.
+        XCTAssertEqual(controller.draft.model, "video-ltx25-full-bf16")
+        controller.draft.model = "video-ltx23-full-mlx"
         controller.modelIdentities.use { _ in
             MereRunFamilyResolutionReport(
                 capability: "video.session", family: "ltx23-full", familyTitle: "LTX-2.3 Full",

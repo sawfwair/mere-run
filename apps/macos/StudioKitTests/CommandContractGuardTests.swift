@@ -330,6 +330,8 @@ enum CommandDraftProbes {
         case is String.Type: return genericString
         case is [String].Type: return [genericString]
         case is Set<String>.Type: return [genericString]
+        case is StudioVideoDirection.Type:
+            return try? JSONSerialization.jsonObject(with: JSONEncoder().encode(StudioVideoDirection(.text)))
         default: return nil
         }
     }

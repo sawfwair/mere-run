@@ -144,9 +144,9 @@ public struct VideoGenerationLTXRecipe: Sendable {
         let hq = options.ltxPreset == .hq
         inferenceSteps = hq ? 15 : options.a2vSteps
         distilledLoRAStrengthStage1 = options.distilledLoRAStrengthStage1
-            ?? (options.dfr ? 1 : (hq ? 0.25 : 0))
+            ?? (hq ? 0.25 : 0)
         distilledLoRAStrengthStage2 = options.distilledLoRAStrengthStage2
-            ?? (hq ? 0.5 : (options.ltxPipeline == .devOneStage ? 0 : 1))
+            ?? (hq ? 0.5 : (options.dfr || options.ltxPipeline == .devOneStage ? 0 : 1))
         sampler = LTXSamplerConfiguration(
             mode: options.ltxSampler ?? (hq ? .res2s : .euler),
             eta: options.ltxSamplerEta,

@@ -281,7 +281,7 @@ public enum LTXUnifiedAVGeneratorError: LocalizedError {
         case .fullGenerationRequiresReload:
             return "Reload the full LTX generator before starting another two-stage generation."
         case .dfrRequiresLTX25Full(let url):
-            return "LTX 2.5 DFR requires the full checkpoint, spatial/temporal upsamplers, and distilled LoRA at \(url.path)."
+            return "LTX 2.5 DFR requires the Full bundle with the distilled transformer and spatial/temporal upsamplers at \(url.path)."
         case .retakeRequiresLTX25(let url):
             let location = url.map { " at \($0.path)" } ?? ""
             return "LTX Retake requires an official LTX 2.5 checkpoint\(location)."

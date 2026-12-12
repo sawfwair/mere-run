@@ -68,10 +68,33 @@ public struct VideoGenerationArgumentParser {
         }
     }
 
+    /// A bound official snapshot can carry a separately acquired, revision-pinned
+    /// adapter. Only auto-select it after checking the managed size and digest.
+    public func detailingReferences(modelRoot: URL?) -> [String] {
+        guard options.dfr, options.detailingLoRAs.isEmpty else { return options.detailingLoRAs }
+        let id = ManagedAdapterCatalog.ltx25PixelSpatialUpscalerID
+        guard let modelRoot, let spec = ManagedAdapterCatalog.spec(for: id),
+              !fileManager.fileExists(atPath: spec.installedFileURL(adaptersRoot: adaptersRoot).path),
+              let revision = spec.upstreamRevision else { return [id] }
+        let directory = modelRoot.appendingPathComponent(
+            "adapters/LTX-2.5-22b-IC-LoRA-Pixel-Spatial-Upscaler@\(revision)", isDirectory: true
+        )
+        guard let local = try? spec.artifact.verify(in: directory, fileManager: fileManager) else { return [id] }
+        return [local.path]
+    }
+
+    public func parseDetailingLoRAs(modelRoot: URL?) throws -> [LTXLoRAConfiguration] {
+        try parseLTXLoRAConfigurations(
+            detailingReferences(modelRoot: modelRoot), optionName: "--detailing-lora",
+            baseModelID: ModelResolver.ModelID.ltxVideo25FullBF16.rawValue, defaultStrength: 0.5
+        )
+    }
+
     public func parseLTXLoRAConfigurations(
         _ arguments: [String],
         optionName: String,
-        baseModelID: String
+        baseModelID: String,
+        defaultStrength: Float = 1
     ) throws -> [LTXLoRAConfiguration] {
         try arguments.map { raw in
             let separator = raw.lastIndex(of: "=")
@@ -88,7 +111,7 @@ public struct VideoGenerationArgumentParser {
                 strength = parsed
             } else {
                 path = raw
-                strength = 1
+                strength = defaultStrength
             }
             guard !path.isEmpty else {
                 throw VideoGenerationError.invalidInput("\(optionName) must be PATH[=STRENGTH].")

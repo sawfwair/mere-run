@@ -46,8 +46,9 @@ extension NativeVideoGeneration {
 
         if reportsDiagnostics {
             diagnostic("Engine: native\n")
-            let isFinalQuality = isLTX23AudioToVideoModelRoot(rootURL) || isLTX25ModelRoot(rootURL)
-            diagnostic("Quality: \(isFinalQuality ? LTXVideoQuality.final.rawValue : LTXVideoQuality.draft.rawValue)\n")
+            if let quality = request.plan.profile.resolvedQuality(request.settings.quality) {
+                diagnostic("Quality: \(quality.rawValue)\n")
+            }
             diagnostic("Output mode: \(outputMode.rawValue)\n")
             diagnostic("Runtime lane: \(route.rawValue)\n")
             diagnostic("Model root: \(rootURL.path)\n")

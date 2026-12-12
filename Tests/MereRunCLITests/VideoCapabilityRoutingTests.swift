@@ -44,7 +44,7 @@ import Testing
     @Test func defaultModelRulesMatchTheCommandsOwnDefault() throws {
         let capability = MereRunCapabilityCatalog.videoGenerate
         let routing = try #require(capability.routing)
-        var lines: [([String], String)] = [([], "video-ltx23-av-mlx")]
+        var lines: [([String], String)] = [([], "video-ltx25-distilled-bf16")]
         for rule in routing.defaultModels {
             let model = try #require(rule.models.first)
             for condition in rule.whenAny {
@@ -55,11 +55,14 @@ import Testing
         }
         lines += [
             (["--dfr", "--hdr", "srgb-linear"], "video-ltx25-full-bf16"),
-            (["--hdr", "acescg", "--audio", "a.wav"], "video-ltx25-distilled-bf16"),
-            (["--num-generated-keyframes", "0"], "video-ltx23-av-mlx"),
-            (["--ltx-pipeline", "two-stage", "--ltx-preset", "standard"], "video-ltx23-av-mlx"),
-            (["--quality", "draft"], "video-ltx23-av-mlx"),
-            (["--variant", "distilled"], "video-ltx23-av-mlx")
+            (["--hdr", "acescg", "--audio", "a.wav"], "video-ltx25-full-bf16"),
+            (["--image-conditioning", "8:a.png", "--audio", "a.wav"], "video-ltx25-full-bf16"),
+            (["--quality", "final", "--enhance-prompt"], "video-ltx25-full-bf16"),
+            (["--image", "a.png", "--end-image", "b.png"], "video-ltx25-distilled-bf16"),
+            (["--num-generated-keyframes", "0"], "video-ltx25-distilled-bf16"),
+            (["--ltx-pipeline", "two-stage", "--ltx-preset", "standard"], "video-ltx25-distilled-bf16"),
+            (["--quality", "draft"], "video-ltx25-distilled-bf16"),
+            (["--variant", "distilled"], "video-ltx25-distilled-bf16")
         ]
         for (arguments, model) in lines {
             let command = try VideoGenerate.parse(["a prompt"] + arguments)
@@ -145,8 +148,8 @@ import Testing
 
     @Test func sessionRejectsTeaCacheOnDistilledCheckpointsBeforeLoad() throws {
         let distilled = try report(["video", "session", "--ltx-teacache"])
-        #expect(distilled.family == "ltx23-distilled" && distilled.violations
-            == ["--ltx-teacache is not supported by LTX-2.3 Distilled. It applies to LTX-2.5 Full."])
+        #expect(distilled.family == "ltx25-distilled" && distilled.violations
+            == ["--ltx-teacache is not supported by LTX-2.5 Distilled. It applies to LTX-2.5 Full."])
         #expect(try report(["video", "session", "--model", "video-ltx25-full-bf16", "--ltx-teacache"]).warnings.isEmpty)
         #expect(try report(["video", "session", "--model", "video-wan22-ti2v-5b-mlx"]).source == .excluded)
     }
@@ -356,6 +359,7 @@ import Testing
     private func sampleValue(for flag: String) -> String {
         let option = MereRunCapabilityCatalog.videoGenerate.options.first { $0.flag == flag }
         switch (flag, option?.kind) {
+        case ("--ltx-sigmas", _), ("--ltx-stage-2-sigmas", _): return "1"
         case ("--image-conditioning", _): return "0:a.png"
         case ("--auto-duration", _): return "2"
         case (_, .choice?): return option?.choices.first ?? ""

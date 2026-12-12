@@ -8,17 +8,12 @@ Generate an MP4 video from text, optionally anchored by a source image, with nat
 
 Managed ids:
 
-- `video-ltx23-av-mlx`: split-layout standalone distilled LTX 2.3 MLX root for
-  fast drafts. The default `--quality draft` selection uses this checkpoint.
-- `video-ltx23-full-mlx`: dev checkpoint, official distilled LoRA, vocoder,
-  VAEs, and x2 upscaler for `--quality final`, generated synchronized audio,
-  and native source-audio-conditioned video.
-- `video-ltx23-a2vid-mlx`: compatibility ID for existing A2Vid installs.
 - `video-ltx25-distilled-bf16`: official packed LTX 2.5 BF16 checkpoint for
-  native distilled synchronized video and stereo audio.
+  native synchronized video and stereo audio. This is the CLI default.
 - `video-ltx25-full-bf16`: complete official LTX 2.5 BF16 bundle for dev,
   distilled-LoRA, HQ/Res2s, DFR, DiffVAE, duration prediction, Retake,
   A2Vid, HDR/EXR, IC-LoRA, Dub-It, and text-to-audio workflows.
+- Existing LTX 2.3 installations remain available with an explicit model ID.
 - `video-ltx-av`: legacy merged LTX root. Superseded by LTX 2.3; only still required by
   `video export-latents`. Not recommended for `video generate`.
 
@@ -27,8 +22,6 @@ You can also pass a local LTX model root with `--model-root`.
 ## Install And Check
 
 ```bash
-mere.run model pull video-ltx23-av-mlx --accept-model-license
-mere.run model pull video-ltx23-full-mlx --accept-model-license
 mere.run model pull video-ltx25-distilled-bf16 --accept-model-license
 mere.run model pull video-ltx25-full-bf16 --accept-model-license
 mere.run video generate --help
@@ -39,9 +32,8 @@ mere.run video generate --help
 - positional prompt: video prompt.
 - `--output`, `-o`: MP4 path.
 - `--model`, `-m`: managed id or local model root.
-- `--quality`: `draft` selects the fast standalone-distilled checkpoint;
-  `final` selects the full dev + distilled-LoRA quality pipeline. Default:
-  `draft`.
+- `--quality` defaults to `draft` for LTX 2.5 Distilled. Use `final` for LTX
+  2.5 Full. Source audio, HQ, DFR and keyframe interpolation also select Full.
 - `--output-mode`: `video-only` writes no audio stream; `audio-video` generates
   synchronized audio. Default: `video-only`.
 - `--variant`: compatibility selector. `distilled` defaults to draft
@@ -72,14 +64,17 @@ mere.run video generate --help
 - `--image-conditioning`: repeatable arbitrary timed image as
   `PIXEL_FRAME:PATH[:STRENGTH[:CRF]]`.
 - `--num-generated-keyframes`, `--generated-keyframe`: generated absolute
-  keyframe slots. Without a model, any positive count selects LTX-2.5 Distilled.
+  keyframe slots. Both LTX 2.5 checkpoints support generated keyframes.
 - `--ltx-pipeline two-stage|keyframe-interpolation|dev-one-stage`,
   `--ltx-preset`, `--ltx-sampler`, `--ltx-sigmas`, and
   guidance/LoRA controls: full/dev, HQ Res2s, and custom sampler recipes.
 - `--lora`, `--video-conditioning`, mask/reference-scale controls: stacked
   IC-LoRA reference-video conditioning.
 - `--dfr`, `--detailing-lora`, `--temporal-upsample-rounds`: Diffusion Fidelity
-  Rendering with optional spatial detailing and temporal refinement.
+  Rendering with a required spatial detailer and optional temporal refinement.
+  The Full bundle supplies the distilled transformer. The default detailer is
+  `ltx25-pixel-spatial-upscaler-x2` at strength 0.5. Pass
+  `--detailing-lora PATH=STRENGTH` to override it.
 - `--video-decoder`, `--hdr`, `--hdr-transfer`, `--text-embeddings`,
   `--high-quality-hdr`, `--spatial-tile`, `--skip-mp4`: DiffVAE and HDR/EXR
   workflows.
@@ -87,7 +82,7 @@ mere.run video generate --help
   writing an MP4.
 - `--json`: with `--preflight`, emit a structured report with diagnostics and
   declarative follow-up actions.
-- `--timings`: print native LTX 2.3 split-distilled, unified-AV, or A2Vid load,
+- `--timings`: print native LTX split-distilled, unified-AV, or A2Vid load,
   generation, decode, write, and end-to-end phase timings to stderr. Legacy
   merged distilled roots do not expose phase timings.
 - `--timings-output`: write those timings as JSON.
@@ -102,7 +97,7 @@ command line against the selected family before it loads or resolves the model:
   the family and the families that take the option. Examples: `--end-image` on
   Wan 2.2, `--image` on MiniMax-H3 Ref2VA or FastH3, `--audio` on
   `video-ltx23-av-mlx` or `video-ltx25-distilled-bf16`, TeaCache on the
-  distilled LTX checkpoints, and `--quality final` on a draft checkpoint.
+  distilled LTX checkpoints, and `--quality final` on LTX 2.3 Distilled.
 - An option the family accepts and never reads prints a `Warning:` line on
   stderr and the run continues. Examples: `--steps` on every LTX checkpoint,
   `--image-strength` on Wan 2.2 and MiniMax-H3, `--negative-prompt` on the
@@ -253,14 +248,15 @@ mere.run video generate \
 
 `mere.run video session` keeps an LTX 2.3 or LTX 2.5 bundle loaded while it
 processes serial JSONL requests. The default is the standalone distilled
-`video-ltx23-av-mlx`; full LTX 2.3 and LTX 2.5 models also work. Each stdin line produces exactly one stdout line; diagnostics remain
+`video-ltx25-distilled-bf16`. Use `--model video-ltx25-full-bf16` for Full.
+Each stdin line produces exactly one stdout line. Diagnostics remain
 on stderr. Required request keys are `prompt` and `output`.
 
 ```bash
 printf '%s\n' \
   '{"id":"fox-1","prompt":"a red fox runs across a snowy clearing","output":"./fox-1.mp4","width":512,"height":320,"num_frames":33,"fps":24,"seed":7}' \
   '{"id":"fox-2","prompt":"a red fox runs across a snowy clearing","output":"./fox-2.mp4","width":512,"height":320,"num_frames":33,"fps":24,"seed":7}' \
-  | mere.run video session --model video-ltx23-av-mlx
+  | mere.run video session --model video-ltx25-distilled-bf16
 ```
 
 Successful result lines include phase timings and `resident_model_reused`; the

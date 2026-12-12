@@ -98,7 +98,7 @@ extension MereRunCapabilityCatalog {
                 kind: .choice,
                 choices: LTXVideoQuality.allCases.map(\.rawValue),
                 group: Group.sampling, tier: .essential
-            ).scoped(V.used(by: [.ltxMerged, .ltx23Distilled, .ltx23Full, .ltx23A2Vid, .ltx25Distilled, .ltx25DistilledDiffusion, .ltx25Full]), .rule(.ltxMerged, values: ["draft"]), .rule(.ltx23Distilled, values: ["draft"]), .rule(.ltx23Full, values: ["final"]), .rule(.ltx23A2Vid, values: ["final"]), .rule(.ltx25Distilled, values: ["final"]), .rule(.ltx25DistilledDiffusion, values: ["final"]), .rule(.ltx25Full, values: ["final"])),
+            ).scoped(V.used(by: [.ltxMerged, .ltx23Distilled, .ltx23Full, .ltx23A2Vid, .ltx25Distilled, .ltx25DistilledDiffusion, .ltx25Full]), .rule(.ltxMerged, values: ["draft"]), .rule(.ltx23Distilled, values: ["draft"]), .rule(.ltx23Full, values: ["final"]), .rule(.ltx23A2Vid, values: ["final"]), .rule(.ltx25Full, values: ["final"])),
             .init(
                 flag: "--output-mode",
                 label: "Output mode",

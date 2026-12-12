@@ -77,7 +77,7 @@ extension VideoGenerationOptions {
                "ltx_image_conditioning_requires_ltx25", "LTX image conditioning and generated keyframes require an official LTX 2.5 model root.")
         reject(hasSourceAudio && profile != .ltx23Full && profile != .ltx23AudioToVideo && profile != .ltx25Full,
                "audio_model_incompatible", "--audio requires a full LTX 2.3, legacy A2Vid, or full LTX 2.5 checkpoint.")
-        reject(quality != nil && profile.quality != nil && quality != profile.quality,
+        reject(quality != nil && profile.quality != nil && quality != profile.resolvedQuality(quality),
                "video_quality_model_mismatch", "The selected checkpoint does not match the requested --quality.")
         reject(!profile.isH3 && !references.isEmpty, "references_require_h3", "--reference requires a MiniMax-H3 Ref2VA model root.")
         reject(profile == .wan && image == nil, "wan_image_required", "Wan2.2 TI2V requires --image.")

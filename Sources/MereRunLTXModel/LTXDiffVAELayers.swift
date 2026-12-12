@@ -130,7 +130,9 @@ final class LTXDiffVAEDiffusionBlock: Module {
     func callAsFunction(
         _ input: MLXArray,
         context: MLXArray,
-        modulation: MLXArray
+        modulation: MLXArray,
+        frameOffset: Int = 0,
+        outputFrames: Range<Int>? = nil
     ) -> MLXArray {
         let batch = input.dim(0)
         let combined = modulation + scaleShiftTable
@@ -143,7 +145,9 @@ final class LTXDiffVAEDiffusionBlock: Module {
         var hidden = input + contextProjection(context)
         let normalizedAttention = norm1(hidden) * (MLXArray(1).asType(hidden.dtype) + scaleAttention)
             + shiftAttention
-        hidden = hidden + attention(normalizedAttention)
+        let attended = attention(normalizedAttention, frameOffset: frameOffset, outputFrames: outputFrames)
+        if let outputFrames { hidden = hidden[0..., outputFrames, 0..., 0..., 0...] }
+        hidden = hidden + attended
         let normalizedMLP = norm2(hidden) * (MLXArray(1).asType(hidden.dtype) + scaleMLP)
             + shiftMLP
         return hidden + mlp(normalizedMLP)
@@ -206,7 +210,7 @@ final class LTXDiffVAENeighborhoodAttention3D: Module {
         self._keyNorm.wrappedValue = RMSNorm(dimensions: headDimension, eps: 1e-6)
     }
 
-    func callAsFunction(_ input: MLXArray) -> MLXArray {
+    func callAsFunction(_ input: MLXArray, frameOffset: Int = 0, outputFrames: Range<Int>? = nil) -> MLXArray {
         let batch = input.dim(0)
         let frames = input.dim(1)
         let height = input.dim(2)
@@ -218,21 +222,23 @@ final class LTXDiffVAENeighborhoodAttention3D: Module {
             * MLXArray(1 / Float(headDimension).squareRoot()).asType(input.dtype)
         var key = keyNorm(keyProjection(input).reshaped(headShape))
         let value = valueProjection(input).reshaped(headShape)
-        query = ltxDiffVAEAbsoluteRoPE(query)
-        key = ltxDiffVAEAbsoluteRoPE(key)
+        query = ltxDiffVAEAbsoluteRoPE(query, frameOffset: frameOffset)
+        key = ltxDiffVAEAbsoluteRoPE(key, frameOffset: frameOffset)
+        let rows = outputFrames ?? 0..<frames
         let attended = LTXDiffVAEMetalNeighborhoodAttention.apply(
             query: query,
             key: key,
             value: value,
-            kernel: kernel
+            kernel: kernel,
+            outputFrames: rows
         ) ?? ltxDiffVAENeighborhoodAttention(
             query: query,
             key: key,
             value: value,
             kernel: kernel,
             scoreBudget: scoreBudget
-        )
-        return outputProjection(attended.reshaped(batch, frames, height, width, channels))
+        )[0..., rows, 0..., 0..., 0..., 0...]
+        return outputProjection(attended.reshaped(batch, rows.count, height, width, channels))
     }
 }
 

@@ -570,11 +570,11 @@ final class VideoCommandTests: XCTestCase {
         XCTAssertNil(cmd.legacyVariant)
         XCTAssertEqual(cmd.requestedQuality, .draft)
         XCTAssertEqual(cmd.effectiveOutputMode, .videoOnly)
-        XCTAssertEqual(cmd.resolvedRequestedModel, ModelResolver.ModelID.ltxVideo23AVMLX.rawValue)
+        XCTAssertEqual(cmd.resolvedRequestedModel, ModelResolver.ModelID.ltxVideo25DistilledBF16.rawValue)
         XCTAssertNil(cmd.width)
         XCTAssertNil(cmd.height)
-        XCTAssertEqual(cmd.resolvedOutputWidth, 768)
-        XCTAssertEqual(cmd.resolvedOutputHeight, 512)
+        XCTAssertEqual(cmd.resolvedOutputWidth, 1536)
+        XCTAssertEqual(cmd.resolvedOutputHeight, 1024)
         XCTAssertNil(cmd.numFrames)
         XCTAssertNil(cmd.duration)
         XCTAssertTrue(cmd.autoDuration.isEmpty)
@@ -935,7 +935,7 @@ final class VideoCommandTests: XCTestCase {
         XCTAssertEqual(finalVideo.requestedQuality, .final)
         XCTAssertEqual(finalVideo.effectiveOutputMode, .videoOnly)
         XCTAssertEqual(finalVideo.variant, .distilled)
-        XCTAssertEqual(finalVideo.resolvedRequestedModel, ModelResolver.ModelID.ltxVideo23FullMLX.rawValue)
+        XCTAssertEqual(finalVideo.resolvedRequestedModel, ModelResolver.ModelID.ltxVideo25FullBF16.rawValue)
 
         let draftAV = try VideoGenerate.parse([
             "a fast synchronized draft",
@@ -945,7 +945,7 @@ final class VideoCommandTests: XCTestCase {
         XCTAssertEqual(draftAV.requestedQuality, .draft)
         XCTAssertEqual(draftAV.effectiveOutputMode, .audioVideo)
         XCTAssertEqual(draftAV.variant, .unifiedAV)
-        XCTAssertEqual(draftAV.resolvedRequestedModel, ModelResolver.ModelID.ltxVideo23AVMLX.rawValue)
+        XCTAssertEqual(draftAV.resolvedRequestedModel, ModelResolver.ModelID.ltxVideo25DistilledBF16.rawValue)
 
         let finalAV = try VideoGenerate.parse([
             "a final synchronized shot",
@@ -954,7 +954,40 @@ final class VideoCommandTests: XCTestCase {
         ])
         XCTAssertEqual(finalAV.requestedQuality, .final)
         XCTAssertEqual(finalAV.effectiveOutputMode, .audioVideo)
-        XCTAssertEqual(finalAV.resolvedRequestedModel, ModelResolver.ModelID.ltxVideo23FullMLX.rawValue)
+        XCTAssertEqual(finalAV.resolvedRequestedModel, ModelResolver.ModelID.ltxVideo25FullBF16.rawValue)
+    }
+
+    func testLTX25DraftPreflightAcceptsBothImageAnchors() throws {
+        let root = try makeValidLTX25ModelRoot()
+        let first = try makeTempFile(name: "first.png")
+        let last = try makeTempFile(name: "last.png")
+        let command = try VideoGenerate.parse([
+            "a crane turns", "--quality", "draft", "--model-root", root.path,
+            "--image", first.path, "--end-image", last.path, "--num-frames", "121"
+        ])
+        let result = command.makePreflightEnvelope(outputURL: makeTempOutput(name: "turn.mp4"))
+        XCTAssertEqual(result.status, .ok)
+        XCTAssertEqual(result.result.plan.quality, "draft")
+        XCTAssertEqual(result.result.inputs.sourceImage?.path, first.path)
+        XCTAssertEqual(result.result.inputs.endImage?.path, last.path)
+    }
+
+    func testLTX25FullPreflightCombinesAudioAndImageAnchors() throws {
+        let root = try makeValidLTX25FullModelRoot()
+        let audio = try makeTempFile(name: "performance.wav")
+        let first = try makeTempFile(name: "open.png")
+        let last = try makeTempFile(name: "close.png")
+        let command = try VideoGenerate.parse([
+            "a live performance", "--model-root", root.path, "--audio", audio.path,
+            "--image", first.path, "--end-image", last.path, "--num-frames", "121"
+        ])
+        let result = command.makePreflightEnvelope(outputURL: makeTempOutput(name: "performance.mp4"))
+        XCTAssertEqual(result.status, .ok)
+        XCTAssertEqual(result.result.model.layout, "ltx25_full")
+        XCTAssertEqual(result.result.plan.variant, "audio-to-video")
+        XCTAssertTrue(result.result.plan.preservesSourceAudio)
+        XCTAssertEqual(result.result.inputs.sourceImage?.path, first.path)
+        XCTAssertEqual(result.result.inputs.endImage?.path, last.path)
     }
 
     func testVideoGenerateTreatsOfficialLTX25RootAsFinalQuality() throws {
@@ -988,7 +1021,7 @@ final class VideoCommandTests: XCTestCase {
         ])
         XCTAssertEqual(distilled.requestedQuality, .draft)
         XCTAssertEqual(distilled.effectiveOutputMode, .videoOnly)
-        XCTAssertEqual(distilled.resolvedRequestedModel, ModelResolver.ModelID.ltxVideo23AVMLX.rawValue)
+        XCTAssertEqual(distilled.resolvedRequestedModel, ModelResolver.ModelID.ltxVideo25DistilledBF16.rawValue)
 
         let unified = try VideoGenerate.parse([
             "a final synchronized shot",
@@ -996,7 +1029,7 @@ final class VideoCommandTests: XCTestCase {
         ])
         XCTAssertEqual(unified.requestedQuality, .final)
         XCTAssertEqual(unified.effectiveOutputMode, .audioVideo)
-        XCTAssertEqual(unified.resolvedRequestedModel, ModelResolver.ModelID.ltxVideo23FullMLX.rawValue)
+        XCTAssertEqual(unified.resolvedRequestedModel, ModelResolver.ModelID.ltxVideo25FullBF16.rawValue)
     }
 
     func testVideoGenerateParsesTimingOptions() throws {
@@ -1077,7 +1110,7 @@ final class VideoCommandTests: XCTestCase {
     func testVideoSessionParsesDefaults() throws {
         let cmd = try VideoSession.parse([])
 
-        XCTAssertEqual(cmd.model, ModelResolver.ModelID.ltxVideo23AVMLX.rawValue)
+        XCTAssertEqual(cmd.model, ModelResolver.ModelID.ltxVideo25DistilledBF16.rawValue)
         XCTAssertNil(cmd.modelRoot)
         XCTAssertNil(cmd.videoDecoder)
         XCTAssertEqual(cmd.transformerExecution, .eager)
@@ -1379,6 +1412,32 @@ final class VideoCommandTests: XCTestCase {
         XCTAssertEqual(cmd.effectiveOutputMode, .audioVideo)
     }
 
+    func testDFRChecksImplicitDetailerAndPreservesExplicitStrength() throws {
+        let root = try makeValidLTX25FullModelRoot()
+        let adapters = try makeTempDirectory()
+        let spec = try XCTUnwrap(ManagedAdapterCatalog.spec(for: ManagedAdapterCatalog.ltx25PixelSpatialUpscalerID))
+        let revision = try XCTUnwrap(spec.upstreamRevision)
+        let directory = root.appendingPathComponent("adapters/LTX-2.5-22b-IC-LoRA-Pixel-Spatial-Upscaler@\(revision)")
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        try Data("invalid".utf8).write(to: directory.appendingPathComponent(spec.artifact.filename))
+        let output = makeTempOutput(name: "implicit-detailer.mp4")
+        let args = ["shoreline", "--model-root", root.path, "--dfr", "--preflight", "--json"]
+        let command = try VideoGenerate.parse(args)
+        let envelope = command.makePreflightEnvelope(outputURL: output, adaptersRoot: adapters)
+        XCTAssertEqual(envelope.result.inputs.detailingLoRAs?.first?.requested, ManagedAdapterCatalog.ltx25PixelSpatialUpscalerID)
+        XCTAssertTrue(envelope.diagnostics.contains { $0.id == "detailing_lora_0_missing" })
+
+        func detailers(_ command: VideoGenerate) throws -> [LTXLoRAConfiguration] {
+            try VideoGenerationArgumentParser(
+                options: command.makeGenerationOptions(outputURL: output),
+                adaptersRoot: adapters, requireFiles: false
+            ).parseDetailingLoRAs(modelRoot: root)
+        }
+        XCTAssertEqual(try detailers(command).map(\.strength), [0.5])
+        let custom = try VideoGenerate.parse(args + ["--detailing-lora", "/tmp/custom.safetensors=0.8"])
+        XCTAssertEqual(try detailers(custom).map(\.strength), [0.8])
+    }
+
     func testVideoGeneratePreflightResolvesManagedLTX25Detailer() throws {
         let modelRoot = try makeValidLTX25FullModelRoot()
         let output = makeTempOutput(name: "dfr-managed-detailer.mp4")
@@ -1557,7 +1616,7 @@ final class VideoCommandTests: XCTestCase {
         XCTAssertEqual(cmd.variant, .unifiedAV)
         XCTAssertEqual(cmd.duration, 15)
         XCTAssertEqual(cmd.fps, 24)
-        XCTAssertEqual(cmd.resolvedRequestedModel, ModelResolver.ModelID.ltxVideo23FullMLX.rawValue)
+        XCTAssertEqual(cmd.resolvedRequestedModel, ModelResolver.ModelID.ltxVideo25FullBF16.rawValue)
     }
 
     func testVideoGenerateAudioSelectsNativeA2VidDefaults() throws {
@@ -1579,7 +1638,7 @@ final class VideoCommandTests: XCTestCase {
         XCTAssertEqual(cmd.audioCFGGuidanceScale, 6.5, accuracy: 0.0001)
         XCTAssertEqual(cmd.v2aGuidanceScale, 2.75, accuracy: 0.0001)
         XCTAssertEqual(cmd.a2vSteps, 28)
-        XCTAssertEqual(cmd.resolvedRequestedModel, ModelResolver.ModelID.ltxVideo23FullMLX.rawValue)
+        XCTAssertEqual(cmd.resolvedRequestedModel, ModelResolver.ModelID.ltxVideo25FullBF16.rawValue)
     }
 
     func testVideoGenerateA2VidPreflightReportsSourceAudioContract() throws {
@@ -2069,11 +2128,13 @@ final class VideoCommandTests: XCTestCase {
 
     func testSharedVideoPlanPreservesLTXRecipesAndNativeRequests() throws {
         let cases: [([String], VideoGenerationModelProfile, Int, Int, Int, Float, Float)] = [
-            ([], .ltx23Distilled, 768, 512, 42, 0, 1),
+            ([], .ltx25Distilled, 1536, 1024, 10, 0, 1),
+            (["--quality", "final"], .ltx25Full, 1536, 1024, 10, 0, 1),
+            (["--model", "video-ltx23-av-mlx"], .ltx23Distilled, 768, 512, 42, 0, 1),
             (["--model", "video-ltx25-distilled-bf16"], .ltx25Distilled, 1536, 1024, 10, 0, 1),
             (["--ltx-preset", "hq"], .ltx25Full, 1920, 1088, 10, 0.25, 0.5),
             (["--ltx-pipeline", "dev-one-stage"], .ltx25Full, 768, 512, 10, 0, 0),
-            (["--dfr"], .ltx25Full, 1536, 1024, 10, 1, 1),
+            (["--dfr"], .ltx25Full, 1536, 1024, 10, 0, 0),
         ]
         for (arguments, profile, width, height, seed, stage1, stage2) in cases {
             let command = try VideoGenerate.parse(["A boat on calm water.", "--num-frames", "25"] + arguments)

@@ -3,7 +3,6 @@ import MereRunCore
 import MereRunContract
 
 extension APIServerContract {
-    static let defaultVideoModelID = ModelResolver.ModelID.ltxVideo25DistilledBF16.rawValue
     static let videoGenerationRoutePath = "/v1/videos/generations"
 
     static func decodeVideoGenerationRequest(from data: Data) throws -> OpenAIVideoGenerationRequest {
@@ -31,7 +30,6 @@ extension APIServerContract {
         guard !prompt.isEmpty else {
             throw APIRequestValidationError.invalidField("prompt", "must not be empty")
         }
-        let modelID = normalizedOptional(request.model) ?? defaultVideoModelID
         let size = try videoSize(from: request.size)
         if let seconds = request.seconds,
            !seconds.isFinite || seconds <= 0 {
@@ -69,11 +67,14 @@ extension APIServerContract {
             outputMode = nil
         }
         let options = try videoGenerationOptions(request.options ?? [])
+        var recipe = try APIVideoGeneration.parseOptions(options)
+        recipe.model = normalizedOptional(request.model) ?? ""
+        recipe.quality = quality
         return VideoGenerationPlan(
-            modelID: modelID,
+            modelID: recipe.resolvedRequestedModel,
             prompt: prompt,
-            width: size.width,
-            height: size.height,
+            width: size?.width ?? recipe.resolvedOutputWidth,
+            height: size?.height ?? recipe.resolvedOutputHeight,
             seconds: request.seconds,
             numFrames: request.num_frames,
             fps: fps,
@@ -108,9 +109,9 @@ extension APIServerContract {
         )
     }
 
-    private static func videoSize(from rawValue: String?) throws -> (width: Int, height: Int) {
+    private static func videoSize(from rawValue: String?) throws -> (width: Int, height: Int)? {
         guard let rawValue = normalizedOptional(rawValue), rawValue.lowercased() != "auto" else {
-            return (768, 512)
+            return nil
         }
         let parts = rawValue.lowercased().split(separator: "x", omittingEmptySubsequences: false)
         guard parts.count == 2,

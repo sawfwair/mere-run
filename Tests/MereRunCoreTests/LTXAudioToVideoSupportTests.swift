@@ -147,6 +147,60 @@ final class LTXAudioToVideoSupportTests: MereRunCoreTestCase {
         XCTAssertEqual(result.video[0, 0, 2, 0, 0].item(Float.self), -0.5, accuracy: 1e-6)
     }
 
+    func testHQMidpointAndFullStepsKeepTheImageAnchorAndModelPrecision() {
+        let video = MLX.zeros([1, 2, 3, 1, 1], dtype: .bfloat16)
+        let positions = MLX.zeros([1, 3, 3, 2])
+        var state = LTX25VideoTokenState(initialLatent: video, positions: positions)
+        state.applyImageLatent(MLX.ones([1, 2, 1, 1, 1]), pixelFrameIndex: 0, strength: 1, fps: 24)
+        state.addNoise(MLX.zeros(state.latent.shape), scale: 1)
+        let rope: LTXRope = (MLXArray(Float(1)), MLXArray(Float(0)))
+        let context = MLX.zeros([1, 1, 1])
+        let neutral = LTXMultiModalGuidance(
+            classifierFreeScale: 1, spatioTemporalScale: 0, rescale: 0, modalityScale: 1
+        )
+        let transformer = FrozenAudioTestTransformer()
+        transformer.observe = { video, audio in
+            XCTAssertEqual(video.dtype, .bfloat16)
+            XCTAssertEqual(audio.dtype, .bfloat16)
+            XCTAssertEqual(video[0, 0, 0].asType(.float32).item(Float.self), 1)
+        }
+        let result = denoiseGuidedLTX25AVTokenLoop(
+            videoState: state, audioLatents: MLX.zeros([1, 8, 3, 16], dtype: .bfloat16),
+            videoRope: rope, audioRope: rope, videoCrossRope: rope, audioCrossRope: rope,
+            positiveVideoContext: context, negativeVideoContext: context,
+            positiveAudioContext: context, negativeAudioContext: context,
+            transformer: transformer, sigmas: [1, 0.5, 0],
+            videoGuidance: neutral, audioGuidance: neutral, sampler: .hq, seed: 10,
+            guidanceProjectionCache: .disabled, guidanceProjectionCacheMetrics: LTXGuidanceProjectionCacheMetrics(),
+            teaCacheController: nil, teaCachePipelineStage: .coarse
+        )
+        XCTAssertEqual(result.video.latent.dtype, .bfloat16)
+    }
+
+    func testTemporalDenoisingKeepsOverlapCleanAndUsesASeededNoiseStream() {
+        let video = MLX.zeros([1, 1, 3, 1, 1], dtype: .float32)
+        let positions = MLX.zeros([1, 3, 3, 2], dtype: .float32)
+        var state = LTX25VideoTokenState(initialLatent: video, positions: positions)
+        state.pinPrefix(MLXArray([Float(2), 3]).reshaped(1, 1, 2, 1, 1))
+        state.addNoise(MLX.ones(state.latent.shape), scale: 1)
+        let rope: LTXRope = (MLXArray(Float(1)), MLXArray(Float(0)))
+        let context = MLX.zeros([1, 1, 1])
+        func run(seed: Int?) -> [Float] {
+            denoiseFrozenLTX25AudioVideoTokenLoop(
+                videoState: state, audioLatents: MLX.ones([1, 8, 3, 16]),
+                videoRope: rope, audioRope: rope, videoCrossRope: rope, audioCrossRope: rope,
+                positiveVideoContext: context, negativeVideoContext: nil, audioContext: context,
+                transformer: FrozenAudioTestTransformer(), sigmas: [1, 0.5, 0], guidance: nil,
+                temporalNoiseSeed: seed
+            ).mainLatent().asArray(Float.self)
+        }
+        XCTAssertEqual(run(seed: nil), [2, 3, 1])
+        let temporal = run(seed: 10)
+        XCTAssertEqual(Array(temporal.prefix(2)), [2, 3])
+        XCTAssertEqual(temporal, run(seed: 10))
+        XCTAssertNotEqual(temporal, run(seed: 11))
+    }
+
     func testAudioSegmentValidationRejectsUnsupportedChannelLayout() {
         let metadata = MediaAudioMetadata(
             sampleRate: 48_000,
@@ -673,6 +727,8 @@ final class LTXAudioToVideoSupportTests: MereRunCoreTestCase {
 }
 
 private final class FrozenAudioTestTransformer: Module, LTXUnifiedAVTransformerRuntime {
+    var observe: ((MLXArray, MLXArray) -> Void)?
+
     func forward(
         videoLatent: MLXArray,
         videoKeyframesMask _: MLXArray?,
@@ -688,9 +744,11 @@ private final class FrozenAudioTestTransformer: Module, LTXUnifiedAVTransformerR
         videoCrossRope _: LTXRope,
         audioCrossRope _: LTXRope,
         audioSigma _: MLXArray,
-        perturbation _: LTXAudioToVideoPerturbation
+        perturbation _: LTXAudioToVideoPerturbation,
+        guidanceStep _: LTXGuidanceStep?
     ) -> (videoVelocity: MLXArray, audioVelocity: MLXArray) {
-        (
+        observe?(videoLatent, audioLatent)
+        return (
             MLX.zeros(videoLatent.shape, dtype: videoLatent.dtype),
             MLX.zeros(audioLatent.shape, dtype: audioLatent.dtype)
         )

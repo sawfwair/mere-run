@@ -70,6 +70,50 @@ final class StudioSnapshotTests: XCTestCase {
         }
     }
 
+    func testVideoDirectionSnapshots() throws {
+        let installed = [(id: StudioDraft.fullVideoModel, category: "video", title: "LTX 2.5 Full"),
+                         (id: StudioDraft.distilledVideoModel, category: "video", title: "LTX 2.5 Distilled")]
+        let video = try SnapshotFixture(outputDirectory: fixture.outputDirectory, seed: .analyze,
+            processRunner: SnapshotProcessRunner(script: ModelsInventoryScript.readinessResponses(installing: installed)))
+        defer { video.tearDown() }
+        for workflow in StudioVideoWorkflow.allCases {
+            let navigation = NavigationModel()
+            var draft = StudioDraft.baseline(for: .video)
+            draft.selectVideo(workflow, fullAvailable: true)
+            draft.prompt = "A quiet tracking shot follows the potter as she turns toward the window."
+            draft.inputPath = video.mugURL.path
+            draft.endImagePath = video.portraitURL.path
+            draft.audioPath = video.narrationURL.path
+            draft.videoReferencePath = video.clipURL.path
+            draft.direction.adapter = "/tmp/motion-control.safetensors"
+            draft.direction.append([video.mugURL.path, video.portraitURL.path, video.largeMugURL.path], lastFrame: draft.videoLastFrame)
+            let size = workflow == .audio || workflow == .image ? CGSize(width: 1080, height: 730) : Self.fidelitySize
+            let view = StudioRootView(seededDrafts: [.video: draft])
+                .environmentObject(video.controller)
+                .environmentObject(video.library)
+                .environmentObject(navigation)
+                .frame(width: size.width, height: size.height)
+            try video.write(view, size: size, appearance: workflow == .audio ? .light : .dark,
+                            name: "video-\(workflow.rawValue)", settle: workflow == .endpoints ? 10 : 4, afterAppear: {
+                navigation.open(task: .videoGenerate)
+                if workflow == .endpoints { navigation.toggleInspector(for: .videoGenerate) }
+            })
+        }
+        var retake = StudioTaskDraft(templateID: .videoRetake)
+        retake.form["--source"] = .text(video.clipURL.path)
+        retake.form["--start-time"] = .number(1)
+        retake.form["--end-time"] = .number(3.5)
+        video.controller.taskSessions.setTaskDraft(retake, for: .videoEdit)
+        let navigation = NavigationModel()
+        let view = StudioRootView()
+            .environmentObject(video.controller)
+            .environmentObject(video.library)
+            .environmentObject(navigation)
+            .frame(width: Self.fidelitySize.width, height: Self.fidelitySize.height)
+        try video.write(view, size: Self.fidelitySize, appearance: .dark, name: "video-retake", settle: 2,
+                        afterAppear: { navigation.open(task: .videoEdit) })
+    }
+
     func testModelSamplingDefaultsSnapshots() throws {
         let installed: [(id: String, category: String, title: String)] = [
             ("image-qwen-edit-2511", "image", "Qwen Edit 2511 Quality"),

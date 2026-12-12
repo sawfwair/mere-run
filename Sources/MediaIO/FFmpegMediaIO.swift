@@ -484,6 +484,10 @@ enum FFmpegMediaIO {
                 "-r", "\(fps)",
                 "-i", "pipe:0",
                 "-an",
+                // Convert the full-range RGB values as well as declaring the output matrix.
+                "-vf", "scale=out_color_matrix=bt709:out_range=tv",
+                "-colorspace", "bt709",
+                "-color_range", "tv",
                 "-c:v", "libx264",
                 "-crf", "18",
                 "-pix_fmt", "yuv420p",

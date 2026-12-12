@@ -32,8 +32,11 @@ not keep an official source transformer beside a generated optimization copy.
 The Distilled distribution bundles a self-contained MLX Q4 Gemma 4 language
 tower with its BF16 projection and tokenizer assets. The Full distribution
 retains the official BF16 text tower and every full/dev parity component.
-Stage one uses the release's ancestral Euler update and stage two uses its
-deterministic refinement schedule.
+Distilled and DFR use ancestral Euler in both stages. DFR loads the standalone
+distilled transformer from the Full bundle and applies the pixel detailer
+during spatial refinement. Standard Full uses guided dev sampling followed
+by refinement with frozen audio. See the [recipe comparison](../../../docs/ltx25-upstream-parity.md)
+for the upstream revisions and visual qualification procedure.
 
 Pull the public model into the managed model store after reviewing its terms:
 

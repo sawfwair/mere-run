@@ -156,10 +156,6 @@ extension LTXUnifiedAVGenerator {
         let transformerSeconds = ltxMonotonicSeconds() - transformerStart
 
         let videoDecoderStart = ltxMonotonicSeconds()
-        let vaeDecoder = LTXVideoDecoder(
-            timestepConditioning: false,
-            architecture: isLTX23 || isLTX25 ? .ltx23Split : .legacy
-        )
         let videoDecoderURL: URL
         if isLTX25 {
             videoDecoderURL = ltx25Resources.videoVAEURL
@@ -168,58 +164,12 @@ extension LTXUnifiedAVGenerator {
         } else {
             videoDecoderURL = transformerURL
         }
-        let decoderStats = try SafetensorsStreamingLoader.loadArrays(
-            url: videoDecoderURL,
-            where: { key in
-                key == "latents_mean"
-                    || key == "latents_std"
-                    || key == "vae.per_channel_statistics.mean-of-means"
-                    || key == "vae.per_channel_statistics.std-of-means"
-                    || key == "vae_decoder.per_channel_statistics.mean-of-means"
-                    || key == "vae_decoder.per_channel_statistics.std-of-means"
-                    || key == "vae_decoder.per_channel_statistics.mean"
-                    || key == "vae_decoder.per_channel_statistics.std"
-                    || key == "per_channel_statistics.mean-of-means"
-                    || key == "per_channel_statistics.std-of-means"
-            },
-            dtype: .float32
-        )
-
-        if let mean = decoderStats["latents_mean"]
-            ?? decoderStats["vae.per_channel_statistics.mean-of-means"]
-            ?? decoderStats["vae_decoder.per_channel_statistics.mean-of-means"]
-            ?? decoderStats["vae_decoder.per_channel_statistics.mean"]
-            ?? decoderStats["per_channel_statistics.mean-of-means"] {
-            vaeDecoder.latentsMean = mean.asType(.float32)
-        }
-        if let std = decoderStats["latents_std"]
-            ?? decoderStats["vae.per_channel_statistics.std-of-means"]
-            ?? decoderStats["vae_decoder.per_channel_statistics.std-of-means"]
-            ?? decoderStats["vae_decoder.per_channel_statistics.std"]
-            ?? decoderStats["per_channel_statistics.std-of-means"] {
-            vaeDecoder.latentsStd = std.asType(.float32)
-        }
-
         let resolvedVideoDecoderDType = videoDecoderDType ?? dtype
-        try SafetensorsStreamingLoader.applyWeightsStreaming(
-            url: videoDecoderURL,
-            to: vaeDecoder,
+        let vaeDecoder = try loadLTXVideoDecoder(
+            weightsURL: videoDecoderURL,
             dtype: resolvedVideoDecoderDType,
-            verify: .none,
-            include: { key in
-                key.hasPrefix("decoder.")
-                    || key.hasPrefix("vae.decoder.")
-                    || key.hasPrefix("vae_decoder.")
-            },
-            mapper: { key, value in
-                mapLTXDecoderWeight(
-                    key: key,
-                    value: value,
-                    dtype: resolvedVideoDecoderDType,
-                    sourceLayout: splitTensorLayout
-                )
-            },
-            batchSize: 24
+            sourceLayout: splitTensorLayout,
+            architecture: isLTX23 || isLTX25 ? .ltx23Split : .legacy
         )
         let loadedDiffusionDecoder = isLTX25
             && decoderKind == .diffusion

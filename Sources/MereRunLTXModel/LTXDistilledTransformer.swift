@@ -169,7 +169,8 @@ package final class LTXDistilledAttention: Module {
         mask: MLXArray?,
         rope: (cos: MLXArray, sin: MLXArray)?,
         keyRope: (cos: MLXArray, sin: MLXArray)? = nil,
-        projectedContext: LTXAttentionProjectedContext? = nil
+        projectedContext: LTXAttentionProjectedContext? = nil,
+        kernels: LTXVideoBlockKernels? = nil
     ) -> MLXArray {
         let q = qNorm(toQ(x))
         var qHeads = q.reshaped(q.dim(0), q.dim(1), heads, headDim).transposed(0, 2, 1, 3)
@@ -180,13 +181,13 @@ package final class LTXDistilledAttention: Module {
             vHeads = projectedContext.values
         } else {
             let ctx = context ?? x
-            let projection = projectContext(ctx, keyRope: keyRope ?? rope)
+            let projection = projectContext(ctx, keyRope: keyRope ?? rope, kernels: kernels)
             kHeads = projection.keys
             vHeads = projection.values
         }
 
         if let rope {
-            qHeads = applySplitRoPEHeads(qHeads, cosFreq: rope.cos, sinFreq: rope.sin)
+            qHeads = applySplitRoPEHeads(qHeads, cosFreq: rope.cos, sinFreq: rope.sin, kernels: kernels)
         }
 
         var out = MLXFast.scaledDotProductAttention(
@@ -208,13 +209,14 @@ package final class LTXDistilledAttention: Module {
 
     package func projectContext(
         _ context: MLXArray,
-        keyRope: (cos: MLXArray, sin: MLXArray)? = nil
+        keyRope: (cos: MLXArray, sin: MLXArray)? = nil,
+        kernels: LTXVideoBlockKernels? = nil
     ) -> LTXAttentionProjectedContext {
         let k = kNorm(toK(context))
         let v = toV(context)
         var keys = k.reshaped(k.dim(0), k.dim(1), heads, headDim).transposed(0, 2, 1, 3)
         if let keyRope {
-            keys = applySplitRoPEHeads(keys, cosFreq: keyRope.cos, sinFreq: keyRope.sin)
+            keys = applySplitRoPEHeads(keys, cosFreq: keyRope.cos, sinFreq: keyRope.sin, kernels: kernels)
         }
         let values = v.reshaped(v.dim(0), v.dim(1), heads, headDim).transposed(0, 2, 1, 3)
         return LTXAttentionProjectedContext(keys: keys, values: values)
@@ -231,8 +233,9 @@ package final class LTXDistilledFeedForward: Module {
         self._projOut.wrappedValue = Linear(inner, dimOut, bias: bias)
     }
 
-    package func callAsFunction(_ x: MLXArray) -> MLXArray {
-        projOut(geluApproximate(projIn(x)))
+    package func callAsFunction(_ x: MLXArray, kernels: LTXVideoBlockKernels? = nil) -> MLXArray {
+        let hidden = projIn(x)
+        return projOut(kernels?.activate(hidden) ?? geluApproximate(hidden))
     }
 }
 

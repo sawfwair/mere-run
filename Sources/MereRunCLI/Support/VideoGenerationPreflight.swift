@@ -578,7 +578,7 @@ struct VideoGenerationPreflightAnalyzer {
     }
 
     private func resolvedQuality(model: VideoGenerationModelPreflightSummary) -> LTXVideoQuality? {
-        modelProfile.quality
+        modelProfile.resolvedQuality(input.quality)
     }
 
     private func modelSummary(
@@ -592,8 +592,7 @@ struct VideoGenerationPreflightAnalyzer {
             )
         }
 
-        let trimmedModel = input.resolvedRequestedModel.trimmingCharacters(in: .whitespacesAndNewlines)
-        let requested = trimmedModel.isEmpty ? ModelResolver.ModelID.ltxVideo23AVMLX.rawValue : trimmedModel
+        let requested = input.resolvedRequestedModel
         let localURL = URL(fileURLWithPath: requested).standardizedFileURL
         if fileManager.fileExists(atPath: localURL.path) {
             return localModelSummary(
@@ -886,7 +885,9 @@ struct VideoGenerationPreflightAnalyzer {
             return pathSummary(requested: reference, resolvedPath: resolved)
         }
         let ltxLoRAs = input.loras.map(adapterPathSummary)
-        let detailingLoRAs = input.detailingLoRAs.map(adapterPathSummary)
+        let detailingLoRAs = VideoGenerationArgumentParser(
+            options: input, fileManager: fileManager, adaptersRoot: adaptersRoot, requireFiles: false
+        ).detailingReferences(modelRoot: model.path.map { URL(fileURLWithPath: $0) }).map(adapterPathSummary)
         let imageConditionings = input.imageConditionings.map { raw in
             let pieces = raw.split(separator: ":", maxSplits: 3, omittingEmptySubsequences: false)
             let path = pieces.count >= 2 ? String(pieces[1]) : raw
@@ -1129,11 +1130,14 @@ struct VideoGenerationPreflightAnalyzer {
                 : modelProfile.isLTX25 ? ModelResolver.ModelID.ltxVideo25DistilledBF16.rawValue
                 : input.resolvedRequestedModel
             let loras = try arguments.parseLTXLoRAConfigurations(input.loras, optionName: "--lora", baseModelID: baseModelID)
+            let detailers = try input.detailingLoRAs.isEmpty
+                ? (inputs.detailingLoRAs ?? []).map { LTXLoRAConfiguration(url: URL(fileURLWithPath: $0.path), strength: 0.5) }
+                : arguments.parseDetailingLoRAs(modelRoot: nil)
             _ = try arguments.parseLTXImageConditionings()
             // Missing adapters already have path diagnostics. Their metadata is unknown.
             let preparation: VideoGenerationLTXPreparation?
             if loras.allSatisfy({ fileManager.fileExists(atPath: $0.url.path) }) {
-                preparation = try VideoGenerationLTXPreparation(options: input, profile: modelProfile, loras: loras)
+                preparation = try VideoGenerationLTXPreparation(options: input, profile: modelProfile, loras: loras, detailingLoRAs: detailers)
             } else {
                 preparation = nil
             }

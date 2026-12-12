@@ -19,7 +19,9 @@ extension LTXUnifiedAVGenerator {
         guard isLTX25FullModelRoot(root) else {
             throw LTXUnifiedAVGeneratorError.dfrRequiresLTX25Full(root)
         }
-        let base = try await loadFullReusable(
+        // The Full bundle includes the standalone distilled transformer.
+        // DFR uses it for both stages and activates the detailer only in stage two.
+        let base = try await load(
             modelRoot: root,
             dtype: dtype,
             videoDecoder: videoDecoder,

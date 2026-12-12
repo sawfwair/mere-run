@@ -18,10 +18,16 @@ public enum VideoGenerationModelProfile: String, Sendable {
     public var isLTX25: Bool { self == .ltx25Full || self == .ltx25Distilled }
     public var quality: LTXVideoQuality? {
         switch self {
-        case .ltx23Full, .ltx23AudioToVideo, .ltx25Full, .ltx25Distilled: .final
-        case .ltxMerged, .ltx23Distilled: .draft
+        case .ltx23Full, .ltx23AudioToVideo, .ltx25Full: .final
+        case .ltxMerged, .ltx23Distilled, .ltx25Distilled: .draft
         case .unknown, .wan, .h3FL2VA, .h3Ref2VA: nil
         }
+    }
+
+    /// Explicit 2.5 Distilled selections previously accepted final quality.
+    /// Preserve that spelling for existing commands and saved Studio drafts.
+    public func resolvedQuality(_ requested: LTXVideoQuality?) -> LTXVideoQuality? {
+        self == .ltx25Distilled && requested == .final ? .final : quality
     }
 
     public static func observe(root: URL, fileManager: FileManager = .default) -> Self {

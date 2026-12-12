@@ -1142,7 +1142,7 @@ struct WorkflowRunner: @unchecked Sendable {
             switch node.kind {
             case "image.train-lora": modelIDs.insert(ImageTrainLoRA.defaultManagedModelID.rawValue)
             case "image.generate": modelIDs.insert(ImageGenerate.defaultManagedModelID.rawValue)
-            case "video.generate": modelIDs.insert(ModelResolver.ModelID.ltxVideo23AVMLX.rawValue)
+            case "video.generate": modelIDs.insert(ModelResolver.ModelID.ltxVideo25DistilledBF16.rawValue)
             default: break
             }
         }

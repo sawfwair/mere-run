@@ -24,7 +24,8 @@ enum AppleMediaVideoIO {
             height: height,
             frameCount: frameCount,
             fps: fps,
-            to: outputURL
+            to: outputURL,
+            useBT709: true
         ) { frameIndex, destination, bytesPerRow in
             let frame = try frameProvider(frameIndex)
             let frameStride = width * height * 4
@@ -87,6 +88,7 @@ enum AppleMediaVideoIO {
         to outputURL: URL,
         fileType: AVFileType = .mp4,
         codec: AVVideoCodecType = .h264,
+        useBT709: Bool = false,
         fillFrame: (_ frameIndex: Int, _ destination: UnsafeMutablePointer<UInt8>, _ bytesPerRow: Int) throws -> Void
     ) throws {
         guard width > 0, height > 0, frameCount > 0 else {
@@ -108,6 +110,13 @@ enum AppleMediaVideoIO {
             AVVideoWidthKey: width,
             AVVideoHeightKey: height,
         ]
+        if useBT709 {
+            settings[AVVideoColorPropertiesKey] = [
+                AVVideoColorPrimariesKey: AVVideoColorPrimaries_ITU_R_709_2,
+                AVVideoTransferFunctionKey: AVVideoTransferFunction_ITU_R_709_2,
+                AVVideoYCbCrMatrixKey: AVVideoYCbCrMatrix_ITU_R_709_2,
+            ]
+        }
         var compressionProperties: AppleVideoSettings = [
             AVVideoExpectedSourceFrameRateKey: integerFPS,
         ]
