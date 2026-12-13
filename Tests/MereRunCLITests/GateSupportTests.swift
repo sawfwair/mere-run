@@ -35,6 +35,16 @@ final class GateSupportTests: XCTestCase {
         }
     }
 
+    func testInstalledInklingMiniBaseGateUsesRawCompletion() throws {
+        let arguments = GateRunner.installedTextArguments(model: Inkling2Resources.miniBaseModelID)
+        let command = try TextChat.parse(Array(arguments.dropFirst(2)))
+        XCTAssertEqual(command.prompt, "The first sign of spring was")
+        XCTAssertNil(command.thinking)
+        XCTAssertTrue(command.requireInstalled)
+        XCTAssertNoThrow(try CLICapabilityGate.check(arguments: ["mere.run"] + arguments))
+        XCTAssertTrue(GateRunner.installedTextArguments(model: "vision-chat-inkling-2-mini").contains("--thinking"))
+    }
+
     func testInstalledGateOrdersDeepSeekLastAndSelectsExactRerun() throws {
         let ids = Set(ManagedModelCatalog.allSpecs.map(\.id))
         let checks = ManagedModelCatalog.allSpecs.compactMap {

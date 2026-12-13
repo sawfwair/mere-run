@@ -809,20 +809,20 @@ extension GateRunner {
         return stdoutObservation(run, label: "model validation")
     }
 
+    static func installedTextArguments(model: String) -> [String] {
+        let isMiniBase = model == Inkling2Resources.miniBaseModelID
+        let prompt = isMiniBase ? "The first sign of spring was" : "Reply with the single word ready."
+        return [
+            "text", "chat",
+            "--model", model,
+            "--prompt", prompt,
+            "--max-tokens", "24",
+            "--temperature", "0",
+        ] + (isMiniBase ? ["--seed", "42"] : ["--thinking"]) + ["--require-installed", "--quiet"]
+    }
+
     func installedTextCheck(model: String) async throws -> GateObservation {
-        let run = try await exec(
-            [
-                "text", "chat",
-                "--model", model,
-                "--prompt", "Reply with the single word ready.",
-                "--max-tokens", "24",
-                "--temperature", "0",
-                "--thinking",
-                "--require-installed",
-                "--quiet",
-            ],
-            timeout: 1_800
-        )
+        let run = try await exec(Self.installedTextArguments(model: model), timeout: 1_800)
         return stdoutObservation(run, label: "text response")
     }
 
