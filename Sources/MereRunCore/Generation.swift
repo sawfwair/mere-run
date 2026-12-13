@@ -365,6 +365,26 @@ public enum ToolCallPolicy {
     }
 }
 
+/// Pre-projected float32 audio soft-token embeddings for one user audio clip,
+/// shaped `[1, tokenCount, hiddenSize]` when materialized for multimodal prefill.
+public struct ChatAudioSoftTokenClip: Sendable, Hashable {
+    public let tokenCount: Int
+    public let hiddenSize: Int
+    public let float32Data: Data
+
+    public init(tokenCount: Int, hiddenSize: Int, float32Data: Data) {
+        self.tokenCount = tokenCount
+        self.hiddenSize = hiddenSize
+        self.float32Data = float32Data
+    }
+
+    public init(tokenCount: Int, hiddenSize: Int, float32Values: [Float]) {
+        self.tokenCount = tokenCount
+        self.hiddenSize = hiddenSize
+        self.float32Data = float32Values.withUnsafeBufferPointer { Data(buffer: $0) }
+    }
+}
+
 public struct ChatRequest: Sendable, Hashable {
     public var prefixCachePolicy: ChatPrefixCachePolicy?
     public var cacheWarmOnly: Bool
@@ -410,6 +430,8 @@ public struct ChatRequest: Sendable, Hashable {
     public var logprobRegionHint: ChatLogprobRegion?
     /// Emit revision-aware masked-diffusion drafts through `ChatProgress`.
     public var showUnmasking: Bool
+    /// Optional pre-projected acoustic soft-token clips aligned with user messages that carry `audioUrl`.
+    public var audioSoftTokens: [ChatAudioSoftTokenClip]
 
     public init(
         messages: [ChatMessage],
@@ -470,6 +492,7 @@ public struct ChatRequest: Sendable, Hashable {
         self.logprobCapture = logprobCapture
         self.logprobRegionHint = logprobRegionHint
         self.showUnmasking = showUnmasking
+        self.audioSoftTokens = []
     }
 }
 

@@ -55,12 +55,16 @@ extension Gemma4Generator {
         let hasMedGemmaMedia = medGemma2 != nil && messages.contains {
             $0.imageUrl != nil || $0.audioUrl != nil || $0.videoUrl != nil
         }
+        let hasAcousticPrefix = sovOmniConfig == nil && !request.audioSoftTokens.isEmpty
+        if hasAcousticPrefix && imageBatch != nil {
+            throw Gemma4Error.unsupportedConfiguration("Combining image inputs with acoustic prefix soft tokens is not supported.")
+        }
         let audioPrompt = try sovOmniConfig.map {
             try SOVOmniPrompt(messages: messages, request: request, tokenizer: tokenizerAndTemplate,
                               config: $0, context: effectiveContext)
         }
         let unifiedAudioPrompt: Gemma4UnifiedAudioPrompt?
-        if sovOmniConfig == nil, medGemma2 == nil, messages.contains(where: { $0.audioUrl != nil }) {
+        if sovOmniConfig == nil, medGemma2 == nil, !hasAcousticPrefix, messages.contains(where: { $0.audioUrl != nil }) {
             guard model is Gemma4TextCausalLM, let frontend = loadedConfig.unifiedAudioConfig else {
                 throw ChatRequestIssue("audio", "This Gemma4 checkpoint does not support direct audio inputs.")
             }
@@ -78,6 +82,7 @@ extension Gemma4Generator {
             includeThinking: request.showThinking,
             maxLength: effectiveContext,
             truncate: !hasMedGemmaMedia,
+            renderAudio: hasAcousticPrefix,
             includeAudioVideo: hasMedGemmaMedia
         )
         var medGemmaAttachments: [MedGemma2Checkpoint.Attachment] = []
@@ -90,6 +95,20 @@ extension Gemma4Generator {
             }
             promptTokens = expanded.tokens
             medGemmaAttachments = expanded.attachments
+        }
+        if hasAcousticPrefix {
+            guard let audioTokenId = loadedConfig.audioTokenId,
+                  let boaTokenId = loadedConfig.boaTokenId,
+                  let eoaTokenId = loadedConfig.eoaTokenId else {
+                throw Gemma4Error.unsupportedConfiguration("Gemma4 acoustic prefix expansion requires audio, boa, and eoa token IDs.")
+            }
+            promptTokens = try Gemma4AcousticPrefixPrompt.expandedPromptTokens(
+                promptTokens,
+                softTokenCounts: request.audioSoftTokens.map(\.tokenCount),
+                audioTokenId: audioTokenId,
+                boaTokenId: boaTokenId,
+                eoaTokenId: eoaTokenId
+            )
         }
         if let imageBatch {
             guard let imageTokenId = loadedConfig.imageTokenId,
@@ -108,7 +127,7 @@ extension Gemma4Generator {
         if promptTokens.count > effectiveContext {
             promptTokens = Array(promptTokens.suffix(effectiveContext))
         }
-        if !hasMedGemmaMedia, audioPrompt == nil, unifiedAudioPrompt == nil, let prepared = request.preparedPrompt {
+        if !hasMedGemmaMedia, audioPrompt == nil, unifiedAudioPrompt == nil, !hasAcousticPrefix, let prepared = request.preparedPrompt {
             promptTokens = prepared.tokens
         }
         let effectiveKVCacheMode = request.kvCacheMode ?? .default
@@ -120,7 +139,10 @@ extension Gemma4Generator {
 
         let hasTools = request.tools?.isEmpty == false
         let eosSet = request.stopOnEOS
-            ? Set(loadedConfig.eosTokenIds + tokenizerAndTemplate.stopTokenIds(withTools: hasTools))
+            ? Set(
+                loadedConfig.eosTokenIds
+                    + tokenizerAndTemplate.stopTokenIds(withTools: hasTools, parallelToolCalls: request.parallelToolCalls)
+            )
             : []
         var generationConfig = GenerationConfig(
             maxTokens: request.maxTokens,
@@ -144,8 +166,8 @@ extension Gemma4Generator {
             excluding: eosSet
         )
 
-        let usePrefixKVCache = imageBatch == nil && medGemmaAttachments.isEmpty && audioPrompt?.audio.isEmpty != false
-            && unifiedAudioPrompt == nil
+        let usePrefixKVCache = imageBatch == nil && medGemmaAttachments.isEmpty && !hasAcousticPrefix
+            && audioPrompt?.audio.isEmpty != false && unifiedAudioPrompt == nil
         let prefixSeed = usePrefixKVCache ? prefixKVCacheSeed(
             modelPath: loadedModelPath ?? "",
             quantization: kvCacheQuantization,
@@ -177,6 +199,9 @@ extension Gemma4Generator {
             mtpReason = "no-repeat n-gram decoding"
         }
         if unifiedAudioPrompt != nil, mtpReason == nil { mtpReason = "audio prefill" }
+        if hasAcousticPrefix, mtpReason == nil {
+            mtpReason = "acoustic prefix prefill"
+        }
         let useMTP = mtpReason == nil
         let layerCaches = try prefixSeed?.caches ?? makeLayerCaches(
             model: model,
@@ -209,6 +234,18 @@ extension Gemma4Generator {
             prefillResult = try await audioEmbeddingPrefill(
                 tokens: promptTokens, audio: concatenated(clips, axis: 1), marker: marker, model: model,
                 cache: layerCaches, maskPerLayerAudioIDs: true
+            )
+        } else if hasAcousticPrefix {
+            guard let audioTokenId = loadedConfig.audioTokenId else {
+                throw Gemma4Error.unsupportedConfiguration("Gemma4 acoustic prefix prefill requires audio_token_id.")
+            }
+            prefillResult = try await acousticPrefixPrefill(
+                model: model,
+                promptTokens: promptTokens,
+                audioSoftTokens: request.audioSoftTokens,
+                audioTokenId: audioTokenId,
+                cache: layerCaches,
+                progressHandler: progressHandler
             )
         } else if let imageBatch {
             guard let unifiedModel = model as? Gemma4UnifiedCausalLM,

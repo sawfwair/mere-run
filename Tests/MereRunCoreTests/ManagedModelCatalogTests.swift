@@ -883,6 +883,20 @@ final class ManagedModelCatalogTests: XCTestCase {
         XCTAssertEqual(spec.hubFallback?.repoId, "mlx-community/gemma-4-26b-a4b-it-nvfp4")
         XCTAssertEqual(spec.upstreamRepoId, "mlx-community/gemma-4-26b-a4b-it-nvfp4")
         XCTAssertEqual(spec.validationKind, .gemma4)
+        XCTAssertEqual(spec.companionModelIDs, [Gemma4AcousticProjectorResources.modelId])
+    }
+
+    func testGemma4AcousticProjectorIsCompanionOnlyWithPinnedRevision() throws {
+        let spec = try XCTUnwrap(ManagedModelCatalog.spec(for: Gemma4AcousticProjectorResources.modelId))
+
+        XCTAssertFalse(ManagedModelCatalog.allSpecs.contains { $0.id == Gemma4AcousticProjectorResources.modelId })
+        XCTAssertEqual(spec.hubFallback?.repoId, Gemma4AcousticProjectorResources.upstreamRepoId)
+        XCTAssertEqual(spec.hubFallback?.revision, Gemma4AcousticProjectorResources.upstreamRevision)
+        XCTAssertEqual(spec.upstreamRepoId, Gemma4AcousticProjectorResources.upstreamRepoId)
+        XCTAssertEqual(spec.upstreamRevision, Gemma4AcousticProjectorResources.upstreamRevision)
+        XCTAssertEqual(spec.validationKind, .gemma4AcousticProjector)
+        XCTAssertEqual(spec.apiAvailability, .cliOnly)
+        XCTAssertEqual(spec.runtimeAutoDownloadAllowed, false)
     }
 
     func testGemma4TwelveBUsesGoogleUnifiedHubSource() throws {

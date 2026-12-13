@@ -288,6 +288,7 @@ extension ManagedModelCatalog {
             runtimeAutoDownloadAllowed: false,
             estimatedDownloadBytes: 31 * 1_073_741_824,
             defaultCLICommands: ["text chat", "text train-lora", "api serve"],
+            companionModelIDs: [Gemma4AcousticProjectorResources.modelId],
             apiProfile: .gemma4(),
             manifestTemplate: .init(
                 engine: .gemma4,

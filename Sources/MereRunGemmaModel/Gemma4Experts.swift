@@ -243,11 +243,11 @@ final class Gemma4SwitchGLU: Module {
         }
 
         let inputDim = x.dim(x.ndim - 1)
-        let flatIndices = indices.reshaped([routeCount])
-        let order = argSort(flatIndices, axis: 0)
-        let inverseOrder = argSort(order, axis: 0)
-        let sortedIndices = take(flatIndices, order, axis: 0)
-        let tokenOrder = order.floorDivide(topK)
+        let flatIndices = stopGradient(indices.reshaped([routeCount]))
+        let order = stopGradient(argSort(flatIndices, axis: 0))
+        let inverseOrder = stopGradient(argSort(order, axis: 0))
+        let sortedIndices = stopGradient(take(flatIndices, order, axis: 0))
+        let tokenOrder = stopGradient(order.floorDivide(topK))
         let flatInput = x.reshaped([batchTokens, inputDim])
             .take(tokenOrder, axis: 0)
             .reshaped([routeCount, 1, inputDim])
@@ -303,7 +303,7 @@ final class Gemma4Router: Module {
         let routedInput = MLXFast.rmsNorm(x.asType(scale.dtype), weight: normWeight, eps: eps)
         let expertScores = proj(routedInput)
         let k = min(topK, expertScores.dim(-1))
-        let indices = argPartition(-expertScores, kth: k - 1, axis: -1)[.ellipsis, 0..<k]
+        let indices = stopGradient(argPartition(-expertScores, kth: k - 1, axis: -1)[.ellipsis, 0..<k])
         var weights = takeAlong(expertScores, indices, axis: -1)
         weights = softmax(weights, axis: -1)
         weights = weights * take(perExpertScale, indices, axis: 0)

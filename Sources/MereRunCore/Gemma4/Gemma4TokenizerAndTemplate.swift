@@ -139,9 +139,25 @@ public final class Gemma4TokenizerAndTemplate: @unchecked Sendable {
         [eosTokenId, turnTokenId].compactMap { $0 }
     }
 
-    public func stopTokenIds(withTools: Bool) -> [Int] {
-        var ids = stopTokenIds
-        if withTools, let tcEnd = toolCallEndTokenId {
+    public func stopTokenIds(withTools: Bool, parallelToolCalls: Bool = false) -> [Int] {
+        Self.stopTokenIds(
+            eosTokenId: eosTokenId,
+            turnTokenId: turnTokenId,
+            toolCallEndTokenId: toolCallEndTokenId,
+            withTools: withTools,
+            parallelToolCalls: parallelToolCalls
+        )
+    }
+
+    public static func stopTokenIds(
+        eosTokenId: Int?,
+        turnTokenId: Int?,
+        toolCallEndTokenId: Int?,
+        withTools: Bool,
+        parallelToolCalls: Bool = false
+    ) -> [Int] {
+        var ids = [eosTokenId, turnTokenId].compactMap { $0 }
+        if withTools, !parallelToolCalls, let tcEnd = toolCallEndTokenId {
             ids.append(tcEnd)
         }
         return ids

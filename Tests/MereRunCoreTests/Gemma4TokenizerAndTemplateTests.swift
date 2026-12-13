@@ -175,6 +175,25 @@ final class Gemma4TokenizerAndTemplateTests: MereRunCoreTestCase {
         XCTAssertEqual(arguments["content"] as? String, "BLUE")
     }
 
+    func testStopTokenIdsOmitsToolCallEndWhenParallelToolCallsEnabled() {
+        let single = Gemma4TokenizerAndTemplate.stopTokenIds(
+            eosTokenId: 1, turnTokenId: 106, toolCallEndTokenId: 258_880,
+            withTools: true, parallelToolCalls: false
+        )
+        let parallel = Gemma4TokenizerAndTemplate.stopTokenIds(
+            eosTokenId: 1, turnTokenId: 106, toolCallEndTokenId: 258_880,
+            withTools: true, parallelToolCalls: true
+        )
+        let plain = Gemma4TokenizerAndTemplate.stopTokenIds(
+            eosTokenId: 1, turnTokenId: 106, toolCallEndTokenId: 258_880,
+            withTools: false, parallelToolCalls: false
+        )
+
+        XCTAssertEqual(single, [1, 106, 258_880])
+        XCTAssertEqual(parallel, [1, 106])
+        XCTAssertEqual(plain, [1, 106])
+    }
+
     private func tryCastDictionary(_ value: Any?) -> [String: Any] {
         guard let dict = value as? [String: Any] else {
             XCTFail("Expected dictionary, got \(String(describing: value))")

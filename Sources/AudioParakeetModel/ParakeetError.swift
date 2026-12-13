@@ -13,6 +13,7 @@ public enum ParakeetError: LocalizedError {
     case coreMLHybridArtifactMismatch
     case decoderBatchTooLarge(actual: Int, maximum: Int)
     case unexpectedDecoderBatchCount(expected: Int, actual: Int)
+    case invalidEncoderTapLayer(layer: Int, totalLayers: Int)
 
     public var errorDescription: String? {
         switch self {
@@ -40,6 +41,8 @@ public enum ParakeetError: LocalizedError {
             return "The Parakeet decoder batch has \(actual) windows; the maximum is \(maximum)."
         case .unexpectedDecoderBatchCount(let expected, let actual):
             return "The Parakeet decoder returned \(actual) windows; expected \(expected)."
+        case .invalidEncoderTapLayer(let layer, let totalLayers):
+            return "Parakeet encoder tap layer \(layer) is outside 1...\(totalLayers)."
         }
     }
 }

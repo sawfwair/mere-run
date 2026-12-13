@@ -50,6 +50,7 @@ public enum ManagedModelID: String, CaseIterable, Hashable, Sendable {
     case medGemma2E4B = "vision-chat-medgemma-2-e4b-4bit"
     case medGemma2A4B = "vision-chat-medgemma-2-26b-a4b-4bit"
     case gemma4TwelveBMTP = "text-chat-gemma4-12b-mtp"
+    case gemma4TurboAcousticProjector = "text-chat-gemma4-turbo-acoustic-projector"
     case lagunaS21 = "text-chat-laguna-s-2-1"
     case lagunaXS21 = "text-chat-laguna-xs-2-1"
     case lagunaS21DFlash = "text-chat-laguna-s-2-1-dflash"
