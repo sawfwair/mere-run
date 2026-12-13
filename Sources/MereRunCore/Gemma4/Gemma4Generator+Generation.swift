@@ -120,7 +120,10 @@ extension Gemma4Generator {
 
         let hasTools = request.tools?.isEmpty == false
         let eosSet = request.stopOnEOS
-            ? Set(loadedConfig.eosTokenIds + tokenizerAndTemplate.stopTokenIds(withTools: hasTools))
+            ? Set(
+                loadedConfig.eosTokenIds
+                    + tokenizerAndTemplate.stopTokenIds(withTools: hasTools, parallelToolCalls: request.parallelToolCalls)
+            )
             : []
         var generationConfig = GenerationConfig(
             maxTokens: request.maxTokens,

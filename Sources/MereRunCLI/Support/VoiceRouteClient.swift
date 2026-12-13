@@ -231,12 +231,13 @@ struct VoiceRouteClient {
     func complete(
         _ messages: [OpenAIChatMessage], maxTokens: Int, fallback: Bool = false,
         tools: [OpenAIChatTool]? = nil, toolChoice: OpenAIChatToolChoice? = nil,
-        responseFormat: OpenAIResponseFormat? = nil
+        responseFormat: OpenAIResponseFormat? = nil, model: String? = nil
     ) async throws -> Reply {
-        let stage = fallback ? "SOV Mixed" : "Gemma 4 12B"
+        let modelID = fallback ? Self.fallbackModel : model ?? Self.compactModel
+        let stage = fallback ? "SOV Mixed" : model ?? "Gemma 4 12B"
         let started = ContinuousClock.now
         let request = OpenAIChatRequest(
-            model: fallback ? Self.fallbackModel : Self.compactModel,
+            model: modelID,
             messages: messages, temperature: 0, max_tokens: maxTokens, tools: tools, tool_choice: toolChoice,
             response_format: responseFormat
         )
@@ -262,12 +263,24 @@ struct VoiceRouteClient {
 
     static func completeFallback(
         _ messages: [OpenAIChatMessage], correctionInstruction: String?,
+        correctionTranscripts: [String] = [],
         complete: ([OpenAIChatMessage]) async throws -> Reply
     ) async throws -> (reply: Reply, requests: Int) {
         var requests = 1
         if let correctionInstruction {
             var framed = messages
             framed[0].content = correctionInstruction
+            let turns = framed.indices.filter { framed[$0].role == "user" && !framed[$0].audioURLs.isEmpty }
+            if !turns.isEmpty, turns.count == correctionTranscripts.count,
+               correctionTranscripts.allSatisfy({ !$0.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }) {
+                framed[0].content += " Some user audio has a rough speech transcript alongside it. "
+                    + "It is a rendering of the same utterance, not a separate turn. "
+                    + "Use the text as a second view for names, numbers, and sequence. "
+                    + "Prefer the recording when it clearly disagrees with the transcript."
+                for (index, transcript) in zip(turns, correctionTranscripts) {
+                    framed[index].content = "Rough transcript of this recording:\n" + transcript
+                }
+            }
             if let reply = try await attemptOptionalReply({ try await complete(framed) }), !reply.incomplete {
                 return (reply, requests)
             }

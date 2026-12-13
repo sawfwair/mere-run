@@ -171,6 +171,32 @@ final class SpeechRouteCommandTests: XCTestCase {
         XCTAssertEqual(properties?["room_name"]?.objectValue?["type"]?.stringValue, "string")
     }
 
+    func testManifestKeepsConsecutiveUserRecordings() throws {
+        let path = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: path) }
+        try Data(#"""
+        {"turns":[{"audio":"one.wav","assistant_text":null},{"audio":"two.wav","assistant_text":"Okay."},{"audio":"three.wav"}]}
+        """#.utf8).write(to: path)
+        let manifest = try SpeechRoute.Manifest.read(at: path)
+        let history = manifest.history(prompt: "Reply to the latest recording.") { index in
+            OpenAIChatMessage(role: "user", content: manifest.turns[index].audio)
+        }
+        XCTAssertEqual(history.map { $0.role }, ["system", "user", "user", "assistant", "user"])
+        XCTAssertEqual(history.map { $0.content }, ["Reply to the latest recording.", "one.wav", "two.wav", "Okay.", "three.wav"])
+    }
+
+    func testManifestRejectsOmittedOrBlankPriorReply() throws {
+        let path = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: path) }
+        for fixture in [
+            #"{"turns":[{"audio":"one.wav"},{"audio":"two.wav"}]}"#,
+            #"{"turns":[{"audio":"one.wav","assistant_text":"   "},{"audio":"two.wav"}]}"#,
+        ] {
+            try Data(fixture.utf8).write(to: path)
+            XCTAssertThrowsError(try SpeechRoute.Manifest.read(at: path))
+        }
+    }
+
     func testToolCorrectionUsesNewWordsFromTheLatestUtterance() throws {
         let policy = try SpokenCorrectionPolicy()
         let decision = SpokenCorrectionDecision(reason: "spoken_correction", turn: 2, evidence: "I need the sourdough rolls.")
