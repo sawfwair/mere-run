@@ -24,12 +24,17 @@ public final class Drama3Model: Module {
 
     package static func semanticCandidates(_ logits: MLXArray, temperature: Float,
                                            redraw: Bool = false) -> (ids: MLXArray, logits: MLXArray) {
-        // Upstream 444001b0: top-k 30 on the main draw can stall after the first
-        // phrase. The RAS redraw needs the same breadth: silence frames repeat, so
-        // a pause hands nearly every draw to the redraw, and a capped redraw
-        // stays in silence until EOS. Only the acoustic heads keep the cap.
+        // An uncapped semantic nucleus leaves room for speech to resume after a pause.
         samplingCandidates(logits, temperature: redraw ? 1 : temperature,
             topK: logits.size, topP: redraw ? 0.95 : 0.9, keepCrossingToken: true)
+    }
+
+    package static func repetitionRedrawLogits(
+        _ logits: MLXArray, candidateIDs: [Int], recent: ArraySlice<Int>
+    ) -> MLXArray {
+        let emitted = Set(recent)
+        let excluded = MLXArray(candidateIDs.map(emitted.contains))
+        return MLX.where(excluded, MLXArray(-Float.infinity), logits)
     }
 
     package static func samplingCandidates(_ logits: MLXArray, temperature: Float, topK: Int = 30,
@@ -91,9 +96,14 @@ public final class Drama3Model: Module {
             try Task.checkCancellation()
             let logits = head(hidden).reshaped(-1)[candidateIDs]
             let first = candidates[Self.draw(Self.semanticCandidates(logits, temperature: temperature))]
-            let redraw = candidates[Self.draw(Self.semanticCandidates(logits, temperature: temperature, redraw: true))]
-            let main = history.suffix(16).contains(first) && (config.semanticStart...config.semanticEnd).contains(first)
-                ? redraw : first
+            let recent = history.suffix(16)
+            let repeats = recent.contains(first)
+            // The same quiet codes can dominate both draws. Exclude them on a
+            // repeat so the retry can advance. EOS is never added to the history.
+            let redrawLogits = repeats ? Self.repetitionRedrawLogits(logits, candidateIDs: candidates, recent: recent) : logits
+            // Keep the seeded draw order when there is no repeat.
+            let redraw = candidates[Self.draw(Self.semanticCandidates(redrawLogits, temperature: temperature, redraw: true))]
+            let main = repeats ? redraw : first
             let input = MLXArray(previous).reshaped(1, 1, 11)
             let next = tower.decode(hidden: hidden, input: input, main: main,
                 sample: { Self.sample($0, temperature: temperature) }, cache: towerCache)

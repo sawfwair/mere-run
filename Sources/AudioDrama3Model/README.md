@@ -31,9 +31,11 @@ resident resources after synthesis; subsequent requests reload the model.
 Architecture reference: SGLang-Omni at
 `2cfb3b67becb437b70751defe37e63d3af4eedb0` (Apache-2.0).
 The main semantic draw and repetition-aware redraw have no top-k cap. Both
-include the token that crosses their nucleus threshold. Acoustic heads retain
-top-k 30 and exclude the crossing token. The generation limit is 750 acoustic
-frames. Some short opening sentences can still produce long silences.
+include the token that crosses their nucleus threshold. When a draw repeats a
+semantic token from the last 16 frames, the redraw excludes those recent tokens
+and can still select end of speech. This helps the model resume after a short
+opening instead of cycling through the same quiet frames. Acoustic heads retain
+top-k 30 and exclude the crossing token. The generation limit is 750 acoustic frames.
 
 Checkpoint: `fishaudio/drama-3@dd64a85cd82e9521f7202610ede97b367fc83946`.
 Built with Fish Audio. Weights remain subject to the Fish Audio Community License.
