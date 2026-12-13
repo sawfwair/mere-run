@@ -16,13 +16,7 @@ actor APIAcousticProjectorRuntime {
     private let projector: Gemma4AcousticPrefixProjector
 
     init(weightsPath: String) throws {
-        let resolvedWeights = URL(fileURLWithPath: (weightsPath as NSString).expandingTildeInPath).standardizedFileURL
-        guard FileManager.default.fileExists(atPath: resolvedWeights.path) else {
-            throw APIRequestValidationError.invalidField(
-                "acoustic-projector",
-                "Acoustic projector weights not found at \(resolvedWeights.path)."
-            )
-        }
+        let resolvedWeights = try Self.resolveWeightsURL(from: weightsPath)
         let resolvedConfig = try Self.resolveConfigURL(for: resolvedWeights)
         let configData = try Data(contentsOf: resolvedConfig)
         let config = try JSONDecoder().decode(Gemma4AcousticPrefixProjectorConfig.self, from: configData)
@@ -31,6 +25,44 @@ actor APIAcousticProjectorRuntime {
         self.projector = try Gemma4AcousticProjectorLoader.loadAcousticPrefix(
             weightsURL: resolvedWeights,
             config: config
+        )
+    }
+
+    static func resolveWeightsURL(from spec: String, fileManager: FileManager = .default) throws -> URL {
+        let trimmed = spec.trimmingCharacters(in: .whitespacesAndNewlines)
+        if !trimmed.isEmpty,
+           !trimmed.contains("/"),
+           !trimmed.hasPrefix("."),
+           let managedRoot = ManagedModelResolver.resolveInstalledModel(id: trimmed) {
+            let candidate = Gemma4AcousticProjectorResources(rootURL: managedRoot).weightsURL
+            if fileManager.fileExists(atPath: candidate.path) {
+                return candidate.standardizedFileURL
+            }
+        }
+        let expanded = URL(fileURLWithPath: (trimmed as NSString).expandingTildeInPath).standardizedFileURL
+        var isDirectory: ObjCBool = false
+        if fileManager.fileExists(atPath: expanded.path, isDirectory: &isDirectory) {
+            if isDirectory.boolValue {
+                let candidate = Gemma4AcousticProjectorResources(rootURL: expanded).weightsURL
+                guard fileManager.fileExists(atPath: candidate.path) else {
+                    throw APIRequestValidationError.invalidField(
+                        "acoustic-projector",
+                        "Missing model.safetensors inside acoustic projector directory \(expanded.path)."
+                    )
+                }
+                return candidate
+            }
+            return expanded
+        }
+        if ManagedModelCatalog.spec(for: trimmed)?.validationKind == .gemma4AcousticProjector {
+            throw APIRequestValidationError.invalidField(
+                "acoustic-projector",
+                "Managed acoustic projector '\(trimmed)' is not installed. Run `mere.run model pull \(trimmed)` or pass a local .safetensors path."
+            )
+        }
+        throw APIRequestValidationError.invalidField(
+            "acoustic-projector",
+            "Acoustic projector weights not found at \(expanded.path)."
         )
     }
 

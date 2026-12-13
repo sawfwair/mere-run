@@ -205,6 +205,8 @@ public extension ManagedModelSpec {
             return missing
         case .gemma4MTPAssistant:
             return Gemma4MTPResources(rootURL: rootURL).validate(fileManager: fileManager)
+        case .gemma4AcousticProjector:
+            return Gemma4AcousticProjectorResources(rootURL: rootURL).validate(fileManager: fileManager)
         case .laguna:
             return LagunaResources.missingTargetFiles(rootURL: rootURL, fileManager: fileManager)
         case .lagunaDFlash:

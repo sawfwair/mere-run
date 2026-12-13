@@ -177,7 +177,7 @@ struct APIServe: AsyncParsableCommand {
     @Option(name: [.long], help: "Default cataloged adapter ID or local LoRA path. Qwen LoRA applies to the startup model.")
     var lora: String?
 
-    @Option(name: [.customLong("acoustic-projector")], help: "Path to a Gemma 4 acoustic prefix projector .safetensors checkpoint (with sibling .config.json) for Parakeet multi-layer audio input.")
+    @Option(name: [.customLong("acoustic-projector")], help: "Managed companion ID (e.g. text-chat-gemma4-turbo-acoustic-projector), directory, or .safetensors path for a Gemma 4 acoustic prefix projector.")
     var acousticProjector: String?
 
     @Option(name: [.long], help: "API key accepted through bearer or x-api-key headers. Also read from MERERUN_API_KEY.")

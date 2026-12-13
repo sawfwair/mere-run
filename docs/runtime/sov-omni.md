@@ -322,19 +322,24 @@ turns. The default first reply uses the model's native tool calls.
 ### Attach an acoustic prefix projector to Gemma 4
 
 To pass Parakeet multi-layer acoustic cues into a Gemma 4 text model (such as
-`text-chat-gemma4-turbo`) alongside transcripts, start `mere.run api serve`
-with `--acoustic-projector`:
+`text-chat-gemma4-turbo`), install the 26 MB managed companion and start
+`mere.run api serve` with `--acoustic-projector`:
 
 ```bash
+mere.run model pull text-chat-gemma4-turbo-acoustic-projector
 mere.run api serve --engine text-chat-gemma4 --model text-chat-gemma4-turbo \
-  --acoustic-projector /path/to/acoustic_prefix_26b_nvfp4_q32-best.safetensors \
+  --acoustic-projector text-chat-gemma4-turbo-acoustic-projector \
   --host 127.0.0.1 --port 18970
 ```
 
-The server loads the `.safetensors` weights and sibling `.config.json`, extracts
-Parakeet 80 ms log-mel statistics and FastConformer layers 4 and 12 from inline
-`input_audio` or `audio_url` parts, and projects them into Gemma 4 audio soft
-tokens. Pass `--compact-model text-chat-gemma4-turbo` on `mere.run speech route`
-to target that server, and add `--attach-audio` when you want final-turn user
-audio attached on conversational replies (tool sessions remain transcript-only
-to preserve tool-call grammar).
+`--acoustic-projector` accepts the managed companion ID, a directory containing
+`model.safetensors` and `config.json`, or a direct `.safetensors` path with a
+sibling `.config.json`. The server extracts Parakeet 80 ms log-mel statistics
+and FastConformer layers 4 and 12 from inline `input_audio` or `audio_url`
+parts (up to 60 s per clip) and projects them into Gemma 4 audio soft tokens.
+
+Pass `--compact-model text-chat-gemma4-turbo` on `mere.run speech route` to
+target that server, and add `--attach-audio` when you want per-turn background
+sound and vocal-tone notes probed through the acoustic projector and injected
+into conversational replies (tool sessions remain transcript-only to preserve
+tool-call accuracy).

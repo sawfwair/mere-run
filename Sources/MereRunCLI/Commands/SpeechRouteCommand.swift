@@ -32,7 +32,7 @@ struct SpeechRoute: AsyncParsableCommand {
     @Flag(help: "Experimentally check the final recording for bystander speech before a compact conversational reply.")
     var verifyBystanders = false
 
-    @Flag(help: "Attach final-turn user audio alongside the transcript for conversational replies on acoustic-projector-enabled compact servers.")
+    @Flag(help: "Probe user recordings via the compact acoustic projector and inject non-trivial background/tone notes into conversational replies.")
     var attachAudio = false
 
     struct Manifest: Decodable {
@@ -93,7 +93,7 @@ struct SpeechRoute: AsyncParsableCommand {
             try turns.map { turn in
                 let parent = manifest.deletingLastPathComponent()
                 let path = (turn.audio as NSString).expandingTildeInPath
-                let audio = URL(fileURLWithPath: path, relativeTo: parent).standardizedFileURL
+                let audio = URL(fileURLWithPath: path, relativeTo: parent).standardizedFileURL.resolvingSymlinksInPath()
                 guard ["wav", "mp3"].contains(audio.pathExtension.lowercased()),
                       try audio.resourceValues(forKeys: [.isRegularFileKey]).isRegularFile == true else {
                     throw ValidationError("Audio must be a WAV or MP3 file: \(audio.path)")
@@ -128,6 +128,7 @@ struct SpeechRoute: AsyncParsableCommand {
         var toolSession: VoiceToolSession?
         var toolSessionStatus: VoiceToolSession.Status?
         var modelRequests: Int?
+        var acousticNotes: [String?]?
     }
 
     func validate() throws {
@@ -272,12 +273,21 @@ struct SpeechRoute: AsyncParsableCommand {
                     replyMessages[latest].content = edit.transcript
                     replyMessages[0].content = policy.compactReplyInstruction(for: edit.transcript, turnCount: transcripts.count)
                 }
-                if attachAudio, conversational, let recording = audio.last, let latest = replyMessages.indices.last {
-                    replyMessages[latest].audioURLs = [recording.absoluteString]
+                let acousticNotes: [String?]?
+                if attachAudio, conversational {
+                    var observations: [VoiceAcousticNotes.TurnObservation] = []
+                    observations.reserveCapacity(audio.count)
+                    for recording in audio {
+                        observations.append(try await client.probeAcousticNote(recording))
+                    }
+                    acousticNotes = VoiceAcousticNotes.notes(from: observations)
+                } else {
+                    acousticNotes = nil
                 }
                 let reply = try await compactReply(
                     replyMessages, manifest: manifest, client: client, policy: policy, closing: closing,
-                    repairTranscripts: conversational && edit == nil ? transcripts : nil
+                    repairTranscripts: conversational && edit == nil ? transcripts : nil,
+                    acousticNotes: acousticNotes ?? []
                 )
                 if reply.incomplete || (conversational && reply.hasUnfinishedNumberedList) {
                     reason = "incomplete_answer"
@@ -291,7 +301,8 @@ struct SpeechRoute: AsyncParsableCommand {
                                   transcripts: transcripts,
                                   bystanderCut: edit?.cut, reply: reply,
                                   transcriptionSeconds: transcriptionSeconds, detectionSeconds: detectionSeconds,
-                                  totalSeconds: VoiceRouteClient.elapsed(since: started))
+                                  totalSeconds: VoiceRouteClient.elapsed(since: started),
+                                  acousticNotes: acousticNotes)
                 } else {
                     reason = "unverified_tool_call"
                 }
@@ -391,19 +402,22 @@ struct SpeechRoute: AsyncParsableCommand {
 
     private func compactReply(
         _ messages: [OpenAIChatMessage], manifest: Manifest, client: VoiceRouteClient, policy: SpokenCorrectionPolicy,
-        closing: VoiceReplyEnding?, repairTranscripts: [String]?
+        closing: VoiceReplyEnding?, repairTranscripts: [String]?, acousticNotes: [String?] = []
     ) async throws -> VoiceRouteClient.Reply {
         let conversational = manifest.tools?.isEmpty != false && manifest.toolChoice == nil
         var messages = messages
         if conversational, let latest = messages.indices.last {
             messages[latest].content = policy.transcriptForCompactReply(messages[latest].content)
         }
+        let hasAcousticNotes = acousticNotes.contains(where: { $0 != nil })
         if conversational, manifest.turns.count > 1, maxTokens >= VoiceRouteClient.defaultMaxTokens {
             let dialogue = Array(messages.dropFirst())
-            var structuredMessages = try policy.structuredReplyMessages(for: dialogue, retainFoodRestrictions: true)
-            if let finalAudioURLs = messages.last?.audioURLs, !finalAudioURLs.isEmpty,
-               let targetIndex = structuredMessages.lastIndex(where: { $0.role == "user" }) {
-                structuredMessages[targetIndex].audioURLs = finalAudioURLs
+            let annotatedDialogue = hasAcousticNotes
+                ? VoiceAcousticNotes.annotatingDialogue(dialogue, notes: acousticNotes)
+                : dialogue
+            var structuredMessages = try policy.structuredReplyMessages(for: annotatedDialogue, retainFoodRestrictions: true)
+            if hasAcousticNotes, !structuredMessages.isEmpty {
+                structuredMessages[0].content += "\n" + VoiceAcousticNotes.annotationInstruction
             }
             let structured = try await VoiceRouteClient.attemptOptionalReply {
                 try await client.complete(
@@ -445,7 +459,10 @@ struct SpeechRoute: AsyncParsableCommand {
                 return revision
             }
         }
-        return try await client.complete(messages, maxTokens: maxTokens, tools: manifest.tools, toolChoice: manifest.toolChoice)
+        let finalMessages = hasAcousticNotes
+            ? VoiceAcousticNotes.annotatingMessages(messages, notes: acousticNotes)
+            : messages
+        return try await client.complete(finalMessages, maxTokens: maxTokens, tools: manifest.tools, toolChoice: manifest.toolChoice)
     }
 
     private func repairReplyLength(

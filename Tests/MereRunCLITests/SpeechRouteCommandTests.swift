@@ -906,4 +906,63 @@ final class SpeechRouteCommandTests: XCTestCase {
         XCTAssertEqual(payload.map(\.role), history.map(\.role))
         XCTAssertEqual(payload.map(\.content), history.map(\.content))
     }
+
+    func testVoiceAcousticNotesNormalizeAndFilterQuietOrNeutralReplies() {
+        for quiet in ["none", "None.", "  quiet speech ", "No distinct background sound.", "(man talking and background noise)"] {
+            XCTAssertNil(VoiceAcousticNotes.normalizeBackground(quiet), quiet)
+        }
+        XCTAssertEqual(VoiceAcousticNotes.normalizeBackground("  'Musical instrument.' "), "Musical instrument")
+        XCTAssertEqual(VoiceAcousticNotes.normalizeBackground("Mechanical and Metal."), "Mechanical and Metal")
+
+        for neutral in ["neutral", "Neutral.", "calm", "normal", "none", ""] {
+            XCTAssertNil(VoiceAcousticNotes.normalizeTone(neutral), neutral)
+        }
+        XCTAssertEqual(VoiceAcousticNotes.normalizeTone("slow, monotone, sad."), "slow, monotone, sad")
+        XCTAssertEqual(VoiceAcousticNotes.normalizeTone("rushed"), "rushed")
+    }
+
+    func testVoiceAcousticNotesSuppressPersistentBackgroundArtifactsAndAnnotateDialogue() {
+        let observations: [VoiceAcousticNotes.TurnObservation] = [
+            .init(background: "The sound of a person breathing and a dog barking", tone: "angry"),
+            .init(background: "Musical instrument", tone: nil),
+            .init(background: nil, tone: nil),
+            .init(background: "Dog bark", tone: "Somber"),
+            .init(background: "A person is talking and there is a background sound of a dog barking", tone: "Somber"),
+            .init(background: "A person is shouting and a dog is barking", tone: "Somber"),
+        ]
+        let notes = VoiceAcousticNotes.notes(from: observations)
+        XCTAssertEqual(notes[0], "[Acoustic note: tone=angry]")
+        XCTAssertEqual(notes[1], "[Acoustic note: background=Musical instrument]")
+        XCTAssertNil(notes[2])
+        XCTAssertEqual(notes[3], "[Acoustic note: tone=Somber]")
+        XCTAssertEqual(notes[4], "[Acoustic note: tone=Somber]")
+        XCTAssertEqual(notes[5], "[Acoustic note: tone=Somber]")
+
+        let messages = [
+            OpenAIChatMessage(role: "system", content: "Reply briefly."),
+            OpenAIChatMessage(role: "user", content: "First turn."),
+            OpenAIChatMessage(role: "assistant", content: "Got it."),
+            OpenAIChatMessage(role: "user", content: "Second turn."),
+        ]
+        let annotated = VoiceAcousticNotes.annotatingMessages(messages, notes: [notes[1], nil])
+        XCTAssertTrue(annotated[0].content.contains("Automatic") || annotated[0].content.contains("[Acoustic note:"))
+        XCTAssertEqual(annotated[1].content, "First turn.\n[Acoustic note: background=Musical instrument]")
+        XCTAssertEqual(annotated[2].content, "Got it.")
+        XCTAssertEqual(annotated[3].content, "Second turn.")
+    }
+
+    func testAcousticProjectorResolvesDirectoryAndDirectFilePaths() throws {
+        let dir = FileManager.default.temporaryDirectory.appendingPathComponent("acoustic-proj-\(UUID().uuidString)", isDirectory: true)
+        try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: dir) }
+
+        let weights = dir.appendingPathComponent("model.safetensors")
+        let config = dir.appendingPathComponent("config.json")
+        try Data("stub".utf8).write(to: weights)
+        try Data("{}".utf8).write(to: config)
+
+        XCTAssertEqual(try APIAcousticProjectorRuntime.resolveWeightsURL(from: dir.path).path, weights.standardizedFileURL.path)
+        XCTAssertEqual(try APIAcousticProjectorRuntime.resolveWeightsURL(from: weights.path).path, weights.standardizedFileURL.path)
+        XCTAssertEqual(try APIAcousticProjectorRuntime.resolveConfigURL(for: weights).path, config.standardizedFileURL.path)
+    }
 }

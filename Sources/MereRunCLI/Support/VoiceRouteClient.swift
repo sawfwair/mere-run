@@ -335,6 +335,19 @@ struct VoiceRouteClient {
         return !verdict.incomplete && verdict.answer == "WITHDRAW"
     }
 
+    func probeAcousticNote(_ audio: URL) async throws -> VoiceAcousticNotes.TurnObservation {
+        let background = try await complete([
+            OpenAIChatMessage(role: "user", content: VoiceAcousticNotes.backgroundPrompt, audioURLs: [audio.absoluteString]),
+        ], maxTokens: 24)
+        let tone = try await complete([
+            OpenAIChatMessage(role: "user", content: VoiceAcousticNotes.tonePrompt, audioURLs: [audio.absoluteString]),
+        ], maxTokens: 16)
+        return VoiceAcousticNotes.TurnObservation(
+            background: background.incomplete ? nil : VoiceAcousticNotes.normalizeBackground(background.answer),
+            tone: tone.incomplete ? nil : VoiceAcousticNotes.normalizeTone(tone.answer)
+        )
+    }
+
     static func requiresToolCall(_ choice: OpenAIChatToolChoice?) -> Bool {
         switch choice {
         case .some(.mode("required")), .some(.function): return true
