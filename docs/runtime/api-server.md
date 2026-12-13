@@ -99,6 +99,7 @@ lifecycle. API keys still cross the process boundary only through
 | `GET /health` | Health check |
 | `GET /v1/models` | Installed API-servable models, aliases, and sidecars |
 | `POST /v1/chat/completions` | Chat completions, with streaming |
+| `POST /v1/completions` | Raw text completions for Inkling 2 Mini Base, with sibling continuations |
 | `POST /v1/embeddings` | Qwen3 text embeddings |
 | `POST /v1/images/generations` | Image generation |
 | `POST /v1/images/edits` | Image editing |
@@ -867,6 +868,54 @@ JSON grammar is wired.
 Streaming responses only emit assistant content tokens. Local progress labels
 stay in logs/stderr, and `stream_options.include_usage` adds the final usage
 chunk before `[DONE]`.
+
+## Raw text completions
+
+`POST /v1/completions` continues a raw prompt with
+`vision-chat-inkling-2-mini-base`. It accepts the legacy OpenAI completion
+fields `model`, `prompt` (one string), `max_tokens`, `temperature`, `top_p`,
+`top_k`, `min_p`, `n`, `stop`, `seed`, the penalties, `logprobs`, `stream`,
+and `stream_options.include_usage`. It rejects `echo`, `suffix`, and a
+`best_of` that differs from `n`. Chat checkpoints answer with an
+`invalid_request_error`.
+
+`n` from 1 through 8 decodes sibling continuations of one prompt together:
+the prompt is prefilled once and each step runs one batched forward. On an
+M5 Max, four 48-token continuations take about 1.5 times as long as one.
+`logprobs` from 0 through 20 reports alternatives ranked by the model's own
+distribution, so a greedy request still lists the words the model almost
+chose. Streaming works with `logprobs`: each SSE chunk carries one token of
+one choice, and a chunk per choice carries its `finish_reason`.
+
+Each choice's `logprobs` holds the legacy `tokens`, `token_logprobs`,
+`top_logprobs`, and `text_offset` arrays, plus `mere_tokens`: the text each
+token completes, its log probability, its entropy in nats, its alternatives
+with token IDs, and its `passes` when requested.
+
+These fields add branching controls:
+
+| Field | Values | Effect |
+| --- | --- | --- |
+| `mere_stop_mode` | `exact` (default), `natural`, `fork` | `natural` stops at a sentence or line end once half of `max_tokens` is written, and may run up to 48 tokens past the budget to reach one. `fork` stops before a token whose sampling entropy exceeds `mere_fork_entropy`, after a quarter of the budget. |
+| `mere_fork_entropy` | nats, default 2.5 | The `fork` threshold. |
+| `mere_loop_passes` | 1, 2, or 3 | Passes through the looped core for generated tokens. The prompt always uses the trained three. Fewer passes are experimental. |
+| `mere_pass_logprobs` | 0 through 20 | Reports the chosen token's log probability, the entropy, and the top alternatives after each earlier loop pass. |
+
+Requests that set `mere_loop_passes` or `mere_pass_logprobs` run the prompt's
+last token in a forward of its own, so they never store a prefix computed
+with fewer passes. Raw completions turn on prefix reuse for the served
+generator: a later prompt that extends an earlier one reuses its cache, and a
+prefix eight tokens short of the end covers continuations whose first token
+merges with the prompt's last one.
+
+```bash
+curl http://127.0.0.1:8080/v1/completions -H 'Content-Type: application/json' -d '{
+  "model": "vision-chat-inkling-2-mini-base",
+  "prompt": "The lighthouse keeper climbed the stairs",
+  "max_tokens": 48, "n": 4, "logprobs": 5, "stream": true,
+  "mere_stop_mode": "natural"
+}'
+```
 
 ## OpenAI embeddings compatibility
 

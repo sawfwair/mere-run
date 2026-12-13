@@ -14,6 +14,8 @@ public final class Inkling2Model {
     private var groupedAffineQueries: [Int: Inkling2ReferenceAffineProjection] = [:]
     private var groupedAffineQueryKeyValues: [Int: Inkling2ReferenceAffineProjection] = [:]
     package var usesSpeedPack: Bool { weights.speedDraftRoot != nil }
+    /// Trained passes through the looped core, or nil for a model without a loop.
+    package var loopPassCount: Int? { config.textConfig.loopConfig?.numPasses }
     var controllerProjections: [String: MLXArray] = [:]
     #if os(macOS)
     var loopControllerBatches: [String: Inkling2LoopController] = [:]
@@ -142,35 +144,53 @@ public final class Inkling2Model {
         try forward(embeddings: input, cache: cache, lastPositionOnly: lastPositionOnly, capture: nil, outputDelta: outputDelta)
     }
 
+    /// One forward with loop controls: a reduced pass count, per-pass probe logits, or both.
+    package func forward(embeddings input: MLXArray, cache: Inkling2Cache, loop options: Inkling2LoopOptions) throws -> MLXArray {
+        try forward(embeddings: input, cache: cache, lastPositionOnly: true, capture: nil, loop: options)
+    }
+
     func forward(embeddings input: MLXArray, cache: Inkling2Cache, lastPositionOnly: Bool,
-                 capture: Inkling2DSparkFeatures?, outputDelta: ((MLXArray) -> MLXArray)? = nil) throws -> MLXArray {
-        var hidden = try hiddenStates(embeddings: input, cache: cache, capture: capture)
+                 capture: Inkling2DSparkFeatures?, outputDelta: ((MLXArray) -> MLXArray)? = nil,
+                 loop options: Inkling2LoopOptions? = nil) throws -> MLXArray {
+        var hidden = try hiddenStates(embeddings: input, cache: cache, capture: capture, loop: options)
         if lastPositionOnly { hidden = hidden[0..., (hidden.dim(1) - 1)..<hidden.dim(1), 0...] }
         let output = try makeOutputHead()(hidden, outputDelta)
         if usePackedExperts && cache.verificationPosition == nil {
             // Submit one graph per forward. Cache states may not be outputs of
             // logits, so evaluate those roots too before advancing the cache.
-            asyncEval([output] + cache.layers.flatMap(\.arrays))
+            asyncEval([output] + (options?.probe?.passLogits ?? []) + cache.layers.flatMap(\.arrays))
         }
         return output
     }
 
-    func hiddenStates(embeddings input: MLXArray, cache: Inkling2Cache, capture: Inkling2DSparkFeatures? = nil) throws -> MLXArray {
+    func hiddenStates(embeddings input: MLXArray, cache: Inkling2Cache, capture: Inkling2DSparkFeatures? = nil,
+                      loop options: Inkling2LoopOptions? = nil) throws -> MLXArray {
         let c = config.textConfig
         guard cache.layers.count == c.cacheLayerCount else { throw Inkling2Error.invalid("cache layer count mismatch") }
+        if let passes = options?.passes {
+            guard let loop = c.loopConfig, (1...loop.numPasses).contains(passes) else {
+                throw Inkling2Error.invalid("loop passes must be between 1 and the trained pass count")
+            }
+        }
         cache.beginForward()
         var residual = Inkling2ResidualState(partial: input)
         if let loop = c.loopConfig {
-            try runLoop(loop, residual: &residual, cache: cache, capture: capture)
+            try runLoop(loop, residual: &residual, cache: cache, capture: capture, options: options)
         } else {
             try runLayers(0..<c.numHiddenLayers, residual: &residual, cache: cache)
         }
-        let mixed = Inkling2Math.residual(residual.blocks, partial: residual.partial,
-                                         query: try weights.read(prefix + "attn_res.output_query"),
-                                         fusedDecode: usePackedExperts && (input.dim(1) == 1 || cache.isVerifying))[0]
-        let hidden = try norm(mixed, prefix + "norm").asType(input.dtype)
+        let hidden = try outputHidden(residual, dtype: input.dtype,
+                                      fusedDecode: usePackedExperts && (input.dim(1) == 1 || cache.isVerifying))
         capture?.record(hidden, at: c.cacheLayerCount)
         return hidden
+    }
+
+    /// The final residual mix and norm that feed the output head.
+    func outputHidden(_ residual: Inkling2ResidualState, dtype: DType, fusedDecode: Bool) throws -> MLXArray {
+        let mixed = Inkling2Math.residual(residual.blocks, partial: residual.partial,
+                                         query: try weights.read(prefix + "attn_res.output_query"),
+                                         fusedDecode: fusedDecode)[0]
+        return try norm(mixed, prefix + "norm").asType(dtype)
     }
 
     func runLayers(

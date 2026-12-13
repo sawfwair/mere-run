@@ -24,7 +24,7 @@ final class NavigationModelTests: XCTestCase {
     func testSidebarGroupsCoverEveryDomainOnceInPlanOrder() {
         let grouped = StudioDomainGroup.allCases.flatMap(\.domains)
         XCTAssertEqual(grouped, StudioDomain.allCases)
-        XCTAssertEqual(StudioDomainGroup.create.domains, [.image, .video, .music, .sound, .voice, .threeD])
+        XCTAssertEqual(StudioDomainGroup.create.domains, [.image, .video, .music, .sound, .voice, .threeD, .write])
         XCTAssertEqual(StudioDomainGroup.converse.domains, [.chat])
         XCTAssertEqual(StudioDomainGroup.understand.domains, [.vision, .audio, .text, .earth])
         XCTAssertEqual(StudioDomainGroup.system.domains, [.models, .server, .runs, .plugins])
@@ -32,9 +32,9 @@ final class NavigationModelTests: XCTestCase {
 
     func testDomainShortcutsUseCommandDigitsThenOptionCommandDigits() {
         XCTAssertEqual(StudioDomain.image.keyboardShortcut, KeyboardShortcut("1", modifiers: .command))
-        XCTAssertEqual(StudioDomain.audio.keyboardShortcut, KeyboardShortcut("9", modifiers: .command))
-        XCTAssertEqual(StudioDomain.text.keyboardShortcut, KeyboardShortcut("1", modifiers: [.command, .option]))
-        XCTAssertEqual(StudioDomain.plugins.keyboardShortcut, KeyboardShortcut("6", modifiers: [.command, .option]))
+        XCTAssertEqual(StudioDomain.vision.keyboardShortcut, KeyboardShortcut("9", modifiers: .command))
+        XCTAssertEqual(StudioDomain.audio.keyboardShortcut, KeyboardShortcut("1", modifiers: [.command, .option]))
+        XCTAssertEqual(StudioDomain.plugins.keyboardShortcut, KeyboardShortcut("7", modifiers: [.command, .option]))
         let shortcuts = StudioDomain.allCases.compactMap(\.keyboardShortcut)
         XCTAssertEqual(shortcuts.count, StudioDomain.allCases.count)
         XCTAssertEqual(Set(shortcuts.map { "\($0.key.character)\($0.modifiers.rawValue)" }).count, shortcuts.count)
@@ -43,6 +43,7 @@ final class NavigationModelTests: XCTestCase {
     func testTaskControlStyleFollowsTaskCount() {
         XCTAssertEqual(StudioTaskControlStyle.style(for: .runs), .none)
         XCTAssertEqual(StudioTaskControlStyle.style(for: .plugins), .none)
+        XCTAssertEqual(StudioTaskControlStyle.style(for: .write), .none)
         XCTAssertEqual(StudioTaskControlStyle.style(for: .threeD), .segmented)
         XCTAssertEqual(StudioTaskControlStyle.style(for: .image), .segmented)
         XCTAssertEqual(StudioTaskControlStyle.style(for: .earth), .segmented)
@@ -150,8 +151,8 @@ final class NavigationModelTests: XCTestCase {
         for mode in StudioMode.allCases {
             XCTAssertEqual(mode.defaultTemplateID.studioDomain, mode.destination.domain, "\(mode)")
         }
-        // Every domain files at least one command.
-        XCTAssertEqual(Set(counts.keys), Set(StudioDomain.allCases))
+        // Every domain files at least one command, except Write, which talks to the local server.
+        XCTAssertEqual(Set(counts.keys), Set(StudioDomain.allCases).subtracting([.write]))
     }
 
     func testLibraryRowsFileUnderTheirCommandsDomainNotTheAttributingMode() {

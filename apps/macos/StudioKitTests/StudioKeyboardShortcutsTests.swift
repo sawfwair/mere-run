@@ -77,7 +77,7 @@ final class StudioKeyboardShortcutsTests: XCTestCase {
             return true
         }
         XCTAssertEqual(rows.count, listed.count + 1)
-        XCTAssertEqual(sections.first { $0.title == "Go" }?.rows.map(\.keys), ["⌘1–⌘9, ⌥⌘1–⌥⌘6", "⇧⌘]", "⇧⌘["])
+        XCTAssertEqual(sections.first { $0.title == "Go" }?.rows.map(\.keys), ["⌘1–⌘9, ⌥⌘1–⌥⌘7", "⇧⌘]", "⇧⌘["])
     }
 
     func testNextAndPreviousTaskCycleTheDomainsTasks() throws {

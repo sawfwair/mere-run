@@ -41,7 +41,7 @@ extension StudioTask {
             return .analyze
         case .musicRealtime, .chatConversation, .audioLive, .visionLive, .serverServing, .serverMusic, .serverVision, .serverWorld:
             return .session
-        case .imageTrain, .chatTrain, .musicTrain, .videoSubjects:
+        case .imageTrain, .chatTrain, .musicTrain, .videoSubjects, .writeDraft:
             return .project
         case .voiceVoices, .modelsInstalled, .modelsLocations, .modelsHealth, .modelsBenchmarks,
              .modelsAdapters, .runsRuns, .pluginsCatalog:
@@ -226,6 +226,12 @@ extension StudioTask {
                 emptyTitle: "Find training data in a folder",
                 emptyMessage: "Point at a folder of images and captions to discover datasets, check a run plan, or validate an image model.",
                 requiresAttachment: true
+            )
+        case .writeDraft:
+            return StudioTaskPresentation(
+                title: title, systemImage: StudioDomain.write.systemImage,
+                emptyTitle: "Write with a base model",
+                emptyMessage: "Start a draft, generate several continuations at once, and branch from any word the model wrote."
             )
         case .imageTrain:
             return StudioTaskPresentation(

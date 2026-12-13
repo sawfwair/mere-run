@@ -37,6 +37,7 @@ struct APIServe: AsyncParsableCommand {
           POST /v1/messages         - Messages generation (streaming on capable adapters)
           POST /v1/messages/count_tokens - Count the actual prepared Messages prompt
           POST /v1/chat/completions - Chat completions (streaming supported)
+          POST /v1/completions - Raw text completions for Inkling 2 Mini Base (streaming supported)
           POST /v1/text/decisions   - Native Laya typed decisions
           POST /v1/text/classifications - Native GLiNER2.5 Decide label classification
           POST /v1/text/extractions     - Native GLiNER2.5 Decide schema extraction

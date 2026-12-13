@@ -46,6 +46,29 @@ controls, tools or chat LoRA adapters. It uses standard autoregressive decoding
 without a DSpark draft. The chat controls and training examples below apply
 to the post-trained checkpoints.
 
+`POST /v1/completions` takes the prompt as a plain string and returns up to
+eight sibling continuations decoded as one batch, with streamed per-token
+alternatives and entropy. It adds natural and fork stop modes, a loop pass
+count for new tokens, and each earlier pass's view of every token. See
+[Raw text completions](api-server.md#raw-text-completions).
+
+### Write with Mini Base in macOS Studio
+
+Studio's **Write** page is a branching writer for Mini Base. Type an opening
+and press ⌘↩ to generate several continuations at once; they appear side by
+side under the draft. Use ← and → to compare them, ↓ to continue from one,
+and ↑ to step back. Nothing is lost: editing a passage that others continue
+adds an edited branch beside it.
+
+Click any generated word to see the words the model almost chose and branch
+from one of them. **Odds** tints words by how unlikely they were. With
+**Record each pass** on, **Loops** tints words where an earlier loop pass
+preferred a different word, and the inspector compares each pass's top
+choices for the clicked word. Drafts are JSON files in
+`~/Library/Application Support/MereRun/Writing`, and the page exports the
+current path as Markdown. The page sends requests to the local server, which
+it can start; the server loads Mini Base on the first request.
+
 ## Install and chat
 
 Pull the default Speed checkpoint before starting chat. Its single snapshot

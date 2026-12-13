@@ -410,6 +410,8 @@ public struct ChatRequest: Sendable, Hashable {
     public var logprobRegionHint: ChatLogprobRegion?
     /// Emit revision-aware masked-diffusion drafts through `ChatProgress`.
     public var showUnmasking: Bool
+    /// Sibling continuations of a raw prompt. Only base checkpoints accept them.
+    public var rawCompletion: RawCompletionOptions?
 
     public init(
         messages: [ChatMessage],
@@ -470,6 +472,7 @@ public struct ChatRequest: Sendable, Hashable {
         self.logprobCapture = logprobCapture
         self.logprobRegionHint = logprobRegionHint
         self.showUnmasking = showUnmasking
+        self.rawCompletion = nil
     }
 }
 
@@ -619,6 +622,8 @@ public struct ChatResponse: Sendable, Hashable {
     public var logprobs: ChatLogprobDiagnostics?
     public var acceleration: ChatAccelerationDiagnostics?
     public var diffusion: ChatDiffusionDiagnostics?
+    /// Every continuation of a raw completion request, in index order. `response` holds the first.
+    public var rawCompletionChoices: [RawCompletionChoice]?
 
     public init(
         response: String,
@@ -881,19 +886,23 @@ public struct ChatProgress: Sendable, Hashable {
     public let event: ChatGenerationEvent?
     /// Cumulative native decoding, before channel and tool markup is removed.
     public let decodedText: String?
+    /// One decoded token of a raw completion that asked for streamed tokens.
+    public let rawCompletionToken: RawCompletionToken?
 
     public init(
         stage: ChatStage,
         message: String? = nil,
         diffusion: ChatDiffusionProgress? = nil,
         event: ChatGenerationEvent? = nil,
-        decodedText: String? = nil
+        decodedText: String? = nil,
+        rawCompletionToken: RawCompletionToken? = nil
     ) {
         self.stage = stage
         self.message = message
         self.diffusion = diffusion
         self.event = event
         self.decodedText = decodedText
+        self.rawCompletionToken = rawCompletionToken
     }
 }
 

@@ -16,6 +16,24 @@ struct Inkling2ResidualState {
     }
 }
 
+/// Collects next-token logits after each loop pass before the last one.
+package final class Inkling2LoopProbe {
+    package var passLogits: [MLXArray] = []
+    package init() {}
+}
+
+/// Per-forward controls for the looped core: how many passes to run and whether to probe them.
+package struct Inkling2LoopOptions {
+    /// Passes to run, from one through the trained count; nil runs every trained pass.
+    package var passes: Int?
+    package var probe: Inkling2LoopProbe?
+
+    package init(passes: Int? = nil, probe: Inkling2LoopProbe? = nil) {
+        self.passes = passes
+        self.probe = probe
+    }
+}
+
 struct Inkling2LoopMessages {
     let coreStart: Int
     let blocks: [MLXArray]
@@ -38,18 +56,22 @@ struct Inkling2LoopMessages {
 
 extension Inkling2Model {
     func runLoop(_ loop: Inkling2LoopConfiguration, residual: inout Inkling2ResidualState, cache: Inkling2Cache,
-                 capture: Inkling2DSparkFeatures?) throws {
+                 capture: Inkling2DSparkFeatures?, options: Inkling2LoopOptions? = nil) throws {
         let layerCount = config.textConfig.numHiddenLayers
+        let passCount = min(options?.passes ?? loop.numPasses, loop.numPasses)
         try runLayers(0..<loop.coreStart, residual: &residual, cache: cache, capture: capture)
         let prelude = residual
         try runLayers(loop.layers, residual: &residual, cache: cache, capture: capture)
         let reference = loopCDStrength > 0 ? residual : nil
+        if let probe = options?.probe, passCount > 1 {
+            probe.passLogits.append(try probeLogits(after: residual, loop: loop, cache: cache))
+        }
 
         let queries = try weights.read(prefix + "middle_cycle_cross_pass_queries")
         let keyValueQueries = try weights.read(prefix + "middle_cycle_cross_pass_kv_queries")
         let fusedDecode = usePackedExperts && (prelude.partial.dim(1) == 1 || cache.isVerifying)
         let messageQueries = fusedDecode && cache.isVerifying ? concatenated([queries, keyValueQueries], axis: 0) : nil
-        for pass in 1..<loop.numPasses {
+        for pass in 1..<passCount {
             // The first core boundary repeats the prelude's partial state. Only
             // subsequent boundaries and the core's final state provide messages.
             let messageBlocks = Array(residual.blocks.dropFirst(prelude.blocks.count + 1))
@@ -64,6 +86,9 @@ extension Inkling2Model {
             let cacheOffset = layerCount + (pass - 1) * loop.layers.count - loop.coreStart
             try runLayers(loop.layers, residual: &residual, cache: cache, cacheOffset: cacheOffset, previousPass: messages,
                           visitOffset: pass * loop.layers.count, capture: capture)
+            if let probe = options?.probe, pass + 1 < passCount {
+                probe.passLogits.append(try probeLogits(after: residual, loop: loop, cache: cache))
+            }
         }
         // The coda reads the core's residual blocks and final partial state.
         // The prelude and first core boundary are shared across passes.
@@ -71,7 +96,21 @@ extension Inkling2Model {
             residual.guide(from: reference, strength: loopCDStrength, startBlock: prelude.blocks.count + 1)
         }
         try runLayers(loop.coreEnd..<layerCount, residual: &residual, cache: cache,
-                      visitOffset: (loop.numPasses - 1) * loop.layers.count, capture: capture)
+                      visitOffset: (passCount - 1) * loop.layers.count, capture: capture)
+    }
+
+    /// Next-token logits as if the loop stopped after the pass that produced `residual`. The coda
+    /// runs on private copies of its cache layers, so the real forward continues unchanged.
+    private func probeLogits(after residual: Inkling2ResidualState, loop: Inkling2LoopConfiguration,
+                             cache: Inkling2Cache) throws -> MLXArray {
+        let layerCount = config.textConfig.numHiddenLayers
+        var state = residual
+        let scratch = cache.probing(loop.coreEnd..<layerCount)
+        scratch.beginForward()
+        try runLayers(loop.coreEnd..<layerCount, residual: &state, cache: scratch)
+        var hidden = try outputHidden(state, dtype: residual.partial.dtype, fusedDecode: usePackedExperts && state.partial.dim(1) == 1)
+        hidden = hidden[0..., (hidden.dim(1) - 1)..<hidden.dim(1), 0...]
+        return try makeOutputHead()(hidden, nil)
     }
 
     func normalizeLoopInputs(

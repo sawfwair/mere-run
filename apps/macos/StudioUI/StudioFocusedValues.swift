@@ -36,10 +36,13 @@ package struct StudioSceneActions {
 package struct StudioPageRun {
     package let isEnabled: Bool
     package let run: () -> Void
+    /// The page's own Stop for Run ▸ Stop (⌘.), when the page runs work the menu would not otherwise reach.
+    package let stop: (() -> Void)?
 
-    package init(isEnabled: Bool, run: @escaping () -> Void) {
+    package init(isEnabled: Bool, run: @escaping () -> Void, stop: (() -> Void)? = nil) {
         self.isEnabled = isEnabled
         self.run = run
+        self.stop = stop
     }
 }
 

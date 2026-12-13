@@ -128,6 +128,8 @@ public struct OpenAIChatRequest: Codable, Sendable {
     public var lora: String?
     public var mere_show_unmasking: Bool?
     public var unknownFields: [String: OpenAIJSONValue]
+    /// Set only by `/v1/completions`, never decoded or encoded: the branching options of a raw completion.
+    public var rawCompletion: RawCompletionOptions?
 
     private enum CodingKeys: String, CodingKey, CaseIterable {
         case model
@@ -240,6 +242,7 @@ public struct OpenAIChatRequest: Codable, Sendable {
         self.lora = lora
         self.mere_show_unmasking = mere_show_unmasking
         self.unknownFields = [:]
+        self.rawCompletion = nil
     }
 
     public init(from decoder: Decoder) throws {
@@ -287,6 +290,7 @@ public struct OpenAIChatRequest: Codable, Sendable {
             unknown[key.stringValue] = try dynamic.decode(OpenAIJSONValue.self, forKey: key)
         }
         unknownFields = unknown
+        rawCompletion = nil
     }
 
     public func encode(to encoder: Encoder) throws {

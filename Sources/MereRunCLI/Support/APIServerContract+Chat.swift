@@ -41,6 +41,11 @@ extension APIServerContract {
         )
 
         let rawPrompt = servedModelID == Inkling2Resources.miniBaseModelID
+        if openaiRequest.rawCompletion != nil, !rawPrompt {
+            throw APIRequestValidationError.invalidField(
+                "model", "/v1/completions continues raw prompts only with \(Inkling2Resources.miniBaseModelID)"
+            )
+        }
         var messages = try openaiRequest.messages.flatMap { msg -> [ChatMessage] in
             if rawPrompt, let parts = msg.decodedParts {
                 var message = try chatMessage(from: msg, capabilities: capabilities, imageURL: msg.imageURLs.first)
@@ -144,8 +149,11 @@ extension APIServerContract {
             logprobCapture: logprobCapture,
             showUnmasking: openaiRequest.mere_show_unmasking == true
         )
+        if let options = openaiRequest.rawCompletion, let issue = options.validationIssue() {
+            throw APIRequestValidationError.invalidField(issue.field, issue.message)
+        }
         do {
-            let resolved = try ChatRequestResolver.resolve(
+            var resolved = try ChatRequestResolver.resolve(
                 request, modelID: laneModelID,
                 sampling: ChatSamplingOptions(
                     temperature: openaiRequest.temperature ?? (instruct ? 0.7 : nil),
@@ -155,6 +163,7 @@ extension APIServerContract {
                 ), policy: .openAI, apiProfile: resolvedAPIProfile
             )
             try validateSamplingCapabilities(openaiRequest, capabilities: capabilities)
+            resolved.rawCompletion = openaiRequest.rawCompletion
             return resolved
         } catch let issue as ChatRequestIssue {
             throw APIRequestValidationError.invalidField(issue.field, issue.message)
@@ -395,7 +404,7 @@ extension APIServerContract {
         if request.logprobs == true, !capabilities.supportsLogprobs {
             throw APIRequestValidationError.invalidField("logprobs", "token log probabilities are not supported by this engine")
         }
-        if request.stream == true, request.logprobs == true {
+        if request.stream == true, request.logprobs == true, request.rawCompletion == nil {
             throw APIRequestValidationError.invalidField(
                 "logprobs",
                 "native token log probabilities currently require stream=false"
