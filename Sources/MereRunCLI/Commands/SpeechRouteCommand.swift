@@ -425,6 +425,16 @@ struct SpeechRoute: AsyncParsableCommand {
         return detectorReason == "spoken_correction" || detectorReason == "stacked_spoken_corrections"
     }
 
+    static func usesStructuredMultiTurnReply(
+        compactModel: String, directSpokenEdit: Bool, hasAcousticNotes: Bool
+    ) -> Bool {
+        guard !directSpokenEdit else { return false }
+        if compactModel == Gemma4Resources.turboModelId {
+            return hasAcousticNotes
+        }
+        return true
+    }
+
     private func compactReply(
         _ messages: [OpenAIChatMessage], manifest: Manifest, client: VoiceRouteClient, policy: SpokenCorrectionPolicy,
         closing: VoiceReplyEnding?, repairTranscripts: [String]?, acousticNotes: [String?] = [],
@@ -436,7 +446,12 @@ struct SpeechRoute: AsyncParsableCommand {
             messages[latest].content = policy.transcriptForCompactReply(messages[latest].content)
         }
         let hasAcousticNotes = acousticNotes.contains(where: { $0 != nil })
-        if conversational, !directSpokenEdit, manifest.turns.count > 1, maxTokens >= VoiceRouteClient.defaultMaxTokens {
+        let useStructured = Self.usesStructuredMultiTurnReply(
+            compactModel: client.defaultCompactModel,
+            directSpokenEdit: directSpokenEdit,
+            hasAcousticNotes: hasAcousticNotes
+        )
+        if conversational, useStructured, manifest.turns.count > 1, maxTokens >= VoiceRouteClient.defaultMaxTokens {
             let dialogue = Array(messages.dropFirst())
             let annotatedDialogue = hasAcousticNotes
                 ? VoiceAcousticNotes.annotatingDialogue(dialogue, notes: acousticNotes)

@@ -1033,4 +1033,19 @@ final class SpeechRouteCommandTests: XCTestCase {
             compactModel: VoiceRouteClient.compactModel, conversational: true, detectorReason: "spoken_correction"
         ))
     }
+
+    func testTurboCompactModelUsesStructuredMultiTurnReplyOnlyWithAcousticNotes() {
+        XCTAssertFalse(SpeechRoute.usesStructuredMultiTurnReply(
+            compactModel: Gemma4Resources.turboModelId, directSpokenEdit: false, hasAcousticNotes: false
+        ))
+        XCTAssertTrue(SpeechRoute.usesStructuredMultiTurnReply(
+            compactModel: Gemma4Resources.turboModelId, directSpokenEdit: false, hasAcousticNotes: true
+        ))
+        XCTAssertFalse(SpeechRoute.usesStructuredMultiTurnReply(
+            compactModel: Gemma4Resources.turboModelId, directSpokenEdit: true, hasAcousticNotes: true
+        ))
+        XCTAssertTrue(SpeechRoute.usesStructuredMultiTurnReply(
+            compactModel: VoiceRouteClient.compactModel, directSpokenEdit: false, hasAcousticNotes: false
+        ))
+    }
 }
