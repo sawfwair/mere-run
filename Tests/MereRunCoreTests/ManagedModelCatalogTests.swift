@@ -3351,4 +3351,15 @@ extension ManagedModelCatalogTests {
         try Data([1]).write(to: root.appendingPathComponent("default-voice.safetensors"))
         XCTAssertTrue(spec.missingPaths(in: root).isEmpty)
     }
+
+    func testGemma4ProfilesAdvertiseLogprobSupport() throws {
+        for modelID in [
+            Gemma4Resources.turboModelId,
+            Gemma4Resources.defaultModelId,
+            SOVOmniResources.mixedModelID,
+        ] {
+            let spec = try XCTUnwrap(ManagedModelCatalog.spec(for: modelID), "Missing spec for \(modelID)")
+            XCTAssertEqual(spec.apiProfile?.supportsLogprobs, true, "\(modelID) should advertise native logprobs")
+        }
+    }
 }

@@ -1018,4 +1018,19 @@ final class SpeechRouteCommandTests: XCTestCase {
         XCTAssertEqual(try APIAcousticProjectorRuntime.resolveWeightsURL(from: weights.path).path, weights.standardizedFileURL.path)
         XCTAssertEqual(try APIAcousticProjectorRuntime.resolveConfigURL(for: weights).path, config.standardizedFileURL.path)
     }
+
+    func testTurboCompactModelKeepsConversationalSpokenEditsLocal() {
+        XCTAssertTrue(SpeechRoute.keepsCompactSpokenEdit(
+            compactModel: Gemma4Resources.turboModelId, conversational: true, detectorReason: "spoken_correction"
+        ))
+        XCTAssertTrue(SpeechRoute.keepsCompactSpokenEdit(
+            compactModel: Gemma4Resources.turboModelId, conversational: true, detectorReason: "stacked_spoken_corrections"
+        ))
+        XCTAssertFalse(SpeechRoute.keepsCompactSpokenEdit(
+            compactModel: Gemma4Resources.turboModelId, conversational: false, detectorReason: "spoken_correction"
+        ))
+        XCTAssertFalse(SpeechRoute.keepsCompactSpokenEdit(
+            compactModel: VoiceRouteClient.compactModel, conversational: true, detectorReason: "spoken_correction"
+        ))
+    }
 }
