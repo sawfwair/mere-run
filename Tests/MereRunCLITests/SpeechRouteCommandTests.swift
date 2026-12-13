@@ -931,12 +931,21 @@ final class SpeechRouteCommandTests: XCTestCase {
             .init(background: "A person is shouting and a dog is barking", tone: "Somber"),
         ]
         let notes = VoiceAcousticNotes.notes(from: observations)
-        XCTAssertEqual(notes[0], "[Acoustic note: tone=angry]")
+        XCTAssertEqual(notes[0], "[Acoustic note: delivery=angry]")
         XCTAssertEqual(notes[1], "[Acoustic note: background=Musical instrument]")
         XCTAssertNil(notes[2])
-        XCTAssertEqual(notes[3], "[Acoustic note: tone=Somber]")
-        XCTAssertEqual(notes[4], "[Acoustic note: tone=Somber]")
-        XCTAssertEqual(notes[5], "[Acoustic note: tone=Somber]")
+        XCTAssertEqual(notes[3], "[Acoustic note: delivery=Somber]")
+        XCTAssertEqual(notes[4], "[Acoustic note: delivery=Somber]")
+        XCTAssertEqual(notes[5], "[Acoustic note: delivery=Somber]")
+
+        let formatted = VoiceAcousticNotes.formatSoundAnalysisLabels([
+            "microwave_oven": 1.0,
+            "beep": 0.98,
+            "sigh": 0.95,
+            "writing": 0.88,
+            "clock": 0.71,
+        ])
+        XCTAssertEqual(formatted, "microwave oven, beep")
 
         let messages = [
             OpenAIChatMessage(role: "system", content: "Reply briefly."),
@@ -945,10 +954,49 @@ final class SpeechRouteCommandTests: XCTestCase {
             OpenAIChatMessage(role: "user", content: "Second turn."),
         ]
         let annotated = VoiceAcousticNotes.annotatingMessages(messages, notes: [notes[1], nil])
-        XCTAssertTrue(annotated[0].content.contains("Automatic") || annotated[0].content.contains("[Acoustic note:"))
+        XCTAssertTrue(annotated[0].content.contains("[Acoustic note:"))
         XCTAssertEqual(annotated[1].content, "First turn.\n[Acoustic note: background=Musical instrument]")
         XCTAssertEqual(annotated[2].content, "Got it.")
         XCTAssertEqual(annotated[3].content, "Second turn.")
+    }
+
+    func testVoiceConstraintVerifierDetectsAndChecksExplicitFormattingRules() {
+        let request = """
+        Write a short note with at least 10 words and fewer than 3 sentences. Do not use commas. \
+        Include a title in double angular brackets and add a postscript starting with P.S.
+        """
+        let constraints = VoiceConstraintVerifier.detect(in: request)
+        XCTAssertTrue(constraints.contains(.wordCount(.atLeast, 10)))
+        XCTAssertTrue(constraints.contains(.sentenceCount(.fewerThan, 3)))
+        XCTAssertTrue(constraints.contains(.noCommas))
+        XCTAssertTrue(constraints.contains(.titleInDoubleAngleBrackets))
+        XCTAssertTrue(constraints.contains(.postscript("P.S.")))
+
+        let failingDraft = "Hello, world."
+        let violations = VoiceConstraintVerifier.violations(in: failingDraft, for: constraints)
+        XCTAssertEqual(violations.count, 4)
+
+        let validDraft = "<<Quick Update>> This note clearly shares all ten required words without punctuation issues P.S. Done!"
+        XCTAssertTrue(VoiceConstraintVerifier.violations(in: validDraft, for: constraints).isEmpty)
+
+        let quoteConstraints = VoiceConstraintVerifier.detect(in: "Wrap your entire response with double quotation marks and highlight at least three sections with markdown.")
+        XCTAssertTrue(quoteConstraints.contains(.wrappedInDoubleQuotes))
+        XCTAssertTrue(quoteConstraints.contains(.markdownHighlightsAtLeast(3)))
+        XCTAssertTrue(VoiceConstraintVerifier.violations(in: "\"*One* *two* *three*\"", for: quoteConstraints).isEmpty)
+        XCTAssertEqual(VoiceConstraintVerifier.violations(in: "Plain *one*", for: quoteConstraints).count, 2)
+
+        let capitalFreqConstraints = VoiceConstraintVerifier.detect(in: "Words with all capital letters should appear less than 10 times.")
+        XCTAssertFalse(capitalFreqConstraints.contains(.allUppercase))
+        XCTAssertTrue(VoiceConstraintVerifier.detect(in: "Your entire response should be in English and in all capital letters.").contains(.allUppercase))
+
+        let soundLabels = VoiceAcousticNotes.formatSoundAnalysisLabels([
+            "speech": 0.99,
+            "cough": 0.92,
+            "microwave_oven": 0.98,
+            "beep": 0.85,
+            "guitar": 0.72,
+        ])
+        XCTAssertEqual(soundLabels, "microwave oven, beep")
     }
 
     func testAcousticProjectorResolvesDirectoryAndDirectFilePaths() throws {

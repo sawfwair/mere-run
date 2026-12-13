@@ -275,11 +275,15 @@ struct SpeechRoute: AsyncParsableCommand {
                 }
                 let acousticNotes: [String?]?
                 if attachAudio, conversational {
+                    #if canImport(SoundAnalysis)
+                    let observations = VoiceAcousticNotes.analyzeRecordings(audio, transcripts: transcripts)
+                    #else
                     var observations: [VoiceAcousticNotes.TurnObservation] = []
                     observations.reserveCapacity(audio.count)
                     for recording in audio {
                         observations.append(try await client.probeAcousticNote(recording))
                     }
+                    #endif
                     acousticNotes = VoiceAcousticNotes.notes(from: observations)
                 } else {
                     acousticNotes = nil
@@ -459,10 +463,43 @@ struct SpeechRoute: AsyncParsableCommand {
                 return revision
             }
         }
-        let finalMessages = hasAcousticNotes
+        var finalMessages = hasAcousticNotes
             ? VoiceAcousticNotes.annotatingMessages(messages, notes: acousticNotes)
             : messages
-        return try await client.complete(finalMessages, maxTokens: maxTokens, tools: manifest.tools, toolChoice: manifest.toolChoice)
+        let singleTurnConstraints: [VoiceConstraintVerifier.Constraint]
+        if conversational, manifest.turns.count == 1, let requestText = messages.last?.content {
+            singleTurnConstraints = VoiceConstraintVerifier.detect(in: requestText)
+            if !singleTurnConstraints.isEmpty, !finalMessages.isEmpty, finalMessages[0].role == "system" {
+                finalMessages[0].content = """
+                Follow every formatting, length, keyword, punctuation, casing, and structural instruction in the \
+                user's request carefully. Reply directly without preamble.
+                """
+            }
+        } else {
+            singleTurnConstraints = []
+        }
+        var current = try await client.complete(finalMessages, maxTokens: maxTokens, tools: manifest.tools, toolChoice: manifest.toolChoice)
+        guard conversational, manifest.turns.count == 1, !current.incomplete,
+              !singleTurnConstraints.isEmpty, let requestText = messages.last?.content else {
+            return current
+        }
+        var violations = VoiceConstraintVerifier.violations(in: current.answer, for: singleTurnConstraints)
+        for _ in 0..<2 where !violations.isEmpty {
+            let repairPrompt = VoiceConstraintVerifier.repairMessages(
+                request: requestText, draft: current.answer, violations: violations
+            )
+            let repaired = try? await client.complete(repairPrompt, maxTokens: max(maxTokens, 1280))
+            try Task.checkCancellation()
+            guard let repaired, !repaired.incomplete else { break }
+            let remaining = VoiceConstraintVerifier.violations(in: repaired.answer, for: singleTurnConstraints)
+            if remaining.count < violations.count {
+                current = repaired
+                violations = remaining
+            } else {
+                break
+            }
+        }
+        return current
     }
 
     private func repairReplyLength(
