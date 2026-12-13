@@ -18,6 +18,26 @@ public final class Inkling2Cache {
     /// MLX arrays are immutable, so the copy shares their storage.
     package func copy() -> Inkling2Cache { Inkling2Cache(layers: layers.map { $0.copy() }) }
 
+    /// The number of sequences the cache holds, one per batch row.
+    package var batchSize: Int { layers.lazy.compactMap { $0.keys?.dim(0) }.first ?? 1 }
+
+    /// A cache of `count` identical rows, so sibling continuations of one prompt decode as a batch.
+    package func expanded(toBatch count: Int) -> Inkling2Cache {
+        Inkling2Cache(layers: layers.map { $0.mapRows { repeated($0, count: count, axis: 0) } })
+    }
+
+    /// The rows at `indices`, in that order, after some continuations finish.
+    package func selecting(rows indices: [Int]) -> Inkling2Cache {
+        let rows = MLXArray(indices.map(Int32.init))
+        return Inkling2Cache(layers: layers.map { $0.mapRows { $0.take(rows, axis: 0) } })
+    }
+
+    /// A cache whose `layers` are private copies and whose other layers are shared, so a forward
+    /// through those layers leaves this cache unchanged.
+    func probing(_ copied: Range<Int>) -> Inkling2Cache {
+        Inkling2Cache(layers: layers.indices.map { copied.contains($0) ? layers[$0].copy() : layers[$0] })
+    }
+
     func beginForward() { masks.removeAll(keepingCapacity: true) }
 
     func beginVerification() {
@@ -77,12 +97,14 @@ final class Inkling2LayerCache {
     var verification: Verification?
     var arrays: [MLXArray] { Array(convolutions.values) + [keys, values].compactMap { $0 } }
 
-    func copy() -> Inkling2LayerCache {
+    func copy() -> Inkling2LayerCache { mapRows { $0 } }
+
+    func mapRows(_ transform: (MLXArray) -> MLXArray) -> Inkling2LayerCache {
         let copy = Inkling2LayerCache()
         copy.offset = offset
-        copy.keys = keys
-        copy.values = values
-        copy.convolutions = convolutions
+        copy.keys = keys.map(transform)
+        copy.values = values.map(transform)
+        copy.convolutions = convolutions.mapValues(transform)
         return copy
     }
 

@@ -12,7 +12,10 @@ public actor Inkling2Generator: ChatGenerator {
     var loadedRoot: String?
     private var dspark: Inkling2DSpark?
     private var lastDSparkStats: Inkling2DSparkStats?
-    let prefixKVCacheEnabled: Bool
+    let prefixKVCacheConfigured: Bool
+    /// Raw completions branch from shared prefixes, so their first request turns prefix reuse on.
+    var rawCompletionPrefixReuse = false
+    var prefixKVCacheEnabled: Bool { prefixKVCacheConfigured || rawCompletionPrefixReuse }
     var prefixKVCache: [Inkling2PrefixKVCacheKey: Inkling2PrefixKVCacheEntry] = [:]
     var prefixKVCacheHits = 0
     var prefixKVCacheMisses = 0
@@ -23,7 +26,7 @@ public actor Inkling2Generator: ChatGenerator {
     var imageFeatureOrder: [Int] = []
 
     public init(prefixKVCacheEnabled: Bool = MereRunEnvironmentSwitch.isEnabled("MERERUN_INKLING2_PREFIX_KV_CACHE", default: false)) {
-        self.prefixKVCacheEnabled = prefixKVCacheEnabled
+        self.prefixKVCacheConfigured = prefixKVCacheEnabled
     }
 
     public func dsparkStats() -> Inkling2DSparkStats? { lastDSparkStats }
@@ -126,6 +129,18 @@ public actor Inkling2Generator: ChatGenerator {
             try await ensureLoaded(modelPath, progress: progressHandler)
             guard let model, let tokenizer, let format else { throw ChatRequestIssue("model", "Inkling 2 is not loaded") }
             let rendered = try format.render(request)
+            let rawOptions = request.rawCompletion
+            if let rawOptions {
+                guard !format.usesChatProtocol else {
+                    throw ChatRequestIssue("model", "raw completions need Inkling 2 Mini Base")
+                }
+                if let issue = rawOptions.validationIssue() { throw issue }
+                if rawOptions.loopPasses != nil || rawOptions.passTopLogprobs > 0, model.loopPassCount == nil {
+                    throw ChatRequestIssue("loop_passes", "this checkpoint has no looped core")
+                }
+                rawCompletionPrefixReuse = true
+            }
+            let separateLastToken = Self.rawCompletionNeedsSeparateLastToken(rawOptions)
             let adapter = try adapterFile.map { try Inkling2MiniLoRALayer.load(from: $0.url, for: model.config, scale: $0.scale) }
             let draft = format.usesChatProtocol ? try draftForRequest(request, model: model) : nil
             let loadSeconds = Date().timeIntervalSince(loadStart)
@@ -149,10 +164,15 @@ public actor Inkling2Generator: ChatGenerator {
             // past images and matches only a prompt with the same images.
             let keyTokens = prompt.keyTokens
             let modelRoot = loadedRoot ?? ""
-            let seed = prefixKVCacheSeed(modelPath: modelRoot, speculative: draft != nil,
-                                         promptTokens: keyTokens, reusableTokens: keyTokens.count)
-            let checkpoints = semanticPrefixCheckpoints(request, format: format, promptTokens: keyTokens,
+            // A forward of the last token alone must run, so never reuse the whole prompt then.
+            let seed = prefixKVCacheSeed(modelPath: modelRoot, speculative: draft != nil, promptTokens: keyTokens,
+                                         reusableTokens: keyTokens.count - (separateLastToken ? 1 : 0))
+            var checkpoints = semanticPrefixCheckpoints(request, format: format, promptTokens: keyTokens,
                                                         imageMarkers: prompt.imageMarkers, imageCounts: prompt.images.map(\.count))
+            if rawOptions != nil {
+                checkpoints.formUnion(Self.rawCompletionCheckpoints(total: keyTokens.count, separateLastToken: separateLastToken))
+            }
+            let probe = rawOptions.map { $0.passTopLogprobs > 0 } == true ? Inkling2LoopProbe() : nil
             let cache = seed?.cache ?? model.makeCache()
             let speculation = draft.map { Inkling2DSparkSession(draft: $0, cache: cache, prefix: seed?.draft) }
             var initial = seed?.logits
@@ -174,6 +194,11 @@ public actor Inkling2Generator: ChatGenerator {
                 }
                 if !format.usesChatProtocol, end < prompt.tokens.count {
                     try model.prefillCache(embeddings: embedding, cache: cache)
+                } else if separateLastToken, let rawOptions,
+                          let loop = Self.rawCompletionLoopOptions(rawOptions, probe: probe) {
+                    let last = try model.forward(embeddings: embedding, cache: cache, loop: loop)
+                    eval([last] + (probe?.passLogits ?? []))
+                    initial = last
                 } else {
                     initial = try speculation?.prefill(embedding) ?? model.forward(embeddings: embedding, cache: cache, outputDelta: adapter?.callAsFunction)
                     if let initial { eval(initial) }
@@ -181,7 +206,7 @@ public actor Inkling2Generator: ChatGenerator {
                 // Keep the conversation before the final message and the exact prompt, which the next
                 // agent turn extends because the template adds no generation suffix. Both rank equally,
                 // so pruning drops the least recently used and keeps the latest turn's exact prompt.
-                if checkpoints.contains(end) || end == prompt.tokens.count {
+                if checkpoints.contains(end) || (end == prompt.tokens.count && !separateLastToken) {
                     storePrefixKVCache(modelPath: modelRoot, speculative: speculation != nil, promptTokens: keyTokens,
                                        tokenCount: end, cache: cache, draft: speculation?.prefix, priority: .semantic,
                                        logits: format.usesChatProtocol ? nil : initial)
@@ -199,6 +224,16 @@ public actor Inkling2Generator: ChatGenerator {
             var raw = ""
             let eos = format.eosTokens(configured: model.config.eosTokenId,
                                        endSampling: tokenizer.convertTokenToId("<|content_model_end_sampling|>"))
+            if let rawOptions {
+                let result = try decodeRawCompletion(request, options: rawOptions, context: Inkling2RawCompletionContext(
+                    model: model, tokenizer: tokenizer, cache: cache, initial: initial,
+                    initialPasses: probe?.passLogits ?? [], sampling: sampling, eos: request.stopOnEOS ? eos : [],
+                    budget: budget, available: context - prompt.tokens.count, promptTokens: prompt.tokens
+                ), progressHandler: progressHandler)
+                return Self.rawCompletionAttempt(result, request: request, promptTokens: prompt.tokens.count,
+                                                 loadSeconds: loadSeconds, prefillSeconds: prefillSeconds,
+                                                 cacheReadTokens: seed?.tokenCount ?? 0)
+            }
             let decoded: AutoregressiveDecodeResult
             if let draft, let speculation {
                 let configured = ProcessInfo.processInfo.environment["MERERUN_INKLING2_DSPARK_TOKENS"].flatMap(Int.init)

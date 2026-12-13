@@ -24,6 +24,7 @@ package enum StudioDomain: String, CaseIterable, Codable, Identifiable {
     case sound
     case voice
     case threeD
+    case write
     case chat
     case vision
     case audio
@@ -38,7 +39,7 @@ package enum StudioDomain: String, CaseIterable, Codable, Identifiable {
 
     package var group: StudioDomainGroup {
         switch self {
-        case .image, .video, .music, .sound, .voice, .threeD: return .create
+        case .image, .video, .music, .sound, .voice, .threeD, .write: return .create
         case .chat: return .converse
         case .vision, .audio, .text, .earth: return .understand
         case .models, .server, .runs, .plugins: return .system
@@ -53,6 +54,7 @@ package enum StudioDomain: String, CaseIterable, Codable, Identifiable {
         case .sound: return "Sound"
         case .voice: return "Voice"
         case .threeD: return "3D"
+        case .write: return "Write"
         case .chat: return "Chat"
         case .vision: return "Vision"
         case .audio: return "Audio"
@@ -74,6 +76,7 @@ package enum StudioDomain: String, CaseIterable, Codable, Identifiable {
         case .sound: return "Sound effects from prompts, Foley, and scoring"
         case .voice: return "Speech with cloned and saved voices"
         case .threeD: return "Meshes, depth, and scene geometry"
+        case .write: return "Branching drafts with a base model"
         case .chat: return "Text and spoken conversations on this Mac"
         case .vision: return "Read, find, and track in images and video"
         case .audio: return "Transcribe, identify speakers, and enhance"
@@ -94,6 +97,7 @@ package enum StudioDomain: String, CaseIterable, Codable, Identifiable {
         case .sound: return "speaker.wave.2"
         case .voice: return "waveform"
         case .threeD: return "cube.transparent"
+        case .write: return "text.book.closed"
         case .chat: return "bubble.left.and.bubble.right"
         case .vision: return "eye"
         case .audio: return "waveform.badge.mic"
@@ -218,6 +222,8 @@ package enum StudioTask: String, CaseIterable, Codable, Identifiable {
     case visionDepth = "vision.depth"
     case visionGeometry = "vision.geometry"
 
+    case writeDraft = "write.draft"
+
     case chatChat = "chat.chat"
     case chatConversation = "chat.conversation"
     case chatCode = "chat.code"
@@ -275,6 +281,7 @@ package enum StudioTask: String, CaseIterable, Codable, Identifiable {
         case .soundGenerate, .soundFoley, .soundScore, .soundLatents: return .sound
         case .voiceSpeak, .voiceEdit, .voiceVoices: return .voice
         case .threeDFromImage, .visionDepth, .visionGeometry: return .threeD
+        case .writeDraft: return .write
         case .chatChat, .chatConversation, .chatCode, .chatTrain: return .chat
         case .visionRead, .visionFind, .visionSegment, .visionTrack, .visionDocument, .visionFaces,
              .visionPose, .visionFlow, .visionLive:
@@ -312,6 +319,7 @@ package enum StudioTask: String, CaseIterable, Codable, Identifiable {
         case .voiceEdit: return "Edit"
         case .voiceVoices: return "Voices"
         case .threeDFromImage: return "From image"
+        case .writeDraft: return "Draft"
         case .chatChat: return "Chat"
         case .chatConversation: return "Conversation"
         case .chatCode: return "Code"

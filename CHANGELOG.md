@@ -6,6 +6,15 @@ The format is based on Keep a Changelog.
 
 ## Unreleased
 
+- Write with Inkling 2 Mini Base in macOS Studio's new Write page: generate
+  several continuations at once, branch from any word the model almost chose,
+  and see where Inkling's loop changed a word.
+  [Inkling 2 guide](docs/runtime/inkling2.md#write-with-mini-base-in-macos-studio)
+- Add `POST /v1/completions` for Mini Base, with up to eight sibling
+  continuations decoded as one batch, streamed token alternatives, natural and
+  fork stop modes, a loop pass count, and per-pass logprobs.
+  [Raw text completions](docs/runtime/api-server.md#raw-text-completions)
+
 - Avoid long silences after short openings in DRAMA-3 by removing recently
   emitted semantic tokens from the repetition-aware redraw.
 
