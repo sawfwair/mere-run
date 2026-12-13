@@ -6,6 +6,9 @@ The format is based on Keep a Changelog.
 
 ## Unreleased
 
+- Avoid long silences after short openings in DRAMA-3 by removing recently
+  emitted semantic tokens from the repetition-aware redraw.
+
 ## 0.84.0 - 2026-12-12
 
 - Continue raw text or image prompts with Inkling 2 Mini Base through the
