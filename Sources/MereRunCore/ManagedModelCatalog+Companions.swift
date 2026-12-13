@@ -124,6 +124,36 @@ extension ManagedModelCatalog {
                 )
             ),
             ManagedModelSpec(
+                id: Gemma4AcousticProjectorResources.modelId,
+                category: .textChat,
+                installShape: .directoryRoot,
+                hubFallback: HubFallbackConfig(
+                    repoId: Gemma4AcousticProjectorResources.upstreamRepoId,
+                    revision: Gemma4AcousticProjectorResources.upstreamRevision,
+                    patterns: Gemma4AcousticProjectorResources.snapshotPatterns
+                ),
+                upstreamRepoId: Gemma4AcousticProjectorResources.upstreamRepoId,
+                upstreamRevision: Gemma4AcousticProjectorResources.upstreamRevision,
+                validationKind: .gemma4AcousticProjector,
+                runtimeAutoDownloadAllowed: false,
+                estimatedDownloadBytes: Gemma4AcousticProjectorResources.estimatedDownloadBytes,
+                apiAvailability: .cliOnly,
+                manifestTemplate: .init(
+                    engine: .gemma4,
+                    family: .gemma,
+                    tier: .turbo,
+                    variant: .standard,
+                    precision: .fp32,
+                    supports: []
+                ),
+                capability: .init(
+                    "Gemma 4 26B-A4B acoustic prefix projector",
+                    "Installs the 26 MB Parakeet-to-Gemma 4 Perceiver projector for --acoustic-projector in mere.run api serve.",
+                    minimum: 24,
+                    recommended: 32
+                )
+            ),
+            ManagedModelSpec(
                 id: LagunaResources.dflashModelID,
                 category: .textChat,
                 installShape: .directoryRoot,

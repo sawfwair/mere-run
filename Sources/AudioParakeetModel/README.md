@@ -5,6 +5,7 @@ It depends on MLX, without Core, audio-file decoding, or Core ML frameworks.
 
 - `ParakeetConfig.swift`: typed checkpoint configuration and packaging facts.
 - `ParakeetConformer*.swift`: encoder attention, convolution, and subsampling.
+- `ParakeetMultiLayerFeatures.swift`: single-pass multi-layer encoder taps and subsampled 80 ms log-mel frame statistics.
 - `ParakeetTransducerLayers.swift`: recurrent prediction and joint projection.
 - `ParakeetModel.swift`: model composition and the public model factory.
 - `ParakeetTDTModel.swift`, `ParakeetRNNTModel.swift`, and `ParakeetCTCModel.swift`:

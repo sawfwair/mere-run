@@ -595,6 +595,7 @@ actor RuntimeModelPool {
     private let gemma4KVCacheQuantization: Gemma4KVCacheQuantization
     private let gemma4PrefixKVCacheEnabled: Bool
     private let gemma4ContinuousBatchingEnabled: Bool
+    private let supportsAcousticProjector: Bool
     private let lagunaContinuousBatchingEnabled: Bool
     private let q35PrefixKVCacheEnabled: Bool
     private let q35ContinuousBatchingEnabled: Bool
@@ -622,6 +623,7 @@ actor RuntimeModelPool {
         gemma4KVCacheQuantization: Gemma4KVCacheQuantization = Gemma4KVCacheQuantization(),
         gemma4PrefixKVCacheEnabled: Bool = MereRunEnvironmentSwitch.isEnabled("MERERUN_GEMMA4_PREFIX_KV_CACHE", default: true),
         gemma4ContinuousBatchingEnabled: Bool = MereRunEnvironmentSwitch.isEnabled("MERERUN_GEMMA4_CONTINUOUS_BATCHING", default: false),
+        supportsAcousticProjector: Bool = false,
         lagunaContinuousBatchingEnabled: Bool =
             MereRunEnvironmentSwitch.isEnabled("MERERUN_LAGUNA_CONTINUOUS_BATCHING", default: false),
         q35PrefixKVCacheEnabled: Bool = MereRunEnvironmentSwitch.isEnabled("MERERUN_Q35_PREFIX_KV_CACHE", default: true),
@@ -659,6 +661,7 @@ actor RuntimeModelPool {
         self.gemma4KVCacheQuantization = gemma4KVCacheQuantization
         self.gemma4PrefixKVCacheEnabled = gemma4PrefixKVCacheEnabled
         self.gemma4ContinuousBatchingEnabled = gemma4ContinuousBatchingEnabled
+        self.supportsAcousticProjector = supportsAcousticProjector
         self.lagunaContinuousBatchingEnabled = lagunaContinuousBatchingEnabled
         self.q35PrefixKVCacheEnabled = q35PrefixKVCacheEnabled
         self.q35ContinuousBatchingEnabled = q35ContinuousBatchingEnabled
@@ -1014,7 +1017,8 @@ actor RuntimeModelPool {
             modelID: resolved.id, engine: resolved.engine, settings: resolved.settings,
             profile: resolved.apiProfile,
             contextSize: resolved.settings.maxContextTokens ?? serverContextSize,
-            fallbackLoraPath: defaultQwenLoRA == nil || resolved.id == defaultModelID ? fallbackLoraPath : nil
+            fallbackLoraPath: defaultQwenLoRA == nil || resolved.id == defaultModelID ? fallbackLoraPath : nil,
+            supportsAcousticProjector: supportsAcousticProjector
         ))
         var chatRequest = prepared.request
         chatRequest.kvCacheMode = resolved.settings.kvCacheMode

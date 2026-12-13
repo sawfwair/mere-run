@@ -195,4 +195,51 @@ final class ParakeetConformer: Module {
 
         return (hidden, outLengths)
     }
+
+    func encodeWithTaps(
+        _ x: MLXArray,
+        lengths: [Int]? = nil,
+        tapLayers: [Int],
+        stopAtMaxTap: Bool = false
+    ) throws -> (finalFeatures: MLXArray, lengths: [Int], stackedTaps: MLXArray) {
+        guard !tapLayers.isEmpty else {
+            throw ParakeetError.invalidEncoderTapLayer(layer: 0, totalLayers: layers.count)
+        }
+        for tap in tapLayers where tap < 1 || tap > layers.count {
+            throw ParakeetError.invalidEncoderTapLayer(layer: tap, totalLayers: layers.count)
+        }
+
+        let requested = Set(tapLayers)
+        let maxTap = requested.max() ?? layers.count
+        let inLengths = lengths ?? Array(repeating: x.dim(1), count: x.dim(0))
+        var (hidden, outLengths) = preEncode(x, lengths: inLengths)
+
+        var posEmb: MLXArray?
+        if let posEnc {
+            let output = posEnc(hidden)
+            hidden = output.0
+            posEmb = output.1
+        }
+
+        var captured: [Int: MLXArray] = [:]
+        captured.reserveCapacity(requested.count)
+        for (index, layer) in layers.enumerated() {
+            hidden = layer(hidden, posEmb: posEmb)
+            let oneIndexed = index + 1
+            if requested.contains(oneIndexed) {
+                captured[oneIndexed] = hidden.asType(.float32)
+                if stopAtMaxTap, oneIndexed >= maxTap {
+                    break
+                }
+            }
+        }
+
+        let orderedTaps = try tapLayers.map { tap -> MLXArray in
+            guard let activation = captured[tap] else {
+                throw ParakeetError.invalidEncoderTapLayer(layer: tap, totalLayers: layers.count)
+            }
+            return activation
+        }
+        return (hidden, outLengths, stacked(orderedTaps, axis: 0))
+    }
 }

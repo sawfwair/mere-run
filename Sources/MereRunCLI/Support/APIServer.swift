@@ -181,6 +181,7 @@ actor CodeGenServer {
         defaultModelID: String,
         modelPath: String?,
         fallbackLoraPath: String?,
+        acousticProjectorPath: String? = nil,
         apiKey: String?,
         rateLimitPerMinute: Int,
         maxActiveRequests: Int = 1,
@@ -201,9 +202,14 @@ actor CodeGenServer {
         self.defaultModelID = defaultModelID
         self.requestLimiter = APIRateLimiter(limitPerMinute: rateLimitPerMinute)
         self.artifactCleanupScheduler = artifactCleanupScheduler
+        let acousticProjector = try acousticProjectorPath.map { path -> APIAcousticProjectorRuntime in
+            try MLXBundleSupport.ensureAvailable(quiet: true)
+            return try APIAcousticProjectorRuntime(weightsPath: path)
+        }
         self.services = RuntimeServingServices(
             defaultModelID: defaultModelID, modelPath: modelPath, engine: engine.runtimeServingEngine,
             maxActiveRequests: maxActiveRequests, fallbackLoraPath: fallbackLoraPath,
+            acousticProjector: acousticProjector,
             gemma4KVCacheQuantization: gemma4KVCacheQuantization,
             memoryPressurePolicy: memoryPressurePolicy
         )

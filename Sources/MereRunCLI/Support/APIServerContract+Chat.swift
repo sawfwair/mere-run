@@ -96,11 +96,12 @@ extension APIServerContract {
         let qwenThinking = Q35Resources.isQ38ModelId(laneModelID)
             || laneModelID == Q35Resources.qwen4ThirtyFiveB4BitModelId
         let sovOmni = SOVOmniResources.handles(modelSpec: laneModelID)
+        let gemma4 = Gemma4Resources.handles(modelSpec: laneModelID)
         if sovOmni, reasoning.strength != nil {
             reasoning.thinking = true
             reasoning.strength = nil
         }
-        if qwenThinking || sovOmni, let enabled = openaiRequest.chat_template_kwargs?.enable_thinking {
+        if qwenThinking || sovOmni || gemma4, let enabled = openaiRequest.chat_template_kwargs?.enable_thinking {
             reasoning.thinking = enabled && reasoning.thinking != false
             if reasoning.thinking == false { reasoning.strength = nil }
         }

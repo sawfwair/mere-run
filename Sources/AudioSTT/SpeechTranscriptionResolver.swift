@@ -230,6 +230,16 @@ public enum SpeechTranscriptionResolver {
         return base
     }
 
+    public static func defaultParakeetModelLocation() -> (modelID: String, modelPath: String?) {
+        let localRoot = localParakeetModelRoot()
+        let path = parakeetModelPath(
+            modelOverride: nil,
+            localRoot: localRoot,
+            localAvailable: hasConfig(localRoot)
+        )
+        return (modelID: ParakeetResources.defaultModelId, modelPath: path)
+    }
+
     private static func localParakeetModelRoot() -> URL {
         let fm = FileManager.default
         let base = MereRunModelPaths.resolveModelDir(ParakeetResources.defaultModelId) { root in

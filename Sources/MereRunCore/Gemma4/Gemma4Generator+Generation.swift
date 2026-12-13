@@ -55,12 +55,16 @@ extension Gemma4Generator {
         let hasMedGemmaMedia = medGemma2 != nil && messages.contains {
             $0.imageUrl != nil || $0.audioUrl != nil || $0.videoUrl != nil
         }
+        let hasAcousticPrefix = sovOmniConfig == nil && !request.audioSoftTokens.isEmpty
+        if hasAcousticPrefix && imageBatch != nil {
+            throw Gemma4Error.unsupportedConfiguration("Combining image inputs with acoustic prefix soft tokens is not supported.")
+        }
         let audioPrompt = try sovOmniConfig.map {
             try SOVOmniPrompt(messages: messages, request: request, tokenizer: tokenizerAndTemplate,
                               config: $0, context: effectiveContext)
         }
         let unifiedAudioPrompt: Gemma4UnifiedAudioPrompt?
-        if sovOmniConfig == nil, medGemma2 == nil, messages.contains(where: { $0.audioUrl != nil }) {
+        if sovOmniConfig == nil, medGemma2 == nil, !hasAcousticPrefix, messages.contains(where: { $0.audioUrl != nil }) {
             guard model is Gemma4TextCausalLM, let frontend = loadedConfig.unifiedAudioConfig else {
                 throw ChatRequestIssue("audio", "This Gemma4 checkpoint does not support direct audio inputs.")
             }
@@ -78,6 +82,7 @@ extension Gemma4Generator {
             includeThinking: request.showThinking,
             maxLength: effectiveContext,
             truncate: !hasMedGemmaMedia,
+            renderAudio: hasAcousticPrefix,
             includeAudioVideo: hasMedGemmaMedia
         )
         var medGemmaAttachments: [MedGemma2Checkpoint.Attachment] = []
@@ -90,6 +95,20 @@ extension Gemma4Generator {
             }
             promptTokens = expanded.tokens
             medGemmaAttachments = expanded.attachments
+        }
+        if hasAcousticPrefix {
+            guard let audioTokenId = loadedConfig.audioTokenId,
+                  let boaTokenId = loadedConfig.boaTokenId,
+                  let eoaTokenId = loadedConfig.eoaTokenId else {
+                throw Gemma4Error.unsupportedConfiguration("Gemma4 acoustic prefix expansion requires audio, boa, and eoa token IDs.")
+            }
+            promptTokens = try Gemma4AcousticPrefixPrompt.expandedPromptTokens(
+                promptTokens,
+                softTokenCounts: request.audioSoftTokens.map(\.tokenCount),
+                audioTokenId: audioTokenId,
+                boaTokenId: boaTokenId,
+                eoaTokenId: eoaTokenId
+            )
         }
         if let imageBatch {
             guard let imageTokenId = loadedConfig.imageTokenId,
@@ -108,7 +127,7 @@ extension Gemma4Generator {
         if promptTokens.count > effectiveContext {
             promptTokens = Array(promptTokens.suffix(effectiveContext))
         }
-        if !hasMedGemmaMedia, audioPrompt == nil, unifiedAudioPrompt == nil, let prepared = request.preparedPrompt {
+        if !hasMedGemmaMedia, audioPrompt == nil, unifiedAudioPrompt == nil, !hasAcousticPrefix, let prepared = request.preparedPrompt {
             promptTokens = prepared.tokens
         }
         let effectiveKVCacheMode = request.kvCacheMode ?? .default
@@ -120,7 +139,10 @@ extension Gemma4Generator {
 
         let hasTools = request.tools?.isEmpty == false
         let eosSet = request.stopOnEOS
-            ? Set(loadedConfig.eosTokenIds + tokenizerAndTemplate.stopTokenIds(withTools: hasTools))
+            ? Set(
+                loadedConfig.eosTokenIds
+                    + tokenizerAndTemplate.stopTokenIds(withTools: hasTools, parallelToolCalls: request.parallelToolCalls)
+            )
             : []
         var generationConfig = GenerationConfig(
             maxTokens: request.maxTokens,
@@ -144,8 +166,8 @@ extension Gemma4Generator {
             excluding: eosSet
         )
 
-        let usePrefixKVCache = imageBatch == nil && medGemmaAttachments.isEmpty && audioPrompt?.audio.isEmpty != false
-            && unifiedAudioPrompt == nil
+        let usePrefixKVCache = imageBatch == nil && medGemmaAttachments.isEmpty && !hasAcousticPrefix
+            && audioPrompt?.audio.isEmpty != false && unifiedAudioPrompt == nil
         let prefixSeed = usePrefixKVCache ? prefixKVCacheSeed(
             modelPath: loadedModelPath ?? "",
             quantization: kvCacheQuantization,
@@ -177,6 +199,12 @@ extension Gemma4Generator {
             mtpReason = "no-repeat n-gram decoding"
         }
         if unifiedAudioPrompt != nil, mtpReason == nil { mtpReason = "audio prefill" }
+        if hasAcousticPrefix, mtpReason == nil {
+            mtpReason = "acoustic prefix prefill"
+        }
+        if request.logprobCapture.isEnabled, mtpReason == nil {
+            mtpReason = "logprobs"
+        }
         let useMTP = mtpReason == nil
         let layerCaches = try prefixSeed?.caches ?? makeLayerCaches(
             model: model,
@@ -209,6 +237,18 @@ extension Gemma4Generator {
             prefillResult = try await audioEmbeddingPrefill(
                 tokens: promptTokens, audio: concatenated(clips, axis: 1), marker: marker, model: model,
                 cache: layerCaches, maskPerLayerAudioIDs: true
+            )
+        } else if hasAcousticPrefix {
+            guard let audioTokenId = loadedConfig.audioTokenId else {
+                throw Gemma4Error.unsupportedConfiguration("Gemma4 acoustic prefix prefill requires audio_token_id.")
+            }
+            prefillResult = try await acousticPrefixPrefill(
+                model: model,
+                promptTokens: promptTokens,
+                audioSoftTokens: request.audioSoftTokens,
+                audioTokenId: audioTokenId,
+                cache: layerCaches,
+                progressHandler: progressHandler
             )
         } else if let imageBatch {
             guard let unifiedModel = model as? Gemma4UnifiedCausalLM,
@@ -273,6 +313,7 @@ extension Gemma4Generator {
             outputObserver.observe(progress, handler: progressHandler)
         }
         let decodeResult: Gemma4BatchedDecodeResult
+        var capturedLogprobs: ChatLogprobDiagnostics?
         if let constraint = request.outputConstraint {
             let result = try schemaConstrainedDecode(
                 constraint: constraint, initialLogits: prefillResult.logits, sampling: generationConfig,
@@ -283,6 +324,30 @@ extension Gemma4Generator {
             )
             decodeResult = Gemma4BatchedDecodeResult(generatedTokens: result.tokens, decodeSeconds: result.decodeSeconds,
                 firstTokenSeconds: result.firstTokenSeconds, mtpStats: mtpTemplate)
+        } else if request.logprobCapture.isEnabled {
+            let result = try AutoregressiveDecodeEngine.decode(
+                .init(
+                    initialLogits: prefillResult.logits,
+                    generationConfig: generationConfig,
+                    eosTokens: eosSet,
+                    tokenBudget: tokenBudget,
+                    historySeedTokens: promptTokens,
+                    logprobCapture: request.logprobCapture,
+                    logprobRegion: request.logprobRegionHint ?? .visible
+                ),
+                stepForward: { model.forward(inputIds: $0, cache: preparedCaches.caches) },
+                decodeToken: { tokenizerAndTemplate.decode(token: $0) },
+                decodeTokens: { tokenizerAndTemplate.decode(tokens: $0) },
+                emitPiece: { _, piece in decodeProgress(ChatProgress(stage: .generating, message: piece)) },
+                checkCancellation: { try Task.checkCancellation() }
+            )
+            capturedLogprobs = result.logprobs
+            decodeResult = Gemma4BatchedDecodeResult(
+                generatedTokens: result.generatedTokens,
+                decodeSeconds: result.decodeSeconds,
+                firstTokenSeconds: result.firstTokenSeconds,
+                mtpStats: mtpTemplate
+            )
         } else {
             decodeResult = try await decodeTokens(
                 model: model,
@@ -333,7 +398,8 @@ extension Gemma4Generator {
             toolCalls: calls.isEmpty ? nil : calls,
             promptTokens: promptTokens.count,
             finishReason: generated.count >= tokenBudget ? .length : .stop,
-            reasoningContent: reasoning.isEmpty ? nil : reasoning
+            reasoningContent: reasoning.isEmpty ? nil : reasoning,
+            logprobs: capturedLogprobs
         )
         response.generationEvents = events
         return try request.outputConstraint?.finish(response, raw: decodedRaw, tools: request.tools ?? []) ?? response

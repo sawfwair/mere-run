@@ -137,11 +137,20 @@ struct VoiceRouteClient {
     private let apiKey: String?
     let compactEndpoint: URL
     let fallbackEndpoint: URL
+    let defaultCompactModel: String
 
-    init(compactEndpoint: URL, fallbackEndpoint: URL, timeout: Int, apiKey: String? = nil) {
+    init(
+        compactEndpoint: URL,
+        fallbackEndpoint: URL,
+        timeout: Int,
+        apiKey: String? = nil,
+        compactModel: String? = nil
+    ) {
         self.compactEndpoint = compactEndpoint
         self.fallbackEndpoint = fallbackEndpoint
         self.apiKey = apiKey
+        let trimmedModel = compactModel?.trimmingCharacters(in: .whitespacesAndNewlines)
+        self.defaultCompactModel = (trimmedModel?.isEmpty == false ? trimmedModel : nil) ?? Self.compactModel
         let config = URLSessionConfiguration.ephemeral
         config.timeoutIntervalForRequest = Double(timeout)
         config.timeoutIntervalForResource = Double(timeout)
@@ -231,12 +240,13 @@ struct VoiceRouteClient {
     func complete(
         _ messages: [OpenAIChatMessage], maxTokens: Int, fallback: Bool = false,
         tools: [OpenAIChatTool]? = nil, toolChoice: OpenAIChatToolChoice? = nil,
-        responseFormat: OpenAIResponseFormat? = nil
+        responseFormat: OpenAIResponseFormat? = nil, model: String? = nil
     ) async throws -> Reply {
-        let stage = fallback ? "SOV Mixed" : "Gemma 4 12B"
+        let modelID = fallback ? Self.fallbackModel : model ?? defaultCompactModel
+        let stage = fallback ? "SOV Mixed" : model ?? defaultCompactModel
         let started = ContinuousClock.now
         let request = OpenAIChatRequest(
-            model: fallback ? Self.fallbackModel : Self.compactModel,
+            model: modelID,
             messages: messages, temperature: 0, max_tokens: maxTokens, tools: tools, tool_choice: toolChoice,
             response_format: responseFormat
         )
@@ -262,12 +272,24 @@ struct VoiceRouteClient {
 
     static func completeFallback(
         _ messages: [OpenAIChatMessage], correctionInstruction: String?,
+        correctionTranscripts: [String] = [],
         complete: ([OpenAIChatMessage]) async throws -> Reply
     ) async throws -> (reply: Reply, requests: Int) {
         var requests = 1
         if let correctionInstruction {
             var framed = messages
             framed[0].content = correctionInstruction
+            let turns = framed.indices.filter { framed[$0].role == "user" && !framed[$0].audioURLs.isEmpty }
+            if !turns.isEmpty, turns.count == correctionTranscripts.count,
+               correctionTranscripts.allSatisfy({ !$0.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }) {
+                framed[0].content += " Some user audio has a rough speech transcript alongside it. "
+                    + "It is a rendering of the same utterance, not a separate turn. "
+                    + "Use the text as a second view for names, numbers, and sequence. "
+                    + "Prefer the recording when it clearly disagrees with the transcript."
+                for (index, transcript) in zip(turns, correctionTranscripts) {
+                    framed[index].content = "Rough transcript of this recording:\n" + transcript
+                }
+            }
             if let reply = try await attemptOptionalReply({ try await complete(framed) }), !reply.incomplete {
                 return (reply, requests)
             }
@@ -311,6 +333,19 @@ struct VoiceRouteClient {
             OpenAIChatMessage(role: "user", content: transcript),
         ], maxTokens: 12)
         return !verdict.incomplete && verdict.answer == "WITHDRAW"
+    }
+
+    func probeAcousticNote(_ audio: URL) async throws -> VoiceAcousticNotes.TurnObservation {
+        let background = try await complete([
+            OpenAIChatMessage(role: "user", content: VoiceAcousticNotes.backgroundPrompt, audioURLs: [audio.absoluteString]),
+        ], maxTokens: 24)
+        let tone = try await complete([
+            OpenAIChatMessage(role: "user", content: VoiceAcousticNotes.tonePrompt, audioURLs: [audio.absoluteString]),
+        ], maxTokens: 16)
+        return VoiceAcousticNotes.TurnObservation(
+            background: background.incomplete ? nil : VoiceAcousticNotes.normalizeBackground(background.answer),
+            tone: tone.incomplete ? nil : VoiceAcousticNotes.normalizeTone(tone.answer)
+        )
     }
 
     static func requiresToolCall(_ choice: OpenAIChatToolChoice?) -> Bool {

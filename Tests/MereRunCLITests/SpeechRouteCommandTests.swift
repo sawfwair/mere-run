@@ -171,6 +171,32 @@ final class SpeechRouteCommandTests: XCTestCase {
         XCTAssertEqual(properties?["room_name"]?.objectValue?["type"]?.stringValue, "string")
     }
 
+    func testManifestKeepsConsecutiveUserRecordings() throws {
+        let path = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: path) }
+        try Data(#"""
+        {"turns":[{"audio":"one.wav","assistant_text":null},{"audio":"two.wav","assistant_text":"Okay."},{"audio":"three.wav"}]}
+        """#.utf8).write(to: path)
+        let manifest = try SpeechRoute.Manifest.read(at: path)
+        let history = manifest.history(prompt: "Reply to the latest recording.") { index in
+            OpenAIChatMessage(role: "user", content: manifest.turns[index].audio)
+        }
+        XCTAssertEqual(history.map { $0.role }, ["system", "user", "user", "assistant", "user"])
+        XCTAssertEqual(history.map { $0.content }, ["Reply to the latest recording.", "one.wav", "two.wav", "Okay.", "three.wav"])
+    }
+
+    func testManifestRejectsOmittedOrBlankPriorReply() throws {
+        let path = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: path) }
+        for fixture in [
+            #"{"turns":[{"audio":"one.wav"},{"audio":"two.wav"}]}"#,
+            #"{"turns":[{"audio":"one.wav","assistant_text":"   "},{"audio":"two.wav"}]}"#,
+        ] {
+            try Data(fixture.utf8).write(to: path)
+            XCTAssertThrowsError(try SpeechRoute.Manifest.read(at: path))
+        }
+    }
+
     func testToolCorrectionUsesNewWordsFromTheLatestUtterance() throws {
         let policy = try SpokenCorrectionPolicy()
         let decision = SpokenCorrectionDecision(reason: "spoken_correction", turn: 2, evidence: "I need the sourdough rolls.")
@@ -385,16 +411,31 @@ final class SpeechRouteCommandTests: XCTestCase {
         XCTAssertEqual(command.fallbackEndpoint, "http://127.0.0.1:18971")
         XCTAssertFalse(command.releaseTranscription)
         XCTAssertFalse(command.verifyBystanders)
+        XCTAssertFalse(command.attachAudio)
+        XCTAssertNil(command.compactModel)
         XCTAssertTrue(try SpeechRoute.parse(["conversation.json", "--release-transcription"]).releaseTranscription)
         XCTAssertTrue(try SpeechRoute.parse(["conversation.json", "--verify-bystanders"]).verifyBystanders)
+        XCTAssertTrue(try SpeechRoute.parse(["conversation.json", "--attach-audio"]).attachAudio)
+        XCTAssertEqual(
+            try SpeechRoute.parse(["conversation.json", "--compact-model", "text-chat-gemma4-turbo"]).compactModel,
+            "text-chat-gemma4-turbo"
+        )
+        XCTAssertEqual(
+            try APIServe.parse(["--acoustic-projector", "/tmp/projector.safetensors"]).acousticProjector,
+            "/tmp/projector.safetensors"
+        )
         XCTAssertEqual(
             MereRunCapabilityCatalog.speechRoute.options.map(\.flag),
-            ["--compact-endpoint", "--fallback-endpoint", "--max-tokens", "--timeout", "--release-transcription", "--verify-bystanders"]
+            [
+                "--compact-endpoint", "--fallback-endpoint", "--compact-model", "--max-tokens",
+                "--timeout", "--release-transcription", "--verify-bystanders", "--attach-audio",
+            ]
         )
         XCTAssertNil(CLIInferenceAdmissionClassifier.request(arguments: ["mere.run", "speech", "route", "conversation.json"]))
         XCTAssertThrowsError(try SpeechRoute.parse(["conversation.json", "--fallback-endpoint", "http://example.test:18971"]))
         XCTAssertThrowsError(try SpeechRoute.parse(["conversation.json", "--compact-endpoint", "http://127.0.0.1:18970/api"]))
         XCTAssertThrowsError(try SpeechRoute.parse(["conversation.json", "--timeout", "0"]))
+        XCTAssertThrowsError(try SpeechRoute.parse(["conversation.json", "--compact-model", "  "]))
     }
 
     func testBystanderCheckKeepsCorrectionsAndRelatedStatements() {
@@ -864,5 +905,132 @@ final class SpeechRouteCommandTests: XCTestCase {
         let payload = try JSONDecoder().decode([OpenAIChatMessage].self, from: Data(request[1].content.utf8))
         XCTAssertEqual(payload.map(\.role), history.map(\.role))
         XCTAssertEqual(payload.map(\.content), history.map(\.content))
+    }
+
+    func testVoiceAcousticNotesNormalizeAndFilterQuietOrNeutralReplies() {
+        for quiet in ["none", "None.", "  quiet speech ", "No distinct background sound.", "(man talking and background noise)"] {
+            XCTAssertNil(VoiceAcousticNotes.normalizeBackground(quiet), quiet)
+        }
+        XCTAssertEqual(VoiceAcousticNotes.normalizeBackground("  'Musical instrument.' "), "Musical instrument")
+        XCTAssertEqual(VoiceAcousticNotes.normalizeBackground("Mechanical and Metal."), "Mechanical and Metal")
+
+        for neutral in ["neutral", "Neutral.", "calm", "normal", "none", ""] {
+            XCTAssertNil(VoiceAcousticNotes.normalizeTone(neutral), neutral)
+        }
+        XCTAssertEqual(VoiceAcousticNotes.normalizeTone("slow, monotone, sad."), "slow, monotone, sad")
+        XCTAssertEqual(VoiceAcousticNotes.normalizeTone("rushed"), "rushed")
+    }
+
+    func testVoiceAcousticNotesSuppressPersistentBackgroundArtifactsAndAnnotateDialogue() {
+        let observations: [VoiceAcousticNotes.TurnObservation] = [
+            .init(background: "The sound of a person breathing and a dog barking", tone: "angry"),
+            .init(background: "Musical instrument", tone: nil),
+            .init(background: nil, tone: nil),
+            .init(background: "Dog bark", tone: "Somber"),
+            .init(background: "A person is talking and there is a background sound of a dog barking", tone: "Somber"),
+            .init(background: "A person is shouting and a dog is barking", tone: "Somber"),
+        ]
+        let notes = VoiceAcousticNotes.notes(from: observations)
+        XCTAssertEqual(notes[0], "[Acoustic note: delivery=angry]")
+        XCTAssertEqual(notes[1], "[Acoustic note: background=Musical instrument]")
+        XCTAssertNil(notes[2])
+        XCTAssertEqual(notes[3], "[Acoustic note: delivery=Somber]")
+        XCTAssertEqual(notes[4], "[Acoustic note: delivery=Somber]")
+        XCTAssertEqual(notes[5], "[Acoustic note: delivery=Somber]")
+
+        let formatted = VoiceAcousticNotes.formatSoundAnalysisLabels([
+            "microwave_oven": 1.0,
+            "beep": 0.98,
+            "sigh": 0.95,
+            "writing": 0.88,
+            "clock": 0.71,
+        ])
+        XCTAssertEqual(formatted, "microwave oven, beep")
+
+        let messages = [
+            OpenAIChatMessage(role: "system", content: "Reply briefly."),
+            OpenAIChatMessage(role: "user", content: "First turn."),
+            OpenAIChatMessage(role: "assistant", content: "Got it."),
+            OpenAIChatMessage(role: "user", content: "Second turn."),
+        ]
+        let annotated = VoiceAcousticNotes.annotatingMessages(messages, notes: [notes[1], nil])
+        XCTAssertTrue(annotated[0].content.contains("[Acoustic note:"))
+        XCTAssertEqual(annotated[1].content, "First turn.\n[Acoustic note: background=Musical instrument]")
+        XCTAssertEqual(annotated[2].content, "Got it.")
+        XCTAssertEqual(annotated[3].content, "Second turn.")
+    }
+
+    func testVoiceConstraintVerifierDetectsAndChecksExplicitFormattingRules() {
+        let request = """
+        Write a short note with at least 10 words and fewer than 3 sentences. Do not use commas. \
+        Include a title in double angular brackets and add a postscript starting with P.S.
+        """
+        let constraints = VoiceConstraintVerifier.detect(in: request)
+        XCTAssertTrue(constraints.contains(.wordCount(.atLeast, 10)))
+        XCTAssertTrue(constraints.contains(.sentenceCount(.fewerThan, 3)))
+        XCTAssertTrue(constraints.contains(.noCommas))
+        XCTAssertTrue(constraints.contains(.titleInDoubleAngleBrackets))
+        XCTAssertTrue(constraints.contains(.postscript("P.S.")))
+
+        let failingDraft = "Hello, world."
+        let violations = VoiceConstraintVerifier.violations(in: failingDraft, for: constraints)
+        XCTAssertEqual(violations.count, 4)
+
+        let validDraft = "<<Quick Update>> This note clearly shares all ten required words without punctuation issues P.S. Done!"
+        XCTAssertTrue(VoiceConstraintVerifier.violations(in: validDraft, for: constraints).isEmpty)
+
+        let quoteConstraints = VoiceConstraintVerifier.detect(in: "Wrap your entire response with double quotation marks and highlight at least three sections with markdown.")
+        XCTAssertTrue(quoteConstraints.contains(.wrappedInDoubleQuotes))
+        XCTAssertTrue(quoteConstraints.contains(.markdownHighlightsAtLeast(3)))
+        XCTAssertTrue(VoiceConstraintVerifier.violations(in: "\"*One* *two* *three*\"", for: quoteConstraints).isEmpty)
+        XCTAssertEqual(VoiceConstraintVerifier.violations(in: "Plain *one*", for: quoteConstraints).count, 2)
+
+        let capitalFreqConstraints = VoiceConstraintVerifier.detect(in: "Words with all capital letters should appear less than 10 times.")
+        XCTAssertFalse(capitalFreqConstraints.contains(.allUppercase))
+        XCTAssertTrue(VoiceConstraintVerifier.detect(in: "Your entire response should be in English and in all capital letters.").contains(.allUppercase))
+
+        let soundLabels = VoiceAcousticNotes.formatSoundAnalysisLabels([
+            "speech": 0.99,
+            "cough": 0.92,
+            "microwave_oven": 0.98,
+            "beep": 0.85,
+            "guitar": 0.72,
+        ])
+        XCTAssertEqual(soundLabels, "microwave oven, beep")
+        XCTAssertEqual(VoiceConstraintVerifier.countSentencesCrossPlatform(in: ""), 0)
+        XCTAssertEqual(VoiceConstraintVerifier.countSentencesCrossPlatform(in: "Run mere.run in 3.14s. Done!"), 2)
+        XCTAssertEqual(VoiceConstraintVerifier.countSentencesCrossPlatform(in: "He said \"Wait!\" Then he left."), 2)
+        XCTAssertEqual(VoiceConstraintVerifier.countSentencesCrossPlatform(in: "Wait... really?!"), 2)
+        XCTAssertEqual(VoiceConstraintVerifier.countSentencesCrossPlatform(in: "No punctuation"), 1)
+    }
+
+    func testAcousticProjectorResolvesDirectoryAndDirectFilePaths() throws {
+        let dir = FileManager.default.temporaryDirectory.appendingPathComponent("acoustic-proj-\(UUID().uuidString)", isDirectory: true)
+        try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: dir) }
+
+        let weights = dir.appendingPathComponent("model.safetensors")
+        let config = dir.appendingPathComponent("config.json")
+        try Data("stub".utf8).write(to: weights)
+        try Data("{}".utf8).write(to: config)
+
+        XCTAssertEqual(try APIAcousticProjectorRuntime.resolveWeightsURL(from: dir.path).path, weights.standardizedFileURL.path)
+        XCTAssertEqual(try APIAcousticProjectorRuntime.resolveWeightsURL(from: weights.path).path, weights.standardizedFileURL.path)
+        XCTAssertEqual(try APIAcousticProjectorRuntime.resolveConfigURL(for: weights).path, config.standardizedFileURL.path)
+    }
+
+    func testTurboCompactModelKeepsConversationalSpokenEditsLocal() {
+        XCTAssertTrue(SpeechRoute.keepsCompactSpokenEdit(
+            compactModel: Gemma4Resources.turboModelId, conversational: true, detectorReason: "spoken_correction"
+        ))
+        XCTAssertTrue(SpeechRoute.keepsCompactSpokenEdit(
+            compactModel: Gemma4Resources.turboModelId, conversational: true, detectorReason: "stacked_spoken_corrections"
+        ))
+        XCTAssertFalse(SpeechRoute.keepsCompactSpokenEdit(
+            compactModel: Gemma4Resources.turboModelId, conversational: false, detectorReason: "spoken_correction"
+        ))
+        XCTAssertFalse(SpeechRoute.keepsCompactSpokenEdit(
+            compactModel: VoiceRouteClient.compactModel, conversational: true, detectorReason: "spoken_correction"
+        ))
     }
 }

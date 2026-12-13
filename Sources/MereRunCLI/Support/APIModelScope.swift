@@ -157,7 +157,10 @@ extension APIModelScope {
     /// `/v1/chat/completions` as `text chat`, for the fields the client sent; `resolved` is the
     /// route's own reading of them. A top-k of 0 is the route's "off".
     static func chat(
-        _ request: OpenAIChatRequest, resolved: ChatRequest, modelID: String
+        _ request: OpenAIChatRequest,
+        resolved: ChatRequest,
+        modelID: String,
+        supportsAcousticProjector: Bool = false
     ) throws -> APIModelScope {
         var values: [String: [String]] = ["--model": [modelID]]
         values["--top-k"] = request.top_k.flatMap { $0 == 0 ? nil : [String($0)] }
@@ -170,7 +173,9 @@ extension APIModelScope {
         values["--reasoning-effort"] = resolved.reasoningEffort.map { [String($0)] }
         values["--show-unmasking"] = resolved.showUnmasking ? [] : nil
         values["--image"] = resolved.messages.compactMap(\.imageUrl).last.map { [$0] }
-        values["--audio"] = resolved.messages.compactMap(\.audioUrl).last.map { [$0] }
+        if !supportsAcousticProjector {
+            values["--audio"] = resolved.messages.compactMap(\.audioUrl).last.map { [$0] }
+        }
         values["--video"] = resolved.messages.compactMap(\.videoUrl).last.map { [$0] }
         return try check("text.chat", MereRunCommandInvocation(values: values), fields: [
             "--model": "model", "--top-k": "top_k", "--top-p": "top_p", "--min-p": "min_p", "--seed": "seed",

@@ -166,6 +166,7 @@ public enum MereRunModelValidator {
             vaeDir = nil
             tokenizerDir = nil
         } else if spec?.validationKind == .gemma4MTPAssistant
+            || spec?.validationKind == .gemma4AcousticProjector
             || spec?.validationKind == .q35MTPAssistant
             || spec?.validationKind == .lagunaDFlash
             || spec?.validationKind == .museGlimmerAssistant
@@ -621,6 +622,7 @@ public enum MereRunModelValidator {
         }()
         let skipsComponentValidation = {
             if ManagedModelCatalog.spec(for: manifest.id)?.validationKind == .gemma4MTPAssistant
+                || ManagedModelCatalog.spec(for: manifest.id)?.validationKind == .gemma4AcousticProjector
                 || ManagedModelCatalog.spec(for: manifest.id)?.validationKind == .q35MTPAssistant
                 || ManagedModelCatalog.spec(for: manifest.id)?.validationKind == .lagunaDFlash
                 || ManagedModelCatalog.spec(for: manifest.id)?.validationKind == .museGlimmerAssistant

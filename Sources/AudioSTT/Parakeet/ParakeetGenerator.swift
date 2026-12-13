@@ -127,6 +127,34 @@ public actor ParakeetGenerator: ASRGenerator {
         }
     }
 
+    public func extractMultiLayerFeatures(
+        samples: [Float],
+        modelPath: String? = nil,
+        tapLayers: [Int] = [4, 12],
+        progressHandler: (@Sendable (ASRProgress) -> Void)? = nil
+    ) async throws -> ParakeetMultiLayerOutput {
+        let root = try await resolveModelRoot(modelPath: modelPath, progressHandler: progressHandler)
+        if loadedModelPath != root.path {
+            progressHandler?(ASRProgress(stage: .loadingModel, message: "Loading Parakeet model..."))
+            try await loadModel(from: root, progressHandler: progressHandler)
+        }
+        return try await withRequestStream {
+            await Task.yield()
+            try Task.checkCancellation()
+            guard let model, let audioPreprocessor else {
+                throw ParakeetError.modelNotLoaded
+            }
+            let mel = audioPreprocessor.acousticLogMelSpectrogram(from: samples)
+            let output = try model.encodeMultiLayer(
+                mel,
+                tapLayers: tapLayers,
+                stopAtMaxTap: true
+            )
+            MLX.eval(output.melFrameStats, output.stackedTaps)
+            return output
+        }
+    }
+
     public func prepare(
         modelPath: String? = nil,
         progressHandler: (@Sendable (ASRProgress) -> Void)? = nil
