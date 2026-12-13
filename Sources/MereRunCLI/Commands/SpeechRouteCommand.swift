@@ -250,8 +250,13 @@ struct SpeechRoute: AsyncParsableCommand {
         reason = detector.reason
         let correctionArguments = VoiceRouteClient.correctionToolArguments(for: tools, choice: manifest.toolChoice)
         let toolCorrection = correctionArguments.isEmpty ? nil : policy.toolCorrectionEvidence(for: detector, transcripts: transcripts)
+        let triesCompactSpokenEdit = Self.keepsCompactSpokenEdit(
+            compactModel: client.defaultCompactModel,
+            conversational: conversational,
+            detectorReason: detector.reason
+        )
         let triesStackedCorrection = conversational && detector.reason == "stacked_spoken_corrections"
-        if detector.keepsCompact || triesStackedCorrection || toolCorrection != nil {
+        if detector.keepsCompact || triesStackedCorrection || triesCompactSpokenEdit || toolCorrection != nil {
             do {
                 let closing: VoiceReplyEnding?
                 if earlyEndingCheck {
@@ -288,10 +293,14 @@ struct SpeechRoute: AsyncParsableCommand {
                 } else {
                     acousticNotes = nil
                 }
+                if triesCompactSpokenEdit, !replyMessages.isEmpty, replyMessages[0].role == "system" {
+                    replyMessages[0].content = Self.compactSpokenEditInstruction
+                }
                 let reply = try await compactReply(
                     replyMessages, manifest: manifest, client: client, policy: policy, closing: closing,
                     repairTranscripts: conversational && edit == nil ? transcripts : nil,
-                    acousticNotes: acousticNotes ?? []
+                    acousticNotes: acousticNotes ?? [],
+                    directSpokenEdit: triesCompactSpokenEdit
                 )
                 if reply.incomplete || (conversational && reply.hasUnfinishedNumberedList) {
                     reason = "incomplete_answer"
@@ -404,9 +413,22 @@ struct SpeechRoute: AsyncParsableCommand {
         return verified == true ? candidate : nil
     }
 
+    static let compactSpokenEditInstruction = """
+    You are a careful voice assistant. The user may revise, add, remove, substitute, or reorder items, \
+    quantities, times, or constraints across multiple spoken turns. Track every modification strictly in \
+    chronological order from first turn to last turn, applying each explicit correction or cancellation \
+    without dropping unchanged earlier details. Give a clear, complete final response.
+    """
+
+    static func keepsCompactSpokenEdit(compactModel: String, conversational: Bool, detectorReason: String) -> Bool {
+        guard conversational, compactModel == Gemma4Resources.turboModelId else { return false }
+        return detectorReason == "spoken_correction" || detectorReason == "stacked_spoken_corrections"
+    }
+
     private func compactReply(
         _ messages: [OpenAIChatMessage], manifest: Manifest, client: VoiceRouteClient, policy: SpokenCorrectionPolicy,
-        closing: VoiceReplyEnding?, repairTranscripts: [String]?, acousticNotes: [String?] = []
+        closing: VoiceReplyEnding?, repairTranscripts: [String]?, acousticNotes: [String?] = [],
+        directSpokenEdit: Bool = false
     ) async throws -> VoiceRouteClient.Reply {
         let conversational = manifest.tools?.isEmpty != false && manifest.toolChoice == nil
         var messages = messages
@@ -414,7 +436,7 @@ struct SpeechRoute: AsyncParsableCommand {
             messages[latest].content = policy.transcriptForCompactReply(messages[latest].content)
         }
         let hasAcousticNotes = acousticNotes.contains(where: { $0 != nil })
-        if conversational, manifest.turns.count > 1, maxTokens >= VoiceRouteClient.defaultMaxTokens {
+        if conversational, !directSpokenEdit, manifest.turns.count > 1, maxTokens >= VoiceRouteClient.defaultMaxTokens {
             let dialogue = Array(messages.dropFirst())
             let annotatedDialogue = hasAcousticNotes
                 ? VoiceAcousticNotes.annotatingDialogue(dialogue, notes: acousticNotes)

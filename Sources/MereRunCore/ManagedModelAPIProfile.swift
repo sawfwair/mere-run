@@ -189,7 +189,8 @@ public extension ManagedModelAPIProfile {
             contextWindow: contextWindow,
             maximumOutputTokens: 4_096,
             toolCall: true,
-            structuredOutput: true
+            structuredOutput: true,
+            supportsLogprobs: true
         )
     }
 
@@ -197,7 +198,7 @@ public extension ManagedModelAPIProfile {
         chat(
             servingEngine: .textChatGemma4, inputModalities: [.text, .audio],
             contextWindow: Gemma4Resources.defaultContextLength, maximumOutputTokens: 4_096,
-            toolCall: true, structuredOutput: true, requiresInlineAudio: true
+            toolCall: true, structuredOutput: true, supportsLogprobs: true, requiresInlineAudio: true
         )
     }
 
@@ -208,7 +209,8 @@ public extension ManagedModelAPIProfile {
             thinkingLevels: [.off, .high], thinkingLevelMap: [.high: .high],
             reasoningEffortStrengths: [.high: 1],
             toolCall: true, structuredOutput: true,
-            compatibility: .init(supportsReasoningEffort: true), supportsProviderThinkingControls: true, supportsTopK: true
+            compatibility: .init(supportsReasoningEffort: true), supportsLogprobs: true,
+            supportsProviderThinkingControls: true, supportsTopK: true
         )
     }
 

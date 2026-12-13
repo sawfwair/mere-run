@@ -202,6 +202,9 @@ extension Gemma4Generator {
         if hasAcousticPrefix, mtpReason == nil {
             mtpReason = "acoustic prefix prefill"
         }
+        if request.logprobCapture.isEnabled, mtpReason == nil {
+            mtpReason = "logprobs"
+        }
         let useMTP = mtpReason == nil
         let layerCaches = try prefixSeed?.caches ?? makeLayerCaches(
             model: model,
@@ -310,6 +313,7 @@ extension Gemma4Generator {
             outputObserver.observe(progress, handler: progressHandler)
         }
         let decodeResult: Gemma4BatchedDecodeResult
+        var capturedLogprobs: ChatLogprobDiagnostics?
         if let constraint = request.outputConstraint {
             let result = try schemaConstrainedDecode(
                 constraint: constraint, initialLogits: prefillResult.logits, sampling: generationConfig,
@@ -320,6 +324,30 @@ extension Gemma4Generator {
             )
             decodeResult = Gemma4BatchedDecodeResult(generatedTokens: result.tokens, decodeSeconds: result.decodeSeconds,
                 firstTokenSeconds: result.firstTokenSeconds, mtpStats: mtpTemplate)
+        } else if request.logprobCapture.isEnabled {
+            let result = try AutoregressiveDecodeEngine.decode(
+                .init(
+                    initialLogits: prefillResult.logits,
+                    generationConfig: generationConfig,
+                    eosTokens: eosSet,
+                    tokenBudget: tokenBudget,
+                    historySeedTokens: promptTokens,
+                    logprobCapture: request.logprobCapture,
+                    logprobRegion: request.logprobRegionHint ?? .visible
+                ),
+                stepForward: { model.forward(inputIds: $0, cache: preparedCaches.caches) },
+                decodeToken: { tokenizerAndTemplate.decode(token: $0) },
+                decodeTokens: { tokenizerAndTemplate.decode(tokens: $0) },
+                emitPiece: { _, piece in decodeProgress(ChatProgress(stage: .generating, message: piece)) },
+                checkCancellation: { try Task.checkCancellation() }
+            )
+            capturedLogprobs = result.logprobs
+            decodeResult = Gemma4BatchedDecodeResult(
+                generatedTokens: result.generatedTokens,
+                decodeSeconds: result.decodeSeconds,
+                firstTokenSeconds: result.firstTokenSeconds,
+                mtpStats: mtpTemplate
+            )
         } else {
             decodeResult = try await decodeTokens(
                 model: model,
@@ -370,7 +398,8 @@ extension Gemma4Generator {
             toolCalls: calls.isEmpty ? nil : calls,
             promptTokens: promptTokens.count,
             finishReason: generated.count >= tokenBudget ? .length : .stop,
-            reasoningContent: reasoning.isEmpty ? nil : reasoning
+            reasoningContent: reasoning.isEmpty ? nil : reasoning,
+            logprobs: capturedLogprobs
         )
         response.generationEvents = events
         return try request.outputConstraint?.finish(response, raw: decodedRaw, tools: request.tools ?? []) ?? response
