@@ -997,6 +997,11 @@ final class SpeechRouteCommandTests: XCTestCase {
             "guitar": 0.72,
         ])
         XCTAssertEqual(soundLabels, "microwave oven, beep")
+        XCTAssertEqual(VoiceConstraintVerifier.countSentencesCrossPlatform(in: ""), 0)
+        XCTAssertEqual(VoiceConstraintVerifier.countSentencesCrossPlatform(in: "Run mere.run in 3.14s. Done!"), 2)
+        XCTAssertEqual(VoiceConstraintVerifier.countSentencesCrossPlatform(in: "He said \"Wait!\" Then he left."), 2)
+        XCTAssertEqual(VoiceConstraintVerifier.countSentencesCrossPlatform(in: "Wait... really?!"), 2)
+        XCTAssertEqual(VoiceConstraintVerifier.countSentencesCrossPlatform(in: "No punctuation"), 1)
     }
 
     func testAcousticProjectorResolvesDirectoryAndDirectFilePaths() throws {

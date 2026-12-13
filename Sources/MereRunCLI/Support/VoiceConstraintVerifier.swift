@@ -244,6 +244,9 @@ enum VoiceConstraintVerifier {
     }
 
     static func countSentences(in text: String) -> Int {
+        #if os(Linux)
+        return countSentencesCrossPlatform(in: text)
+        #else
         var count = 0
         text.enumerateSubstrings(in: text.startIndex..<text.endIndex, options: .bySentences) { substring, _, _, _ in
             if let substring, !substring.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
@@ -251,6 +254,37 @@ enum VoiceConstraintVerifier {
             }
         }
         return count
+        #endif
+    }
+
+    static func countSentencesCrossPlatform(in text: String) -> Int {
+        let chars = Array(text.trimmingCharacters(in: .whitespacesAndNewlines))
+        guard !chars.isEmpty else { return 0 }
+        let terminators: Set<Character> = [".", "!", "?", "。", "！", "？"]
+        let cjkTerminators: Set<Character> = ["。", "！", "？"]
+        let closers: Set<Character> = ["\"", "'", "”", "’", ")", "]"]
+        var count = 0
+        var hasContent = false
+        var index = 0
+        while index < chars.count {
+            let char = chars[index]
+            if terminators.contains(char) {
+                var next = index + 1
+                while next < chars.count && terminators.contains(chars[next]) { next += 1 }
+                while next < chars.count && closers.contains(chars[next]) { next += 1 }
+                let boundary = cjkTerminators.contains(char) || next == chars.count || chars[next].isWhitespace
+                if boundary {
+                    if hasContent { count += 1 }
+                    hasContent = false
+                    index = next
+                    continue
+                }
+            } else if char.isLetter || char.isNumber {
+                hasContent = true
+            }
+            index += 1
+        }
+        return hasContent ? count + 1 : count
     }
 
     static func countMarkdownHighlights(in text: String) -> Int {
