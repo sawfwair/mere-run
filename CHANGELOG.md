@@ -6,6 +6,15 @@ The format is based on Keep a Changelog.
 
 ## Unreleased
 
+## 0.84.0 - 2026-12-12
+
+- Continue raw text or image prompts with Inkling 2 Mini Base through the
+  native CLI and local API. Packed expert prefill is faster on M5 Max.
+  [Inkling 2 guide](docs/runtime/inkling2.md#complete-a-prompt-with-mini-base)
+- Fix long silences after short opening sentences in DRAMA-3 speech synthesis.
+- Serialize MLX Metal library repairs and replace stale libraries atomically
+  when multiple processes start at the same time.
+
 ## 0.83.0 - 2026-12-11
 
 - Use LTX 2.5 for video generation by default. macOS Studio starts with
