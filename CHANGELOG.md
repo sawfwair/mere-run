@@ -11,7 +11,8 @@ The format is based on Keep a Changelog.
 - Continue raw text or image prompts with Inkling 2 Mini Base through the
   native CLI and local API. Packed expert prefill is faster on M5 Max.
   [Inkling 2 guide](docs/runtime/inkling2.md#complete-a-prompt-with-mini-base)
-- Fix long silences after short opening sentences in DRAMA-3 speech synthesis.
+- Broaden DRAMA-3's repetition-aware sampling. Some short opening sentences can
+  still produce long silences.
 - Serialize MLX Metal library repairs and replace stale libraries atomically
   when multiple processes start at the same time.
 
