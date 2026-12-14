@@ -27,6 +27,9 @@ public actor Q35Generator: ChatGenerator {
     public static let qwen3VLMinPixels = 2_048
     public static let qwen3VLMaxPixels = 16_777_216
 
+    #if os(macOS) && arch(arm64)
+    var nativeTextSession: NativeTextSession?
+    #endif
     var model: Q35Model?
     var tokenizerAndTemplate: Q35TokenizerAndTemplate?
     var visionTower: Q35VisionTower?
@@ -139,6 +142,9 @@ public actor Q35Generator: ChatGenerator {
         defer { activeChatRequestCount = max(0, activeChatRequestCount - 1) }
         return try await withRequestStream {
             let rootURL = try await resolveModelRoot(modelPath: modelPath, progressHandler: progressHandler)
+            #if os(macOS) && arch(arm64)
+            if let native = try tryNativeText(request, root: rootURL, progress: progressHandler) { return native }
+            #endif
             let loadStart = Date()
             try ensureLoaded(rootURL: rootURL, lora: request.lora ?? defaultLoRA, progressHandler: progressHandler)
             let loadSeconds = Date().timeIntervalSince(loadStart)
@@ -170,11 +176,17 @@ public actor Q35Generator: ChatGenerator {
                 modelPath: modelPath,
                 progressHandler: progressHandler
             )
+            #if os(macOS) && arch(arm64)
+            if try prepareNativeText(root: rootURL, progress: progressHandler) { return }
+            #endif
             try ensureLoaded(rootURL: rootURL, lora: defaultLoRA, progressHandler: progressHandler)
         }
     }
 
     public func unload() {
+        #if os(macOS) && arch(arm64)
+        nativeTextSession = nil
+        #endif
         failQueuedDecodeRows(CancellationError())
         resetPrefixKVCache()
         model = nil

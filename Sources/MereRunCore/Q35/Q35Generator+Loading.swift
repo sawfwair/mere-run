@@ -38,6 +38,9 @@ extension Q35Generator {
         lora requestedLoRA: LoRA? = nil,
         progressHandler: (@Sendable (ChatProgress) -> Void)?
     ) throws {
+        #if os(macOS) && arch(arm64)
+        nativeTextSession = nil
+        #endif
         let normalizedRoot = Q35Resources.normalizedRootURL(rootURL)
         let lora = Q35Resources.isQ38ModelId(modelId) ? requestedLoRA : nil
         if loadedModelPath == normalizedRoot.path, loadedLoRA == lora, model != nil, tokenizerAndTemplate != nil {

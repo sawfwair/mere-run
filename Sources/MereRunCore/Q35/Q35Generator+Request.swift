@@ -383,6 +383,20 @@ extension Q35Generator {
             )
         }
 
+        return try assembleResponse(
+            request, result: decodeResult, tokenizer: tokenizerAndTemplate, observer: outputObserver,
+            progress: progressHandler, thinking: includeThinking, prompt: promptTokens, budget: tokenBudget,
+            prefill: prefillSeconds, mode: effectiveKVCacheMode, read: cacheReadTokens, stored: cacheCreationTokens
+        )
+    }
+
+    func assembleResponse(
+        _ request: ChatRequest, result decodeResult: Q35BatchedDecodeResult,
+        tokenizer tokenizerAndTemplate: Q35TokenizerAndTemplate, observer outputObserver: NativeChatOutputObserver,
+        progress progressHandler: (@Sendable (ChatProgress) -> Void)?, thinking includeThinking: Bool,
+        prompt promptTokens: [Int], budget tokenBudget: Int, prefill prefillSeconds: Double,
+        mode effectiveKVCacheMode: RuntimeKVCacheMode, read cacheReadTokens: Int, stored cacheCreationTokens: Int
+    ) throws -> ChatResponse {
         let stopSequences = TextGenerationStopSequences.merged(request.stopSequences)
         #if DEBUG || MERERUN_RELEASE_REPLAY
         lastGeneratedTokenIDsForTesting = decodeResult.generatedTokens

@@ -2,6 +2,24 @@ import XCTest
 @testable import MereRunCore
 
 final class Q35RuntimeTuningTests: XCTestCase {
+    #if os(macOS) && arch(arm64)
+    func testNativeMetalDoesNotOverrideSamplingOrRequestFeatures() {
+        let base = ChatRequest(messages: [.init(role: .user, content: "Test")], maxTokens: 512,
+                               temperature: 0, showThinking: true)
+        XCTAssertTrue(Q35Generator.acceptsNativeText(base))
+        let variants: [(inout ChatRequest) -> Void] = [
+            { $0.temperature = 0.2 }, { $0.maxTokens = 2048 }, { $0.noRepeatNgramSize = 2 },
+            { $0.requiresJSON = true }, { $0.presencePenalty = 0.2 }, { $0.frequencyPenalty = 0.5 },
+            { $0.kvCacheMode = .affine8 }, { $0.cacheWarmOnly = true }, { $0.repetitionPenalty = 1.1 },
+        ]
+        for mutate in variants {
+            var request = base
+            mutate(&request)
+            XCTAssertFalse(Q35Generator.acceptsNativeText(request))
+        }
+    }
+    #endif
+
     func testQualifiedManagedQ4ModelsEnableAllSchedulingFeatures() {
         let qualified = [Q35Resources.q38TwentySevenB4BitModelId, Q35Resources.ornith35BMLX4BitModelId]
         let other = ["vision-chat-q38-27b", "text-agent-ornith-35b-mlx", "vision-chat-q38-flash-next-3bit", "custom-qwen"]

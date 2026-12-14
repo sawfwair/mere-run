@@ -617,6 +617,41 @@ When building from source for performance measurements, use
 `swift build -c release --product mere.run` and run `.build/release/mere.run`.
 See [Model sources](../model-sources.md#qwen4-35b-a3b) for the exact revision.
 
+For an experimental native Metal run on Apple Silicon, use a short greedy
+text request with the managed HC8 checkpoint. Thinking stays enabled by default.
+
+```bash
+MERERUN_QWEN4_NATIVE_METAL=1 .build/release/mere.run text chat \
+  --model vision-chat-qwen4-35b-4bit --temperature 0 --max-tokens 512 --stats \
+  --prompt "What is the smallest positive multiple of 15 and 24?"
+```
+
+This path reads the installed weights and compiles its own shaders locally.
+To also try speculative decoding, download the optional [DFlash2 weights](https://huggingface.co/RadixArk/Qwen4-35B-A3B-Dflash2)
+with the Hugging Face CLI. Use a persistent local directory if you want the
+weights to survive a build cleanup.
+
+```bash
+hf download RadixArk/Qwen4-35B-A3B-Dflash2 config.json model.safetensors LICENSE \
+  --revision 162f0a55c9d0649a91eaf7d4514df15f6c5c95c8 --local-dir .build/qwen4-dflash2
+MERERUN_QWEN4_NATIVE_METAL=1 \
+MERERUN_QWEN4_NATIVE_DFLASH2_PATH="$PWD/.build/qwen4-dflash2" \
+  .build/release/mere.run text chat --model vision-chat-qwen4-35b-4bit \
+  --temperature 0 --max-tokens 512 --stats \
+  --prompt "What is the smallest positive multiple of 15 and 24?"
+```
+
+Check for `Loading native Qwen4 Metal weights with DFlash2`. The draft
+suggests tokens and the target checks them. A missing or incompatible
+configured draft fails loading. Omit the draft path for target-only decoding.
+
+Requests with more than 2,048 combined prompt
+and requested output tokens, sampling, images, tools, structured output,
+prefix caching or continuous batching use MLX. To test via `api serve`, set
+`MERERUN_Q35_PREFIX_KV_CACHE=0` and keep one active request. Omit the
+native switch for normal use. See the [native Metal qualification results](../internals/native-qwen4-metal.md)
+for the measured speed, accuracy and limits.
+
 ### Qwen3.8
 
 `vision-chat-q38-27b` is the official dense Qwen3.8 27B BF16 checkpoint. The
