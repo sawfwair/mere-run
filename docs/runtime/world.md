@@ -36,6 +36,18 @@ DreamX combines two managed roots:
   for learned camera conditioning, block-causal attention, and persistent
   attention caches.
 
+Preview the download and install DreamX. The pull includes the Wan companion
+and reuses it if already installed.
+
+```bash
+mere.run model pull video-dreamx-world-5b-ar-mlx --preflight --json
+mere.run model pull video-dreamx-world-5b-ar-mlx
+```
+
+You can also pass a converted BF16 directory to `world serve --model` and a
+local Wan directory to `--base-model`. See [DreamX model sources](../model-sources.md#video-dreamx-world-5b-ar-mlx)
+for the checkpoint layout and checksum.
+
 Cosmos3 uses one complete managed snapshot. `video-cosmos3-edge-mlx` supplies
 the generation and understanding transformer, Wan VAE, tokenizer, scheduler,
 packed SigLIP2 vision encoder, and projector. Install it explicitly from
