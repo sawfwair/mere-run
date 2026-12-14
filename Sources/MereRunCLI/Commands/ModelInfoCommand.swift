@@ -278,6 +278,11 @@ struct ModelInfo: ParsableCommand {
     private func printGenericComponents(rootURL: URL, manifest: MereRunModelManifest?) {
         let resolver = ModelComponentResolver(modelRootURL: rootURL, manifest: manifest)
         for component in ModelComponentResolver.Component.allCases {
+            if component == .scheduler,
+               manifest?.id == Wan2DreamXCausalResources.modelID || manifest?.id == Wan2Resources.modelID {
+                print("  scheduler: built in")
+                continue
+            }
             let fallback = component.manifestKey
             do {
                 let resolved = try resolver.resolveDirectory(for: component, fallbackLocalPath: fallback)

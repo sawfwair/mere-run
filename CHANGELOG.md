@@ -6,6 +6,10 @@ The format is based on Keep a Changelog.
 
 ## Unreleased
 
+- Install [DreamX World 5B AR](docs/runtime/world.md#install-the-models) with
+  `mere.run model pull video-dreamx-world-5b-ar-mlx`. The command downloads the
+  BF16 checkpoint and reuses the Wan companion if it is already installed.
+  `world serve` continues to accept local directories.
 - Write with Inkling 2 Mini Base in macOS Studio's new Write page: generate
   several continuations at once, branch from any word the model almost chose,
   and see where Inkling's loop changed a word.

@@ -40,8 +40,12 @@ frames.
 ## Read this guide offline
 
 Reading the handbook requires neither model weights nor a network connection.
-Before running inference offline, download the checkpoint and any optional
-components that your workflow uses.
+Before running inference offline, install the converted checkpoint and its
+Wan companion with one command.
+
+```bash
+mere.run model pull video-dreamx-world-5b-ar-mlx
+```
 
 To read the guide in macOS Studio, follow these steps:
 
@@ -63,7 +67,7 @@ mere.run guide --model video-dreamx-world-5b-ar-mlx
 To inspect the available command options, run the following command:
 
 ```bash
-mere.run video generate --help
+mere.run world serve --help
 ```
 
 For your first run, use the selected command's defaults. To compare later runs,
@@ -86,7 +90,7 @@ results before relying on a recipe.
 For model and runtime details, see the following sources:
 
 - [DreamX World model card](https://huggingface.co/GD-ML/DreamX-World-5B)
-- [Video runtime documentation](https://github.com/sawfwair/mere-run/blob/main/docs/runtime/video.md)
+- [World runtime documentation](https://github.com/sawfwair/mere-run/blob/main/docs/runtime/world.md)
 
 Source links require a network connection. The complete recipe and examples are
 bundled for offline reading.

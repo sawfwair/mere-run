@@ -290,6 +290,25 @@ final class ModelPullCommandParsingTests: XCTestCase {
         XCTAssertEqual(decoded.result.models.first?.conversionRequired, false)
     }
 
+    func testDreamXPreflightPlansConvertedWeightsAndWanCompanion() throws {
+        let temp = try makeTemporaryDirectory()
+        defer { try? FileManager.default.removeItem(at: temp) }
+        let envelope = try ModelPull.parse([
+            Wan2DreamXCausalResources.modelID, "--allow-unsupported", "--preflight", "--json",
+        ]).makePreflightEnvelope(
+            hubCacheURL: temp.appendingPathComponent("hub"),
+            modelStoreURL: temp.appendingPathComponent("models"),
+            diskAvailableBytes: { _ in 100 * ModelPullDiskPreflight.bytesPerGiB }
+        )
+
+        XCTAssertNotEqual(envelope.status, .blocked)
+        XCTAssertEqual(envelope.result.models.map(\.id), [Wan2DreamXCausalResources.modelID, Wan2Resources.modelID])
+        XCTAssertEqual(envelope.result.willDownloadCount, 2)
+        let dreamX = try XCTUnwrap(envelope.result.models.first)
+        XCTAssertEqual(dreamX.hubRepoIDs, [Wan2DreamXCausalResources.managedRepoID])
+        XCTAssertFalse(dreamX.conversionRequired)
+    }
+
     func testInstalledMuseTargetStillPreflightsMissingAssistantCompanion() throws {
         let temp = try makeTemporaryDirectory()
         defer { try? FileManager.default.removeItem(at: temp) }

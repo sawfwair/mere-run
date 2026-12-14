@@ -61,11 +61,14 @@ final class Wan2ResourcesTests: MereRunCoreTestCase {
         XCTAssertEqual(manifest.defaults?.sigmaShift, 5.0)
     }
 
-    func testDreamXCausalModelIsLocalOnlyAndDeclaresWanCompanion() throws {
+    func testDreamXCausalModelPinsConvertedWeightsAndDeclaresWanCompanion() throws {
         let spec = try XCTUnwrap(ManagedModelCatalog.spec(for: Wan2DreamXCausalResources.modelID))
         XCTAssertEqual(spec.modelID, .dreamXWorld5BARMLX)
         XCTAssertEqual(spec.validationKind, .dreamXCausalMLX)
-        XCTAssertNil(spec.hubFallback)
+        let snapshot = try XCTUnwrap(spec.hubFallback)
+        XCTAssertEqual(snapshot.repoId, "Sawfwair/DreamX-World-5B-AR-MLX")
+        XCTAssertNotNil(snapshot.revision.range(of: "^[0-9a-f]{40}$", options: .regularExpression))
+        XCTAssertEqual(snapshot.patterns, ["LICENSE", "LICENSE-APACHE", "README.md", "model.safetensors"])
         XCTAssertFalse(spec.runtimeAutoDownloadAllowed)
         XCTAssertEqual(spec.companionModelIDs, [Wan2Resources.modelID])
 
@@ -74,6 +77,20 @@ final class Wan2ResourcesTests: MereRunCoreTestCase {
             createdAt: Date(timeIntervalSince1970: 0)
         )
         XCTAssertEqual(manifest.engine, .wanVideo)
+        XCTAssertEqual(manifest.precision, .bf16)
+        XCTAssertEqual(manifest.components?.transformer, .local(path: "."))
+        let wan = MereRunModelManifest.ComponentRef.model(modelID: Wan2Resources.modelID, path: ".")
+        XCTAssertEqual(manifest.components?.tokenizer, wan)
+        XCTAssertEqual(manifest.components?.textEncoder, wan)
+        XCTAssertEqual(manifest.components?.vae, wan)
+        XCTAssertEqual(manifest.sources, [
+            .init(role: "primary", repository: snapshot.repoId, revision: snapshot.revision),
+            .init(
+                role: "upstream_reference",
+                repository: Wan2DreamXCausalResources.upstreamRepoID,
+                revision: Wan2DreamXCausalResources.upstreamRevision
+            ),
+        ])
         XCTAssertEqual(manifest.defaults?.steps, 4)
         XCTAssertEqual(manifest.defaults?.cfg, 1)
     }
@@ -85,6 +102,14 @@ final class Wan2ResourcesTests: MereRunCoreTestCase {
         XCTAssertEqual(resources.validate().map(\.lastPathComponent), ["model.safetensors"])
         try TestFileSystem.writeFile(resources.weightsURL, contents: Data())
         XCTAssertTrue(resources.validate().isEmpty)
+
+        let id = Wan2DreamXCausalResources.modelID
+        _ = try MereRunModelManifest.writeTemplateIfKnown(modelId: id, to: root)
+        let report = MereRunModelValidator.validate(modelRoot: root, expectedModelID: id)
+        XCTAssertEqual(report.errors, [])
+        let resolver = ModelComponentResolver(modelRootURL: root, manifest: report.manifest)
+        let transformer = try resolver.resolveDirectory(for: .transformer, fallbackLocalPath: "transformer")
+        XCTAssertEqual(transformer.directoryURL.path, root.resolvingSymlinksInPath().path)
     }
 
     private func writeValidRoot(_ root: URL, modelType: String = "ti2v") throws {

@@ -103,11 +103,12 @@ strength. `--scene-memory-strength`, `--scene-memory-max-frames`,
 make the exact-return policy reproducible;
 `--disable-scene-memory` provides the matched no-memory control.
 
-Non-loopback binds require `--api-key`. The converted causal model is a
-local-only managed artifact because the public upstream checkpoint is FP32 and
-does not match the streamed BF16 MLX layout; `mere.run` will not silently pull
-that incompatible file. The base Wan model is declared as its companion for
-UMT5, tokenizer, and VAE resources.
+Non-loopback binds require `--api-key`. Run
+`mere.run model pull video-dreamx-world-5b-ar-mlx` to install the pinned BF16
+MLX conversion and resolve the separate Wan companion for UMT5, tokenizer,
+and VAE resources. The upstream FP32 file uses a different tensor layout.
+`world serve` accepts installed IDs or local directories and never downloads
+weights.
 
 ## Verified parity
 
