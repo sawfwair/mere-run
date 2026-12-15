@@ -93,6 +93,11 @@ struct VoiceRouteClient {
         }
     }
 
+    struct UncertaintyProbe: Equatable, Sendable {
+        let choice: String?
+        let margin: Double
+    }
+
     private struct ToolVerification: Encodable {
         let history: [OpenAIChatMessage]
         let tools: [OpenAIChatTool]
@@ -240,14 +245,18 @@ struct VoiceRouteClient {
     func complete(
         _ messages: [OpenAIChatMessage], maxTokens: Int, fallback: Bool = false,
         tools: [OpenAIChatTool]? = nil, toolChoice: OpenAIChatToolChoice? = nil,
-        responseFormat: OpenAIResponseFormat? = nil, model: String? = nil
+        responseFormat: OpenAIResponseFormat? = nil, model: String? = nil,
+        enableThinking: Bool? = nil
     ) async throws -> Reply {
         let modelID = fallback ? Self.fallbackModel : model ?? defaultCompactModel
         let stage = fallback ? "SOV Mixed" : model ?? defaultCompactModel
         let started = ContinuousClock.now
+        let templateKwargs = enableThinking.map { OpenAIChatTemplateKwargs(enable_thinking: $0) }
         let request = OpenAIChatRequest(
             model: modelID,
-            messages: messages, temperature: 0, max_tokens: maxTokens, tools: tools, tool_choice: toolChoice,
+            messages: messages, temperature: 0, max_tokens: maxTokens,
+            chat_template_kwargs: templateKwargs,
+            tools: tools, tool_choice: toolChoice,
             response_format: responseFormat
         )
         let data = try await post(
@@ -268,6 +277,51 @@ struct VoiceRouteClient {
         return Reply(answer: message.content.trimmingCharacters(in: .whitespacesAndNewlines),
                      finishReason: choice.finish_reason, seconds: Self.elapsed(since: started),
                      toolCalls: message.tool_calls)
+    }
+
+    func probeMultipleChoiceUncertainty(_ transcript: String, model: String? = nil) async throws -> UncertaintyProbe {
+        let modelID = model ?? defaultCompactModel
+        let request = OpenAIChatRequest(
+            model: modelID,
+            messages: [
+                OpenAIChatMessage(role: "system", content: "Answer the multiple-choice question with ONLY a single uppercase letter: A, B, C, or D."),
+                OpenAIChatMessage(role: "user", content: transcript),
+            ],
+            temperature: 0,
+            max_tokens: 4,
+            logprobs: true,
+            top_logprobs: 5
+        )
+        let data = try await post(
+            compactEndpoint, "v1/chat/completions",
+            body: try JSONEncoder().encode(request), type: "application/json", stage: modelID
+        )
+        let response = try JSONDecoder().decode(OpenAIChatResponse.self, from: data)
+        return Self.letterLogprobMargin(from: response.choices.first?.logprobs)
+    }
+
+    static func letterLogprobMargin(from logprobs: OpenAIChatLogprobs?) -> UncertaintyProbe {
+        guard let logprobs else { return UncertaintyProbe(choice: nil, margin: 0) }
+        var letterLogprobs: [String: Double] = [:]
+        for step in logprobs.content {
+            for candidate in step.top_logprobs {
+                let token = candidate.token.trimmingCharacters(in: .whitespacesAndNewlines).uppercased()
+                if ["A", "B", "C", "D"].contains(token), letterLogprobs[token] == nil {
+                    letterLogprobs[token] = candidate.logprob
+                }
+            }
+            if !letterLogprobs.isEmpty { break }
+        }
+        if !letterLogprobs.isEmpty {
+            let ordered = letterLogprobs.sorted { $0.value > $1.value }
+            let top1 = ordered[0]
+            let top2Logprob = ordered.count > 1 ? ordered[1].value : -20.0
+            return UncertaintyProbe(choice: top1.key, margin: top1.value - top2Logprob)
+        }
+        if let summary = logprobs.mere_summary {
+            return UncertaintyProbe(choice: nil, margin: summary.meanRawTop1Top2Margin)
+        }
+        return UncertaintyProbe(choice: nil, margin: 0)
     }
 
     static func completeFallback(

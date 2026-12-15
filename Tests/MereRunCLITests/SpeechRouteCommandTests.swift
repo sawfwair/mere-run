@@ -1048,4 +1048,97 @@ final class SpeechRouteCommandTests: XCTestCase {
             compactModel: VoiceRouteClient.compactModel, directSpokenEdit: false, hasAcousticNotes: false
         ))
     }
+
+    func testVoiceConstraintVerifierHandlesExpandedFormattingConstraints() {
+        let req = """
+        Write a short note with exactly three paragraphs separated by three asterisks and exactly 2 bullet points. \
+        Do not contain the letter z. Without using capital letters. Finish your response with Peace.
+        """
+        let constraints = VoiceConstraintVerifier.detect(in: req)
+        XCTAssertTrue(constraints.contains(.paragraphDividers(3)))
+        XCTAssertTrue(constraints.contains(.bulletCount(2)))
+        XCTAssertTrue(constraints.contains(.letterFrequency("z", .atMost, 0)))
+        XCTAssertTrue(constraints.contains(.allLowercase))
+        XCTAssertTrue(constraints.contains(.endPhrase("Peace")))
+
+        let valid = "first paragraph\n***\n* one\n* two\n***\nfinal note peace"
+        XCTAssertTrue(VoiceConstraintVerifier.violations(in: valid, for: constraints).isEmpty)
+
+        let invalid = "First zebra paragraph\n***\n* only one\nending wrong"
+        XCTAssertEqual(VoiceConstraintVerifier.violations(in: invalid, for: constraints).count, 5)
+
+        let repeatConstraints = VoiceConstraintVerifier.detect(
+            in: "Write a short travel tip for commuters. First repeat the sentence above word for word without changing it."
+        )
+        XCTAssertTrue(repeatConstraints.contains(where: {
+            if case .repeatPrompt = $0 { return true }
+            return false
+        }))
+        XCTAssertFalse(VoiceConstraintVerifier.violations(in: "Sure! Here is a tip.", for: repeatConstraints).isEmpty)
+        XCTAssertTrue(VoiceConstraintVerifier.violations(
+            in: "Write a short travel tip for commuters.\n\nAlways carry a reusable bottle.", for: repeatConstraints
+        ).isEmpty)
+
+        let constrained = VoiceConstraintVerifier.detect(in: "Answer with my answer is yes, my answer is no, or my answer is maybe.")
+        XCTAssertTrue(constrained.contains(.constrainedYesNoMaybe))
+        XCTAssertFalse(VoiceConstraintVerifier.violations(in: "Probably yes.", for: constrained).isEmpty)
+        XCTAssertTrue(VoiceConstraintVerifier.violations(in: "My answer is yes.", for: constrained).isEmpty)
+
+        let sectionConstraints = VoiceConstraintVerifier.detect(
+            in: "Your file should have three sections, and each section should start with section X."
+        )
+        XCTAssertTrue(sectionConstraints.contains(.numberedSections(prefix: "section", count: 3)))
+        XCTAssertTrue(VoiceConstraintVerifier.violations(
+            in: "Section 1\nA\nSection 2\nB\nSection 3\nC", for: sectionConstraints
+        ).isEmpty)
+    }
+
+    func testLogprobUncertaintyGateDetectsMultipleChoiceAndLowMargins() throws {
+        XCTAssertTrue(SpeechRoute.isMultipleChoiceTranscript(
+            "Which gas do plants absorb? A. Oxygen B. Carbon dioxide C. Nitrogen D. Argon"
+        ))
+        XCTAssertFalse(SpeechRoute.isMultipleChoiceTranscript(
+            "Remind me to call Alex at 5 PM tomorrow."
+        ))
+
+        let logprobsJSON = """
+        {
+          "content": [
+            {
+              "token": "B",
+              "bytes": [66],
+              "logprob": -0.01,
+              "raw_logprob": -0.01,
+              "policy_logprob": -0.01,
+              "raw_entropy": 0.02,
+              "policy_entropy": 0.02,
+              "raw_top1_top2_margin": 4.19,
+              "policy_top1_top2_margin": 4.19,
+              "region": "answer",
+              "top_logprobs": [
+                {"token": "B", "bytes": [66], "logprob": -0.01, "raw_logprob": -0.01, "policy_logprob": -0.01},
+                {"token": "A", "bytes": [65], "logprob": -4.2, "raw_logprob": -4.2, "policy_logprob": -4.2}
+              ]
+            }
+          ]
+        }
+        """
+        let confident = try JSONDecoder().decode(OpenAIChatLogprobs.self, from: Data(logprobsJSON.utf8))
+        let probeConf = VoiceRouteClient.letterLogprobMargin(from: confident)
+        XCTAssertEqual(probeConf.choice, "B")
+        XCTAssertEqual(probeConf.margin, 4.19, accuracy: 0.01)
+        XCTAssertFalse(SpeechRoute.shouldEscalateThinking(
+            probe: probeConf, directAnswer: "The answer is B.", finishReason: "stop"
+        ))
+        XCTAssertTrue(SpeechRoute.shouldEscalateThinking(
+            probe: probeConf, directAnswer: "The answer is A.", finishReason: "stop"
+        ))
+        XCTAssertTrue(SpeechRoute.shouldEscalateThinking(
+            probe: VoiceRouteClient.UncertaintyProbe(choice: "B", margin: 1.1),
+            directAnswer: "The answer is B.", finishReason: "stop"
+        ))
+        XCTAssertTrue(SpeechRoute.shouldEscalateThinking(
+            probe: probeConf, directAnswer: "The answer is B.", finishReason: "length"
+        ))
+    }
 }

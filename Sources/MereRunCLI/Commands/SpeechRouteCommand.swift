@@ -420,6 +420,13 @@ struct SpeechRoute: AsyncParsableCommand {
     without dropping unchanged earlier details. Give a clear, complete final response.
     """
 
+    static let singleTurnTurboInstruction = """
+    You are a careful voice assistant answering a spoken request transcribed by automatic speech recognition. \
+    Account naturally for minor speech-recognition homophone or phonetic errors in context. \
+    When summing quantities, track a running total step by step so arithmetic stays exact. \
+    Give a clear, direct, accurate answer.
+    """
+
     static func keepsCompactSpokenEdit(compactModel: String, conversational: Bool, detectorReason: String) -> Bool {
         guard conversational, compactModel == Gemma4Resources.turboModelId else { return false }
         return detectorReason == "spoken_correction" || detectorReason == "stacked_spoken_corrections"
@@ -433,6 +440,38 @@ struct SpeechRoute: AsyncParsableCommand {
             return hasAcousticNotes
         }
         return true
+    }
+
+    static func isMultipleChoiceTranscript(_ transcript: String) -> Bool {
+        let hasA = transcript.firstMatch(of: #/(?i)(?:^|[\s,?.!])a[\).\s:,]\s*\S/#) != nil
+        let hasB = transcript.firstMatch(of: #/(?i)(?:^|[\s,?.!])b[\).\s:,]\s*\S/#) != nil
+        let hasC = transcript.firstMatch(of: #/(?i)(?:^|[\s,?.!])c[\).\s:,]\s*\S/#) != nil
+        let hasD = transcript.firstMatch(of: #/(?i)(?:^|[\s,?.!])d[\).\s:,]\s*\S/#) != nil
+        return hasA && hasB && hasC && hasD
+    }
+
+    static func extractedOptionLetter(from answer: String) -> String? {
+        if let match = answer.matches(of: #/(?i)answer\s+(?:is\s+)?\(?([a-d])\b/#).last {
+            return String(match.1).uppercased()
+        }
+        let trimmed = answer.trimmingCharacters(in: .whitespacesAndNewlines)
+        if let match = trimmed.firstMatch(of: #/^\(?([A-Da-d])(?:[\).,:\s]|$)/#) {
+            return String(match.1).uppercased()
+        }
+        return nil
+    }
+
+    static func shouldEscalateThinking(
+        probe: VoiceRouteClient.UncertaintyProbe,
+        directAnswer: String,
+        finishReason: String?,
+        marginThreshold: Double = 2.5
+    ) -> Bool {
+        if finishReason == "length" { return true }
+        let directChoice = extractedOptionLetter(from: directAnswer)
+        if directChoice == nil { return true }
+        if let probeChoice = probe.choice, probeChoice != directChoice { return true }
+        return probe.margin < marginThreshold
     }
 
     private func compactReply(
@@ -511,11 +550,26 @@ struct SpeechRoute: AsyncParsableCommand {
                 Follow every formatting, length, keyword, punctuation, casing, and structural instruction in the \
                 user's request carefully. Reply directly without preamble.
                 """
+            } else if client.defaultCompactModel == Gemma4Resources.turboModelId,
+                      !finalMessages.isEmpty, finalMessages[0].role == "system", !hasAcousticNotes {
+                finalMessages[0].content = Self.singleTurnTurboInstruction
             }
         } else {
             singleTurnConstraints = []
         }
         var current = try await client.complete(finalMessages, maxTokens: maxTokens, tools: manifest.tools, toolChoice: manifest.toolChoice)
+        if conversational, manifest.turns.count == 1, singleTurnConstraints.isEmpty,
+           client.defaultCompactModel == Gemma4Resources.turboModelId,
+           let requestText = messages.last?.content,
+           Self.isMultipleChoiceTranscript(requestText),
+           let probe = try? await client.probeMultipleChoiceUncertainty(requestText),
+           Self.shouldEscalateThinking(probe: probe, directAnswer: current.answer, finishReason: current.finishReason) {
+            if let thought = try? await client.complete(
+                finalMessages, maxTokens: max(maxTokens, 1536), enableThinking: true
+            ), !thought.incomplete, !thought.answer.isEmpty {
+                current = thought
+            }
+        }
         guard conversational, manifest.turns.count == 1, !current.incomplete,
               !singleTurnConstraints.isEmpty, let requestText = messages.last?.content else {
             return current
