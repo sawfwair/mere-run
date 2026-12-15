@@ -52,8 +52,8 @@ Models ▸ Installed's Download… catalog, and the Guide. Everything else that
 interrupts is an alert or a confirmation dialog — third-party model terms,
 removals, thread rename, Library delete, and a bad `mererun://` link.
 
-The 61 tasks use six surface archetypes: 10 Generate, 2 Converse, 28 Analyze,
-8 Session, 5 Project, and 8 Manage.
+The 62 tasks use six surface archetypes: 10 Generate, 2 Converse, 28 Analyze,
+9 Session, 5 Project, and 8 Manage.
 
 - Twelve **prompt tasks** back a `StudioMode` and render the composer, a canvas,
   and the Library column: Image ▸ Generate, Video ▸ Generate, Music ▸ Compose,
@@ -74,8 +74,14 @@ The 61 tasks use six surface archetypes: 10 Generate, 2 Converse, 28 Analyze,
   request editors and result panes.
 - The remaining tasks use their own Session, Project, or Manage surface: the
   three Train projects, Video ▸ Animate, Write ▸ Draft, Music ▸ Realtime,
-  Chat ▸ Conversation, Audio ▸ Live, Vision ▸ Live, Voice ▸ Voices, Models,
+  Chat ▸ Conversation, Chat ▸ Voice Router, Audio ▸ Live, Vision ▸ Live, Voice ▸ Voices, Models,
   Server, Runs, and Plugins.
+- Chat ▸ Voice Router drives the local compact-first speech router (`mere.run speech route`),
+  pairing Parakeet ASR, on-device `SoundAnalysis`/prosody acoustic notes, and a local compact
+  LLM server (defaulting to Gemma 4 26B-A4B) with optional SOV Mixed escalation. Its model
+  layer lives in `StudioKit/VoiceRouter/` with session persistence under
+  `Application Support/MereRun/VoiceRouter`, and its workspace view lives in
+  `StudioUI/VoiceRouter/`.
 - Write ▸ Draft is a branching writer for Inkling 2 Mini Base. It talks to the
   local server's `/v1/completions` rather than launching a CLI job per branch,
   so the model stays loaded and sibling continuations share a prefix. Its model

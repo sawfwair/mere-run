@@ -226,6 +226,7 @@ package enum StudioTask: String, CaseIterable, Codable, Identifiable {
 
     case chatChat = "chat.chat"
     case chatConversation = "chat.conversation"
+    case chatVoiceRouter = "chat.voiceRouter"
     case chatCode = "chat.code"
     case chatTrain = "chat.train"
 
@@ -282,7 +283,7 @@ package enum StudioTask: String, CaseIterable, Codable, Identifiable {
         case .voiceSpeak, .voiceEdit, .voiceVoices: return .voice
         case .threeDFromImage, .visionDepth, .visionGeometry: return .threeD
         case .writeDraft: return .write
-        case .chatChat, .chatConversation, .chatCode, .chatTrain: return .chat
+        case .chatChat, .chatConversation, .chatVoiceRouter, .chatCode, .chatTrain: return .chat
         case .visionRead, .visionFind, .visionSegment, .visionTrack, .visionDocument, .visionFaces,
              .visionPose, .visionFlow, .visionLive:
             return .vision
@@ -322,6 +323,7 @@ package enum StudioTask: String, CaseIterable, Codable, Identifiable {
         case .writeDraft: return "Draft"
         case .chatChat: return "Chat"
         case .chatConversation: return "Conversation"
+        case .chatVoiceRouter: return "Voice Router"
         case .chatCode: return "Code"
         case .visionRead: return "Read"
         case .visionFind: return "Find"
