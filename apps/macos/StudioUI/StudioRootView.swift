@@ -798,6 +798,8 @@ private struct StudioWorkspaceView: View {
             StudioLiveTrackSession(models: models)
         case .chatConversation:
             StudioHaruConversation(models: models, jobMonitor: jobMonitor)
+        case .chatVoiceRouter:
+            StudioVoiceRouterView(models: models, localServer: controller.localServer, controller: controller)
         case .audioLive:
             StudioLiveListenSession(models: models)
         case .textDecide:

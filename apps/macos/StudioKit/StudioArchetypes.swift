@@ -39,7 +39,7 @@ extension StudioTask {
              .earthFlood, .earthFire, .earthTessera,
              .earthOlmoEarth, .imageDatasets:
             return .analyze
-        case .musicRealtime, .chatConversation, .audioLive, .visionLive, .serverServing, .serverMusic, .serverVision, .serverWorld:
+        case .musicRealtime, .chatConversation, .chatVoiceRouter, .audioLive, .visionLive, .serverServing, .serverMusic, .serverVision, .serverWorld:
             return .session
         case .imageTrain, .chatTrain, .musicTrain, .videoSubjects, .writeDraft:
             return .project
@@ -425,6 +425,12 @@ extension StudioTask {
                 title: title, systemImage: "waveform.and.mic",
                 emptyTitle: "Talk with Haru",
                 emptyMessage: "Haru can listen and respond at the same time. Use headphones for live conversations."
+            )
+        case .chatVoiceRouter:
+            return StudioTaskPresentation(
+                title: title, systemImage: "arrow.triangle.branch",
+                emptyTitle: "Compact-first voice router",
+                emptyMessage: "Speak or attach audio to route through Parakeet, Gemma 4, SoundAnalysis, and optional SOV Mixed."
             )
         case .audioLive:
             return StudioTaskPresentation(
