@@ -31,13 +31,14 @@ final class QwenNativeMetalTests: XCTestCase {
     }
 
     func testAffineAgainstUnpackedRowsIncludingRoutedExperts() throws {
-        let x = (0..<128).map { Float(($0*5)%9)-4 }
+        let x: [Float] = (0..<128).map { (i: Int) -> Float in Float((i * 5) % 9) - 4 }
         let indices: [UInt32] = [1, 0]
         let scales = try storage([UInt16](repeating: 0x3e80, count: 8))
         let biases = try storage([UInt16](repeating: 0xbf80, count: 8))
         for bits in [4, 8] {
             let stride = 32 / bits
-            let codes = (0..<512).map { UInt32(($0*7 + $0/128) % (1 << bits)) }
+            let mask = 1 << bits
+            let codes: [UInt32] = (0..<512).map { (i: Int) -> UInt32 in UInt32((i * 7 + i / 128) % mask) }
             var packed = [UInt32](repeating: 0, count: codes.count/stride)
             for i in codes.indices { packed[i/stride] |= codes[i] << ((i%stride)*bits) }
             let out = try storage([Float](repeating: 0, count: 4))
@@ -99,7 +100,8 @@ final class QwenNativeMetalTests: XCTestCase {
         var w = [UInt16](repeating: 0, count: 16*128)
         for i in 0..<16 { w[i*128 + i*8 + i%8] = 0x3f00 }
         let weights = try storage(w)
-        let input = try storage((0..<(8*128)).map { Float($0/128 + $0%128) })
+        let inputValues: [Float] = (0..<(8 * 128)).map { (i: Int) -> Float in Float(i / 128 + i % 128) }
+        let input = try storage(inputValues)
         for rows in [1, 3, 8] {
             let result = try storage([Float](repeating: -1, count: 16*8))
             try run("draftMatrix", 16*32, [weights, input, result], SIMD4(128, 16, 0, 0), rows: rows)
@@ -159,7 +161,7 @@ final class QwenNativeMetalTests: XCTestCase {
         }
         let state = try storage([Float](repeating: 0, count: 9*4096*128))
         let output = try storage([Float](repeating: 0, count: 8*4096))
-        let rates = (0..<(8*64)).map { $0%2 == 0 ? Float(1) : Float(0.5) }
+        let rates: [Float] = (0..<(8 * 64)).map { (i: Int) -> Float in i % 2 == 0 ? 1 : 0.5 }
         let args = try [storage(inputs), storage(rates), state, output]
         for accepted in 1...8 {
             try run("deltaStep", 4096*32, args, rows: 8)
@@ -192,7 +194,7 @@ final class QwenNativeMetalTests: XCTestCase {
     func testExpertProjectionsKeepEachPositionsRouteOrder() throws {
         // Shift the ranking each time so the second occurrence of each
         // expert consumes a different slot. The third occurrence runs alone.
-        let ids = (0..<24).map { UInt32(($0 + $0/8)%8) }
+        let ids: [UInt32] = (0..<24).map { (i: Int) -> UInt32 in UInt32((i + i / 8) % 8) }
         let routes = try storage(ids)
         let links = try storage([UInt32](repeating: 0, count: 48))
         try run("linkRoutes", 64, [routes, links], rows: 3)
@@ -208,7 +210,8 @@ final class QwenNativeMetalTests: XCTestCase {
             let width = up ? 2048 : 512
             let height = up ? 512 : 2048
             let size = (up ? 3 : 24)*width
-            let input = try storage((0..<size).map { Float($0/width+1) })
+            let inputValues: [Float] = (0..<size).map { (i: Int) -> Float in Float(i / width + 1) }
+            let input = try storage(inputValues)
             let output = try storage([Float](repeating: -1, count: 24*height))
             try run(up ? "routeUp" : "routeDown", 8*height*32,
                     [weights, scales, biases, input, output, routes, links], rows: 3)
@@ -223,7 +226,8 @@ final class QwenNativeMetalTests: XCTestCase {
     }
 
     func testSharedExpertPairingUsesAtMostTwoOccurrencesPerLeader() throws {
-        let routes = try storage((0..<64).map { UInt32($0%8) })
+        let routeIDs: [UInt32] = (0..<64).map { (i: Int) -> UInt32 in UInt32(i % 8) }
+        let routes = try storage(routeIDs)
         let links = try storage([UInt32](repeating: 0, count: 128))
         try run("linkRoutes", 64, [routes, links], rows: 7)
         let pairs = links.contents().assumingMemoryBound(to: UInt32.self)
