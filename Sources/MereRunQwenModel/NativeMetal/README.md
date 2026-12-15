@@ -1,8 +1,9 @@
 # Qwen4 native Metal decoder
 
-The macOS arm64 decoder is an experiment in the existing MereRunQwenModel
-target. Its [requirements](../../../docs/internals/native-qwen4-metal.md)
-describe the release gates. The MLX backend remains available for comparison.
+The macOS arm64 decoder in `MereRunQwenModel` is the default text backend for
+`vision-chat-qwen4-35b-4bit` on Apple Silicon (`MERERUN_QWEN4_NATIVE_METAL=0`
+opts out to MLX). Its [requirements](../../../docs/internals/native-qwen4-metal.md)
+describe the release gates and measured benchmarks.
 
 ## Ownership and data flow
 
@@ -22,18 +23,27 @@ describe the release gates. The MLX backend remains available for comparison.
   decode tiles, `M=16` prefill tiles, and quantized DFlash2 draft kernels.
   Older Macs fall back to Metal 3 kernels in `QwenMetalAlgebra` and
   `QwenMetalSource`.
-- `QwenMetalAttention` contains recurrent updates, causal grouped attention,
-  partial rotary embedding, dilated convolution and PLE gating.
+- `QwenMetalAttention` contains recurrent updates, dense causal grouped
+  attention (positions `< 2048`), QSA sparse attention indexer kernels
+  (`qsaIndexProj`, `qsaRotateQAndStoreK`, `qsaCompressBlocks`,
+  `qsaSelectBlocks` for positions `>= 2048` up to 65,536), partial rotary
+  embedding, dilated convolution and PLE gating.
 - `QwenMetalDraft` and `QwenMetalSource` implement the optional DFlash2
-  proposal network (load-time quantized to Q4 in memory, proposal-only).
+  proposal network (load-time quantized to Q4 in memory, proposal-only, with
+  SHA-256 integrity validation for managed `<model-root>/dflash2/` installs
+  and a 2,056-slot circular sliding KV window for contexts past 2,048).
   It observes five target layers and computes GPU prefix acceptance via
   `acceptAndPrepareDraft` so target verification and the next proposal
   execute in a single command buffer. The restricted vocabulary shortlist
   and confidence heuristic affect proposal quality and cost only.
 - `QwenMetalDecoder` owns one queue. It prefills up to 32 prompt positions
-  per command on Apple10 (up to 8 on Metal 3) and verifies up to 8 positions
-  per speculative step. Never share this mutable session across actors.
-  Position zero ignores prior recurrent state. No prefix snapshot is reusable.
+  per command on Apple10 (up to 8 on Metal 3), grows KV/QSA buffers on demand
+  from 2,048 up to 65,536 tokens (skipping QSA dispatches when total context
+  stays within 2,048), verifies up to 8 positions per speculative greedy step,
+  and exposes full 248,320 FP32 logits readout (`prefillLogits` /
+  `decodeNextLogits`) for sampled, constrained, and logprob-capturing requests.
+  Never share this mutable session across actors. Position zero ignores prior
+  recurrent state. No prefix snapshot is reusable.
 
 ## Verification invariants
 

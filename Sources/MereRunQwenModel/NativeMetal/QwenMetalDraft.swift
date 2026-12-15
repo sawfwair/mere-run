@@ -1,9 +1,11 @@
 #if os(macOS) && arch(arm64)
+import CryptoKit
 import Foundation
 import Metal
+import os
 
 /// Proposal-only network. Logits here never determine an emitted token.
-final class QwenMetalDraft {
+package final class QwenMetalDraft {
     private struct Configuration: Decodable {
         struct Speculation: Decodable {
             let target_layer_ids: [Int]
@@ -33,11 +35,60 @@ final class QwenMetalDraft {
         }
     }
 
-    static func validate(root: URL) throws {
-        let data = try Data(contentsOf: root.appendingPathComponent("config.json"))
+    private struct VerifiedKey: Hashable, Sendable {
+        let path: String
+        let size: Int64
+        let mtime: TimeInterval
+        let expected: String
+    }
+
+    private static let verifiedChecksums = OSAllocatedUnfairLock(initialState: Set<VerifiedKey>())
+
+    package static func validate(root: URL, expectedWeightsSHA256: String? = nil) throws {
+        let configURL = root.appendingPathComponent("config.json")
+        guard FileManager.default.fileExists(atPath: configURL.path) else {
+            throw NativeMetalFailure("Missing DFlash2 config.json at \(root.path).")
+        }
+        let data = try Data(contentsOf: configURL)
         guard try JSONDecoder().decode(Configuration.self, from: data).compatible else {
             throw NativeMetalFailure("Expected the Qwen4 35B A3B DFlash2 draft checkpoint.")
         }
+        let weightsURL = root.appendingPathComponent("model.safetensors")
+        let attrs: [FileAttributeKey: Any]
+        do {
+            attrs = try FileManager.default.attributesOfItem(atPath: weightsURL.path)
+        } catch {
+            throw NativeMetalFailure("Missing DFlash2 model.safetensors at \(root.path).")
+        }
+        let size = (attrs[.size] as? NSNumber)?.int64Value ?? 0
+        guard size >= 16 else {
+            throw NativeMetalFailure("Corrupt DFlash2 model.safetensors at \(root.path) (file too small).")
+        }
+        if let expected = expectedWeightsSHA256?.lowercased(), !expected.isEmpty {
+            let mtime = (attrs[.modificationDate] as? Date)?.timeIntervalSince1970 ?? 0
+            let cacheKey = VerifiedKey(path: weightsURL.standardizedFileURL.path, size: size, mtime: mtime, expected: expected)
+            let alreadyVerified = verifiedChecksums.withLock { $0.contains(cacheKey) }
+            if !alreadyVerified {
+                let actual = try sha256Hex(of: weightsURL)
+                guard actual == expected else {
+                    throw NativeMetalFailure(
+                        "DFlash2 model.safetensors checksum mismatch at \(root.path) "
+                            + "(expected \(expected.prefix(12))..., got \(actual.prefix(12))...)."
+                    )
+                }
+                verifiedChecksums.withLock { _ = $0.insert(cacheKey) }
+            }
+        }
+    }
+
+    private static func sha256Hex(of url: URL) throws -> String {
+        let handle = try FileHandle(forReadingFrom: url)
+        defer { try? handle.close() }
+        var hasher = SHA256()
+        while let chunk = try handle.read(upToCount: 4 * 1024 * 1024), !chunk.isEmpty {
+            hasher.update(data: chunk)
+        }
+        return hasher.finalize().map { String(format: "%02x", $0) }.joined()
     }
 
     let context: [QwenMetalDispatch]
@@ -186,9 +237,11 @@ final class QwenMetalDraft {
         draftTokens = dTokens
         draftStep = dStep
         acceptPrefill = try kernels.operation("acceptAndPrepareDraft", 32,
-                                              [plan.prediction, dTokens, dStep], SIMD4(1, 0, 0, 0))
+                                              [plan.prediction, dTokens, dStep],
+                                              SIMD4(1, UInt32(QwenMetalDecoder.maxCapacity), 0, 0))
         acceptVerify = try kernels.operation("acceptAndPrepareDraft", 32,
-                                             [plan.prediction, dTokens, dStep], SIMD4(0, 0, 0, 0))
+                                             [plan.prediction, dTokens, dStep],
+                                             SIMD4(0, UInt32(QwenMetalDecoder.maxCapacity), 0, 0))
     }
 }
 #endif

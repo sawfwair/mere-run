@@ -247,7 +247,8 @@ extension QwenMetalSource {
                               constant uint2 &step [[buffer(12)]], uint3 g [[thread_position_in_grid]]) {
         uint h = g.x >> 5, lane = g.x & 31u, pos = step.x + g.y;
         bool query = h >= 2u;
-        uint base = query ? 2048u * g.y + (h - 2u) * 128u : 512u * pos + h * 128u;
+        uint slot = pos % 2056u;
+        uint base = query ? 2048u * g.y + (h - 2u) * 128u : 512u * slot + h * 128u;
         device const float *src = query ? q + base : k + 256u * g.y + h * 128u;
         device const bfloat *norm = query ? qn : kn;
         float a[4], sq = 0.f;
@@ -284,12 +285,14 @@ extension QwenMetalSource {
         threadgroup float scores[2056], sums[8], vPart[128];
         uint h = g.x, lane = t & 31u, kv = h >> 3;
         uint end = step.x + step.y, start = (step.x + g.y >= 2048u) ? (step.x + g.y - 2047u) : 0u;
+        uint span = end - start;
         float4 qv = q[g.y * 512u + h * 32u + lane];
         device const bfloat4 *cache4 = reinterpret_cast<device const bfloat4 *>(cache);
         float peak = -INFINITY;
-        for (uint j = start + (t >> 5); j < end; j += 8u) {
-            float s = simd_sum(dot(qv, float4(cache4[j * 128u + kv * 32u + lane]))) * rsqrt(128.f);
-            if (lane == 0u) scores[j] = s;
+        for (uint idx = t >> 5; idx < span; idx += 8u) {
+            uint slot = (start + idx) % 2056u;
+            float s = simd_sum(dot(qv, float4(cache4[slot * 128u + kv * 32u + lane]))) * rsqrt(128.f);
+            if (lane == 0u) scores[idx] = s;
             peak = max(peak, s);
         }
         if (lane == 0u) sums[t >> 5] = peak;
@@ -297,15 +300,18 @@ extension QwenMetalSource {
         peak = simd_max(lane < 8u ? sums[lane] : -INFINITY);
         threadgroup_barrier(mem_flags::mem_threadgroup);
         float den = 0.f;
-        for (uint j = start + t; j < end; j += 256u) {
-            scores[j] = exp(scores[j] - peak);
-            den += scores[j];
+        for (uint idx = t; idx < span; idx += 256u) {
+            scores[idx] = exp(scores[idx] - peak);
+            den += scores[idx];
         }
         den = reduce256(den, t, sums);
         uint col = t & 127u, halfIdx = t >> 7;
         float s = 0.f;
         uint vCol = 256u + kv * 128u + col;
-        for (uint j = start + halfIdx; j < end; j += 2u) s += scores[j] * float(cache[512u * j + vCol]);
+        for (uint idx = halfIdx; idx < span; idx += 2u) {
+            uint slot = (start + idx) % 2056u;
+            s += scores[idx] * float(cache[512u * slot + vCol]);
+        }
         if (halfIdx == 1u) vPart[col] = s;
         threadgroup_barrier(mem_flags::mem_threadgroup);
         if (halfIdx == 0u) y[g.y * 2048u + h * 128u + col] = bfloat(roundBF((s + vPart[col]) / den));
@@ -759,9 +765,9 @@ extension QwenMetalSource {
             anchor = predictions[accepted];
             newPos = step.x + 1u + accepted;
         }
-        uint clampedPos = min(newPos, 2047u);
-        uint clampedWidth = min(8u, 2056u - clampedPos);
-        draftStep[0] = uint2(clampedPos, clampedWidth);
+        uint maxPos = dims.y > 0u ? (dims.y - 1u) : 2047u;
+        uint clampedPos = min(newPos, maxPos);
+        draftStep[0] = uint2(clampedPos, 8u);
         draftTokens[0] = anchor < 248320u ? anchor : 0u;
         for (uint i = 1u; i < 8u; i++) draftTokens[i] = 248077u;
     }

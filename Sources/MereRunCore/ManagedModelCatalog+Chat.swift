@@ -930,11 +930,22 @@ extension ManagedModelCatalog {
             category: .visionChat,
             installShape: .directoryRoot,
             hubFallback: Q35Resources.profile(for: Q35Resources.qwen4ThirtyFiveB4BitModelId)?.hubFallbackConfig,
+            mountedHubFallbacks: [
+                MountedHubFallbackConfig(
+                    destinationPath: Q35Resources.qwen4DFlash2ComponentPath,
+                    hubFallback: HubFallbackConfig(
+                        repoId: Q35Resources.qwen4DFlash2UpstreamRepoId,
+                        revision: Q35Resources.qwen4DFlash2UpstreamRevision,
+                        patterns: Q35Resources.qwen4DFlash2SnapshotPatterns
+                    )
+                ),
+            ],
             upstreamRepoId: Q35Resources.qwen4ThirtyFiveB4BitUpstreamRepoId,
             upstreamRevision: Q35Resources.qwen4ThirtyFiveB4BitUpstreamRevision,
             validationKind: .q35,
             runtimeAutoDownloadAllowed: false,
-            estimatedDownloadBytes: Q35Resources.qwen4ThirtyFiveB4BitEstimatedDownloadBytes,
+            estimatedDownloadBytes: Q35Resources.qwen4ThirtyFiveB4BitEstimatedDownloadBytes
+                + Q35Resources.qwen4DFlash2EstimatedDownloadBytes,
             defaultCLICommands: ["text chat", "api serve", "model benchmark chat", "model benchmark code"],
             apiProfile: .qwen4(contextWindow: Q35Resources.qwen4ThirtyFiveBContextLength),
             manifestTemplate: .init(

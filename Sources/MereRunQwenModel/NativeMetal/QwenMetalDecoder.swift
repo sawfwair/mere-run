@@ -7,11 +7,15 @@ import Metal
 /// position zero is masked inside each kernel, so new requests require no blit.
 package final class QwenMetalDecoder {
     package static let capacity = 2048
+    package static let maxCapacity = 65_536
     private let queue: MTLCommandQueue
     private let ngrams: QwenMetalNGrams
+    private let plan: QwenMetalPlan
     private let input: MTLBuffer
     private let output: MTLBuffer
-    private let program: [QwenMetalDispatch]
+    private let logitsBuffer: MTLBuffer
+    private let logitsHead: QwenMetalDispatch?
+    private var program: [QwenMetalDispatch]
     private let bodyCount: Int
     private let headIndex: Int
     private let earlyCommitCount: Int
@@ -19,6 +23,7 @@ package final class QwenMetalDecoder {
     private let draft: QwenMetalDraft?
     package var usesDraft: Bool { draft != nil }
     private var history: [Int] = []
+    private var useQSA = false
 
     package static func supports(_ config: Q35Config) -> Bool {
         let t = config.textConfig
@@ -33,22 +38,25 @@ package final class QwenMetalDecoder {
             && t.numExperts == 256 && t.numExpertsPerTok == 8 && t.moeIntermediateSize == 512
             && t.sharedExpertIntermediateSize == 512 && t.pleLayerIds == [2] && t.pleConvKernelSize == 4
             && t.pleEmbeddingDimensions == 2048 && t.ngramSize == 3 && t.headsPerNgram == 8
-            && t.ngramVocabSizeBase == 10_000_000 && t.indexerBudget >= capacity
+            && t.ngramVocabSizeBase == 10_000_000 && t.indexerBudget == capacity
+            && t.indexerCompressionRatio == 4 && t.indexerHeadDimension == 128
+            && t.indexerHeadCount == 4 && t.indexerKVHeadCount == 1
             && config.quantization?.bits == 4 && config.quantization?.mode == "affine"
             && config.quantization?.groupSize == 64
     }
 
-    package init(root: URL, config: Q35Config, draftRoot: URL? = nil) throws {
+    package init(root: URL, config: Q35Config, draftRoot: URL? = nil, expectedDraftWeightsSHA256: String? = nil) throws {
         guard Self.supports(config) else { throw NativeMetalFailure("Unsupported geometry or quantization.") }
         guard let gpu = MTLCreateSystemDefaultDevice(), let queue = gpu.makeCommandQueue() else {
             throw NativeMetalFailure("A Metal device is required.")
         }
-        if let draftRoot { try QwenMetalDraft.validate(root: draftRoot) }
+        if let draftRoot { try QwenMetalDraft.validate(root: draftRoot, expectedWeightsSHA256: expectedDraftWeightsSHA256) }
         self.queue = queue
         let weights = try QwenMetalWeights(root: root, device: gpu)
         ngrams = try QwenMetalNGrams(weights, config: config)
         let plan = try QwenMetalPlan(weights, enableDraft: draftRoot != nil)
         try plan.build()
+        self.plan = plan
         if let draftRoot, let features = plan.observations {
             draft = try QwenMetalDraft(plan: plan, root: draftRoot, features: features)
         } else {
@@ -61,15 +69,23 @@ package final class QwenMetalDecoder {
         maxPrefillWidth = plan.maxPrefillWidth
         input = plan.ple
         output = plan.prediction
+        logitsBuffer = plan.logits
+        logitsHead = plan.logitsHead
     }
 
-    package func generate(prompt: [Int], limit: Int, eos: Set<Int>, emit: (Int) -> Void) throws {
-        guard !prompt.isEmpty, prompt.count <= Self.capacity, limit >= 0, limit <= Self.capacity - prompt.count,
+    package func generate(
+        prompt: [Int], limit: Int, eos: Set<Int>,
+        shouldContinue: ((Int) -> Bool)? = nil, emit: (Int) -> Void
+    ) throws {
+        guard !prompt.isEmpty, prompt.count <= Self.maxCapacity, limit >= 0,
+              limit <= Self.maxCapacity - prompt.count,
               prompt.allSatisfy({ (0..<248320).contains($0) }) else {
             throw NativeMetalFailure("Invalid token or out of range context.")
         }
         history.removeAll(keepingCapacity: true)
         guard limit > 0 else { return }
+        useQSA = (prompt.count + limit) > Self.capacity
+        try plan.ensureCapacity(prompt.count + limit, program: &program)
         for start in stride(from: 0, to: prompt.count, by: maxPrefillWidth) {
             let end = min(start + maxPrefillWidth, prompt.count)
             let isLast = end == prompt.count
@@ -87,6 +103,7 @@ package final class QwenMetalDecoder {
             emit(anchor)
             remaining -= 1
             if remaining == 0 { break }
+            if let shouldContinue, !shouldContinue(anchor) { break }
 
             let candidates: [Int]
             if let draft {
@@ -111,8 +128,95 @@ package final class QwenMetalDecoder {
                 if eos.contains(token) { return }
                 emit(token)
                 remaining -= 1
+                if let shouldContinue, !shouldContinue(token) { return }
             }
             anchor = Int(predictions[accepted])
+        }
+    }
+
+    /// Prefills a prompt and returns the 248,320 FP32 logits for the last prompt token.
+    /// Used for sampled, penalized, constrained, and logprob-capturing native Metal decode.
+    package func prefillLogits(prompt: [Int], maxTotalTokens: Int) throws -> UnsafeBufferPointer<Float> {
+        guard !prompt.isEmpty, prompt.count <= Self.maxCapacity, maxTotalTokens <= Self.maxCapacity,
+              prompt.allSatisfy({ (0..<248320).contains($0) }) else {
+            throw NativeMetalFailure("Invalid token or out of range context.")
+        }
+        history.removeAll(keepingCapacity: true)
+        let needed = max(prompt.count, maxTotalTokens)
+        useQSA = needed > Self.capacity
+        try plan.ensureCapacity(needed, program: &program)
+        for start in stride(from: 0, to: prompt.count, by: maxPrefillWidth) {
+            let end = min(start + maxPrefillWidth, prompt.count)
+            let isLast = end == prompt.count
+            try executeForLogits(Array(prompt[start..<end]), readLogits: isLast)
+        }
+        return UnsafeBufferPointer(start: logitsBuffer.contents().assumingMemoryBound(to: Float.self), count: 248320)
+    }
+
+    /// Advances the native Metal session by one committed token and returns its 248,320 FP32 logits.
+    package func decodeNextLogits(token: Int) throws -> UnsafeBufferPointer<Float> {
+        guard (0..<248320).contains(token), history.count + 1 <= plan.kvCapacity else {
+            throw NativeMetalFailure("Invalid token or out of range context.")
+        }
+        try executeForLogits([token], readLogits: true)
+        return UnsafeBufferPointer(start: logitsBuffer.contents().assumingMemoryBound(to: Float.self), count: 248320)
+    }
+
+    private func executeForLogits(_ tokens: [Int], readLogits: Bool) throws {
+        let position = history.count
+        ngrams.populateBatch(input, tokens: tokens, history: &history)
+        try Task.checkCancellation()
+        try autoreleasepool {
+            guard let headOp = logitsHead else { throw NativeMetalFailure("Missing logits head dispatch.") }
+            var step = SIMD2(UInt32(position), UInt32(tokens.count))
+            let tokenIDs = tokens.map(UInt32.init)
+            let limit = readLogits ? headIndex : bodyCount
+            func configure(_ encoder: MTLComputeCommandEncoder) {
+                tokenIDs.withUnsafeBytes { raw in
+                    encoder.setBytes(raw.baseAddress!, length: raw.count, index: 10)
+                }
+                encoder.setBytes(&step, length: 8, index: 12)
+            }
+            guard var command = queue.makeCommandBufferWithUnretainedReferences(),
+                  var encoder = command.makeComputeCommandEncoder() else {
+                throw NativeMetalFailure("Cannot encode logits step.")
+            }
+            configure(encoder)
+            var currentPipeline: MTLComputePipelineState?
+            let splitAt = (earlyCommitCount > 0 && earlyCommitCount < limit) ? earlyCommitCount : 0
+            if splitAt > 0 {
+                for idx in 0..<splitAt {
+                    if !program[idx].shouldSkip(useQSA: useQSA, position: position, count: tokens.count) {
+                        program[idx].encode(encoder, rows: tokens.count, currentPipeline: &currentPipeline)
+                    }
+                }
+                encoder.endEncoding()
+                command.commit()
+                guard let nextCmd = queue.makeCommandBufferWithUnretainedReferences(),
+                      let nextEnc = nextCmd.makeComputeCommandEncoder() else {
+                    throw NativeMetalFailure("Cannot encode logits continuation.")
+                }
+                command = nextCmd; encoder = nextEnc
+                configure(encoder)
+                currentPipeline = nil
+            }
+            for idx in splitAt..<limit {
+                if !program[idx].shouldSkip(useQSA: useQSA, position: position, count: tokens.count) {
+                    program[idx].encode(encoder, rows: tokens.count, currentPipeline: &currentPipeline)
+                }
+            }
+            if readLogits {
+                var headStep = SIMD2(UInt32(position + tokens.count - 1), UInt32(1))
+                let mixedOffset = (tokens.count - 1) * 2048 * 2
+                encoder.setBytes(&headStep, length: 8, index: 12)
+                headOp.encode(encoder, rows: 1, currentPipeline: &currentPipeline, arg3Offset: mixedOffset)
+            }
+            encoder.endEncoding()
+            command.commit()
+            command.waitUntilCompleted()
+            guard command.status == .completed else {
+                throw NativeMetalFailure(command.error?.localizedDescription ?? "GPU logits execution failed.")
+            }
         }
     }
 
@@ -144,7 +248,7 @@ package final class QwenMetalDecoder {
     private enum DraftMode { case none, prefill, verify }
 
     private func execute(_ tokens: [Int], predict: Bool, draftMode: DraftMode = .none) throws {
-        guard (1...maxPrefillWidth).contains(tokens.count), history.count + tokens.count <= Self.capacity,
+        guard (1...maxPrefillWidth).contains(tokens.count), history.count + tokens.count <= plan.kvCapacity,
               tokens.allSatisfy({ (0..<248320).contains($0) }) else {
             throw NativeMetalFailure("Invalid verification block.")
         }
@@ -186,9 +290,12 @@ package final class QwenMetalDecoder {
             // Split early layers into a first serial command buffer committed immediately so the GPU
             // begins executing while the CPU encodes the remaining layers.
             let splitAt = (isTarget && earlyCommitCount > 0 && earlyCommitCount < limit) ? earlyCommitCount : 0
+            let skipQSA = !isTarget
             if splitAt > 0 {
                 for idx in 0..<splitAt {
-                    ops[idx].encode(encoder, rows: tokens.count, currentPipeline: &currentPipeline)
+                    if skipQSA || !ops[idx].shouldSkip(useQSA: useQSA, position: position, count: tokens.count) {
+                        ops[idx].encode(encoder, rows: tokens.count, currentPipeline: &currentPipeline)
+                    }
                 }
                 encoder.endEncoding()
                 command.commit()
@@ -200,7 +307,9 @@ package final class QwenMetalDecoder {
                 // lmHeadArgmax with draft context wave0 (fc) so fc is completely hidden.
                 let headIdx = headIndex
                 for idx in splitAt..<headIdx {
-                    ops[idx].encode(encoder, rows: tokens.count, currentPipeline: &currentPipeline)
+                    if !ops[idx].shouldSkip(useQSA: useQSA, position: position, count: tokens.count) {
+                        ops[idx].encode(encoder, rows: tokens.count, currentPipeline: &currentPipeline)
+                    }
                 }
                 encoder.endEncoding()
                 guard let tailEncoder = command.makeComputeCommandEncoder(dispatchType: .concurrent) else {
@@ -246,7 +355,9 @@ package final class QwenMetalDecoder {
             } else {
                 if singleTailHead, headIndex > splitAt, headIndex + 1 < ops.count {
                     for idx in splitAt..<headIndex {
-                        ops[idx].encode(encoder, rows: tokens.count, currentPipeline: &currentPipeline)
+                        if skipQSA || !ops[idx].shouldSkip(useQSA: useQSA, position: position, count: tokens.count) {
+                            ops[idx].encode(encoder, rows: tokens.count, currentPipeline: &currentPipeline)
+                        }
                     }
                     encoder.setBytes(&headStep, length: 8, index: 12)
                     ops[headIndex].encode(encoder, rows: 1, currentPipeline: &currentPipeline, arg3Offset: headMixedOffset)
@@ -254,7 +365,9 @@ package final class QwenMetalDecoder {
                     encoder.setBytes(&step, length: 8, index: 12)
                 } else {
                     for idx in splitAt..<limit {
-                        ops[idx].encode(encoder, rows: tokens.count, currentPipeline: &currentPipeline)
+                        if skipQSA || !ops[idx].shouldSkip(useQSA: useQSA, position: position, count: tokens.count) {
+                            ops[idx].encode(encoder, rows: tokens.count, currentPipeline: &currentPipeline)
+                        }
                     }
                 }
                 if let waves = contextWaves {

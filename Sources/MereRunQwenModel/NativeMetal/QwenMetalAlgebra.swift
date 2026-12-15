@@ -600,8 +600,8 @@ enum QwenMetalSource {
         threadgroup uint sgIdxs[N][8];
         #pragma unroll
         for (uint r = 0; r < N; r++) {
-            float v0 = roundBF(simd_sum(acc0[r]));
-            float v1 = roundBF(simd_sum(acc1[r]));
+            float v0 = simd_sum(acc0[r]);
+            float v1 = simd_sum(acc1[r]);
             if (lane == 0) {
                 if (v1 > v0) { sgVals[r][sg] = v1; sgIdxs[r][sg] = baseRow + 1u; }
                 else { sgVals[r][sg] = v0; sgIdxs[r][sg] = baseRow; }
@@ -620,6 +620,33 @@ enum QwenMetalSource {
                     partialIdxs[r * numTGs + tgId] = win;
                 }
             }
+        }
+    }
+    // Metal 3 fallback Q4 lm_head [248320, 2048] full FP32 logits readout for single-row sampling/constraints/logprobs.
+    kernel void lmHeadLogits(device const uint *packed [[buffer(0)]],
+                             device const bfloat *scales [[buffer(1)]], device const bfloat *biases [[buffer(2)]],
+                             device const bfloat4 *x [[buffer(3)]], device float *logits [[buffer(4)]],
+                             uint tid [[thread_position_in_grid]]) {
+        uint baseRow = (tid >> 5) * 2u, lane = tid & 31u;
+        float acc0 = 0.f, acc1 = 0.f;
+        for (uint j = lane; j < 256u; j += 32u) {
+            uint gOff = j >> 3;
+            uint w0 = packed[baseRow * 256u + j];
+            uint w1 = packed[(baseRow + 1u) * 256u + j];
+            float s0 = float(scales[baseRow * 32u + gOff]), b0 = float(biases[baseRow * 32u + gOff]);
+            float s1 = float(scales[(baseRow + 1u) * 32u + gOff]), b1 = float(biases[(baseRow + 1u) * 32u + gOff]);
+            float4 lo0 = fma(float4((uint4(w0) >> uint4(0, 4, 8, 12)) & 15u), s0, b0);
+            float4 hi0 = fma(float4((uint4(w0) >> uint4(16, 20, 24, 28)) & 15u), s0, b0);
+            float4 lo1 = fma(float4((uint4(w1) >> uint4(0, 4, 8, 12)) & 15u), s1, b1);
+            float4 hi1 = fma(float4((uint4(w1) >> uint4(16, 20, 24, 28)) & 15u), s1, b1);
+            float4 x0 = float4(x[2u * j]), x1 = float4(x[2u * j + 1u]);
+            acc0 += dot(x0, lo0) + dot(x1, hi0);
+            acc1 += dot(x0, lo1) + dot(x1, hi1);
+        }
+        float v0 = simd_sum(acc0), v1 = simd_sum(acc1);
+        if (lane == 0u) {
+            logits[baseRow] = v0;
+            logits[baseRow + 1u] = v1;
         }
     }
     // Fused input_mix_weight_down (uint4 loads, group-hoisted FMA, native bfloat4 hcNormal) + compress -> bfloat low.

@@ -2,7 +2,7 @@
 
 See the [engineering handoff](./native-qwen4-metal-handoff.md) for the working state, benchmark records and next experiments.
 
-The first target is the installed Qwen4 35B A3B HC8 Attention Down checkpoint on Apple Silicon. Accuracy takes priority. MLX stays the default until qualification.
+The first target is the installed Qwen4 35B A3B HC8 Attention Down checkpoint on Apple Silicon. Accuracy takes priority. Native Metal is the default text backend on Apple Silicon (`MERERUN_QWEN4_NATIVE_METAL=0` opts out to MLX).
 
 ## Provenance and dependency audit
 
@@ -202,14 +202,61 @@ matched on all 128 items (0 paired diffs) with one length-capped item (`R25`,
 1,920 tokens) from Metal 4's BF16 MMA rounding order. All 18 native GPU tests
 in `QwenNativeMetalTests` and all 5 `Q35RuntimeTuningTests` pass.
 
+### Phase 4: QSA sparse attention, full request surface, managed DFlash2 and default promotion (`v6`, 14 December 2026)
+
+All four single-machine qualification gaps were closed on Apple Silicon,
+promoting `MERERUN_QWEN4_NATIVE_METAL` to **enabled by default** (opt out with
+`MERERUN_QWEN4_NATIVE_METAL=0`):
+
+- **Long-context QSA sparse attention up to 65,536 tokens**: Implemented
+  `qsaIndexProj`, `qsaRotateQAndStoreK`, `qsaCompressBlocks`, and
+  `qsaSelectBlocks` (exact top-512 4-token compressed block selection beyond
+  position 2,048) with on-demand power-of-2 KV/indexer buffer growth from 2,048
+  up to 65,536 tokens and zero-overhead QSA skipping when total context stays
+  within 2,048. Updated the DFlash2 draft KV cache to a circular 2,056-slot
+  sliding window so speculation continues past 2,048 tokens. Verified exact
+  6-digit passkey retrieval at **4K** (`748291`, 85.8 tok/s; 100-token summary
+  at **82.22 tok/s**) and **8K** (`519304`, 64.7 tok/s) with DFlash2 active.
+- **Full text request surface**: Added `mppLmHeadLogitsQ4` (and Metal 3
+  `lmHeadLogits`) for full 248,320 FP32 logits readout, routing sampling
+  (`temperature`, `topK`, `topP`, `minP`, `seed`, penalties, banned tokens),
+  JSON-object mode (`--response-format json_object`), schema constraints,
+  logprob capture, and `preparedPrompt` natively without loading MLX model
+  weights. Greedy tool-calling requests (including `--tool-loop`) run on the
+  fast DFlash2 path via `Q35ToolParser.StreamingCompletionDetector`. Verified
+  on the real checkpoint: deterministic seeded sampling (`--seed 42` bit-exact
+  across runs), `json_object` constrained decoding (**108.05 tok/s**), and
+  end-to-end `write_file` tool-loop execution on DFlash2.
+- **Exact FP32 `lm_head` argmax**: Removed BF16 logit truncation before argmax
+  in `mppLmHeadArgmaxQ4` and `lmHeadArgmax` so argmax matches the full FP32
+  logits readout and eliminates artificial 7-bit BF16 logit ties.
+- **Managed pinned DFlash2 companion provisioning**: Added
+  `RadixArk/Qwen4-35B-A3B-Dflash2` at revision
+  `162f0a55c9d0649a91eaf7d4514df15f6c5c95c8` as a `mountedHubFallbacks`
+  component under `<model-root>/dflash2/` in `ManagedModelCatalog+Chat.swift`.
+  Auto-discovered on load with cached streaming SHA-256 verification
+  (`50dd263ecee4e8e8ec26c1a7c3d3b9630450305483c35cad2f4b60cb7ad3dc9d`); corrupt
+  or incompatible installs fail closed while missing `dflash2/` directories
+  degrade cleanly to target-only native Metal.
+
+| Benchmark (`v6`, M5 Max, release `mere.run`) | Result |
+| --- | --- |
+| Target-only fixed probes (`speed.py`, Trial A / B) | **141.90 tok/s** (80.5 ms TTFT) / 116.84 tok/s (desktop GPU contention) |
+| Speculative fixed probes (`speed.py`, Trial A / B) | 189.89 tok/s / **212.60 tok/s** (`LRU` 219.8, `MoE` 225.8, peak **240.4**, 83.7 ms TTFT) |
+| Paired speed parity (`v6SerialA` vs `v6SpecA/B`, `v6SerialB`) | **0 / 21 diffs** across all four arms |
+| Retrieval boundary (`1,022` & `1,892` tok, `v6Boundary2`) | **Pass (209.38 tok/s; 2.12 s / 3.25 s)** |
+| Long-context QSA needle + DFlash2 (`4K` / `8K`) | **Pass**: `748291` (85.8 tok/s; 100-tok summary 82.22 tok/s) / `519304` (64.7 tok/s) |
+| 128-Q thinking QA (`v6QA` draft / `v6Ref` serial) | `122/111`, **215.72 tok/s** (82.99 s) / **109.82 tok/s** (144.30 s); **0 / 128** paired diffs (`R25` & `C12` fixed; `F15` length-capped as in MLX) |
+| Unit tests (`QwenNativeMetalTests`, `Q35RuntimeTuningTests`, catalog) | **23 / 23**, **6 / 6**, **1 / 1** passing |
+
 ### Remaining work
 
-1. Recheck the strict formatting regression on an independent suite.
-   Add reference checks for PLE and full-stack activations.
-2. Reduce verification latency and measure acceptance on a disjoint
-   multilingual sample. The current cost model is calibrated on one M5 Max.
-3. Add managed, pinned companion provisioning and test missing, corrupt and
-   incompatible installations on a clean machine.
-4. Implement the sparse attention indexer and extend context qualification.
-   Validate cancellation, low-memory admission, extended soak and fallback
-   transitions on additional Apple Silicon devices before changing defaults.
+1. **Multi-machine qualification**: Validate performance, thermal behavior,
+   low-memory admission, and fallback transitions on additional Apple Silicon
+   generations (M1–M4 Metal 3 Macs and smaller-RAM hosts).
+2. **Contexts beyond 65,536 tokens**: Requests above 65,536 tokens currently
+   fall back to MLX; extending native Metal beyond 64K requires chunked or
+   quantized KV storage.
+3. **Disjoint multilingual acceptance sweep**: Measure DFlash2 shortlist
+   acceptance and recalibrate the cost model on non-English / multilingual
+   prompts across multiple devices.

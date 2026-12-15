@@ -3,20 +3,76 @@ import XCTest
 
 final class Q35RuntimeTuningTests: XCTestCase {
     #if os(macOS) && arch(arm64)
-    func testNativeMetalDoesNotOverrideSamplingOrRequestFeatures() {
+    func testNativeMetalRequestRoutingAndFallbackBoundaries() {
         let base = ChatRequest(messages: [.init(role: .user, content: "Test")], maxTokens: 512,
                                temperature: 0, showThinking: true)
         XCTAssertTrue(Q35Generator.acceptsNativeText(base))
-        let variants: [(inout ChatRequest) -> Void] = [
-            { $0.temperature = 0.2 }, { $0.maxTokens = 2048 }, { $0.noRepeatNgramSize = 2 },
+        XCTAssertTrue(Q35Generator.usesFastGreedyNativePath(
+            base, sampling: Q35Sampling.generationConfig(for: base, promptTokenCount: 0)
+        ))
+
+        // Native Metal handles sampling, penalties, JSON, tools, logprobs, and >2K budgets directly.
+        let nativeHandled: [(inout ChatRequest) -> Void] = [
+            { $0.temperature = 0.6 }, { $0.maxTokens = 8192 },
             { $0.requiresJSON = true }, { $0.presencePenalty = 0.2 }, { $0.frequencyPenalty = 0.5 },
-            { $0.kvCacheMode = .affine8 }, { $0.cacheWarmOnly = true }, { $0.repetitionPenalty = 1.1 },
+            { $0.repetitionPenalty = 1.1 }, { $0.logprobCapture = .tokens },
         ]
-        for mutate in variants {
+        for mutate in nativeHandled {
+            var request = base
+            mutate(&request)
+            XCTAssertTrue(Q35Generator.acceptsNativeText(request))
+            let sampling = Q35Sampling.generationConfig(for: request, promptTokenCount: 0)
+            if request.maxTokens == 8192 && request.temperature == 0 {
+                XCTAssertTrue(Q35Generator.usesFastGreedyNativePath(request, sampling: sampling))
+            } else {
+                XCTAssertFalse(Q35Generator.usesFastGreedyNativePath(request, sampling: sampling))
+            }
+        }
+
+        // Unsupported cache/batching/capacity/LoRA modes cleanly fall back to MLX.
+        let mlxFallbacks: [(inout ChatRequest) -> Void] = [
+            { $0.maxTokens = 65_536 }, { $0.kvCacheMode = .affine8 }, { $0.cacheWarmOnly = true },
+        ]
+        for mutate in mlxFallbacks {
             var request = base
             mutate(&request)
             XCTAssertFalse(Q35Generator.acceptsNativeText(request))
         }
+    }
+
+    func testNativeDFlash2CompanionResolution() throws {
+        let tmp = FileManager.default.temporaryDirectory.appendingPathComponent("qwen4-dflash2-res-\(UUID().uuidString)")
+        try FileManager.default.createDirectory(at: tmp, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: tmp) }
+
+        // Absent managed dflash2 directory -> target-only (nil).
+        XCTAssertNil(Q35Generator.resolveNativeDFlash2Root(
+            modelRoot: tmp, configuredPath: nil, dflash2Enabled: true, environment: [:]
+        ))
+
+        // Managed dflash2 directory present -> selected with SHA-256 verification enabled.
+        let managed = tmp.appendingPathComponent(Q35Resources.qwen4DFlash2ComponentPath, isDirectory: true)
+        try FileManager.default.createDirectory(at: managed, withIntermediateDirectories: true)
+        let resolvedManaged = Q35Generator.resolveNativeDFlash2Root(
+            modelRoot: tmp, configuredPath: nil, dflash2Enabled: true, environment: [:]
+        )
+        XCTAssertEqual(resolvedManaged?.url.standardizedFileURL, managed.standardizedFileURL)
+        XCTAssertEqual(resolvedManaged?.verifyChecksum, true)
+
+        // Explicit env path takes priority over managed companion (no managed SHA pin override).
+        let explicit = tmp.appendingPathComponent("custom-draft", isDirectory: true)
+        let resolvedExplicit = Q35Generator.resolveNativeDFlash2Root(
+            modelRoot: tmp, configuredPath: nil, dflash2Enabled: true,
+            environment: ["MERERUN_QWEN4_NATIVE_DFLASH2_PATH": explicit.path]
+        )
+        XCTAssertEqual(resolvedExplicit?.url.standardizedFileURL, explicit.standardizedFileURL)
+        XCTAssertEqual(resolvedExplicit?.verifyChecksum, false)
+
+        // MERERUN_Q35_DFLASH2=0 disables DFlash2 completely.
+        XCTAssertNil(Q35Generator.resolveNativeDFlash2Root(
+            modelRoot: tmp, configuredPath: explicit.path, dflash2Enabled: true,
+            environment: ["MERERUN_Q35_DFLASH2": "0"]
+        ))
     }
     #endif
 

@@ -6,6 +6,14 @@ The format is based on Keep a Changelog.
 
 ## Unreleased
 
+- Enable the native Metal backend by default for `vision-chat-qwen4-35b-4bit`
+  text requests on Apple Silicon (`MERERUN_QWEN4_NATIVE_METAL=0` opts out to
+  MLX), with Metal 4 tensor-op acceleration on Apple10 GPUs, batched prefill,
+  QSA sparse attention up to 65,536 tokens, full sampling/tools/JSON/schema
+  support, and automatic managed provisioning of the pinned DFlash2 speculative
+  draft companion with SHA-256 verification.
+  [Qwen4 guide](docs/runtime/text.md#qwen4-35b-a3b)
+
 ## 0.84.0 - 2026-12-12
 
 - Continue raw text or image prompts with Inkling 2 Mini Base through the

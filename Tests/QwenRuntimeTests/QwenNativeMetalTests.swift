@@ -1,4 +1,5 @@
 #if os(macOS) && arch(arm64)
+import CryptoKit
 import Metal
 import XCTest
 @testable import MereRunQwenModel
@@ -649,6 +650,199 @@ final class QwenNativeMetalTests: XCTestCase {
             XCTAssertEqual(fromBF16(outPtr[r * 2048]), expected, accuracy: 2e-2)
             XCTAssertEqual(fromBF16(outPtr[r * 2048 + 2047]), expected, accuracy: 2e-2)
         }
+    }
+
+    func testQsaSparseAttentionSelectsNeedlePast2048() throws {
+        let gpu = try XCTUnwrap(MTLCreateSystemDefaultDevice())
+        let kernels = try QwenMetalKernels(device: gpu, enableDraft: true)
+        let queue = try XCTUnwrap(gpu.makeCommandQueue())
+        let cap = 2304 // > 2048 (576 compressed 4-token blocks)
+        let maxBlocks = cap / 4
+        let queryPos = 2100 // visible = 2101, visibleBlocks = 525 (> 512), tail = 1 (pos 2100)
+        // Plant a strong key at needleBlock = 7 (positions 28..31) and zeros everywhere else.
+        var compK = [UInt16](repeating: 0, count: maxBlocks * 128)
+        for d in 0..<128 { compK[7 * 128 + d] = toBF16(4.0) }
+        var indexQ = [Float](repeating: 0, count: 4 * 128)
+        for h in 0..<4 { for d in 0..<128 { indexQ[h * 128 + d] = 1.0 } }
+        let blockKeys = try storage([UInt32](repeating: 0, count: maxBlocks))
+        let selectedBlocks = try storage([UInt32](repeating: 0, count: 512))
+
+        // Build KV cache: needle token 28 has large K matching rotated Q and V = 7.0; all others K = 0, V = 0.
+        var cache = [UInt16](repeating: 0, count: cap * 1024)
+        for d in 0..<256 {
+            cache[28 * 1024 + d] = toBF16(2.0) // kv head 0 K
+            cache[28 * 1024 + 512 + d] = toBF16(7.0) // kv head 0 V
+        }
+        var rotated = [Float](repeating: 0, count: 4096)
+        for d in 0..<256 { rotated[d] = 2.0 } // head 0 Q
+        let qBuf = try storage([Float](repeating: 0, count: 8192)) // gate = 0 -> sigmoid(0) = 0.5
+        let outBuf = try storage([UInt16](repeating: 0, count: 4096))
+
+        let cmd = try XCTUnwrap(queue.makeCommandBuffer())
+        let enc = try XCTUnwrap(cmd.makeComputeCommandEncoder())
+        var step = SIMD2<UInt32>(UInt32(queryPos), 1)
+        enc.setBytes(&step, length: 8, index: 12)
+        let selOp = try kernels.operation(
+            "qsaSelectBlocks", 256,
+            [try storage(indexQ), try storage(compK), blockKeys, selectedBlocks],
+            SIMD4(UInt32(maxBlocks), 0, 0, 0), groupOverride: 256
+        )
+        selOp.encode(enc, rows: 1)
+        let attOp = try kernels.operation(
+            "attendBF", 16 * 256,
+            [try storage(rotated), try storage(cache), qBuf, outBuf, selectedBlocks]
+        )
+        attOp.encode(enc, rows: 1)
+        enc.endEncoding()
+        cmd.commit()
+        cmd.waitUntilCompleted()
+        XCTAssertEqual(cmd.status, .completed)
+
+        let selPtr = selectedBlocks.contents().assumingMemoryBound(to: UInt32.self)
+        let chosen = Set((0..<512).map { selPtr[$0] })
+        XCTAssertEqual(chosen.count, 512)
+        XCTAssertTrue(chosen.contains(7), "Needle block 7 must be in top-512 selected blocks")
+        let outPtr = outBuf.contents().assumingMemoryBound(to: UInt16.self)
+        // Softmax puts ~1.0 weight on token 28 (dotQK = 256*4/16 = 64 >> 0), V = 7.0, gate = sigmoid(0) = 0.5 -> 3.5.
+        XCTAssertEqual(fromBF16(outPtr[0]), 3.5, accuracy: 0.1)
+    }
+
+    func testLogitsReadoutMatchesReference() throws {
+        let gpu = try XCTUnwrap(MTLCreateSystemDefaultDevice())
+        let kernels = try QwenMetalKernels(device: gpu, enableDraft: true)
+        let queue = try XCTUnwrap(gpu.makeCommandQueue())
+        let rows = 64, cols = 2048, kg = cols / 64
+        var packed = [UInt32](repeating: 0x11111111, count: rows * (cols / 8))
+        for j in 0..<(cols / 8) { packed[13 * (cols / 8) + j] = 0x44444444 }
+        let scales = [UInt16](repeating: toBF16(1.0 / 2048.0), count: rows * kg)
+        let biases = [UInt16](repeating: toBF16(0), count: rows * kg)
+        let xBuf = try storage([UInt16](repeating: toBF16(1.0), count: cols))
+        let logitsBuf = try storage([Float](repeating: -1, count: rows))
+
+        // Metal 3 lmHeadLogits
+        let cmd = try XCTUnwrap(queue.makeCommandBuffer())
+        let enc = try XCTUnwrap(cmd.makeComputeCommandEncoder())
+        let op3 = try kernels.operation(
+            "lmHeadLogits", (rows / 2) * 32,
+            [try storage(packed), try storage(scales), try storage(biases), xBuf, logitsBuf],
+            groupOverride: 128
+        )
+        op3.encode(enc, rows: 1)
+        enc.endEncoding()
+        cmd.commit()
+        cmd.waitUntilCompleted()
+        XCTAssertEqual(cmd.status, .completed)
+        let ptr = logitsBuf.contents().assumingMemoryBound(to: Float.self)
+        XCTAssertEqual(ptr[0], 1.0, accuracy: 1e-2)
+        XCTAssertEqual(ptr[13], 4.0, accuracy: 1e-2)
+
+        if kernels.hasMPP {
+            let blocks = rows / 32
+            let wOut = try XCTUnwrap(gpu.makeBuffer(length: blocks * kg * 64 * 16, options: .storageModeShared))
+            let sOut = try XCTUnwrap(gpu.makeBuffer(length: blocks * kg * 32 * 2, options: .storageModeShared))
+            let bOut = try XCTUnwrap(gpu.makeBuffer(length: blocks * kg * 32 * 2, options: .storageModeShared))
+            let packPSO = try XCTUnwrap(kernels.programs["mppPackGroupAffineQ4"])
+            let pCmd = try XCTUnwrap(queue.makeCommandBuffer())
+            let pEnc = try XCTUnwrap(pCmd.makeComputeCommandEncoder())
+            pEnc.setComputePipelineState(packPSO)
+            pEnc.setBuffer(try storage(packed), offset: 0, index: 0)
+            pEnc.setBuffer(try storage(scales), offset: 0, index: 1)
+            pEnc.setBuffer(try storage(biases), offset: 0, index: 2)
+            pEnc.setBuffer(wOut, offset: 0, index: 3)
+            pEnc.setBuffer(sOut, offset: 0, index: 4)
+            pEnc.setBuffer(bOut, offset: 0, index: 5)
+            var dims = SIMD4<UInt32>(UInt32(cols), UInt32(rows), 0, 0)
+            pEnc.setBytes(&dims, length: 16, index: 11)
+            pEnc.dispatchThreadgroups(MTLSize(width: blocks, height: kg, depth: 1),
+                                      threadsPerThreadgroup: MTLSize(width: 32, height: 1, depth: 1))
+            pEnc.endEncoding()
+            pCmd.commit()
+            pCmd.waitUntilCompleted()
+
+            let mppLogits = try storage([Float](repeating: -1, count: rows))
+            let mCmd = try XCTUnwrap(queue.makeCommandBuffer())
+            let mEnc = try XCTUnwrap(mCmd.makeComputeCommandEncoder())
+            let op4 = try kernels.operation(
+                "mppLmHeadLogitsQ4", blocks * 64, [wOut, sOut, bOut, xBuf, mppLogits], dims, groupOverride: 64
+            )
+            op4.encode(mEnc, rows: 1)
+            mEnc.endEncoding()
+            mCmd.commit()
+            mCmd.waitUntilCompleted()
+            XCTAssertEqual(mCmd.status, .completed)
+            let mPtr = mppLogits.contents().assumingMemoryBound(to: Float.self)
+            XCTAssertEqual(mPtr[0], 1.0, accuracy: 1e-2)
+            XCTAssertEqual(mPtr[13], 4.0, accuracy: 1e-2)
+        }
+    }
+
+    func testSlidingDraftCacheWrapsPast2048() throws {
+        let gpu = try XCTUnwrap(MTLCreateSystemDefaultDevice())
+        let kernels = try QwenMetalKernels(device: gpu, enableDraft: true)
+        let queue = try XCTUnwrap(gpu.makeCommandQueue())
+        let cache = try storage([UInt16](repeating: 0, count: 2056 * 256))
+        let kBuf = try storage([Float](repeating: 1.0, count: 256))
+        let vBuf = try storage([Float](repeating: 3.0, count: 256))
+        let knBuf = try storage([UInt16](repeating: toBF16(1.0), count: 128))
+        let qBuf = try storage([Float](repeating: 1.0, count: 2048))
+        let outBuf = try storage([UInt16](repeating: 0, count: 2048))
+
+        let cmd = try XCTUnwrap(queue.makeCommandBuffer())
+        let enc = try XCTUnwrap(cmd.makeComputeCommandEncoder())
+        var step = SIMD2<UInt32>(2100, 1) // past 2056 -> wraps to slot 44
+        enc.setBytes(&step, length: 8, index: 12)
+        let rotOp = try kernels.operation("draftRotaryBF", 2 * 32, [kBuf, vBuf, knBuf, cache, qBuf, knBuf])
+        rotOp.encode(enc, rows: 1)
+        let attOp = try kernels.operation("draftAttentionBF", 16 * 256, [qBuf, cache, outBuf])
+        attOp.encode(enc, rows: 1)
+        enc.endEncoding()
+        cmd.commit()
+        cmd.waitUntilCompleted()
+        XCTAssertEqual(cmd.status, .completed)
+        let cachePtr = cache.contents().assumingMemoryBound(to: UInt16.self)
+        XCTAssertEqual(fromBF16(cachePtr[44 * 512 + 256]), 3.0, accuracy: 1e-2)
+    }
+
+    func testDraftValidationRejectsMissingIncompatibleAndCorruptWeights() throws {
+        let tmp = FileManager.default.temporaryDirectory.appendingPathComponent("qwen4-draft-val-\(UUID().uuidString)")
+        try FileManager.default.createDirectory(at: tmp, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: tmp) }
+
+        // Missing config.json fails.
+        XCTAssertThrowsError(try QwenMetalDraft.validate(root: tmp))
+
+        // Valid config.json, missing model.safetensors fails.
+        let validConfig = """
+        {
+          "architectures": ["DFlash2DraftModel"],
+          "dflash_config": {
+            "target_layer_ids": [19, 23, 27, 31, 35],
+            "block_size": 8, "mask_token_id": 248077,
+            "conv_kernel_size": 2, "conv_group_size": 16,
+            "selector_rank": 256, "selector_top_k": 16
+          },
+          "rope_parameters": { "rope_theta": 10000000, "partial_rotary_factor": 1.0 },
+          "hidden_size": 2048, "num_hidden_layers": 5,
+          "num_attention_heads": 16, "num_key_value_heads": 2,
+          "head_dim": 128, "intermediate_size": 6144,
+          "sliding_window": 2048, "vocab_size": 248320,
+          "rms_norm_eps": 1e-6, "hidden_act": "silu"
+        }
+        """
+        try Data(validConfig.utf8).write(to: tmp.appendingPathComponent("config.json"))
+        XCTAssertThrowsError(try QwenMetalDraft.validate(root: tmp))
+
+        // Corrupt (too small) model.safetensors fails.
+        let weightsURL = tmp.appendingPathComponent("model.safetensors")
+        try Data([0, 1, 2, 3]).write(to: weightsURL)
+        XCTAssertThrowsError(try QwenMetalDraft.validate(root: tmp))
+
+        // Valid size, mismatched SHA-256 fails; matching SHA-256 succeeds.
+        let payload = Data(repeating: 0xAB, count: 64)
+        try payload.write(to: weightsURL)
+        let goodHash = SHA256.hash(data: payload).map { String(format: "%02x", $0) }.joined()
+        XCTAssertThrowsError(try QwenMetalDraft.validate(root: tmp, expectedWeightsSHA256: String(repeating: "0", count: 64)))
+        XCTAssertNoThrow(try QwenMetalDraft.validate(root: tmp, expectedWeightsSHA256: goodHash))
     }
 }
 #endif

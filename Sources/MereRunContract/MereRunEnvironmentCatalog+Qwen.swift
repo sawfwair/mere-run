@@ -3,7 +3,7 @@ import Foundation
 extension MereRunEnvironmentCatalog {
     static let qwenRuntimeTuning: [MereRunEnvironmentVariable] = [
         .init(name: "MERERUN_QWEN4_NATIVE_DFLASH2_PATH", category: .experimental, valueKind: .path, owner: "qwen", summary: "Local Qwen4 35B A3B DFlash2 companion for verified native Metal decoding."),
-        .init(name: "MERERUN_QWEN4_NATIVE_METAL", category: .experimental, valueKind: .bool, owner: "qwen", summary: "Opt into mere.run's native Metal decoder for short greedy Qwen4 HC8 text requests on Apple Silicon."),
+        .init(name: "MERERUN_QWEN4_NATIVE_METAL", category: .experimental, valueKind: .bool, owner: "qwen", summary: "Enable mere.run's native Metal decoder for Qwen4 HC8 text requests on Apple Silicon (default on; set 0 to use MLX)."),
         .init(name: "MERERUN_Q35_ASYNC_DECODE_BLOCKS", category: .runtimeTuning, valueKind: .bool, owner: "qwen", summary: "Runtime tuning knob for qwen (Q35Model)."),
         .init(name: "MERERUN_Q35_BATCHED_GPU_SAMPLING", category: .runtimeTuning, valueKind: .bool, owner: "qwen", summary: "Runtime tuning knob for qwen (Q35Generator)."),
         .init(name: "MERERUN_Q35_CONTINUOUS_BATCHING", category: .runtimeTuning, valueKind: .bool, owner: "qwen", summary: "Override Qwen-family continuous decode batching."),

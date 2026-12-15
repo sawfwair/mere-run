@@ -464,8 +464,8 @@ enum QwenMetalMPP {
             uint bestC = UINT_MAX;
             #pragma unroll
             for (int j = 0; j < 4; ++j) {
-                float v0 = mppRoundBF(values[j]);
-                float v1 = mppRoundBF(values[4 + j]);
+                float v0 = values[j];
+                float v1 = values[4 + j];
                 uint c0 = uint(block * 32 + nb + j);
                 uint c1 = uint(block * 32 + nb + 16 + j);
                 if (v0 > bestV || (v0 == bestV && c0 < bestC)) { bestV = v0; bestC = c0; }
@@ -479,6 +479,34 @@ enum QwenMetalMPP {
                 uint numBlocks = dims.y / 32u;
                 partialVals[uint(mb) * numBlocks + uint(block)] = bestV;
                 partialIdxs[uint(mb) * numBlocks + uint(block)] = bestC;
+            }
+        }
+    }
+
+    // Target Q4 lm_head [248320, 2048] full FP32 logits readout for single-row sampling/constraints/logprobs (Splits=2).
+    kernel void mppLmHeadLogitsQ4(device const uint4 *wPacked [[buffer(0)]],
+                                  device const ushort4 *sPacked [[buffer(1)]],
+                                  device const ushort4 *bPacked [[buffer(2)]],
+                                  device const bfloat *x [[buffer(3)]],
+                                  device float *logits [[buffer(4)]],
+                                  constant uint4 &dims [[buffer(11)]],
+                                  uint3 tg [[threadgroup_position_in_grid]],
+                                  uint lane [[thread_index_in_simdgroup]],
+                                  uint split [[simdgroup_index_in_threadgroup]]) {
+        const int block = int(tg.x);
+        threadgroup float partial[8 * 32];
+        float values[8];
+        mppAccumulateM8<2>(wPacked, sPacked, bPacked, x, 2048, 1, block, lane, split, values, partial);
+        if (split == 0) {
+            const int nb = 4 * (int(lane) & 1) + 8 * ((int(lane) >> 3) & 1);
+            const int mb = ((int(lane) >> 1) & 3) + 4 * ((int(lane) >> 4) & 1);
+            if (mb == 0) {
+                uint colBase = uint(block * 32 + nb);
+                #pragma unroll
+                for (uint j = 0; j < 4u; ++j) {
+                    logits[colBase + j] = values[j];
+                    logits[colBase + 16u + j] = values[4u + j];
+                }
             }
         }
     }

@@ -5,15 +5,18 @@ import Metal
 /// Immutable bindings for a sequence of GPU operations. All mutable state belongs to one session.
 struct QwenMetalDispatch {
     let pipeline: MTLComputePipelineState
-    let arguments: [MTLBuffer]
+    var arguments: [MTLBuffer]
     let argIndices: [Int]
     let highArguments: [MTLBuffer]
     let threads: Int
     let group: Int
-    let shape: SIMD4<UInt32>
+    var shape: SIMD4<UInt32>
+
+    enum QSAPhase { case none, project, compress, select }
 
     var serial = false
     var barrierAfter = true
+    var qsaPhase: QSAPhase = .none
     var multi: [MTLComputePipelineState] = []
     var multiThreads: [Int] = []
     var multiDims: [SIMD4<UInt32>] = []
@@ -21,6 +24,15 @@ struct QwenMetalDispatch {
     var prefillRowTile = 0
     var indirect: MTLBuffer?
     var indirectOffset = 0
+
+    func shouldSkip(useQSA: Bool, position: Int, count: Int) -> Bool {
+        switch qsaPhase {
+        case .none: return false
+        case .project: return !useQSA
+        case .compress: return !useQSA || ((position + count) >> 2) <= (position >> 2)
+        case .select: return !useQSA || (position + count) <= QwenMetalDecoder.capacity
+        }
+    }
 
     func encode(_ encoder: MTLComputeCommandEncoder, rows: Int = 1,
                 currentPipeline: inout MTLComputePipelineState?, arg3Offset: Int = 0) {
@@ -127,7 +139,8 @@ struct QwenMetalKernels {
             "draftQKVQ4", "draftQKVQ8", "draftGateUpQ4", "draftGateUpQ8",
             "draftSelectorBF", "draftLmHeadShortlist", "rankDraftBuckets", "rankDraftBuckets12K",
             "filterHistory", "deltaStep",
-            "mppLinInQ4", "mppAttnInQ4", "mppLmHeadArgmaxQ4",
+            "qsaIndexProj", "qsaCompressBlocks",
+            "mppLinInQ4", "mppAttnInQ4", "mppLmHeadArgmaxQ4", "mppLmHeadLogitsQ4", "lmHeadLogits",
             "mppDraftLinearQ4_S4_BF", "mppDraftLinearQ4_S8_BF",
             "mppDraftGateUpQ4", "mppDraftLmHeadShortlistQ4",
         ].contains(name)
@@ -143,10 +156,19 @@ struct QwenMetalKernels {
 }
 
 final class QwenMetalPlan {
+    struct AttentionCacheBinding {
+        let rotaryIdx: Int
+        let attendIdx: Int
+        let rotateQIdx: Int
+        let compressIdx: Int
+        let selectIdx: Int
+    }
+
     let weights: QwenMetalWeights
     let kernels: QwenMetalKernels
     let maxBatch: Int
     var maxPrefillWidth: Int
+    var kvCapacity: Int = QwenMetalDecoder.capacity
     let hidden: MTLBuffer
     let mixed: MTLBuffer
     let normal: MTLBuffer
@@ -161,8 +183,15 @@ final class QwenMetalPlan {
     let links: MTLBuffer
     let indirectArgs: MTLBuffer
     let prediction: MTLBuffer
+    let logits: MTLBuffer
+    let qsaIndexQK: MTLBuffer
+    let qsaIndexQ: MTLBuffer
+    let qsaSelectedBlocks: MTLBuffer
+    var qsaBlockKeys: MTLBuffer
     private let packQueue: MTLCommandQueue?
     var steps = [QwenMetalDispatch]()
+    var attentionBindings = [AttentionCacheBinding]()
+    var logitsHead: QwenMetalDispatch?
     var bodyCount = 0
     var headIndex = 0
     var earlyCommitCount = 0
@@ -202,8 +231,41 @@ final class QwenMetalPlan {
         links = try Self.allocate(device, 2560)
         indirectArgs = try Self.allocate(device, 8)
         prediction = try Self.allocate(device, 8)
+        logits = try Self.allocate(device, 248320)
+        qsaIndexQK = try Self.allocate(device, 640 * batch)
+        qsaIndexQ = try Self.allocate(device, 512 * batch)
+        qsaSelectedBlocks = try Self.allocate(device, 512 * batch)
+        qsaBlockKeys = try Self.allocate(device, (QwenMetalDecoder.capacity / 4) * batch)
         packQueue = kernels.hasMPP ? device.makeCommandQueue() : nil
         workspace = try [8192, 8192, 16384, 8192, 8192, 8192, 8192].map { try Self.allocate(device, $0 * batch) }
+    }
+
+    func ensureCapacity(_ needed: Int, program: inout [QwenMetalDispatch]) throws {
+        guard needed > kvCapacity else { return }
+        guard needed <= QwenMetalDecoder.maxCapacity else {
+            throw NativeMetalFailure("Requested context \(needed) exceeds native limit \(QwenMetalDecoder.maxCapacity).")
+        }
+        var target = kvCapacity
+        while target < needed { target *= 2 }
+        target = min(target, QwenMetalDecoder.maxCapacity)
+        let device = weights.device
+        let maxBlocks = target / 4
+        let newBlockKeys = try Self.allocate(device, maxBlocks * maxBatch)
+        qsaBlockKeys = newBlockKeys
+        for binding in attentionBindings {
+            let newCache = try Self.allocate(device, target * 512)
+            let newRawK = try Self.allocate(device, target * 64)
+            let newCompK = try Self.allocate(device, maxBlocks * 64)
+            program[binding.rotaryIdx].arguments[6] = newCache
+            program[binding.attendIdx].arguments[1] = newCache
+            program[binding.rotateQIdx].arguments[3] = newRawK
+            program[binding.compressIdx].arguments[0] = newRawK
+            program[binding.compressIdx].arguments[2] = newCompK
+            program[binding.selectIdx].arguments[1] = newCompK
+            program[binding.selectIdx].arguments[2] = newBlockKeys
+            program[binding.selectIdx].shape = SIMD4(UInt32(maxBlocks), 0, 0, 0)
+        }
+        kvCapacity = target
     }
 
     func packGroupAffineQ4(_ buffers: [MTLBuffer], rows: Int, cols: Int) throws -> [MTLBuffer] {
@@ -309,6 +371,9 @@ final class QwenMetalPlan {
                    packedHead + [mixed, partialVals, partialIdxs],
                    SIMD4(2048, 248320, 0, 0), groupOverride: 64)
             try op("bestTokenReduce", 256, [partialVals, partialIdxs, prediction], SIMD4(UInt32(numBlocks), 0, 0, 0))
+            logitsHead = try kernels.operation("mppLmHeadLogitsQ4", numBlocks * 64,
+                                               packedHead + [mixed, logits],
+                                               SIMD4(2048, 248320, 0, 0), groupOverride: 64)
         } else if headBits == 4 {
             maxPrefillWidth = 8
             lmHeadWeights = headBufs
@@ -325,13 +390,16 @@ final class QwenMetalPlan {
             }
             steps.append(headOp)
             try op("bestTokenReduce", 256, [partialVals, partialIdxs, prediction], SIMD4(UInt32(numBlocks), 0, 0, 0))
+            logitsHead = try kernels.operation("lmHeadLogits", (248320 / 2) * 32,
+                                               headBufs + [mixed, logits], groupOverride: 128)
         } else {
             maxPrefillWidth = 8
             lmHeadWeights = headBufs
-            let logits = try Self.allocate(weights.device, 248320 * 8)
+            let logitsBuf = try Self.allocate(weights.device, 248320 * 8)
             headIndex = steps.count
-            try project("lm_head", 2048, 248320, mixed, logits)
-            try op("bestToken", 256, [logits, prediction], SIMD4(248320, 0, 0, 0))
+            try project("lm_head", 2048, 248320, mixed, logitsBuf)
+            try op("bestToken", 256, [logitsBuf, prediction], SIMD4(248320, 0, 0, 0))
+            logitsHead = steps[headIndex]
         }
     }
 
@@ -472,12 +540,42 @@ final class QwenMetalPlan {
             try project(path+"k_proj", 2048, 512, mixed, k)
             try project(path+"v_proj", 2048, 512, mixed, v)
         }
-        let cache = try Self.allocate(weights.device, QwenMetalDecoder.capacity*512)
+        let cache = try Self.allocate(weights.device, kvCapacity * 512)
+        let rotaryIdx = steps.count
         try op("rotary", 18*256, [q, k, v, weights.tensor(path+"q_norm.weight", [256]),
                                   weights.tensor(path+"k_norm.weight", [256]), rotated, cache])
+        let idxPrefix = path + "indexer."
+        let (idxBufs, idxBits) = try weights.affine(idxPrefix + "index_qk_proj", rows: 640, width: 2048, experts: false)
+        guard idxBits == 4 else { throw NativeMetalFailure("Expected Q4 QSA indexer weights for \(path).") }
+        let indexRawK = try Self.allocate(weights.device, kvCapacity * 64)
+        let maxBlocks = kvCapacity / 4
+        let indexCompK = try Self.allocate(weights.device, maxBlocks * 64)
+        try op("qsaIndexProj", (640 / 2) * 32, idxBufs + [mixed, qsaIndexQK], groupOverride: 128)
+        steps[steps.count - 1].serial = true
+        steps[steps.count - 1].qsaPhase = .project
+        let rotateQIdx = steps.count
+        try op("qsaRotateQAndStoreK", 5 * 128,
+               [qsaIndexQK, weights.tensor(idxPrefix + "q_layernorm.weight", [128]), qsaIndexQ, indexRawK],
+               groupOverride: 128)
+        steps[steps.count - 1].qsaPhase = .project
+        let compressIdx = steps.count
+        try op("qsaCompressBlocks", 128,
+               [indexRawK, weights.tensor(idxPrefix + "k_layernorm.weight", [128]), indexCompK],
+               groupOverride: 128)
+        steps[steps.count - 1].serial = true
+        steps[steps.count - 1].qsaPhase = .compress
+        let selectIdx = steps.count
+        try op("qsaSelectBlocks", 256, [qsaIndexQ, indexCompK, qsaBlockKeys, qsaSelectedBlocks],
+               SIMD4(UInt32(maxBlocks), 0, 0, 0), groupOverride: 256)
+        steps[steps.count - 1].qsaPhase = .select
         let (outBufs, outBits) = try weights.affine(path+"o_proj", rows: 2048, width: 4096, experts: false)
         if outBits == 4 {
-            try op("attendBF", 16*256, [rotated, cache, q, y])
+            let attendIdx = steps.count
+            try op("attendBF", 16*256, [rotated, cache, q, y, qsaSelectedBlocks])
+            attentionBindings.append(AttentionCacheBinding(
+                rotaryIdx: rotaryIdx, attendIdx: attendIdx,
+                rotateQIdx: rotateQIdx, compressIdx: compressIdx, selectIdx: selectIdx
+            ))
             try multiOp("multiRowOutBF", (2048 / 2) * 32, outBufs + [y, block], groupOverride: 128,
                         prefillName: "multiRowOutBF_P16", prefillRowTile: 16)
         } else {

@@ -1231,6 +1231,9 @@ final class ManagedModelCatalogTests: XCTestCase {
         XCTAssertEqual(spec.apiProfile?.inputModalities, [.text, .image])
         XCTAssertEqual(spec.apiProfile?.thinkingLevels, [.off, .low, .high, .xhigh])
         XCTAssertEqual(Q35Resources.nativeReasoningEffort(for: 0.5, modelId: id), "high")
+        let dflash = try XCTUnwrap(spec.mountedHubFallbacks.first { $0.destinationPath == Q35Resources.qwen4DFlash2ComponentPath })
+        XCTAssertEqual(dflash.hubFallback.repoId, Q35Resources.qwen4DFlash2UpstreamRepoId)
+        XCTAssertEqual(dflash.hubFallback.revision, Q35Resources.qwen4DFlash2UpstreamRevision)
     }
 
     func testQ38FlashNextProfilesUsePinnedSawfwairArtifactsAndLicenseAcceptance() throws {
