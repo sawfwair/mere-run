@@ -17,6 +17,15 @@ to match the reference Metal tiling. Its graph selects the qualified
 generation-17 affine NAX kernels. The vision tower rounds the inverse square
 root to FP32 after the division, matching MLX-LM.
 
+The experimental `NativeMetal/` decoder implements the dense-context Qwen4
+text path in Swift and Metal Shading Language. Prefill and optional DFlash2
+verification process up to eight positions per command. The CPU looks up PLE
+rows, schedules GPU work and commits the prefix matching the target. See the
+[decoder notes](NativeMetal/README.md) for state ownership and rollback.
+The native path uses the same Safetensors metadata reader
+and hash multipliers as the existing Qwen implementation. See the
+[requirements and qualification gates](../../docs/internals/native-qwen4-metal.md).
+
 MIRAGE uses the Qwen3.5 backbone with one-frame vision patches and parallel
 cross-attention in the full-attention layers. The Gated DeltaNet layers receive
 image tokens, while full-attention layers store only text in their KV caches.

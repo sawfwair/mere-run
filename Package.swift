@@ -83,7 +83,10 @@ let linuxPackageSwiftSettings: [SwiftSetting] = isLinuxPackage
 let commonSwiftSettings: [SwiftSetting] = [
   .interoperabilityMode(.Cxx)
 ] + prebuiltMLXSwiftSettings + linuxPackageSwiftSettings
-let hasMediaIOTarget = packageDirectoryContainsSwiftSources("Sources/MediaIO")
+// Check known source files first. Recursive URL enumeration can block on
+// the macOS volume metadata service even for a local checkout.
+let hasMediaIOTarget = packagePathExists("Sources/MediaIO/AppleMediaAudioIO.swift")
+  || packageDirectoryContainsSwiftSources("Sources/MediaIO")
 
 func mlxDependency(_ name: String) -> [Target.Dependency] {
   useLinuxPrebuiltMLX ? [] : [.product(name: name, package: "mlx-swift")]
@@ -241,7 +244,8 @@ if hasMediaIOTarget {
       swiftSettings: commonSwiftSettings
     )
   )
-  if packageDirectoryContainsSwiftSources("Sources/MediaIOSmoke") {
+  if packagePathExists("Sources/MediaIOSmoke/main.swift")
+    || packageDirectoryContainsSwiftSources("Sources/MediaIOSmoke") {
     targets.append(
       .executableTarget(
         name: "MediaIOSmoke",
@@ -578,7 +582,7 @@ targets.append(
     name: "MereRunQwenModel",
     dependencies: mereRunQwenModelDependencies,
     path: "Sources/MereRunQwenModel",
-    exclude: ["README.md"],
+    exclude: ["README.md", "NativeMetal/README.md"],
     swiftSettings: commonSwiftSettings
   )
 )

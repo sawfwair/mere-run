@@ -37,6 +37,14 @@ enum Q35Sampling {
 
     /// Create keys on the request's stream instead of extending a global lazy
     /// random-state graph that can belong to another thread's GPU stream.
+    static func withSyncRequestState<Result>(
+        seed: UInt64?,
+        _ operation: () throws -> Result
+    ) rethrows -> Result {
+        let state = seed.map { MLXRandom.RandomState(seed: $0) } ?? MLXRandom.RandomState()
+        return try withRandomState(state, body: operation)
+    }
+
     static func withRequestState<Result: Sendable>(
         seed: UInt64?,
         _ operation: @Sendable () async throws -> Result

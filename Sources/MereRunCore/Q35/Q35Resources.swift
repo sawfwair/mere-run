@@ -168,6 +168,12 @@ public struct Q35Resources: Sendable, Hashable {
     public static let qwen4ThirtyFiveB4BitUpstreamRepoId = "Sawfwair/Qwen4-35B-A3B-MLX-HC8-Attention-Down"
     public static let qwen4ThirtyFiveB4BitUpstreamRevision = "cf60e3e7410a08698f6de4901f9c3842d40aaaa9"
     public static let qwen4ThirtyFiveB4BitEstimatedDownloadBytes: Int64 = 32_336_000_000
+    public static let qwen4DFlash2ComponentPath = "dflash2"
+    public static let qwen4DFlash2UpstreamRepoId = "RadixArk/Qwen4-35B-A3B-Dflash2"
+    public static let qwen4DFlash2UpstreamRevision = "162f0a55c9d0649a91eaf7d4514df15f6c5c95c8"
+    public static let qwen4DFlash2WeightsSHA256 = "50dd263ecee4e8e8ec26c1a7c3d3b9630450305483c35cad2f4b60cb7ad3dc9d"
+    public static let qwen4DFlash2EstimatedDownloadBytes: Int64 = 790_328_424
+    public static let qwen4DFlash2SnapshotPatterns = ["config.json", "model.safetensors", "LICENSE"]
     public static let qwen4ThirtyFiveBContextLength = 262_144
     public static let q38MTPComponentPath = "mtp"
     public static let q38MTP4BitUpstreamRepoId = "morgan/qwen38-27b-mtp-r20k-lr3-q4-g64-q2-rerank"

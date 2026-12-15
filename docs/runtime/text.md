@@ -83,7 +83,7 @@ groups the chat model IDs by family:
 | Muse Glimmer | `vision-chat-muse-glimmer-30b` | [Muse Glimmer](#muse-glimmer) |
 | Qwen3.6 | `text-chat-q36-nano`, `text-chat-q36-nano-gguf` | MLX on Apple Silicon; the GGUF build runs through llama.cpp and is the Linux CUDA default. |
 | Qwen3.8 | `vision-chat-q38-27b`, `vision-chat-q38-27b-4bit`, `vision-chat-q38-flash-next-mixed`, `vision-chat-q38-flash-next-3bit`, `vision-chat-q38-flash-next-3bit-native-ple`, `vision-chat-q38-flash-next-4bit` | [Qwen3.8](#qwen3-8). The Flash Next builds are described in [Model sources](../model-sources.md). |
-| Qwen4 | `vision-chat-qwen4-35b-4bit` | [Qwen4 35B-A3B](#qwen4-35b-a3b) runs text and image prompts with MLX on Apple Silicon. |
+| Qwen4 | `vision-chat-qwen4-35b-4bit` | [Qwen4 35B-A3B](#qwen4-35b-a3b) runs text and image prompts on the native Metal backend by default on Apple Silicon up to 262,144 tokens. |
 | Bonsai | `text-chat-bonsai-27b-1bit`, `text-chat-bonsai-27b-2bit`, `text-chat-bonsai-2-2b-2bit`, `text-chat-bonsai-2-4b-2bit`, `text-chat-bonsai-2-9b-2bit`, `text-chat-bonsai-2-27b-2bit`, `text-chat-bonsai-2-5-27b-2bit` | [Bonsai](#bonsai) |
 | Ornith | `text-agent-ornith-9b`, `text-agent-ornith-35b-mlx-4bit`, `text-agent-ornith-35b-mlx-6bit`, `text-agent-ornith-35b-mlx-8bit`, `text-agent-ornith-35b-mlx`, `vision-chat-ornith-35b` | [Ornith](#ornith) |
 | LFM2.5 | `text-chat-lfm25-1.2b-bf16`, `text-chat-lfm25-1.2b-qad-4bit`, `text-chat-lfm25-2.6b-4bit`, `text-chat-lfm25-2.6b-qad-4bit`, `text-chat-lfm25-2.6b-bf16`, `text-chat-lfm25-a1b-8bit`, `text-chat-lfm25-a1b-bf16`, `text-chat-lfm25-24b-a2b-bf16`, `vision-chat-lfm25-3b-8bit`, `vision-chat-lfm25-3b-bf16` | [LFM2.5](#lfm2-5) |
@@ -609,13 +609,47 @@ mere.run text chat --model vision-chat-qwen4-35b-4bit \
 ```
 
 Pass `--image photo.jpg` with a prompt to ask about a local image. The managed
-pack uses about 32 GB of disk space, with 48 GB of unified memory recommended.
-mere.run defaults to a 262,144-token context for this model. The pinned pack
-uses autoregressive decoding and submits short decode blocks asynchronously.
-Local retrieval tests on an M5 Max exercised prompts up to about 31,000 tokens.
-When building from source for performance measurements, use
-`swift build -c release --product mere.run` and run `.build/release/mere.run`.
+pack uses about 33 GB of disk space (including the pinned DFlash2 speculative
+draft companion under `dflash2/`), with 48 GB of unified memory recommended.
 See [Model sources](../model-sources.md#qwen4-35b-a3b) for the exact revision.
+
+On Apple Silicon, `vision-chat-qwen4-35b-4bit` uses the native Metal backend by
+default across the full Qwen4 feature surface up to the advertised **262,144-token**
+context: dense attention through 2,048 tokens and native QSA sparse attention
+beyond 2,048 tokens; BF16, affine 8-bit (`--kv-bits 8`), and affine 4-bit
+(`--kv-bits 4`) KV caches; multimodal image inputs (`--image` with lazy-loaded
+`Q35VisionTower` and interleaved 3D M-RoPE); local PEFT LoRA adapters
+(`--lora`, `--lora-scale`); GPU-blitted prefix KV/recurrent caching
+(`MERERUN_Q35_PREFIX_KV_CACHE=1` and `cacheWarmOnly`); and cooperative
+multi-client serving (`MERERUN_Q35_CONTINUOUS_BATCHING=1`). Greedy text,
+vision, and tool-calling requests use the fast DFlash2 speculative path when
+the managed `dflash2/` companion is present (verified against its pinned
+SHA-256 checksum on load); sampled, penalized, constrained JSON/schema, and
+logprob requests run through the native Metal FP32 logits readout path. Older
+installs without `dflash2/` run target-only cleanly, or re-run `mere.run model
+pull vision-chat-qwen4-35b-4bit` to fetch the companion (or point
+`MERERUN_QWEN4_NATIVE_DFLASH2_PATH` at a local checkout). A corrupt or
+incompatible draft fails closed.
+
+```bash
+# Default native Metal (with managed DFlash2 if installed)
+mere.run text chat --model vision-chat-qwen4-35b-4bit \
+  --temperature 0 --max-tokens 512 --stats \
+  --prompt "What is the smallest positive multiple of 15 and 24?"
+
+# Opt out to the MLX backend
+MERERUN_QWEN4_NATIVE_METAL=0 mere.run text chat \
+  --model vision-chat-qwen4-35b-4bit --max-tokens 512 --stats \
+  --prompt "What is the smallest positive multiple of 15 and 24?"
+```
+
+Check stderr for `Loading native Qwen4 Metal weights` (or `... with DFlash2`).
+Set `MERERUN_QWEN4_NATIVE_METAL=0` to force the MLX backend (only one runtime
+graph is kept resident at a time). When building from source for performance
+measurements, use `swift build -c release --product mere.run` and run
+`.build/release/mere.run`. See the
+[native Metal qualification results](../internals/native-qwen4-metal.md)
+for the measured speed, accuracy and limits.
 
 ### Qwen3.8
 

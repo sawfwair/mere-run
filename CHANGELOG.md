@@ -6,6 +6,15 @@ The format is based on Keep a Changelog.
 
 ## Unreleased
 
+- Enable the native Metal backend by default for `vision-chat-qwen4-35b-4bit`
+  on Apple Silicon (`MERERUN_QWEN4_NATIVE_METAL=0` opts out to MLX), with
+  Metal 4 tensor-op acceleration on Apple10 GPUs, batched prefill, QSA sparse
+  attention up to 262,144 tokens, BF16/Q8/Q4 KV caches, multimodal image input
+  with 3D M-RoPE, local PEFT LoRA adapters, GPU-blitted prefix caching and
+  concurrent serving, full sampling/tools/JSON/schema support, and automatic
+  managed provisioning of the pinned DFlash2 speculative draft companion with
+  SHA-256 verification.
+  [Qwen4 guide](docs/runtime/text.md#qwen4-35b-a3b)
 - Install [DreamX World 5B AR](docs/runtime/world.md#install-the-models) with
   `mere.run model pull video-dreamx-world-5b-ar-mlx`. The command downloads the
   BF16 checkpoint and reuses the Wan companion if it is already installed.
@@ -18,7 +27,6 @@ The format is based on Keep a Changelog.
   continuations decoded as one batch, streamed token alternatives, natural and
   fork stop modes, a loop pass count, and per-pass logprobs.
   [Raw text completions](docs/runtime/api-server.md#raw-text-completions)
-
 - Avoid long silences after short openings in DRAMA-3 by removing recently
   emitted semantic tokens from the repetition-aware redraw.
 

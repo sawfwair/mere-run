@@ -387,7 +387,7 @@ package final class Q38NGramEmbedding: Module {
         return remainder >= 0 ? remainder : remainder + modulus
     }
 
-    private static func layerMultipliers(
+    static func layerMultipliers(
         vocabularySize: Int,
         ngramSize: Int,
         pleLayerIndex: Int,
@@ -409,7 +409,7 @@ package final class Q38NGramEmbedding: Module {
         return value ^ (value >> 31)
     }
 
-    private static func nthPrime(after start: Int, count: Int) -> Int {
+    static func nthPrime(after start: Int, count: Int) -> Int {
         var prime = start
         for _ in 0..<count {
             prime += 1

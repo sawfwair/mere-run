@@ -312,7 +312,7 @@ final class TextChatCommandParsingTests: XCTestCase {
         XCTAssertFalse(try gate("--model", command.model, "--response-format", "json_object").violations.isEmpty)
         XCTAssertEqual(
             try gate("--model", command.model, "--lora", "adapter.safetensors").violations,
-            ["--lora is not supported by Muse Glimmer. It applies to Gemma 4, Gemma 4 12B vision, MedGemma 2 E4B, MedGemma 2 26B-A4B, Inkling 2 Mini, Laguna, Inkling-Small, LFM2.5 A1B 8-bit and Qwen3.8."]
+            ["--lora is not supported by Muse Glimmer. It applies to Gemma 4, Gemma 4 12B vision, MedGemma 2 E4B, MedGemma 2 26B-A4B, Inkling 2 Mini, Laguna, Inkling-Small, LFM2.5 A1B 8-bit, Qwen3.8 and Qwen4."]
         )
     }
 
