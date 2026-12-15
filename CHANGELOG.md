@@ -6,29 +6,36 @@ The format is based on Keep a Changelog.
 
 ## Unreleased
 
-- Enable the native Metal backend by default for `vision-chat-qwen4-35b-4bit`
-  on Apple Silicon (`MERERUN_QWEN4_NATIVE_METAL=0` opts out to MLX), with
-  Metal 4 tensor-op acceleration on Apple10 GPUs, batched prefill, QSA sparse
-  attention up to 262,144 tokens, BF16/Q8/Q4 KV caches, multimodal image input
-  with 3D M-RoPE, local PEFT LoRA adapters, GPU-blitted prefix caching and
-  concurrent serving, full sampling/tools/JSON/schema support, and automatic
-  managed provisioning of the pinned DFlash2 speculative draft companion with
-  SHA-256 verification.
+## 0.85.0 - 2026-12-15
+
+- Run Qwen4 35B-A3B 4-bit on native Metal by default on Apple Silicon.
+  The backend supports image prompts, local LoRA adapters, concurrent serving,
+  prefix caching, and contexts up to 262,144 tokens with Q8 or Q4 KV caches.
+  It provisions and verifies the pinned DFlash2 draft. Set
+  `MERERUN_QWEN4_NATIVE_METAL=0` to use MLX.
   [Qwen4 guide](docs/runtime/text.md#qwen4-35b-a3b)
-- Install [DreamX World 5B AR](docs/runtime/world.md#install-the-models) with
-  `mere.run model pull video-dreamx-world-5b-ar-mlx`. The command downloads the
-  BF16 checkpoint and reuses the Wan companion if it is already installed.
-  `world serve` continues to accept local directories.
-- Write with Inkling 2 Mini Base in macOS Studio's new Write page: generate
-  several continuations at once, branch from any word the model almost chose,
-  and see where Inkling's loop changed a word.
-  [Inkling 2 guide](docs/runtime/inkling2.md#write-with-mini-base-in-macos-studio)
-- Add `POST /v1/completions` for Mini Base, with up to eight sibling
-  continuations decoded as one batch, streamed token alternatives, natural and
-  fork stop modes, a loop pass count, and per-pass logprobs.
-  [Raw text completions](docs/runtime/api-server.md#raw-text-completions)
-- Avoid long silences after short openings in DRAMA-3 by removing recently
-  emitted semantic tokens from the repetition-aware redraw.
+- Open **Write** in macOS Studio to generate several Inkling 2 Mini Base
+  continuations, branch from alternative words, and inspect changes made by
+  Inkling's loop. The new `POST /v1/completions` endpoint supports up to eight
+  continuations in one batch, streamed token alternatives, stop modes for
+  natural continuations and branches, and per-pass log probabilities.
+  [Write with Mini Base](docs/runtime/inkling2.md#write-with-mini-base-in-macos-studio)
+- In Studio and `mere.run speech route`, carry tool proposals across
+  recordings and confirm them before dispatch. Use the Gemma 4 Turbo acoustic
+  projector to include sound and vocal-tone cues. Gemma 4 Turbo handles
+  supported spoken edits locally and uses log probabilities to route uncertain
+  replies. Regular multi-turn replies use plain text unless acoustic notes
+  need structured state.
+  [Recorded conversation guide](docs/runtime/sov-omni.md#route-a-recorded-conversation)
+- Return token log probabilities from the native Gemma 4 chat API and fix a
+  routing gradient crash when training LoRA adapters on Gemma 4 MoE checkpoints.
+- Install the BF16 DreamX World 5B AR checkpoint with
+  `mere.run model pull video-dreamx-world-5b-ar-mlx`. The pull reuses an
+  installed Wan companion. `world serve` also accepts local directories.
+  [DreamX setup](docs/runtime/world.md#install-the-models)
+- Fix a DRAMA-3 decoding loop that can leave long silences after short
+  opening sentences. The repetition-aware redraw excludes recent semantic
+  tokens so speech can resume.
 
 ## 0.84.0 - 2026-12-12
 
