@@ -10,6 +10,7 @@ struct RuntimeServingServices: Sendable {
     let models: RuntimeModelPool
     let media: APISidecarModelPool
     let admission: RuntimeRequestAdmission
+    let acousticProjector: APIAcousticProjectorRuntime?
     typealias ChatPlanner = @Sendable (RuntimeChatRequest, String?, Int) async throws -> RuntimeChatPlan
     private let chatPlanner: ChatPlanner
     private let ensureAvailable: @Sendable () throws -> Void
@@ -21,6 +22,7 @@ struct RuntimeServingServices: Sendable {
         engine: RuntimeServingEngine,
         maxActiveRequests: Int,
         fallbackLoraPath: String? = nil,
+        acousticProjector: APIAcousticProjectorRuntime? = nil,
         settingsURL: URL = RuntimeModelSettingsStore.defaultURL(),
         gemma4KVCacheQuantization: Gemma4KVCacheQuantization = Gemma4KVCacheQuantization(),
         memoryPressurePolicy: RuntimeMemoryPressurePolicy = .default,
@@ -40,11 +42,13 @@ struct RuntimeServingServices: Sendable {
             settingsStore: RuntimeModelSettingsStore(url: settingsURL),
             gemma4KVCacheQuantization: gemma4KVCacheQuantization,
             gemma4ContinuousBatchingEnabled: batching.gemma4,
+            supportsAcousticProjector: acousticProjector != nil,
             lagunaContinuousBatchingEnabled: batching.laguna,
             q35ContinuousBatchingEnabled: batching.q35,
             lfm2ContinuousBatchingEnabled: batching.lfm2,
             memoryPressurePolicy: memoryPressurePolicy
         )
+        self.acousticProjector = acousticProjector
         self.chatPlanner = chatPlanner ?? { input, lora, context in
             try await runtimePool.makeChatPlan(for: input, fallbackLoraPath: lora, serverContextSize: context)
         }
@@ -82,6 +86,7 @@ struct RuntimeServingServices: Sendable {
         self.models = models
         self.media = media
         self.admission = admission
+        self.acousticProjector = nil
         self.ensureAvailable = ensureAvailable
         self.transcriptionExecutor = transcriptionExecutor
     }
@@ -121,7 +126,27 @@ struct RuntimeServingServices: Sendable {
         var session: RuntimeChatSession?
         do {
             try Task.checkCancellation()
-            let plan = try await chatPlanner(request, fallbackLoraPath, contextSize)
+            var plan = try await chatPlanner(request, fallbackLoraPath, contextSize)
+            if let acousticProjector,
+               plan.engine == .textChatGemma4,
+               !SOVOmniResources.handles(modelSpec: plan.modelID) {
+                let audioReferences = plan.request.messages.compactMap(\.audioUrl)
+                if !audioReferences.isEmpty {
+                    var enrichedRequest = plan.request
+                    enrichedRequest.audioSoftTokens = try await acousticProjector.project(
+                        audioReferences: audioReferences,
+                        sidecarPool: media
+                    )
+                    plan = RuntimeChatPlan(
+                        lease: plan.lease,
+                        request: enrichedRequest,
+                        modelID: plan.modelID,
+                        engine: plan.engine,
+                        includeUsage: plan.includeUsage,
+                        scope: plan.scope
+                    )
+                }
+            }
             let prepared = RuntimeChatSession(plan: plan, admission: admitted)
             session = prepared
             await admitted.configure(

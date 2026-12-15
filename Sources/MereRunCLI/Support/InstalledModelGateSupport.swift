@@ -321,6 +321,18 @@ enum InstalledModelSmokePlans {
                 try await runner.installedTextCheck(model: primary)
             }
 
+        case .gemma4AcousticProjector:
+            return companion(
+                spec,
+                installedIDs: installedIDs,
+                candidates: [
+                    Gemma4Resources.turboModelId,
+                ],
+                route: "consumed by Gemma 4 api serve acoustic projector"
+            ) { runner, primary in
+                try await runner.installedTextCheck(model: primary)
+            }
+
         case .q35MTPAssistant:
             return companion(
                 spec,

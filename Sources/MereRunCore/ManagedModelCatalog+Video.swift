@@ -504,11 +504,16 @@ extension ManagedModelCatalog {
             id: ModelResolver.ModelID.dreamXWorld5BARMLX.rawValue,
             category: .video,
             installShape: .structuredRoot,
+            hubFallback: HubFallbackConfig(
+                repoId: Wan2DreamXCausalResources.managedRepoID,
+                revision: Wan2DreamXCausalResources.managedRevision,
+                patterns: Wan2DreamXCausalResources.snapshotPatterns
+            ),
             upstreamRepoId: Wan2DreamXCausalResources.upstreamRepoID,
             upstreamRevision: Wan2DreamXCausalResources.upstreamRevision,
             validationKind: .dreamXCausalMLX,
             runtimeAutoDownloadAllowed: false,
-            estimatedDownloadBytes: 10_566_339_320,
+            estimatedDownloadBytes: 10_566_354_900,
             defaultCLICommands: ["world serve"],
             companionModelIDs: [ModelResolver.ModelID.wan22TI2V5BMLX.rawValue],
             manifestTemplate: .init(
@@ -519,7 +524,12 @@ extension ManagedModelCatalog {
                 precision: .bf16,
                 defaults: .init(steps: 4, cfg: 1.0, sigmaShift: 5.0),
                 supports: [.videoGeneration],
-                components: .init(transformer: .local(path: Wan2DreamXCausalResources.weightsFilename))
+                components: .init(
+                    tokenizer: .model(modelID: Wan2Resources.modelID, path: "."),
+                    textEncoder: .model(modelID: Wan2Resources.modelID, path: "."),
+                    transformer: .local(path: "."),
+                    vae: .model(modelID: Wan2Resources.modelID, path: ".")
+                )
             ),
             capability: .init(
                 "DreamX World 5B AR MLX",

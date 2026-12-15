@@ -2957,10 +2957,12 @@ extension CommandFlags {
 
         package static let compactEndpoint = "--compact-endpoint"
         package static let fallbackEndpoint = "--fallback-endpoint"
+        package static let compactModel = "--compact-model"
         package static let maxTokens = "--max-tokens"
         package static let timeout = "--timeout"
         package static let releaseTranscription = "--release-transcription"
         package static let verifyBystanders = "--verify-bystanders"
+        package static let attachAudio = "--attach-audio"
     }
 }
 
@@ -3193,6 +3195,7 @@ extension CommandFlags {
         package static let model = "--model"
         package static let engine = "--engine"
         package static let lora = "--lora"
+        package static let acousticProjector = "--acoustic-projector"
         package static let apiKey = "--api-key"
         package static let rateLimitPerMinute = "--rate-limit-per-minute"
         package static let maxActiveRequests = "--max-active-requests"

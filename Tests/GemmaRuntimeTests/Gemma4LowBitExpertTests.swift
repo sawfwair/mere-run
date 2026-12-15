@@ -77,4 +77,27 @@ final class Gemma4LowBitExpertTests: MLXTestCase {
             XCTAssertEqual(abs(projection.applyFlat(x, indices: indices, sortedIndices: true)).max().item(Float.self), 0)
         }
     }
+
+    func testMoERouterAndSwitchGLUBackwardPassStopsGradientOnIndices() throws {
+        let json = #"{"model_type":"gemma4_text","hidden_size":16,"num_hidden_layers":1,"intermediate_size":32,"num_attention_heads":2,"num_key_value_heads":1,"head_dim":8,"max_position_embeddings":128,"rms_norm_eps":0.000001,"vocab_size":32,"enable_moe_block":true,"num_experts":4,"top_k_experts":2,"moe_intermediate_size":16}"#
+        let config = try JSONDecoder().decode(Gemma4TextConfig.self, from: Data(json.utf8))
+        let router = Gemma4Router(config: config)
+        let switchGLU = Gemma4SwitchGLU(config: config, quantized: false)
+        // 40 tokens * topK 2 = 80 routes >= 64, exercising the sorted-index SwitchGLU path.
+        let hidden = sin(MLXArray(0..<(40 * 16)).asType(.float32) * 0.05).reshaped([1, 40, 16])
+        let lossAndGrad = valueAndGrad { (inputs: [MLXArray]) -> [MLXArray] in
+            let input = inputs[0]
+            let routed = router(input)
+            let expertOut = switchGLU(input, indices: routed.indices)
+            let combined = (expertOut * expandedDimensions(routed.weights, axis: routed.weights.ndim)).sum(axis: -2)
+            return [combined.square().mean()]
+        }
+        let (values, grads) = lossAndGrad([hidden])
+        let loss = values[0]
+        let inputGrad = grads[0]
+        eval(loss, inputGrad)
+        XCTAssertTrue(loss.item(Float.self).isFinite)
+        XCTAssertEqual(inputGrad.shape, hidden.shape)
+        XCTAssertTrue(inputGrad.asArray(Float.self).allSatisfy(\.isFinite))
+    }
 }

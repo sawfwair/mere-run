@@ -465,12 +465,9 @@ existing installs and explicit local paths keep working:
 - `image-klein-shared`
 - `text-chat-mebot`
 - `text-chat-psi-agent`
-- `video-dreamx-world-5b-ar-mlx`
 
 `image-klein-shared` is an internal shared-component install shape. The other
-IDs have no managed download and resolve only from a local path; see
-[`video-dreamx-world-5b-ar-mlx`](#video-dreamx-world-5b-ar-mlx) for the DreamX
-root.
+two IDs resolve only from a local path.
 
 `text-agent-qwen35-9b` is a low-memory GGUF coding model. It uses the public
 Hugging Face source `unsloth/Qwen3.5-9B-GGUF` and selects
@@ -2009,19 +2006,28 @@ Diffusers v0.39.0 commit `a3608b512ed7248499a44c61d954965ed9bdae4d`.
 
 ### `video-dreamx-world-5b-ar-mlx`
 
-The native DreamX-World autoregressive checkpoint root is:
+Run `mere.run model pull video-dreamx-world-5b-ar-mlx` to install the BF16
+causal transformer from
+[`Sawfwair/DreamX-World-5B-AR-MLX`](https://huggingface.co/Sawfwair/DreamX-World-5B-AR-MLX/tree/aa6c2d88bb8bf13a608d50e868bf227590edb871)
+at revision `aa6c2d88bb8bf13a608d50e868bf227590edb871`. The pull also resolves
+[`video-wan22-ti2v-5b-mlx`](#video-wan22-ti2v-5b-mlx) for the tokenizer,
+text encoder and VAE. Allow about 10.6 GB for DreamX and another 24.2 GB
+if Wan is missing.
 
-```text
-.../models/video-dreamx-world-5b-ar-mlx
-```
+The source is the MIT-licensed autoregressive
+[`GD-ML/DreamX-World-5B`](https://huggingface.co/GD-ML/DreamX-World-5B/tree/67487c4a61466bb7166d30b7187dd465e0ac9f6c)
+checkpoint. The snapshot includes the MIT license and the Apache 2.0 license
+for the Wan base. Both weight files are named `model.safetensors`.
 
-The public CLI does not convert this local-only checkpoint. Supply a previously
-converted `GD-ML/DreamX-World-5B` root at the documented managed path or pass its
-directory to `mere.run world serve --model`. The runtime pairs it with
-`video-wan22-ti2v-5b-mlx` for tokenizer, text encoder, and VAE resources. The
-checkpoint provides learned camera conditioning, block-causal attention,
-persistent attention caches, and autoregressive forcing for long-lived local
-world sessions. It is never downloaded or converted automatically at runtime.
+| Layout | Bytes | SHA-256 |
+| --- | ---: | --- |
+| Upstream FP32 | 21,132,560,104 | `fba4fd99fe1955b3fd9b2fe452a8029c9a625dc42441b5a482481f877520ebef` |
+| Native BF16 | 10,566,339,320 | `6f9390eaac60fd16cb992fe5f886c726badbf26f743450c9ac27382d95b4a59c` |
+
+The [world server](./runtime/world.md) uses the native BF16 file at
+`.../models/video-dreamx-world-5b-ar-mlx/model.safetensors`. Existing
+conversions also work with `mere.run world serve --model <directory>`.
+The server never downloads or converts weights at startup.
 
 See [Persistent world runtime](./runtime/world.md) for the server and request
 lifecycle.

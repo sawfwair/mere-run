@@ -306,6 +306,8 @@ extension MereRunCapabilityCatalog {
                   defaultValue: "http://127.0.0.1:18970", group: Group.inputs, tier: .standard),
             .init(flag: "--fallback-endpoint", label: "Fallback endpoint", kind: .string,
                   defaultValue: "http://127.0.0.1:18971", group: Group.inputs, tier: .standard),
+            .init(flag: "--compact-model", label: "Compact chat model", kind: .string,
+                  group: Group.modelAndAdapters, tier: .expert),
             .init(flag: "--max-tokens", label: "Maximum reply tokens", kind: .integer,
                   defaultValue: "512", group: Group.sampling, tier: .standard),
             .init(flag: "--timeout", label: "Request timeout in seconds", kind: .integer,
@@ -313,6 +315,8 @@ extension MereRunCapabilityCatalog {
             .init(flag: "--release-transcription", label: "Release Parakeet after transcription", kind: .boolean,
                   group: Group.inputs, tier: .expert),
             .init(flag: "--verify-bystanders", label: "Verify bystander speech experimentally", kind: .boolean,
+                  group: Group.inputs, tier: .expert),
+            .init(flag: "--attach-audio", label: "Attach user audio for acoustic projector", kind: .boolean,
                   group: Group.inputs, tier: .expert),
         ],
         output: .init(kind: .text)

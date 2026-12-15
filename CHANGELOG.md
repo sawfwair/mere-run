@@ -13,6 +13,20 @@ The format is based on Keep a Changelog.
   support, and automatic managed provisioning of the pinned DFlash2 speculative
   draft companion with SHA-256 verification.
   [Qwen4 guide](docs/runtime/text.md#qwen4-35b-a3b)
+- Install [DreamX World 5B AR](docs/runtime/world.md#install-the-models) with
+  `mere.run model pull video-dreamx-world-5b-ar-mlx`. The command downloads the
+  BF16 checkpoint and reuses the Wan companion if it is already installed.
+  `world serve` continues to accept local directories.
+- Write with Inkling 2 Mini Base in macOS Studio's new Write page: generate
+  several continuations at once, branch from any word the model almost chose,
+  and see where Inkling's loop changed a word.
+  [Inkling 2 guide](docs/runtime/inkling2.md#write-with-mini-base-in-macos-studio)
+- Add `POST /v1/completions` for Mini Base, with up to eight sibling
+  continuations decoded as one batch, streamed token alternatives, natural and
+  fork stop modes, a loop pass count, and per-pass logprobs.
+  [Raw text completions](docs/runtime/api-server.md#raw-text-completions)
+- Avoid long silences after short openings in DRAMA-3 by removing recently
+  emitted semantic tokens from the repetition-aware redraw.
 
 ## 0.84.0 - 2026-12-12
 

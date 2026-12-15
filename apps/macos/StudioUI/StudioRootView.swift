@@ -847,6 +847,8 @@ private struct StudioWorkspaceView: View {
             StudioWorldServerView(server: controller.worldServer)
         case .runsRuns:
             StudioOperationsView()
+        case .writeDraft:
+            StudioWritePage()
         case .pluginsCatalog:
             StudioPluginsView()
         }

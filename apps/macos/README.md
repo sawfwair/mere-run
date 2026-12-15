@@ -44,7 +44,7 @@ which nothing that ships depends on.
 
 ## Shape of the app
 
-The window is one `NavigationSplitView`. The sidebar lists fifteen **domains**;
+The window is one `NavigationSplitView`. The sidebar lists sixteen **domains**;
 each domain has **tasks** in a segmented control at the top of the content
 column. `StudioDestination` — one domain and one of its tasks — is the whole
 navigation state. Three sheets remain, each a true task: the image mask editor,
@@ -52,8 +52,8 @@ Models ▸ Installed's Download… catalog, and the Guide. Everything else that
 interrupts is an alert or a confirmation dialog — third-party model terms,
 removals, thread rename, Library delete, and a bad `mererun://` link.
 
-The 60 tasks use six surface archetypes: 10 Generate, 2 Converse, 28 Analyze,
-8 Session, 4 Project, and 8 Manage.
+The 61 tasks use six surface archetypes: 10 Generate, 2 Converse, 28 Analyze,
+8 Session, 5 Project, and 8 Manage.
 
 - Twelve **prompt tasks** back a `StudioMode` and render the composer, a canvas,
   and the Library column: Image ▸ Generate, Video ▸ Generate, Music ▸ Compose,
@@ -73,8 +73,15 @@ The 60 tasks use six surface archetypes: 10 Generate, 2 Converse, 28 Analyze,
 - Text ▸ Decide, Classify, and Extract are Analyze tasks that keep their own
   request editors and result panes.
 - The remaining tasks use their own Session, Project, or Manage surface: the
-  three Train projects, Video ▸ Animate, Music ▸ Realtime, Chat ▸ Conversation,
-  Audio ▸ Live, Vision ▸ Live, Voice ▸ Voices, Models, Server, Runs, and Plugins.
+  three Train projects, Video ▸ Animate, Write ▸ Draft, Music ▸ Realtime,
+  Chat ▸ Conversation, Audio ▸ Live, Vision ▸ Live, Voice ▸ Voices, Models,
+  Server, Runs, and Plugins.
+- Write ▸ Draft is a branching writer for Inkling 2 Mini Base. It talks to the
+  local server's `/v1/completions` rather than launching a CLI job per branch,
+  so the model stays loaded and sibling continuations share a prefix. Its model
+  layer is `StudioKit/Write/`: the tree document and its operations, the JSON
+  store in `Application Support/MereRun/Writing`, the SSE client, and
+  `StudioWritingSession`, which streams a batch into the tree and registers undo.
 
 Operation, Engine, and Backend selectors have visible labels above the composer's
 setting chips and at the top of the inspector. Choose the operation first, then
@@ -226,8 +233,8 @@ imported row. External launchers must never edit `library.json` directly.
 
 ## Shell
 
-The sidebar lists the fifteen domains in four sections — Create (Image, Video,
-Music, Sound, Voice, 3D), Converse (Chat), Understand (Vision, Audio, Text,
+The sidebar lists the sixteen domains in four sections — Create (Image, Video,
+Music, Sound, Voice, 3D, Write), Converse (Chat), Understand (Vision, Audio, Text,
 Earth), System (Models, Server, Runs, Plugins) — with the machine status cluster
 as its only footer. The sidebar header is the wordmark (`mere` and a green
 period in Caveat Medium, bundled under `Resources/Fonts` and registered at

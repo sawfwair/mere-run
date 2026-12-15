@@ -35,6 +35,18 @@ final class Drama3Tests: MLXTestCase {
         XCTAssertEqual(acoustic.logits.asArray(Float.self).map(\.isFinite), [true, false, false])
     }
 
+    func testRepetitionRedrawKeepsUnseenSemanticTokensAndEndOfSpeech() {
+        let candidates = [2, 100, 101, 102]
+        let logits = MLXArray([Float(7), 12, 11, 8])
+        let recent = [100, 101, 100][...]
+        let masked = Drama3Model.repetitionRedrawLogits(logits, candidateIDs: candidates, recent: recent)
+        XCTAssertEqual(masked.asArray(Float.self), [7, -.infinity, -.infinity, 8])
+        let redraw = Drama3Model.semanticCandidates(masked, temperature: 0.6, redraw: true)
+        let kept = zip(redraw.ids.asArray(Int.self), redraw.logits.asArray(Float.self))
+            .compactMap { index, logit in logit.isFinite ? candidates[index] : nil }
+        XCTAssertEqual(kept, [102, 2])
+    }
+
     func testFP8DecodeKnownValues() {
         XCTAssertEqual(Drama3TensorArchive.decodeE4M3(0x38), 1)
         XCTAssertEqual(Drama3TensorArchive.decodeE4M3(0x7e), 448)

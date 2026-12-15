@@ -494,6 +494,26 @@ the byte count and SHA-256 of every emitted weights, configuration, provenance,
 and license file before publishing the staged directory. Their `--license-file`
 argument is mandatory and accepts only the exact pinned upstream license bytes.
 
+## DreamX-World 5B autoregressive transformer
+
+To reproduce the BF16 transformer for `video-dreamx-world-5b-ar-mlx`, run the
+converter with Python and NumPy from the repository root.
+
+```bash
+python3 scripts/model-conversion/convert_dreamx_ar_checkpoint.py \
+  --output ./dreamx-ar/model.safetensors
+shasum -a 256 ./dreamx-ar/model.safetensors
+```
+
+The converter streams `GD-ML/DreamX-World-5B` at revision
+`67487c4a61466bb7166d30b7187dd465e0ac9f6c`. It rounds FP32 to BF16
+with ties to even, maps tensor names and flattens the patch projection.
+The full causal transformer has 1,125 tensors, including all 300 camera
+tensors. The expected SHA-256 is
+`6f9390eaac60fd16cb992fe5f886c726badbf26f743450c9ac27382d95b4a59c`.
+The [managed snapshot](../../docs/model-sources.md#video-dreamx-world-5b-ar-mlx)
+keeps the Wan tokenizer, text encoder and VAE in a separate companion.
+
 ## DreamX-World 5B camera adapter
 
 `extract_dreamx_camera_adapter.py` reads safetensors headers and downloads only
