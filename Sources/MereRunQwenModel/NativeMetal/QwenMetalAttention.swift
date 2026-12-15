@@ -83,10 +83,21 @@ extension QwenMetalSource {
             v[j] = roundBF(roundBF(v[j] * factor * float(weight[(id % 32) * 4 + j])) * logistic(gate[j]));
         out[id] = bfloat4(v);
     }
+    inline uint mropeAxis(uint p) {
+        uint r = p % 3u;
+        if (r == 1u) return 1u;
+        if (r == 2u && p < 30u) return 2u;
+        return 0u;
+    }
+    inline uint rotaryPosition(uint position, uint p, uint4 dims, device const uint4 *mropePos, uint row) {
+        if (dims.x != 0u) return mropePos[row][mropeAxis(p)];
+        return uint(int(position) + as_type<int>(dims.y));
+    }
     kernel void rotary(device const float *q [[buffer(0)]], device const float *k [[buffer(1)]],
                        device const float *v [[buffer(2)]], device const ushort *qNorm [[buffer(3)]],
                        device const ushort *kNorm [[buffer(4)]], device float *rotated [[buffer(5)]],
-                       device ushort *cache [[buffer(6)]], constant uint2 &step [[buffer(12)]],
+                       device ushort *cache [[buffer(6)]], device const uint4 *mropePos [[buffer(7)]],
+                       constant uint4 &dims [[buffer(11)]], constant uint2 &step [[buffer(12)]],
                        uint3 grid [[threadgroup_position_in_grid]], uint i [[thread_index_in_threadgroup]]) {
         uint head = grid.x;
         q += grid.y * 8192; k += grid.y * 512; v += grid.y * 512; rotated += grid.y * 4096;
@@ -100,7 +111,9 @@ extension QwenMetalSource {
         threadgroup_barrier(mem_flags::mem_threadgroup);
         float y=src[i];
         if (i<64) {
-            float theta=float(position)*pow(1.e7f,-float(i%32)/32.f);
+            uint p = i & 31u;
+            uint rPos = rotaryPosition(position, p, dims, mropePos, grid.y);
+            float theta=float(rPos)*pow(1.e7f,-float(p)/32.f);
             y=roundBF(y*cos(theta)+(i<32?-1.f:1.f)*src[i^32]*sin(theta));
         }
         if (query) rotated[j]=y;
@@ -261,6 +274,8 @@ extension QwenMetalSource {
                                     device const bfloat *qNorm [[buffer(1)]],
                                     device float *indexQ [[buffer(2)]],
                                     device bfloat *indexRawK [[buffer(3)]],
+                                    device const uint4 *mropePos [[buffer(4)]],
+                                    constant uint4 &dims [[buffer(11)]],
                                     constant uint2 &step [[buffer(12)]],
                                     uint3 grid [[threadgroup_position_in_grid]],
                                     uint i [[thread_index_in_threadgroup]]) {
@@ -278,7 +293,9 @@ extension QwenMetalSource {
         threadgroup_barrier(mem_flags::mem_threadgroup);
         float y = src[i];
         if (i < 64u) {
-            float theta = float(pos) * pow(1.e7f, -float(i % 32u) / 32.f);
+            uint p = i & 31u;
+            uint rPos = rotaryPosition(pos, p, dims, mropePos, row);
+            float theta = float(rPos) * pow(1.e7f, -float(p) / 32.f);
             y = roundBF(y * cos(theta) + (i < 32u ? -1.f : 1.f) * src[i ^ 32u] * sin(theta));
         }
         indexQ[row * 512u + head * 128u + i] = y;
@@ -287,6 +304,8 @@ extension QwenMetalSource {
     kernel void qsaCompressBlocks(device const bfloat *indexRawK [[buffer(0)]],
                                   device const bfloat *kNorm [[buffer(1)]],
                                   device bfloat *indexCompressedK [[buffer(2)]],
+                                  device const uint4 *allPositions [[buffer(3)]],
+                                  constant uint4 &dims [[buffer(11)]],
                                   constant uint2 &step [[buffer(12)]],
                                   uint i [[thread_index_in_threadgroup]]) {
         uint firstBlock = step.x >> 2;
@@ -302,7 +321,9 @@ extension QwenMetalSource {
             threadgroup_barrier(mem_flags::mem_threadgroup);
             float y = src[i];
             if (i < 64u) {
-                float theta = float(base) * pow(1.e7f, -float(i % 32u) / 32.f);
+                uint p = i & 31u;
+                uint rPos = dims.x != 0u ? allPositions[base][mropeAxis(p)] : base;
+                float theta = float(rPos) * pow(1.e7f, -float(p) / 32.f);
                 y = roundBF(y * cos(theta) + (i < 32u ? -1.f : 1.f) * src[i ^ 32u] * sin(theta));
             }
             indexCompressedK[b * 128u + i] = bfloat(y);

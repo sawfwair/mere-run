@@ -322,6 +322,9 @@ extension Q35Generator {
 
     func resetPrefixKVCache() {
         prefixKVCache.removeAll()
+        #if os(macOS) && arch(arm64)
+        nativeTextSession?.prefixCache.clear()
+        #endif
     }
 
     func forkLayerCaches(_ caches: [Q35LayerCache?]) -> [Q35LayerCache?] {

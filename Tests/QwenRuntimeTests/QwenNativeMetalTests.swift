@@ -844,5 +844,238 @@ final class QwenNativeMetalTests: XCTestCase {
         XCTAssertThrowsError(try QwenMetalDraft.validate(root: tmp, expectedWeightsSHA256: String(repeating: "0", count: 64)))
         XCTAssertNoThrow(try QwenMetalDraft.validate(root: tmp, expectedWeightsSHA256: goodHash))
     }
+
+    func testQuantizedKVQ8AndQ4MatchBF16Reference() throws {
+        let gpu = try XCTUnwrap(MTLCreateSystemDefaultDevice())
+        let queue = try XCTUnwrap(gpu.makeCommandQueue())
+        let kernels = try QwenMetalKernels(device: gpu, enableDraft: false)
+        let seqLen = 12
+        let qBuf = try QwenMetalPlan.allocate(gpu, 8192)
+        let kBuf = try QwenMetalPlan.allocate(gpu, 512)
+        let vBuf = try QwenMetalPlan.allocate(gpu, 512)
+        let qNorm = try QwenMetalPlan.allocateBytes(gpu, 256 * 2)
+        let kNorm = try QwenMetalPlan.allocateBytes(gpu, 256 * 2)
+        let rotatedBF = try QwenMetalPlan.allocate(gpu, 4096)
+        let rotatedQ8 = try QwenMetalPlan.allocate(gpu, 4096)
+        let rotatedQ4 = try QwenMetalPlan.allocate(gpu, 4096)
+        let cacheBF = try QwenMetalPlan.allocateBytes(gpu, seqLen * NativeKVCachePrecision.bf16.bytesPerToken)
+        let cacheQ8 = try QwenMetalPlan.allocateBytes(gpu, seqLen * NativeKVCachePrecision.affine8.bytesPerToken)
+        let cacheQ4 = try QwenMetalPlan.allocateBytes(gpu, seqLen * NativeKVCachePrecision.affine4.bytesPerToken)
+        let mropePos = try QwenMetalPlan.allocateBytes(gpu, 16)
+        let selBlocks = try QwenMetalPlan.allocate(gpu, 512)
+        let outBF = try QwenMetalPlan.allocateBytes(gpu, 4096 * 2)
+        let outQ8 = try QwenMetalPlan.allocateBytes(gpu, 4096 * 2)
+        let outQ4 = try QwenMetalPlan.allocateBytes(gpu, 4096 * 2)
+
+        let qNormPtr = qNorm.contents().assumingMemoryBound(to: UInt16.self)
+        let kNormPtr = kNorm.contents().assumingMemoryBound(to: UInt16.self)
+        for i in 0..<256 {
+            qNormPtr[i] = toBF16(1.0)
+            kNormPtr[i] = toBF16(1.0)
+        }
+        let qPtr = qBuf.contents().assumingMemoryBound(to: Float.self)
+        let kPtr = kBuf.contents().assumingMemoryBound(to: Float.self)
+        let vPtr = vBuf.contents().assumingMemoryBound(to: Float.self)
+
+        for pos in 0..<seqLen {
+            for i in 0..<8192 { qPtr[i] = sin(Float(pos * 13 + i) * 0.017) * 0.7 }
+            for i in 0..<512 {
+                kPtr[i] = cos(Float(pos * 19 + i) * 0.023) * 0.8
+                vPtr[i] = sin(Float(pos * 29 + i) * 0.031) * 0.9
+            }
+            let rotOps: [(String, MTLBuffer, MTLBuffer)] = [
+                ("rotary", rotatedBF, cacheBF),
+                ("rotaryQ8", rotatedQ8, cacheQ8),
+                ("rotaryQ4", rotatedQ4, cacheQ4),
+            ]
+            guard let cmd = queue.makeCommandBuffer(), let enc = cmd.makeComputeCommandEncoder() else {
+                XCTFail("Command encoder failed"); return
+            }
+            var step = SIMD2<UInt32>(UInt32(pos), 1)
+            enc.setBytes(&step, length: 8, index: 12)
+            for (name, rotOut, cache) in rotOps {
+                let op = try kernels.operation(name, 18 * 256, [qBuf, kBuf, vBuf, qNorm, kNorm, rotOut, cache, mropePos])
+                op.encode(enc, rows: 1)
+            }
+            if pos == seqLen - 1 {
+                let attOps: [(String, MTLBuffer, MTLBuffer, MTLBuffer)] = [
+                    ("attendBF", rotatedBF, cacheBF, outBF),
+                    ("attendQ8", rotatedQ8, cacheQ8, outQ8),
+                    ("attendQ4", rotatedQ4, cacheQ4, outQ4),
+                ]
+                for (name, rotIn, cache, out) in attOps {
+                    let op = try kernels.operation(name, 16 * 256, [rotIn, cache, qBuf, out, selBlocks])
+                    op.encode(enc, rows: 1)
+                }
+            }
+            enc.endEncoding()
+            cmd.commit()
+            cmd.waitUntilCompleted()
+            XCTAssertEqual(cmd.status, .completed)
+        }
+
+        let refPtr = outBF.contents().assumingMemoryBound(to: UInt16.self)
+        let q8Ptr = outQ8.contents().assumingMemoryBound(to: UInt16.self)
+        let q4Ptr = outQ4.contents().assumingMemoryBound(to: UInt16.self)
+        var maxQ8Diff: Float = 0
+        var maxQ4Diff: Float = 0
+        for i in 0..<4096 {
+            let ref = fromBF16(refPtr[i])
+            maxQ8Diff = max(maxQ8Diff, abs(ref - fromBF16(q8Ptr[i])))
+            maxQ4Diff = max(maxQ4Diff, abs(ref - fromBF16(q4Ptr[i])))
+        }
+        XCTAssertLessThan(maxQ8Diff, 0.02, "Q8 KV attention should closely match BF16")
+        XCTAssertLessThan(maxQ4Diff, 0.15, "Q4 KV attention should approximate BF16 within quantization noise")
+    }
+
+    func testMultimodalEmbedAndInterleavedMRoPE() throws {
+        let gpu = try XCTUnwrap(MTLCreateSystemDefaultDevice())
+        let queue = try XCTUnwrap(gpu.makeCommandQueue())
+        let kernels = try QwenMetalKernels(device: gpu, enableDraft: false)
+
+        // 1. Verify embedMultimodal replaces masked rows with exact BF16 vision embeddings.
+        let packed = try QwenMetalPlan.allocate(gpu, 2 * 256)
+        let scales = try QwenMetalPlan.allocateBytes(gpu, 2 * 32 * 2)
+        let biases = try QwenMetalPlan.allocateBytes(gpu, 2 * 32 * 2)
+        let hidden = try QwenMetalPlan.allocate(gpu, 2 * 8192)
+        let visionEmbeds = try QwenMetalPlan.allocateBytes(gpu, 2 * 2048 * 2)
+        let visionMask = try QwenMetalPlan.allocateBytes(gpu, 2)
+        let sPtr = scales.contents().assumingMemoryBound(to: UInt16.self)
+        let bPtr = biases.contents().assumingMemoryBound(to: UInt16.self)
+        for i in 0..<64 { sPtr[i] = toBF16(0.0); bPtr[i] = toBF16(1.5) }
+        let visPtr = visionEmbeds.contents().assumingMemoryBound(to: UInt16.self)
+        for c in 0..<2048 { visPtr[2048 + c] = toBF16(Float(c % 7) - 3.0) }
+        let maskPtr = visionMask.contents().assumingMemoryBound(to: UInt8.self)
+        maskPtr[0] = 0; maskPtr[1] = 1
+
+        let tokens: [UInt32] = [0, 1]
+        let embedOp = try kernels.operation("embedMultimodal", 2048, [packed, scales, biases, hidden, visionEmbeds, visionMask])
+        guard let cmd = queue.makeCommandBuffer(), let enc = cmd.makeComputeCommandEncoder() else {
+            XCTFail("Encoder failed"); return
+        }
+        tokens.withUnsafeBytes { enc.setBytes($0.baseAddress!, length: $0.count, index: 10) }
+        embedOp.encode(enc, rows: 2)
+        enc.endEncoding()
+        cmd.commit()
+        cmd.waitUntilCompleted()
+        XCTAssertEqual(cmd.status, .completed)
+
+        let hPtr = hidden.contents().assumingMemoryBound(to: Float.self)
+        XCTAssertEqual(hPtr[0], 1.5, accuracy: 1e-3)
+        XCTAssertEqual(hPtr[2048], 1.5, accuracy: 1e-3)
+        XCTAssertEqual(hPtr[8192 + 5], 2.0, accuracy: 1e-3)
+        XCTAssertEqual(hPtr[8192 + 6144 + 5], 2.0, accuracy: 1e-3)
+
+        // 2. Verify rotary interleaved 3D MRoPE matches mrope_section [11, 11, 10] reference.
+        let qBuf = try QwenMetalPlan.allocate(gpu, 8192)
+        let kBuf = try QwenMetalPlan.allocate(gpu, 512)
+        let vBuf = try QwenMetalPlan.allocate(gpu, 512)
+        let normBuf = try QwenMetalPlan.allocateBytes(gpu, 256 * 2)
+        let rotated = try QwenMetalPlan.allocate(gpu, 4096)
+        let cache = try QwenMetalPlan.allocateBytes(gpu, 2048)
+        let mropeBuf = try QwenMetalPlan.allocateBytes(gpu, 16)
+        let nPtr = normBuf.contents().assumingMemoryBound(to: UInt16.self)
+        for i in 0..<256 { nPtr[i] = toBF16(1.0) }
+        let qIn = qBuf.contents().assumingMemoryBound(to: Float.self)
+        for i in 0..<256 { qIn[i] = Float((i % 5) + 1) * 0.25 }
+        let pos3 = SIMD4<UInt32>(3, 17, 29, 0)
+        mropeBuf.contents().assumingMemoryBound(to: SIMD4<UInt32>.self)[0] = pos3
+
+        let rotOp = try kernels.operation(
+            "rotary", 18 * 256, [qBuf, kBuf, vBuf, normBuf, normBuf, rotated, cache, mropeBuf],
+            SIMD4<UInt32>(1, 0, 0, 0)
+        )
+        guard let cmd2 = queue.makeCommandBuffer(), let enc2 = cmd2.makeComputeCommandEncoder() else {
+            XCTFail("Encoder failed"); return
+        }
+        var step = SIMD2<UInt32>(0, 1)
+        enc2.setBytes(&step, length: 8, index: 12)
+        rotOp.encode(enc2, rows: 1)
+        enc2.endEncoding()
+        cmd2.commit()
+        cmd2.waitUntilCompleted()
+        XCTAssertEqual(cmd2.status, .completed)
+
+        let outQ = rotated.contents().assumingMemoryBound(to: Float.self)
+        var sqSum: Float = 0
+        for i in 0..<256 { sqSum += qIn[i] * qIn[i] }
+        let inv = 1.0 / sqrt(sqSum / 256.0 + 1e-6)
+        for p in 0..<32 {
+            let axis: Int = (p % 3 == 1) ? 1 : ((p % 3 == 2 && p < 30) ? 2 : 0)
+            let axisPos = Float(axis == 0 ? pos3.x : (axis == 1 ? pos3.y : pos3.z))
+            let theta = axisPos * pow(1e7, -Float(p) / 32.0)
+            let x0 = qIn[p] * inv
+            let x1 = qIn[p + 32] * inv
+            let expected0 = x0 * cos(theta) - x1 * sin(theta)
+            XCTAssertEqual(outQ[p], expected0, accuracy: 0.02, "MRoPE mismatch at pair \(p) (axis \(axis))")
+        }
+    }
+
+    func testLoRADeltaKernelsMatchReference() throws {
+        let gpu = try XCTUnwrap(MTLCreateSystemDefaultDevice())
+        let queue = try XCTUnwrap(gpu.makeCommandQueue())
+        let kernels = try QwenMetalKernels(device: gpu, enableDraft: false)
+        let inDim = 512, outDim = 256, rank = 8, rows = 3
+        let scale: Float = 0.5
+
+        let xBuf = try QwenMetalPlan.allocateBytes(gpu, rows * inDim * 2)
+        let aBuf = try QwenMetalPlan.allocate(gpu, rank * inDim)
+        let bBuf = try QwenMetalPlan.allocate(gpu, outDim * rank)
+        let tmpBuf = try QwenMetalPlan.allocate(gpu, rows * rank)
+        let yBuf = try QwenMetalPlan.allocate(gpu, rows * outDim)
+
+        let xPtr = xBuf.contents().assumingMemoryBound(to: UInt16.self)
+        let aPtr = aBuf.contents().assumingMemoryBound(to: Float.self)
+        let bPtr = bBuf.contents().assumingMemoryBound(to: Float.self)
+        let yPtr = yBuf.contents().assumingMemoryBound(to: Float.self)
+        var xF = [Float](repeating: 0, count: rows * inDim)
+        for i in 0..<xF.count {
+            let bf = toBF16(sin(Float(i) * 0.03) * 0.5)
+            xPtr[i] = bf
+            xF[i] = fromBF16(bf)
+        }
+        for i in 0..<(rank * inDim) { aPtr[i] = cos(Float(i) * 0.05) * 0.1 }
+        for i in 0..<(outDim * rank) { bPtr[i] = sin(Float(i) * 0.07) * 0.2 }
+        var yInit = [Float](repeating: 0, count: rows * outDim)
+        for i in 0..<yInit.count {
+            yInit[i] = Float((i % 11) - 5) * 0.25
+            yPtr[i] = yInit[i]
+        }
+
+        let downOp = try kernels.operation(
+            "loraDownBF", rank * 256, [xBuf, aBuf, tmpBuf],
+            SIMD4(UInt32(inDim), UInt32(rank), 0, 0), groupOverride: 256
+        )
+        let upOp = try kernels.operation(
+            "loraUpAddF32", outDim, [tmpBuf, bBuf, yBuf],
+            SIMD4(UInt32(rank), UInt32(outDim), UInt32(outDim), scale.bitPattern)
+        )
+        guard let cmd = queue.makeCommandBuffer(), let enc = cmd.makeComputeCommandEncoder() else {
+            XCTFail("Encoder failed"); return
+        }
+        downOp.encode(enc, rows: rows)
+        upOp.encode(enc, rows: rows)
+        enc.endEncoding()
+        cmd.commit()
+        cmd.waitUntilCompleted()
+        XCTAssertEqual(cmd.status, .completed)
+
+        var maxErr: Float = 0
+        for row in 0..<rows {
+            var h = [Float](repeating: 0, count: rank)
+            for r in 0..<rank {
+                var sum: Float = 0
+                for k in 0..<inDim { sum += xF[row * inDim + k] * aPtr[r * inDim + k] }
+                h[r] = sum
+            }
+            for col in 0..<outDim {
+                var delta: Float = 0
+                for r in 0..<rank { delta += h[r] * bPtr[col * rank + r] }
+                let expected = yInit[row * outDim + col] + scale * delta
+                maxErr = max(maxErr, abs(yPtr[row * outDim + col] - expected))
+            }
+        }
+        XCTAssertLessThan(maxErr, 0.02, "LoRA delta kernel output should match CPU reference")
+    }
 }
 #endif

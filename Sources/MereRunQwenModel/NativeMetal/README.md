@@ -23,11 +23,21 @@ describe the release gates and measured benchmarks.
   decode tiles, `M=16` prefill tiles, and quantized DFlash2 draft kernels.
   Older Macs fall back to Metal 3 kernels in `QwenMetalAlgebra` and
   `QwenMetalSource`.
-- `QwenMetalAttention` contains recurrent updates, dense causal grouped
-  attention (positions `< 2048`), QSA sparse attention indexer kernels
-  (`qsaIndexProj`, `qsaRotateQAndStoreK`, `qsaCompressBlocks`,
-  `qsaSelectBlocks` for positions `>= 2048` up to 65,536), partial rotary
-  embedding, dilated convolution and PLE gating.
+- `QwenMetalAttention` and `QwenMetalQuantizedKV` contain recurrent updates,
+  dense causal grouped attention (positions `< 2048`), QSA sparse attention
+  indexer kernels (`qsaIndexProj`, `qsaRotateQAndStoreK`, `qsaCompressBlocks`,
+  `qsaSelectBlocks` up to 262,144 tokens), BF16 / affine 8-bit (`rotaryQ8`/
+  `attendQ8`) / affine 4-bit (`rotaryQ4`/`attendQ4`) KV storage, interleaved 3D
+  M-RoPE (`mrope_section = [11, 11, 10]`), `embedMultimodal` for vision
+  embeddings, dilated convolution, PLE gating, and two-stage PEFT LoRA kernels.
+- `QwenMetalPrefixCache` captures and restores complete GPU-resident session
+  state (KV, QSA, active GDN delta slot, conv rings, PLE history, DFlash2 KV
+  and proposals) via a single `MTLBlitCommandEncoder`, powering both LRU prefix
+  caching (`cacheWarmOnly` and multi-turn hits) and lazy-snapshot cooperative
+  multi-client serving.
+- `QwenMetalLoRA` loads Hugging Face PEFT LoRA adapters (`adapter_config.json`
+  + `.safetensors`) and attaches dynamic GPU delta dispatches without reloading
+  the 20 GB base weights.
 - `QwenMetalDraft` and `QwenMetalSource` implement the optional DFlash2
   proposal network (load-time quantized to Q4 in memory, proposal-only, with
   SHA-256 integrity validation for managed `<model-root>/dflash2/` installs
@@ -38,12 +48,12 @@ describe the release gates and measured benchmarks.
   and confidence heuristic affect proposal quality and cost only.
 - `QwenMetalDecoder` owns one queue. It prefills up to 32 prompt positions
   per command on Apple10 (up to 8 on Metal 3), grows KV/QSA buffers on demand
-  from 2,048 up to 65,536 tokens (skipping QSA dispatches when total context
+  from 2,048 up to 262,144 tokens (skipping QSA dispatches when total context
   stays within 2,048), verifies up to 8 positions per speculative greedy step,
   and exposes full 248,320 FP32 logits readout (`prefillLogits` /
   `decodeNextLogits`) for sampled, constrained, and logprob-capturing requests.
-  Never share this mutable session across actors. Position zero ignores prior
-  recurrent state. No prefix snapshot is reusable.
+  Position zero ignores prior recurrent state; prefix snapshots and concurrent
+  request slots restore exact GPU state via `QwenMetalStateSnapshot`.
 
 ## Verification invariants
 

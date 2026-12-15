@@ -100,6 +100,7 @@ package final class QwenMetalDraft {
     let acceptVerify: QwenMetalDispatch
     let output: MTLBuffer
     let confidence: MTLBuffer
+    let kvCaches: [MTLBuffer]
 
     init(plan: QwenMetalPlan, root: URL, features: MTLBuffer, draftBits: Int = 4) throws {
         let gpu = plan.weights.device
@@ -111,6 +112,7 @@ package final class QwenMetalDraft {
         let contextInput = try QwenMetalPlan.allocate(gpu, 2048*batch)
         let dynamic = try QwenMetalPlan.allocate(gpu, 512*8)
         let cache = try (0..<5).map { _ in try QwenMetalPlan.allocate(gpu, 2056*256) }
+        kvCaches = cache
         let ctxK = try (0..<5).map { _ in try QwenMetalPlan.allocate(gpu, 256*batch) }
         let ctxV = try (0..<5).map { _ in try QwenMetalPlan.allocate(gpu, 256*batch) }
         let q = plan.workspace[0], k = plan.workspace[1], v = plan.workspace[2]

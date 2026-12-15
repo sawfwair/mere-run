@@ -11,27 +11,28 @@ final class Q35RuntimeTuningTests: XCTestCase {
             base, sampling: Q35Sampling.generationConfig(for: base, promptTokenCount: 0)
         ))
 
-        // Native Metal handles sampling, penalties, JSON, tools, logprobs, and >2K budgets directly.
+        // Native Metal handles sampling, penalties, JSON, tools, logprobs, quantized KV,
+        // local LoRA, cacheWarmOnly, and contexts up to 262,144 directly.
         let nativeHandled: [(inout ChatRequest) -> Void] = [
-            { $0.temperature = 0.6 }, { $0.maxTokens = 8192 },
+            { $0.temperature = 0.6 }, { $0.maxTokens = 8192 }, { $0.maxTokens = 131_072 },
             { $0.requiresJSON = true }, { $0.presencePenalty = 0.2 }, { $0.frequencyPenalty = 0.5 },
             { $0.repetitionPenalty = 1.1 }, { $0.logprobCapture = .tokens },
+            { $0.kvCacheMode = .affine8 }, { $0.kvCacheMode = .affine4 },
+            { $0.cacheWarmOnly = true }, { $0.lora = .local(path: "/tmp/adapter.safetensors", scale: 1.0) },
         ]
         for mutate in nativeHandled {
             var request = base
             mutate(&request)
             XCTAssertTrue(Q35Generator.acceptsNativeText(request))
             let sampling = Q35Sampling.generationConfig(for: request, promptTokenCount: 0)
-            if request.maxTokens == 8192 && request.temperature == 0 {
-                XCTAssertTrue(Q35Generator.usesFastGreedyNativePath(request, sampling: sampling))
-            } else {
-                XCTAssertFalse(Q35Generator.usesFastGreedyNativePath(request, sampling: sampling))
-            }
+            let expectsFastGreedy = request.temperature == 0 && !request.requiresJSON
+                && !sampling.hasActivePenalties && !request.logprobCapture.isEnabled
+            XCTAssertEqual(Q35Generator.usesFastGreedyNativePath(request, sampling: sampling), expectsFastGreedy)
         }
 
-        // Unsupported cache/batching/capacity/LoRA modes cleanly fall back to MLX.
+        // Only out-of-range budgets and unsupported polar2 KV fall back to MLX.
         let mlxFallbacks: [(inout ChatRequest) -> Void] = [
-            { $0.maxTokens = 65_536 }, { $0.kvCacheMode = .affine8 }, { $0.cacheWarmOnly = true },
+            { $0.maxTokens = 262_144 }, { $0.kvCacheMode = .polar2 },
         ]
         for mutate in mlxFallbacks {
             var request = base

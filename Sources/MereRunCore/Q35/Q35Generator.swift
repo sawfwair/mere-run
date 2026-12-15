@@ -143,7 +143,7 @@ public actor Q35Generator: ChatGenerator {
         return try await withRequestStream {
             let rootURL = try await resolveModelRoot(modelPath: modelPath, progressHandler: progressHandler)
             #if os(macOS) && arch(arm64)
-            if let native = try tryNativeText(request, root: rootURL, progress: progressHandler) { return native }
+            if let native = try await tryNativeText(request, root: rootURL, progress: progressHandler) { return native }
             #endif
             let loadStart = Date()
             try ensureLoaded(rootURL: rootURL, lora: request.lora ?? defaultLoRA, progressHandler: progressHandler)
@@ -204,15 +204,22 @@ public actor Q35Generator: ChatGenerator {
     }
 
     public func prefixKVCacheStats() -> PrefixKVCacheStats {
-        PrefixKVCacheStats(
+        #if os(macOS) && arch(arm64)
+        let nativeEntries = nativeTextSession?.prefixCache.count ?? 0
+        let nativeStoredTokens = nativeTextSession?.prefixCache.storedTokens ?? 0
+        #else
+        let nativeEntries = 0
+        let nativeStoredTokens = 0
+        #endif
+        return PrefixKVCacheStats(
             enabled: prefixKVCacheEnabled,
-            entries: prefixKVCache.count,
+            entries: prefixKVCache.count + nativeEntries,
             maxEntries: Self.prefixKVCacheMaxEntries,
             hits: prefixKVCacheHits,
             misses: prefixKVCacheMisses,
             storedPrefixes: prefixKVCacheStores,
             reusedTokens: prefixKVCacheReusedTokens,
-            storedTokens: prefixKVCache.keys.reduce(0) { $0 + $1.tokens.count }
+            storedTokens: prefixKVCache.keys.reduce(0) { $0 + $1.tokens.count } + nativeStoredTokens
         )
     }
 

@@ -202,61 +202,74 @@ matched on all 128 items (0 paired diffs) with one length-capped item (`R25`,
 1,920 tokens) from Metal 4's BF16 MMA rounding order. All 18 native GPU tests
 in `QwenNativeMetalTests` and all 5 `Q35RuntimeTuningTests` pass.
 
-### Phase 4: QSA sparse attention, full request surface, managed DFlash2 and default promotion (`v6`, 14 December 2026)
+### Phase 4–5: full Qwen4 feature parity, 262K quantized KV, vision, LoRA, prefix caching, concurrent serving and default promotion (`v6`/`v7`, 14 December 2026)
 
-All four single-machine qualification gaps were closed on Apple Silicon,
-promoting `MERERUN_QWEN4_NATIVE_METAL` to **enabled by default** (opt out with
-`MERERUN_QWEN4_NATIVE_METAL=0`):
+All single-machine qualification and feature-parity gaps were closed on Apple
+Silicon, promoting `MERERUN_QWEN4_NATIVE_METAL` to **enabled by default** (opt
+out with `MERERUN_QWEN4_NATIVE_METAL=0`):
 
-- **Long-context QSA sparse attention up to 65,536 tokens**: Implemented
-  `qsaIndexProj`, `qsaRotateQAndStoreK`, `qsaCompressBlocks`, and
+- **Long-context QSA sparse attention up to 262,144 tokens + quantized KV (`--kv-bits 8` / `--kv-bits 4`)**:
+  Implemented `qsaIndexProj`, `qsaRotateQAndStoreK`, `qsaCompressBlocks`, and
   `qsaSelectBlocks` (exact top-512 4-token compressed block selection beyond
   position 2,048) with on-demand power-of-2 KV/indexer buffer growth from 2,048
-  up to 65,536 tokens and zero-overhead QSA skipping when total context stays
-  within 2,048. Updated the DFlash2 draft KV cache to a circular 2,056-slot
-  sliding window so speculation continues past 2,048 tokens. Verified exact
-  6-digit passkey retrieval at **4K** (`748291`, 85.8 tok/s; 100-token summary
-  at **82.22 tok/s**) and **8K** (`519304`, 64.7 tok/s) with DFlash2 active.
-- **Full text request surface**: Added `mppLmHeadLogitsQ4` (and Metal 3
-  `lmHeadLogits`) for full 248,320 FP32 logits readout, routing sampling
-  (`temperature`, `topK`, `topP`, `minP`, `seed`, penalties, banned tokens),
-  JSON-object mode (`--response-format json_object`), schema constraints,
-  logprob capture, and `preparedPrompt` natively without loading MLX model
-  weights. Greedy tool-calling requests (including `--tool-loop`) run on the
-  fast DFlash2 path via `Q35ToolParser.StreamingCompletionDetector`. Verified
-  on the real checkpoint: deterministic seeded sampling (`--seed 42` bit-exact
-  across runs), `json_object` constrained decoding (**108.05 tok/s**), and
-  end-to-end `write_file` tool-loop execution on DFlash2.
-- **Exact FP32 `lm_head` argmax**: Removed BF16 logit truncation before argmax
-  in `mppLmHeadArgmaxQ4` and `lmHeadArgmax` so argmax matches the full FP32
-  logits readout and eliminates artificial 7-bit BF16 logit ties.
+  up to 262,144 tokens and zero-overhead QSA skipping when total context stays
+  within 2,048. Added `rotaryQ8`/`rotaryQ4` and `attendQ8`/`attendQ4` (group-64
+  affine 8-bit at 1,088 B/tok and 4-bit at 576 B/tok) in `QwenMetalQuantizedKV`.
+  Updated the DFlash2 draft KV cache to a circular 2,056-slot sliding window so
+  speculation continues past 2,048 tokens. Verified exact 6-digit passkey
+  retrieval with DFlash2 at **4K** (BF16 `748291` at 85.8 tok/s; Q8 `614928` at
+  60.9 tok/s; Q4 `382751` at 73.6 tok/s), **8K** (`519304`, 64.7 tok/s), and
+  **~68K** (`904716` with Q4 KV at **44.39 tok/s**).
+- **Multimodal vision (`--image`) with interleaved 3D M-RoPE**: Added
+  `embedMultimodal` and exact `mrope_section = [11, 11, 10]` interleaved 3D
+  M-RoPE (`mropeAxis` + post-prefill `ropeDelta`) in Metal, paired with lazy
+  standalone `Q35VisionTower` loading (0 MB overhead on text-only prompts, zero
+  MLX text weights loaded). Verified on a synthetic red-circle/blue-background
+  PNG (`"A red circle is centered on a blue background."` at **209.61 tok/s**
+  decode with DFlash2).
+- **Native PEFT LoRA (`--lora`, `--lora-scale`)**: Added `QwenMetalLoRA`
+  (`loraDownBF`/`loraDownF32` + `loraUpAddF32`) applying dynamic low-rank
+  deltas (`y += scale * (x @ A^T) @ B^T`) directly to Qwen4 attention and GDN
+  projections without reloading base weights, and registered `.qwen4` under
+  `--lora`/`--lora-scale` in `MereRunContract`. Verified zero-delta LoRA parity
+  at **195.39 tok/s** on the real checkpoint.
+- **GPU-blitted prefix caching + `cacheWarmOnly` + concurrent serving**: Added
+  `QwenMetalStateSnapshot` and bounded LRU `QwenMetalPrefixCache` capturing
+  active KV/QSA/GDN/conv/PLE/DFlash2 GPU state in one blit command buffer
+  (`< 0.5 ms`), plus lazy-snapshot cooperative quantum multiplexing for
+  concurrent `api serve` clients (`MERERUN_Q35_PREFIX_KV_CACHE=1`,
+  `MERERUN_Q35_CONTINUOUS_BATCHING=1`). Verified on loopback `api serve`: Turn 2
+  system-prompt prefix hit cut wall time **16×** (`1.48 s → 0.09 s`), and two
+  concurrent streaming requests completed simultaneously in `0.44 s` / `0.46 s`
+  on native Metal with DFlash2.
+- **Full text request surface + FP32 `lm_head`**: Added `mppLmHeadLogitsQ4`
+  (and Metal 3 `lmHeadLogits`) for full 248,320 FP32 logits readout (sampling,
+  seeds, penalties, `--response-format json_object` at **108.05 tok/s**, schema
+  constraints, logprobs, `preparedPrompt`, and `--tool-loop` on DFlash2), and
+  removed BF16 logit truncation before argmax in `mppLmHeadArgmaxQ4` and
+  `lmHeadArgmax`.
 - **Managed pinned DFlash2 companion provisioning**: Added
   `RadixArk/Qwen4-35B-A3B-Dflash2` at revision
   `162f0a55c9d0649a91eaf7d4514df15f6c5c95c8` as a `mountedHubFallbacks`
-  component under `<model-root>/dflash2/` in `ManagedModelCatalog+Chat.swift`.
-  Auto-discovered on load with cached streaming SHA-256 verification
-  (`50dd263ecee4e8e8ec26c1a7c3d3b9630450305483c35cad2f4b60cb7ad3dc9d`); corrupt
-  or incompatible installs fail closed while missing `dflash2/` directories
-  degrade cleanly to target-only native Metal.
+  component under `<model-root>/dflash2/` with cached streaming SHA-256
+  verification (`50dd263ecee4e8e8ec26c1a7c3d3b9630450305483c35cad2f4b60cb7ad3dc9d`).
 
-| Benchmark (`v6`, M5 Max, release `mere.run`) | Result |
+| Benchmark (`v6`/`v7`, M5 Max, release `mere.run`) | Result |
 | --- | --- |
 | Target-only fixed probes (`speed.py`, Trial A / B) | **141.90 tok/s** (80.5 ms TTFT) / 116.84 tok/s (desktop GPU contention) |
 | Speculative fixed probes (`speed.py`, Trial A / B) | 189.89 tok/s / **212.60 tok/s** (`LRU` 219.8, `MoE` 225.8, peak **240.4**, 83.7 ms TTFT) |
 | Paired speed parity (`v6SerialA` vs `v6SpecA/B`, `v6SerialB`) | **0 / 21 diffs** across all four arms |
-| Retrieval boundary (`1,022` & `1,892` tok, `v6Boundary2`) | **Pass (209.38 tok/s; 2.12 s / 3.25 s)** |
-| Long-context QSA needle + DFlash2 (`4K` / `8K`) | **Pass**: `748291` (85.8 tok/s; 100-tok summary 82.22 tok/s) / `519304` (64.7 tok/s) |
+| Retrieval boundary (`1,022` & `1,892` tok, `v6Boundary2` / `v7Boundary`) | **Pass** (`572913` & `631708`): `209.38 tok/s` (`v6`) / `183.63 tok/s` (`v7`) |
+| Long-context QSA needle + DFlash2 (`4K` BF16/Q8/Q4, `8K`, `~68K` Q4) | **Pass**: 4K `748291`/`614928`/`382751` (61–86 tok/s), 8K `519304` (64.7 tok/s), **68K** `904716` (**44.39 tok/s**) |
+| Vision (`--image`), LoRA (`--lora`), `api serve` prefix cache & batching | **Pass**: Vision **209.61 tok/s**, LoRA **195.39 tok/s**, prefix cache `1.48 s → 0.09 s`, 2-client concurrent `0.44 s / 0.46 s` |
 | 128-Q thinking QA (`v6QA` draft / `v6Ref` serial) | `122/111`, **215.72 tok/s** (82.99 s) / **109.82 tok/s** (144.30 s); **0 / 128** paired diffs (`R25` & `C12` fixed; `F15` length-capped as in MLX) |
-| Unit tests (`QwenNativeMetalTests`, `Q35RuntimeTuningTests`, catalog) | **23 / 23**, **6 / 6**, **1 / 1** passing |
+| Unit tests (`QwenNativeMetalTests`, `Q35RuntimeTuningTests`, catalog) | **26 / 26**, **6 / 6**, **1 / 1** passing |
 
 ### Remaining work
 
 1. **Multi-machine qualification**: Validate performance, thermal behavior,
    low-memory admission, and fallback transitions on additional Apple Silicon
    generations (M1–M4 Metal 3 Macs and smaller-RAM hosts).
-2. **Contexts beyond 65,536 tokens**: Requests above 65,536 tokens currently
-   fall back to MLX; extending native Metal beyond 64K requires chunked or
-   quantized KV storage.
-3. **Disjoint multilingual acceptance sweep**: Measure DFlash2 shortlist
+2. **Disjoint multilingual acceptance sweep**: Measure DFlash2 shortlist
    acceptance and recalibrate the cost model on non-English / multilingual
    prompts across multiple devices.

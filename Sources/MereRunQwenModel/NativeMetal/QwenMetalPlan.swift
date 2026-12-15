@@ -4,7 +4,7 @@ import Metal
 
 /// Immutable bindings for a sequence of GPU operations. All mutable state belongs to one session.
 struct QwenMetalDispatch {
-    let pipeline: MTLComputePipelineState
+    var pipeline: MTLComputePipelineState
     var arguments: [MTLBuffer]
     let argIndices: [Int]
     let highArguments: [MTLBuffer]
@@ -91,6 +91,7 @@ struct QwenMetalKernels {
     init(device: MTLDevice, enableDraft: Bool = false) throws {
         let source = [
             QwenMetalSource.algebra, QwenMetalSource.specializations, QwenMetalSource.attention,
+            QwenMetalSource.quantizedKV,
             enableDraft ? QwenMetalSource.proposal : "",
         ].joined(separator: "\n")
         let library = try device.makeLibrary(source: source, options: nil)
@@ -164,11 +165,22 @@ final class QwenMetalPlan {
         let selectIdx: Int
     }
 
+    struct LoRASite {
+        let afterStepIndex: Int
+        let input: MTLBuffer
+        let inputIsBF16: Bool
+        let output: MTLBuffer
+        let outputStride: Int
+        let inDim: Int
+        let outDim: Int
+    }
+
     let weights: QwenMetalWeights
     let kernels: QwenMetalKernels
     let maxBatch: Int
     var maxPrefillWidth: Int
     var kvCapacity: Int = QwenMetalDecoder.capacity
+    var kvPrecision: NativeKVCachePrecision = .bf16
     let hidden: MTLBuffer
     let mixed: MTLBuffer
     let normal: MTLBuffer
@@ -188,9 +200,22 @@ final class QwenMetalPlan {
     let qsaIndexQ: MTLBuffer
     let qsaSelectedBlocks: MTLBuffer
     var qsaBlockKeys: MTLBuffer
+    let mropePos: MTLBuffer
+    var allPositions: MTLBuffer
+    let visionEmbeds: MTLBuffer
+    let visionMask: MTLBuffer
+    let loraScratch: MTLBuffer
     private let packQueue: MTLCommandQueue?
     var steps = [QwenMetalDispatch]()
     var attentionBindings = [AttentionCacheBinding]()
+    var kvCaches = [MTLBuffer]()
+    var qsaRawKCaches = [MTLBuffer]()
+    var qsaCompKCaches = [MTLBuffer]()
+    var deltaStates = [MTLBuffer]()
+    var linearConvHistories = [MTLBuffer]()
+    var pleConvHistory: MTLBuffer?
+    var loraSites = [String: LoRASite]()
+    var embedMultimodalOp: QwenMetalDispatch?
     var logitsHead: QwenMetalDispatch?
     var bodyCount = 0
     var headIndex = 0
@@ -206,6 +231,13 @@ final class QwenMetalPlan {
     static func allocate(_ device: MTLDevice, _ count: Int) throws -> MTLBuffer {
         guard let buffer = device.makeBuffer(length: count * 4, options: .storageModeShared) else {
             throw NativeMetalFailure("Insufficient storage for \(count) elements.")
+        }
+        return buffer
+    }
+
+    static func allocateBytes(_ device: MTLDevice, _ byteCount: Int) throws -> MTLBuffer {
+        guard let buffer = device.makeBuffer(length: max(16, byteCount), options: .storageModeShared) else {
+            throw NativeMetalFailure("Insufficient storage for \(byteCount) bytes.")
         }
         return buffer
     }
@@ -236,36 +268,70 @@ final class QwenMetalPlan {
         qsaIndexQ = try Self.allocate(device, 512 * batch)
         qsaSelectedBlocks = try Self.allocate(device, 512 * batch)
         qsaBlockKeys = try Self.allocate(device, (QwenMetalDecoder.capacity / 4) * batch)
+        mropePos = try Self.allocateBytes(device, batch * 16)
+        allPositions = try Self.allocateBytes(device, QwenMetalDecoder.capacity * 16)
+        visionEmbeds = try Self.allocateBytes(device, batch * 2048 * 2)
+        visionMask = try Self.allocateBytes(device, batch)
+        loraScratch = try Self.allocate(device, batch * 256)
         packQueue = kernels.hasMPP ? device.makeCommandQueue() : nil
         workspace = try [8192, 8192, 16384, 8192, 8192, 8192, 8192].map { try Self.allocate(device, $0 * batch) }
     }
 
-    func ensureCapacity(_ needed: Int, program: inout [QwenMetalDispatch]) throws {
-        guard needed > kvCapacity else { return }
+    func ensureCapacity(
+        _ needed: Int, precision: NativeKVCachePrecision = .bf16, program: inout [QwenMetalDispatch]
+    ) throws {
         guard needed <= QwenMetalDecoder.maxCapacity else {
             throw NativeMetalFailure("Requested context \(needed) exceeds native limit \(QwenMetalDecoder.maxCapacity).")
         }
+        let needsGrow = needed > kvCapacity
+        let needsPrecision = precision != kvPrecision
+        guard needsGrow || needsPrecision else { return }
         var target = kvCapacity
         while target < needed { target *= 2 }
         target = min(target, QwenMetalDecoder.maxCapacity)
         let device = weights.device
         let maxBlocks = target / 4
-        let newBlockKeys = try Self.allocate(device, maxBlocks * maxBatch)
-        qsaBlockKeys = newBlockKeys
-        for binding in attentionBindings {
-            let newCache = try Self.allocate(device, target * 512)
-            let newRawK = try Self.allocate(device, target * 64)
-            let newCompK = try Self.allocate(device, maxBlocks * 64)
+        guard let rotaryPSO = kernels.programs[precision.rotaryKernelName],
+              let attendPSO = kernels.programs[precision.attendKernelName] else {
+            throw NativeMetalFailure("Missing KV precision pipelines for \(precision).")
+        }
+        if needsGrow {
+            qsaBlockKeys = try Self.allocate(device, maxBlocks * maxBatch)
+            allPositions = try Self.allocateBytes(device, target * 16)
+        }
+        for (idx, binding) in attentionBindings.enumerated() {
+            let newCache = try Self.allocateBytes(device, target * precision.bytesPerToken)
+            kvCaches[idx] = newCache
+            program[binding.rotaryIdx].pipeline = rotaryPSO
             program[binding.rotaryIdx].arguments[6] = newCache
+            program[binding.attendIdx].pipeline = attendPSO
             program[binding.attendIdx].arguments[1] = newCache
-            program[binding.rotateQIdx].arguments[3] = newRawK
-            program[binding.compressIdx].arguments[0] = newRawK
-            program[binding.compressIdx].arguments[2] = newCompK
-            program[binding.selectIdx].arguments[1] = newCompK
-            program[binding.selectIdx].arguments[2] = newBlockKeys
-            program[binding.selectIdx].shape = SIMD4(UInt32(maxBlocks), 0, 0, 0)
+            if needsGrow {
+                let newRawK = try Self.allocate(device, target * 64)
+                let newCompK = try Self.allocate(device, maxBlocks * 64)
+                qsaRawKCaches[idx] = newRawK
+                qsaCompKCaches[idx] = newCompK
+                program[binding.rotateQIdx].arguments[3] = newRawK
+                program[binding.compressIdx].arguments[0] = newRawK
+                program[binding.compressIdx].arguments[2] = newCompK
+                program[binding.compressIdx].arguments[3] = allPositions
+                program[binding.selectIdx].arguments[1] = newCompK
+                program[binding.selectIdx].arguments[2] = qsaBlockKeys
+                program[binding.selectIdx].shape = SIMD4(UInt32(maxBlocks), 0, 0, 0)
+            }
         }
         kvCapacity = target
+        kvPrecision = precision
+    }
+
+    func setRotaryMode(useMRoPE: Bool, ropeDelta: Int, useAllPositions: Bool, program: inout [QwenMetalDispatch]) {
+        let rotDims = SIMD4<UInt32>(useMRoPE ? 1 : 0, UInt32(bitPattern: Int32(ropeDelta)), 0, 0)
+        let compDims = SIMD4<UInt32>(useAllPositions ? 1 : 0, 0, 0, 0)
+        for binding in attentionBindings {
+            program[binding.rotaryIdx].shape = rotDims
+            program[binding.rotateQIdx].shape = rotDims
+            program[binding.compressIdx].shape = compDims
+        }
     }
 
     func packGroupAffineQ4(_ buffers: [MTLBuffer], rows: Int, cols: Int) throws -> [MTLBuffer] {
@@ -333,6 +399,7 @@ final class QwenMetalPlan {
         let (embedding, bits) = try weights.affine("model.embed_tokens", rows: 248320, width: 2048, experts: false)
         guard bits == 4 else { throw NativeMetalFailure("Expected Q4 embeddings.") }
         try op("embedding", 8192, embedding + [hidden])
+        embedMultimodalOp = try kernels.operation("embedMultimodal", 2048, embedding + [hidden, visionEmbeds, visionMask])
         for index in 0..<40 {
             try Task.checkCancellation()
             if index == 6 { earlyCommitCount = steps.count }
@@ -442,6 +509,7 @@ final class QwenMetalPlan {
 
     func filter(_ path: String, _ input: MTLBuffer, _ output: MTLBuffer, dilation: Int) throws {
         let history = try Self.allocate(weights.device, 32*8192)
+        if dilation == 3 { pleConvHistory = history } else { linearConvHistories.append(history) }
         let taps = try weights.tensor(path+"conv1d.weight", [8192, 4, 1])
         try op("filterHistory", 8192, [input, taps, history, output], SIMD4(UInt32(dilation), 0, 0, 0))
     }
@@ -503,20 +571,28 @@ final class QwenMetalPlan {
             try project(path+"in_proj_a", 2048, 32, mixed, a)
             try project(path+"in_proj_b", 2048, 32, mixed, b)
         }
+        let linInStep = steps.count - 1
+        loraSites[path + "in_proj_qkv"] = LoRASite(afterStepIndex: linInStep, input: mixed, inputIsBF16: true, output: qkv, outputStride: 8192, inDim: 2048, outDim: 8192)
+        loraSites[path + "in_proj_z"] = LoRASite(afterStepIndex: linInStep, input: mixed, inputIsBF16: true, output: z, outputStride: 4096, inDim: 2048, outDim: 4096)
+        loraSites[path + "in_proj_a"] = LoRASite(afterStepIndex: linInStep, input: mixed, inputIsBF16: true, output: a, outputStride: 32, inDim: 2048, outDim: 32)
+        loraSites[path + "in_proj_b"] = LoRASite(afterStepIndex: linInStep, input: mixed, inputIsBF16: true, output: b, outputStride: 32, inDim: 2048, outDim: 32)
         try filter(path, qkv, filtered, dilation: 1)
         try op("deltaKeys", 1024, [filtered, a, b, weights.tensor(path+"A_log", [32]),
                                    weights.tensor(path+"dt_bias", [32]), rates])
         let state = try Self.allocate(weights.device, 4096*128*9)
+        deltaStates.append(state)
         try op("deltaStep", 4096*32, [filtered, rates, state, y])
         let (outBufs, outBits) = try weights.affine(path+"out_proj", rows: 2048, width: 4096, experts: false)
         if outBits == 4 {
             try op("deltaGateBF", 1024, [y, z, weights.tensor(path+"norm.weight", [128]), qkv])
             try multiOp("multiRowOutBF", (2048 / 2) * 32, outBufs + [qkv, block], groupOverride: 128,
                         prefillName: "multiRowOutBF_P16", prefillRowTile: 16)
+            loraSites[path + "out_proj"] = LoRASite(afterStepIndex: steps.count - 1, input: qkv, inputIsBF16: true, output: block, outputStride: 2048, inDim: 4096, outDim: 2048)
         } else {
             maxPrefillWidth = 8
             try op("deltaGate", 1024, [y, z, weights.tensor(path+"norm.weight", [128])])
             try project(path+"out_proj", 4096, 2048, y, block)
+            loraSites[path + "out_proj"] = LoRASite(afterStepIndex: steps.count - 1, input: y, inputIsBF16: false, output: block, outputStride: 2048, inDim: 4096, outDim: 2048)
         }
     }
 
@@ -540,27 +616,34 @@ final class QwenMetalPlan {
             try project(path+"k_proj", 2048, 512, mixed, k)
             try project(path+"v_proj", 2048, 512, mixed, v)
         }
-        let cache = try Self.allocate(weights.device, kvCapacity * 512)
+        let attnInStep = steps.count - 1
+        loraSites[path + "q_proj"] = LoRASite(afterStepIndex: attnInStep, input: mixed, inputIsBF16: true, output: q, outputStride: 8192, inDim: 2048, outDim: 8192)
+        loraSites[path + "k_proj"] = LoRASite(afterStepIndex: attnInStep, input: mixed, inputIsBF16: true, output: k, outputStride: 512, inDim: 2048, outDim: 512)
+        loraSites[path + "v_proj"] = LoRASite(afterStepIndex: attnInStep, input: mixed, inputIsBF16: true, output: v, outputStride: 512, inDim: 2048, outDim: 512)
+        let cache = try Self.allocateBytes(weights.device, kvCapacity * kvPrecision.bytesPerToken)
+        kvCaches.append(cache)
         let rotaryIdx = steps.count
         try op("rotary", 18*256, [q, k, v, weights.tensor(path+"q_norm.weight", [256]),
-                                  weights.tensor(path+"k_norm.weight", [256]), rotated, cache])
+                                  weights.tensor(path+"k_norm.weight", [256]), rotated, cache, mropePos])
         let idxPrefix = path + "indexer."
         let (idxBufs, idxBits) = try weights.affine(idxPrefix + "index_qk_proj", rows: 640, width: 2048, experts: false)
         guard idxBits == 4 else { throw NativeMetalFailure("Expected Q4 QSA indexer weights for \(path).") }
         let indexRawK = try Self.allocate(weights.device, kvCapacity * 64)
         let maxBlocks = kvCapacity / 4
         let indexCompK = try Self.allocate(weights.device, maxBlocks * 64)
+        qsaRawKCaches.append(indexRawK)
+        qsaCompKCaches.append(indexCompK)
         try op("qsaIndexProj", (640 / 2) * 32, idxBufs + [mixed, qsaIndexQK], groupOverride: 128)
         steps[steps.count - 1].serial = true
         steps[steps.count - 1].qsaPhase = .project
         let rotateQIdx = steps.count
         try op("qsaRotateQAndStoreK", 5 * 128,
-               [qsaIndexQK, weights.tensor(idxPrefix + "q_layernorm.weight", [128]), qsaIndexQ, indexRawK],
+               [qsaIndexQK, weights.tensor(idxPrefix + "q_layernorm.weight", [128]), qsaIndexQ, indexRawK, mropePos],
                groupOverride: 128)
         steps[steps.count - 1].qsaPhase = .project
         let compressIdx = steps.count
         try op("qsaCompressBlocks", 128,
-               [indexRawK, weights.tensor(idxPrefix + "k_layernorm.weight", [128]), indexCompK],
+               [indexRawK, weights.tensor(idxPrefix + "k_layernorm.weight", [128]), indexCompK, allPositions],
                groupOverride: 128)
         steps[steps.count - 1].serial = true
         steps[steps.count - 1].qsaPhase = .compress
@@ -578,10 +661,12 @@ final class QwenMetalPlan {
             ))
             try multiOp("multiRowOutBF", (2048 / 2) * 32, outBufs + [y, block], groupOverride: 128,
                         prefillName: "multiRowOutBF_P16", prefillRowTile: 16)
+            loraSites[path + "o_proj"] = LoRASite(afterStepIndex: steps.count - 1, input: y, inputIsBF16: true, output: block, outputStride: 2048, inDim: 4096, outDim: 2048)
         } else {
             maxPrefillWidth = 8
             try op("attend", 16*256, [rotated, cache, q, y])
             try project(path+"o_proj", 4096, 2048, y, block)
+            loraSites[path + "o_proj"] = LoRASite(afterStepIndex: steps.count - 1, input: y, inputIsBF16: false, output: block, outputStride: 2048, inDim: 4096, outDim: 2048)
         }
     }
 

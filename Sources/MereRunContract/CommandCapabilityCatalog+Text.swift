@@ -130,8 +130,8 @@ extension MereRunCapabilityCatalog {
             ).scoped(Chat.only(
                     // LFM2.5 loads a text adapter only on the 8-bit A1B runtime and fails after
                     // loading any other checkpoint.
-                    .gemma4, .gemma4Unified, .medGemma2E4B, .medGemma2A4B, .laguna, .inkling, .inkling2Mini, .lfm2A1B, .q38,
-                    ignoredBy: [.q35, .q35VL, .qwen4, .bonsai25, .gguf, .psi]
+                    .gemma4, .gemma4Unified, .medGemma2E4B, .medGemma2A4B, .laguna, .inkling, .inkling2Mini, .lfm2A1B, .q38, .qwen4,
+                    ignoredBy: [.q35, .q35VL, .bonsai25, .gguf, .psi]
                 )),
             // Without --lora the scale does nothing anywhere, so it never fails on its own.
             .init(
@@ -139,9 +139,9 @@ extension MereRunCapabilityCatalog {
                 defaultValue: "1.0", group: Group.modelAndAdapters, tier: .standard,
                 range: .init(min: 0, max: 2, step: 0.05), dependsOn: "--lora"
             ).scoped(Chat.only(
-                .gemma4, .gemma4Unified, .medGemma2E4B, .medGemma2A4B, .laguna, .inkling, .inkling2Mini, .lfm2A1B, .q38,
+                .gemma4, .gemma4Unified, .medGemma2E4B, .medGemma2A4B, .laguna, .inkling, .inkling2Mini, .lfm2A1B, .q38, .qwen4,
                 ignoredBy: [
-                    .diffusionGemma, .museGlimmer, .nemotronH, .nemotronBolt, .nemotronOmni, .lfm2, .lfm2A2B, .lfm2VL, .q35, .q35VL, .qwen4, .bonsai25, .gguf, .psi
+                    .diffusionGemma, .museGlimmer, .nemotronH, .nemotronBolt, .nemotronOmni, .lfm2, .lfm2A2B, .lfm2VL, .q35, .q35VL, .bonsai25, .gguf, .psi
                 ]
             )),
             .init(flag: "--thinking", aliases: ["--show-thinking"], label: "Show thinking", kind: .boolean, group: Group.sampling, tier: .standard)
