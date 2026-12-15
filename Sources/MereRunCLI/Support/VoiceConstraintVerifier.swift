@@ -24,6 +24,11 @@ enum VoiceConstraintVerifier {
         case titleInDoubleAngleBrackets
         case validJSON
         case placeholdersAtLeast(Int)
+        case paragraphDividers(Int)
+        case bulletCount(Int)
+        case repeatPrompt(String)
+        case endPhrase(String)
+        case constrainedYesNoMaybe
     }
 
     private static let numberWords: [String: Int] = [
@@ -71,7 +76,7 @@ enum VoiceConstraintVerifier {
                 found.append(.letterFrequency(char, relation, count))
             }
         } else if let forbidLetter = lowered.firstMatch(
-            of: #/\b(?:do\s+not\s+use|without|avoid\s+using)\s+the\s+letter\s+['"]?([a-z])['"]?\b/#
+            of: #/\b(?:do\s+not\s+(?:use|contain|include)|without\s+(?:using\s+)?|avoid\s+(?:using\s+)?)\s*the\s+letter\s+['"]?([a-z])['"]?\b/#
         ) {
             found.append(.letterFrequency(Character(String(forbidLetter.1)), .atMost, 0))
         }
@@ -82,10 +87,10 @@ enum VoiceConstraintVerifier {
         }
 
         // All uppercase / all lowercase (guard against "words in all capital letters should appear...")
-        if lowered.firstMatch(of: #/\b(?:entire\s+(?:response|reply|output)|response|reply)\s+(?:should\s+be\s+|must\s+be\s+)?(?:in\s+)?(?:english\s+and\s+)?(?:in\s+)?(?:all\s+capital\s+letters|all\s+uppercase|all\s+caps)\b/#) != nil {
+        if lowered.firstMatch(of: #/\b(?:entire\s+(?:response|reply|output)|response|reply)\s+(?:should\s+be\s+|must\s+be\s+)?(?:in\s+)?(?:english\s+and\s+)?(?:in\s+)?(?:all\s+capital\s+letters|all\s+uppercase|all\s+caps)\b|\bonly\s+use\s+capital\s+letters\b/#) != nil {
             found.append(.allUppercase)
         }
-        if lowered.firstMatch(of: #/\b(?:entire\s+(?:response|reply|output)|response|reply)\s+(?:should\s+be\s+|must\s+be\s+)?(?:in\s+)?(?:all\s+lowercase|lowercase\s+only)\b|\bno\s+capital\s+letters\b/#) != nil {
+        if lowered.firstMatch(of: #/\b(?:entire\s+(?:response|reply|output)|response|reply)\s+(?:should\s+be\s+|must\s+be\s+)?(?:in\s+)?(?:all\s+lowercase|lowercase\s+only)\b|\bno\s+capital\s+letters\b|\bwithout\s+(?:using\s+)?(?:any\s+)?capital\s+letters\b/#) != nil {
             found.append(.allLowercase)
         }
 
@@ -95,7 +100,7 @@ enum VoiceConstraintVerifier {
         }
 
         // Postscript marker
-        if lowered.firstMatch(of: #/\bpostscript\b/#) != nil {
+        if lowered.firstMatch(of: #/\bpostscript\b|\bp\.?\s*s\.?\b/#) != nil {
             if lowered.contains("p.p.s") || lowered.contains("p p s") {
                 found.append(.postscript("P.P.S."))
             } else {
@@ -112,9 +117,9 @@ enum VoiceConstraintVerifier {
             }
         }
 
-        // Numbered sections (e.g., "four sections marked with the phrase Section X")
+        // Numbered sections (e.g., "four sections marked with the phrase Section X" or "start with section X")
         if let secMatch = request.firstMatch(
-            of: #/(?i)\b([a-z0-9\-]+)\s+sections?\b[^.!?\n]{0,90}\b(?:marked|labeled|headed|separated|started|titled)\b[^.!?\n]{0,50}\b(SECTION|Section|PARAGRAPH|Paragraph|PART|Part)\s*(?:X|x|[0-9]+|number)?\b/#
+            of: #/(?i)\b([a-z0-9\-]+)\s+sections?\b[^.!?\n]{0,110}\b(?:marked|labeled|headed|separated|start(?:ed|ing)?|titled)\b[^.!?\n]{0,50}\b(SECTION|Section|PARAGRAPH|Paragraph|PART|Part)\s*(?:X|x|[0-9]+|number)?\b/#
         ), let count = parseSpokenNumber(String(secMatch.1)), count >= 2 {
             found.append(.numberedSections(prefix: String(secMatch.2), count: count))
         }
@@ -136,6 +141,43 @@ enum VoiceConstraintVerifier {
             ), let count = parseSpokenNumber(String(phMatch.1)), count >= 1 {
                 found.append(.placeholdersAtLeast(count))
             }
+        }
+
+        // Paragraphs separated by markdown divider (***)
+        if lowered.contains("markdown divider") || lowered.contains("three asterisks") || lowered.contains("***") {
+            if let paraMatch = lowered.firstMatch(of: #/\b([a-z0-9\-]+)\s+paragraphs?\b/#),
+               let count = parseSpokenNumber(String(paraMatch.1)), count >= 2 {
+                found.append(.paragraphDividers(count))
+            }
+        }
+
+        // Exact markdown bullet point count
+        if lowered.contains("bullet point") || lowered.contains("bulleted list") {
+            if let bulletMatch = lowered.firstMatch(
+                of: #/\b(?:exactly|contain|have|include|use)\s+([a-z0-9\-]+)\s+bullet\s+points?\b/#
+            ), let count = parseSpokenNumber(String(bulletMatch.1)), count >= 1 {
+                found.append(.bulletCount(count))
+            }
+        }
+
+        // Repeat prompt verbatim first
+        if lowered.firstMatch(of: #/\brepeat\s+the\s+(?:exact\s+)?(?:request|sentence|prompt)\s+(?:above|below)\b/#) != nil {
+            found.append(.repeatPrompt(request))
+        }
+
+        // Exact ending phrase
+        if let endMatch = request.firstMatch(
+            of: #/(?i)\b(?:finish|end)\s+(?:your\s+|the\s+)?(?:response|reply|answer|song|letter|essay|story|output)\s+with\s+(?:the\s+(?:exact\s+)?phrase\s+)?['"]?([^.'"\n]{3,80})['"]?(?:\.|$)/#
+        ) {
+            let phrase = String(endMatch.1).trimmingCharacters(in: CharacterSet.whitespacesAndNewlines.union(CharacterSet(charactersIn: ".,")))
+            if !phrase.isEmpty && !phrase.lowercased().contains("postscript") {
+                found.append(.endPhrase(phrase))
+            }
+        }
+
+        // Constrained yes/no/maybe response
+        if lowered.contains("my answer is yes") && lowered.contains("my answer is no") {
+            found.append(.constrainedYesNoMaybe)
         }
 
         return found
@@ -178,10 +220,9 @@ enum VoiceConstraintVerifier {
                     issues.append("Entire response must start and end with double quotation marks (\").")
                 }
             case let .postscript(marker):
-                let escaped = NSRegularExpression.escapedPattern(for: marker)
-                let pattern = #"(?i)\b"# + escaped.replacingOccurrences(of: #"\."#, with: #"\.?\s*"#)
+                let pattern = #"(?i)\b"# + NSRegularExpression.escapedPattern(for: marker)
                 if trimmed.range(of: pattern, options: .regularExpression) == nil {
-                    issues.append("Response must end with a postscript explicitly starting with '\(marker)'.")
+                    issues.append("Response must end with a postscript explicitly starting with exact '\(marker)' (including periods).")
                 }
             case let .markdownHighlightsAtLeast(target):
                 let actual = countMarkdownHighlights(in: trimmed)
@@ -189,11 +230,11 @@ enum VoiceConstraintVerifier {
                     issues.append("Only \(actual) markdown-highlighted sections (*like this*) found; need at least \(target).")
                 }
             case let .numberedSections(prefix, count):
-                let exactPattern = #"\b"# + NSRegularExpression.escapedPattern(for: prefix) + #"\s+[0-9]+\b"#
+                let exactPattern = #"(?i)\b"# + NSRegularExpression.escapedPattern(for: prefix) + #"\s+[0-9]+\b"#
                 let actual = (try? NSRegularExpression(pattern: exactPattern))
                     .map { $0.numberOfMatches(in: trimmed, range: NSRange(trimmed.startIndex..., in: trimmed)) } ?? 0
                 if actual < count {
-                    issues.append("Found \(actual) exact '\(prefix) N' headers; need \(count) sections starting with exact-case '\(prefix) 1' through '\(prefix) \(count)'.")
+                    issues.append("Found \(actual) '\(prefix) N' headers; need \(count) sections starting with '\(prefix) 1' through '\(prefix) \(count)'.")
                 }
             case .titleInDoubleAngleBrackets:
                 if trimmed.range(of: #"<<[^<>\n]+>>"#, options: .regularExpression) == nil {
@@ -209,6 +250,40 @@ enum VoiceConstraintVerifier {
                     .map { $0.numberOfMatches(in: trimmed, range: NSRange(trimmed.startIndex..., in: trimmed)) } ?? 0
                 if actual < target {
                     issues.append("Only \(actual) square-bracket placeholders (like [name]) found; need at least \(target).")
+                }
+            case let .paragraphDividers(target):
+                let parts = trimmed.components(separatedBy: "***")
+                    .map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
+                    .filter { !$0.isEmpty }
+                if parts.count != target {
+                    issues.append("Need exactly \(target) paragraphs separated by markdown divider '***' (found \(parts.count)).")
+                }
+            case let .bulletCount(target):
+                let actual = (try? NSRegularExpression(pattern: #"(?m)^\s*[\*\-]\s+"#))
+                    .map { $0.numberOfMatches(in: trimmed, range: NSRange(trimmed.startIndex..., in: trimmed)) } ?? 0
+                if actual != target {
+                    issues.append("Need exactly \(target) markdown bullet points starting with '* ' (found \(actual)).")
+                }
+            case let .repeatPrompt(original):
+                let firstSentence = original.trimmingCharacters(in: .whitespacesAndNewlines)
+                    .split(separator: ".", maxSplits: 1, omittingEmptySubsequences: true)
+                    .first.map(String.init)?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+                let prefixCheck = String(firstSentence.prefix(25)).lowercased()
+                if firstSentence.count >= 12, !trimmed.lowercased().hasPrefix(prefixCheck) {
+                    issues.append("Start your response by repeating the exact requested sentence word for word with zero preamble before it.")
+                }
+            case let .endPhrase(phrase):
+                let trimSet = CharacterSet.whitespacesAndNewlines.union(CharacterSet(charactersIn: ".!?\"'"))
+                let actualTail = trimmed.trimmingCharacters(in: trimSet).lowercased()
+                let expectedTail = phrase.trimmingCharacters(in: trimSet).lowercased()
+                if !actualTail.hasSuffix(expectedTail) {
+                    issues.append("Response must end with the exact final phrase '\(phrase)' and no additional words after it.")
+                }
+            case .constrainedYesNoMaybe:
+                let loweredReply = trimmed.lowercased()
+                let valid = ["my answer is yes.", "my answer is no.", "my answer is maybe."].contains { loweredReply.contains($0) }
+                if !valid {
+                    issues.append("Response must contain one of the exact phrases: 'My answer is yes.', 'My answer is no.', or 'My answer is maybe.'.")
                 }
             }
         }
