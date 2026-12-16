@@ -498,7 +498,7 @@ package final class Job: ObservableObject, Identifiable {
     private var fullOutput = ""
     /// Unbounded stderr accumulator for raw-argument jobs, whose submitters read stderr as data.
     private var fullErrorOutput = ""
-    /// Length of `fullOutput` at the last live think-strip; used to throttle re-stripping the
+    /// UTF-8 byte count of `fullOutput` at the last live think-strip; used to throttle re-stripping the
     /// whole accumulator on every chunk (it would otherwise be O(n²) over a long reply).
     private var lastLiveStripLength = 0
     private var interactiveOutputBuffer = ""
@@ -612,12 +612,12 @@ package final class Job: ObservableObject, Identifiable {
                 // Conversation turns publish a live, think-stripped view of the full reply so a
                 // streaming bubble renders even when backgrounded. The streaming variant hides an
                 // in-progress (unclosed) reasoning block. Re-stripping the whole accumulator on
-                // every chunk is O(n²), so throttle to ~every 80 chars of growth; finish always
+                // every chunk is O(n²), so throttle to ~every 80 bytes of growth; finish always
                 // publishes the complete, fully-stripped reply.
                 // Publish immediately on the first chunk (fast first render), then throttle.
                 if lastLiveStripLength == 0
-                    || fullOutput.count - lastLiveStripLength >= Self.liveStripGranularity {
-                    lastLiveStripLength = fullOutput.count
+                    || fullOutput.utf8.count - lastLiveStripLength >= Self.liveStripGranularity {
+                    lastLiveStripLength = fullOutput.utf8.count
                     let reply = ConversationTranscript.splitThinking(
                         fullOutput.replacingOccurrences(of: "\0", with: ""),
                         streaming: true

@@ -1,6 +1,9 @@
 import Foundation
 
 public enum Drama3Prompt {
+    public static let defaultMaxFrames = 1024
+    public static let frameLimits = 1...4096
+
     public struct Reference: Sendable {
         public let transcript: String
         public let codes: [[Int32]]
@@ -32,7 +35,7 @@ public enum Drama3Prompt {
     }
 
     /// Tokenize each segment independently: BPE merges across seams change ids.
-    public static func rows(text: String, references: [Reference], config: Drama3Config,
+    public static func rows(text: String, references: [Reference], history: [Reference] = [], config: Drama3Config,
                             encode: (String) -> [Int]) throws -> [[Int32]] {
         try validate(text)
         var result: [[Int32]] = []
@@ -43,16 +46,28 @@ public enum Drama3Prompt {
             }
             result += ids.map { [Int32($0)] + Array(repeating: Int32(0), count: config.audio.codebooks) }
         }
-        try append("<|im_start|>system\n")
-        try append(references.isEmpty ? "convert the provided text to speech" :
-            "convert the provided text to speech reference to the following:")
-        for (i, reference) in references.enumerated() {
-            try validate(reference.transcript)
+        func appendAudio(_ reference: Reference) throws {
             guard reference.codes.count == config.audio.codebooks,
                   let count = reference.codes.first?.count, count > 0,
                   reference.codes.allSatisfy({ $0.count == count && $0.allSatisfy({ $0 >= 0 && $0 < config.audio.vocab }) }) else {
                 throw Drama3Error.invalid("reference needs ten codebook rows with valid nonempty frames")
             }
+            for frame in 0..<count {
+                let codes = reference.codes.map { $0[frame] }
+                result.append([Int32(config.semanticStart) + codes[0]] + codes)
+            }
+        }
+        func beginTurn(_ transcript: String) throws {
+            try append("<|im_start|>user\n")
+            try append(tagged(transcript))
+            try append("<|im_end|>\n")
+            try append("<|im_start|>assistant\n<|voice|>")
+        }
+        try append("<|im_start|>system\n")
+        try append(references.isEmpty ? "convert the provided text to speech" :
+            "convert the provided text to speech reference to the following:")
+        for (i, reference) in references.enumerated() {
+            try validate(reference.transcript)
             // A leading speaker tag must directly follow Text:, preserving its whitespace after the tag.
             let transcript = tagged(reference.transcript)
             let body = transcript.drop(while: { char in char.unicodeScalars.allSatisfy(whitespace.contains) })
@@ -60,16 +75,16 @@ public enum Drama3Prompt {
             guard let end = body.range(of: "|>") else { throw Drama3Error.invalid("missing reference speaker") }
             let reordered = String(body[..<end.upperBound]) + leading + body[end.upperBound...]
             try append("\n\n[Reference \(i + 1)]\nText: \(reordered)\nSpeech: ")
-            for frame in 0..<count {
-                let codes = reference.codes.map { $0[frame] }
-                result.append([Int32(config.semanticStart) + codes[0]] + codes)
-            }
+            try appendAudio(reference)
         }
         try append("<|im_end|>\n")
-        try append("<|im_start|>user\n")
-        try append(tagged(text))
-        try append("<|im_end|>\n")
-        try append("<|im_start|>assistant\n<|voice|>")
+        for turn in history {
+            try validate(turn.transcript)
+            try beginTurn(turn.transcript)
+            try appendAudio(turn)
+            try append("<|im_end|>\n")
+        }
+        try beginTurn(text)
         guard !result.isEmpty else { throw Drama3Error.invalid("tokenizer produced an empty prompt") }
         return result
     }

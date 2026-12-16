@@ -45,7 +45,7 @@ struct StudioComposer: View {
     @Environment(\.studioLibraryItems) private var libraryItems
     @State private var editingChip: StudioComposerChipKind?
     private var operations: [StudioOperationSelection] {
-        StudioOperationSelection.prompt(mode, draft: $draft, source: scopeSource, capabilities: controller.modelCapabilitiesByID)
+        StudioOperationSelection.prompt(mode, draft: $draft, source: scopeSource, capabilities: controller.blockedModelsByID)
     }
 
     private enum Metrics {
@@ -57,10 +57,13 @@ struct StudioComposer: View {
     }
 
     var body: some View {
+        let operations = operations
+        let videoScope = videoScope
+        let showWell = mode.showsAttachmentWell(for: draft, source: scopeSource)
         VStack(alignment: .leading, spacing: Metrics.rowSpacing) {
             if let videoScope {
                 StudioVideoComposer(draft: $draft, scope: videoScope, onRetake: onRetake, inputs: videoInputs)
-            } else if mode.showsAttachmentWell(for: draft, source: scopeSource) {
+            } else if showWell {
                 attachmentWell
                     .transition(.opacity.combined(with: .move(edge: .top)))
             }
@@ -68,7 +71,7 @@ struct StudioComposer: View {
             ForEach(operations.filter { videoScope == nil || $0.id != "--quality" }) { selection in
                 StudioOperationPicker(selection: selection)
             }
-            chipStrip
+            chipStrip(operations: operations)
             if showsScopeNote, let notice = StudioInspectorSchema.notice(for: mode, draft: draft, source: scopeSource) {
                 StudioScopeNote(notice: notice)
             }
@@ -85,7 +88,7 @@ struct StudioComposer: View {
         }
         .mereFocusRing(promptFocus.wrappedValue, cornerRadius: Metrics.cornerRadius)
         .padding(Metrics.outerInsets)
-        .animation(MereRunTheme.Motion.standard, value: mode.showsAttachmentWell(for: draft, source: scopeSource))
+        .animation(MereRunTheme.Motion.standard, value: showWell)
     }
 
     // MARK: - Attachment well
@@ -166,7 +169,7 @@ struct StudioComposer: View {
 
     // MARK: - Chip strip
 
-    private var chipStrip: some View {
+    private func chipStrip(operations: [StudioOperationSelection]) -> some View {
         HStack(alignment: .center, spacing: 6) {
             ForEach(mode.composerChips(for: draft, source: scopeSource)) { chip in
                 if chip.kind == .readImageAction || operations.contains(where: { chip.kind.flags(for: mode).contains($0.id) }) {

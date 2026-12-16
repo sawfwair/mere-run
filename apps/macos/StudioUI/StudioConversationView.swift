@@ -9,7 +9,7 @@ struct StudioConverseView: View {
     let mode: StudioMode
     let item: StudioLibraryItem?
     /// The reply streaming in, split into its answer and reasoning; nil while no turn runs.
-    let liveReply: ConversationTranscript.Reply?
+    let stream: StudioConversationStream?
     let isRunning: Bool
     let readiness: ModelReadinessState
     let error: String?
@@ -65,7 +65,7 @@ struct StudioConverseView: View {
             }
             StudioConversationView(
                 item: item,
-                liveReply: liveReply,
+                stream: stream,
                 isRunning: isRunning,
                 mode: mode,
                 onNewChat: {},
@@ -205,7 +205,7 @@ struct StudioThreadHeader: View {
 struct StudioConversationView: View {
     let item: StudioLibraryItem?
     /// The reply streaming in, split into its answer and reasoning; nil while no turn runs.
-    let liveReply: ConversationTranscript.Reply?
+    let stream: StudioConversationStream?
     let isRunning: Bool
     let mode: StudioMode
     @Environment(\.studioModelTitles) private var titles
@@ -226,6 +226,8 @@ struct StudioConversationView: View {
     @State private var followsLatest = true
     /// Bookkeeping that never drives a render, so writing it never re-evaluates the transcript.
     @State private var scratch = TranscriptScratch()
+
+    private var liveReply: ConversationTranscript.Reply? { stream?.reply }
 
     private static let streamingBubbleID = "studio.conversation.streaming"
     private static let interruptedRowID = "studio.conversation.interrupted"

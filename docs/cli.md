@@ -1610,12 +1610,14 @@ Key options:
   override for clone mode
 - `--save-profile`: save the reference as a reusable profile with this name
 - `--language`: language hint; defaults to `auto`
-- `--temperature`: defaults to `0.6`
+- `--temperature` defaults to `1.0` for DRAMA-3 and `0.6` for other models.
+- `--max-new-tokens` sets the DRAMA-3 frame limit per text chunk from 1 to
+  4,096. The default is 1,024 frames, about 47.6 seconds per chunk.
 - `--seed`: sampling seed for Breeze TTS 2, Phonon, or DRAMA-3
 - `--cfg-scale`: Breeze TTS 2 voice guidance scale from 0 through 20; defaults
   to `4`
-- `--stream`, `--stream-chunk-tokens`: streaming TTS, emitting a chunk every
-  25 tokens by default
+- `--stream` enables incremental audio. `--stream-chunk-tokens` defaults to
+  7 frames for DRAMA-3 and 25 tokens for other models that use the interval.
 - `--quiet`, `-q`: suppress progress output
 - `--progress-json`: stage and token-count events on stderr as JSON lines;
   Qwen3-TTS has no known total, so events carry `total_steps: 0`

@@ -125,7 +125,7 @@ final class ConversationRunOwnershipTests: XCTestCase {
         runner.starts[0].stdout("old reply")
         await settle()
 
-        XCTAssertEqual(controller.conversationLiveReplies[conversation]?.answer, "new reply")
+        XCTAssertEqual(controller.conversationStreams[conversation]?.reply?.answer, "new reply")
         XCTAssertTrue(controller.runningConversationIDs.contains(conversation))
     }
 

@@ -519,7 +519,7 @@ swift run mere.run speech synthesize \
 If `--ref-text` is omitted, the speech transcriber automatically transcribes the
 reference audio. `--language` hints the language (default `auto`). Add
 `--stream` to emit audio incrementally while generating; `--stream-chunk-tokens`
-sets the chunk interval (default 25).
+sets the chunk interval (7 frames for DRAMA-3 and 25 tokens by default for other models that support this control).
 
 Each mode reads its own options. Clone mode ignores `--voice`, and style mode
 ignores `--profile`, `--ref-audio`, `--ref-text`, and `--save-profile`; the CLI
@@ -606,9 +606,26 @@ References must be nonempty and at most 30 seconds. The CLI accepts one referenc
 the native prompt builder also accepts multiple references. Use `<|speaker:0|>`
 through `<|speaker:15|>` and event tags such as `[sighs]` or `[laughs]` in the text.
 DRAMA-3 infers language from text and doesn't use `--voice`, named `--speaker`
-values, or classifier-free guidance. `--stream` publishes causal waveform prefixes;
-its codec recomputes the accumulated prefix at each chunk. Reaching the acoustic
-frame limit fails the operation instead of publishing a truncated final WAV.
+values, or classifier-free guidance.
+
+DRAMA-3 accepts up to 4,096 Unicode code points per request and defaults to
+temperature 1.0. It groups the script into chunks of about 300 UTF-8 bytes,
+with up to three distinct speakers per chunk. It prefers sentence boundaries,
+then clauses and words. Bracketed cues and paired markup stay intact. Each
+chunk uses the original clone reference, the first spoken turn and the most
+recent turn when available. The decoder keeps audio context across joins and
+writes one WAV. With `--stream`, it emits every seven frames by default.
+
+Each chunk has a separate budget of 1,024 acoustic frames (about 47.6 seconds).
+Set `--max-new-tokens` from 1 through 4,096 to change it. A chunk that reaches
+the limit can stop mid-sentence. The CLI warns on stderr, keeps the audio
+generated so far and continues with the next chunk. Increase the budget for
+slow delivery or long pauses.
+
+```bash
+mere.run speech synthesize '<|speaker:0|> [sighs] Let me think. <|speaker:1|> Take your time.' \
+  --model speech-tts-drama-3 --max-new-tokens 2048 --stream --output ./dialogue.wav
+```
 
 ## Phonon 31m
 

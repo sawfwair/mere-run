@@ -235,6 +235,7 @@ struct ModelCapabilitiesModel: Codable, Equatable {
     let minimumUnifiedMemoryGB: Int
     let recommendedUnifiedMemoryGB: Int
     let supported: Bool
+    let blockedOnlyByMemory: Bool
     let reasons: [String]
     let recommendedForSetup: Bool
     let managedDownloadAvailable: Bool
@@ -252,6 +253,7 @@ struct ModelCapabilitiesModel: Codable, Equatable {
         minimumUnifiedMemoryGB = report.descriptor.minimumUnifiedMemoryGB
         recommendedUnifiedMemoryGB = report.descriptor.recommendedUnifiedMemoryGB
         supported = report.isSupported
+        blockedOnlyByMemory = report.blockedOnlyByMemory
         reasons = report.reasons
         recommendedForSetup = report.descriptor.isRecommendedForSetup
         managedDownloadAvailable = report.spec.hasAnyManagedDownloadSource()

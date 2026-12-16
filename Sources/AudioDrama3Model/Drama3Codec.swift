@@ -13,6 +13,20 @@ public final class Drama3Codec {
     public static let samplesPerFrame = 2_048
     private let weights: [String: MLXArray]
 
+    /// One utterance, including every text segment. Inputs, overlaps and attention
+    /// keys/values are retained only for the receptive field of the next block.
+    package final class DecodeState {
+        fileprivate var tails: [String: MLXArray] = [:]
+        fileprivate var attention: [Int: (MLXArray, MLXArray)] = [:]
+        fileprivate var position = 0
+
+        package init() {}
+
+        fileprivate func materialize() {
+            MLX.eval(Array(tails.values) + attention.values.flatMap { [$0.0, $0.1] })
+        }
+    }
+
     public init(weights source: [String: MLXArray]) throws {
         var result = source
         for (name, v) in source {
@@ -49,19 +63,32 @@ public final class Drama3Codec {
     }
 
     package func conv(_ x: MLXArray, _ path: String, stride: Int = 1, dilation: Int = 1,
-                      transpose: Bool = false, groups: Int = 1) throws -> MLXArray {
+                      transpose: Bool = false, groups: Int = 1, state: DecodeState? = nil) throws -> MLXArray {
         let w = try weight(path + ".weight")
         guard w.ndim == 3 else { throw Drama3Error.invalid("codec convolution rank: \(path)") }
         let kernel = w.dim(2)
         let y: MLXArray
         if transpose {
             // Torch transpose kernels [in, out, k] -> MLX [out, k, in].
-            let full = MLX.convTransposed1d(x, w.transposed(1, 2, 0), stride: stride)
-            y = full[0..., 0..<(full.dim(1) - (kernel - stride)), 0...]
+            var full = MLX.convTransposed1d(x, w.transposed(1, 2, 0), stride: stride)
+            // Carry the overlap before adding bias so it is applied just once.
+            if let overlap = state?.tails[path] {
+                let split = overlap.dim(1)
+                full = MLX.concatenated([full[0..., 0..<split, 0...] + overlap, full[0..., split..., 0...]], axis: 1)
+            }
+            let valid = x.dim(1) * stride
+            if kernel > stride { state?.tails[path] = full[0..., valid..., 0...].contiguous() }
+            y = full[0..., 0..<valid, 0...]
         } else {
             let left = (kernel - 1) * dilation + 1 - stride
             let extra = (stride - x.dim(1) % stride) % stride
-            let padded = MLX.padded(x, widths: [.init(0), .init((left, extra)), .init(0)])
+            let padded: MLXArray
+            if let tail = state?.tails[path] {
+                padded = MLX.concatenated([tail, x], axis: 1)
+            } else {
+                padded = MLX.padded(x, widths: [.init(0), .init((left, extra)), .init(0)])
+            }
+            if left > 0 { state?.tails[path] = padded[0..., (padded.dim(1) - left)..., 0...].contiguous() }
             y = MLX.conv1d(padded, w.transposed(0, 2, 1), stride: stride, dilation: dilation, groups: groups)
         }
         return y + (weights[path + ".bias"] ?? MLXArray(Float(0)))
@@ -73,13 +100,13 @@ public final class Drama3Codec {
         return x + wave * wave / (alpha + MLXArray(Float(1e-9)))
     }
 
-    private func residual(_ x: MLXArray, _ path: String, dilation: Int) throws -> MLXArray {
-        let first = try conv(snake(x, path + ".block.0"), path + ".block.1.conv", dilation: dilation)
-        return x + (try conv(snake(first, path + ".block.2"), path + ".block.3.conv"))
+    private func residual(_ x: MLXArray, _ path: String, dilation: Int, state: DecodeState? = nil) throws -> MLXArray {
+        let first = try conv(snake(x, path + ".block.0"), path + ".block.1.conv", dilation: dilation, state: state)
+        return x + (try conv(snake(first, path + ".block.2"), path + ".block.3.conv", state: state))
     }
 
-    private func convNext(_ x: MLXArray, _ path: String) throws -> MLXArray {
-        let depth = try conv(x, path + ".dwconv.conv", groups: x.dim(-1))
+    private func convNext(_ x: MLXArray, _ path: String, state: DecodeState? = nil) throws -> MLXArray {
+        let depth = try conv(x, path + ".dwconv.conv", groups: x.dim(-1), state: state)
         let normed = MLXFast.layerNorm(depth, weight: try weight(path + ".norm.weight"),
                                        bias: try weight(path + ".norm.bias"), eps: 1e-6)
         let output = try linear(MLXNN.gelu(linear(normed, path + ".pwconv1")), path + ".pwconv2")
@@ -90,20 +117,29 @@ public final class Drama3Codec {
         MLXFast.rmsNorm(x, weight: try weight(path + ".weight"), eps: 1e-5)
     }
 
-    private func transformer(_ x: MLXArray, _ path: String, layers: Int, window: Int?) throws -> MLXArray {
+    package func transformer(_ x: MLXArray, _ path: String, layers: Int, window: Int, state: DecodeState? = nil) throws -> MLXArray {
         var h = x
         let count = x.dim(1), dim = x.dim(2), heads = dim / 64
         let rope = RoPE(dimensions: 64, traditional: true, base: 10_000)
-        let positions = MLXArray(0..<count)
-        let delta = positions.expandedDimensions(axis: 1) - positions.expandedDimensions(axis: 0)
-        let allowed = MLX.logicalAnd(delta .>= 0, delta .< (window ?? count))
+        let offset = state?.position ?? 0
+        let cached = min(offset, window - 1)
+        let queries = MLXArray(cached..<(cached + count))
+        let keys = MLXArray(0..<(cached + count))
+        let delta = queries.expandedDimensions(axis: 1) - keys.expandedDimensions(axis: 0)
+        let allowed = MLX.logicalAnd(delta .>= 0, delta .< window)
         let mask = MLX.where(allowed, MLXArray(Float(0)), MLXArray(-Float.infinity))
         for i in 0..<layers {
             let p = path + ".layers.\(i)"
             let projected = try linear(norm(h, p + ".attention_norm"), p + ".attention.wqkv")
-            let q = rope(projected[.ellipsis, 0..<dim].reshaped(1, count, heads, 64).transposed(0, 2, 1, 3))
-            let k = rope(projected[.ellipsis, dim..<(2 * dim)].reshaped(1, count, heads, 64).transposed(0, 2, 1, 3))
-            let v = projected[.ellipsis, (2 * dim)...].reshaped(1, count, heads, 64).transposed(0, 2, 1, 3)
+            let q = rope(projected[.ellipsis, 0..<dim].reshaped(1, count, heads, 64).transposed(0, 2, 1, 3), offset: offset)
+            var k = rope(projected[.ellipsis, dim..<(2 * dim)].reshaped(1, count, heads, 64).transposed(0, 2, 1, 3), offset: offset)
+            var v = projected[.ellipsis, (2 * dim)...].reshaped(1, count, heads, 64).transposed(0, 2, 1, 3)
+            if let (pastKeys, pastValues) = state?.attention[i] {
+                k = MLX.concatenated([pastKeys, k], axis: 2)
+                v = MLX.concatenated([pastValues, v], axis: 2)
+            }
+            let start = max(0, cached + count - window + 1)
+            state?.attention[i] = (k[0..., 0..., start..., 0...].contiguous(), v[0..., 0..., start..., 0...].contiguous())
             let attended = MLXFast.scaledDotProductAttention(queries: q, keys: k, values: v, scale: 0.125,
                 mask: .array(mask)).transposed(0, 2, 1, 3).reshaped(1, count, dim)
             h = h + (try linear(attended, p + ".attention.wo")) * (try weight(p + ".attention_layer_scale.gamma"))
@@ -112,6 +148,7 @@ public final class Drama3Codec {
             h = h + (try linear(mlp, p + ".feed_forward.w2")) * (try weight(p + ".ffn_layer_scale.gamma"))
             MLX.eval(h)
         }
+        state?.position += count
         return try norm(h, path + ".norm")
     }
 
@@ -158,6 +195,10 @@ public final class Drama3Codec {
     }
 
     public func decode(_ codes: [[Int32]]) throws -> MLXArray {
+        try decode(codes, state: nil)
+    }
+
+    package func decode(_ codes: [[Int32]], state: DecodeState?) throws -> MLXArray {
         guard codes.count == 10, let count = codes.first?.count, count > 0,
               codes.allSatisfy({ $0.count == count && $0.allSatisfy({ $0 >= 0 && $0 < 4096 }) }) else {
             throw Drama3Error.invalid("codec needs ten equally sized nonempty codebook rows")
@@ -169,19 +210,21 @@ public final class Drama3Codec {
             let ids = MLX.minimum(MLXArray(codes[i]), MLXArray(Int32(book.dim(0) - 1)))
             latents.append(try conv(book[ids].expandedDimensions(axis: 0), p + ".out_proj"))
         }
-        var h = try transformer(MLX.sum(MLX.stacked(latents), axis: 0), "quantizer.post_module", layers: 8, window: 128)
+        var h = try transformer(MLX.sum(MLX.stacked(latents), axis: 0), "quantizer.post_module", layers: 8, window: 128, state: state)
         for i in 0..<2 {
             let p = "quantizer.upsample.\(i)"
-            h = try convNext(conv(h, p + ".0.conv", stride: 2, transpose: true), p + ".1")
+            h = try convNext(conv(h, p + ".0.conv", stride: 2, transpose: true, state: state), p + ".1", state: state)
         }
-        h = try conv(h, "decoder.model.0.conv")
+        h = try conv(h, "decoder.model.0.conv", state: state)
         for (i, stride) in [8, 8, 4, 2].enumerated() {
             let p = "decoder.model.\(i + 1).block"
-            h = try conv(snake(h, p + ".0"), p + ".1.conv", stride: stride, transpose: true)
-            for (j, d) in [1, 3, 9].enumerated() { h = try residual(h, p + ".\(j + 2)", dilation: d) }
+            h = try conv(snake(h, p + ".0"), p + ".1.conv", stride: stride, transpose: true, state: state)
+            for (j, d) in [1, 3, 9].enumerated() { h = try residual(h, p + ".\(j + 2)", dilation: d, state: state) }
             MLX.eval(h)
         }
-        return MLX.tanh(try conv(snake(h, "decoder.model.5"), "decoder.model.6.conv")).reshaped(-1)
+        let audio = MLX.tanh(try conv(snake(h, "decoder.model.5"), "decoder.model.6.conv", state: state)).reshaped(-1)
+        state?.materialize()
+        return audio
     }
 }
 

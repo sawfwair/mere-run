@@ -234,7 +234,14 @@ the primary readout; the model IDs from `/v1/models` are the fallback.
 Summarizes this machine, the managed models it can run, the preferred
 setup-agent tier, chat winners by RAM band, and cross-modality starter coverage.
 Pass `--all` to include models that are blocked by platform or memory
-requirements.
+requirements. With `--json`, each model’s `blockedOnlyByMemory` field indicates
+whether the unified memory estimate is the only reason it is unsupported.
+
+In macOS Studio, **Settings → Models → Memory** lets you try models above the
+catalog minimum. This experimental option is off by default. It applies to
+individual downloads and runs when the CLI reports only a memory shortfall.
+Automatic selection, platform requirements, license checks and runtime resource
+limits still apply. A large model can slow down the Mac or fail during generation.
 
 ### `mere.run model info`
 

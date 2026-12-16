@@ -72,6 +72,13 @@ package final class StudioModelStore: ObservableObject {
         return controller.run(studio: request)
     }
 
+    func blockedOnlyByMemory(_ modelID: String) -> Bool {
+        guard let controller else { return false }
+        if let capability = controller.modelCapabilitiesByID[modelID] { return capability.blockedOnlyByMemory }
+        return snapshotContext == [controller.cliPath, controller.modelsRoot, controller.hubCache]
+            && metadata[modelID]?.blockedOnlyByMemory == true
+    }
+
     package func cancelDownload(modelID: String) {
         guard let job = download(modelID: modelID) else { return }
         controller?.jobs.cancel(job.id)

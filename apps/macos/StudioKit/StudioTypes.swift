@@ -308,6 +308,7 @@ package struct StudioDraft: Codable, Equatable, Sendable {
     package var refAudioPath = ""
     package var refText = ""
     package var speechCFGScale: Double?
+    package var speechMaxNewTokens: Int?
     package var saveProfileName = ""
     /// A CustomVoice named speaker (`--speaker`) in style mode. Optional preserves saved Studio
     /// drafts from before speakers were exposed; nil sends none.
@@ -482,6 +483,7 @@ package struct StudioDraft: Codable, Equatable, Sendable {
         refAudioPath = ""
         refText = ""
         speechCFGScale = nil
+        speechMaxNewTokens = nil
         saveProfileName = ""
         voiceSpeaker = nil
         temperature = base?.temperature ?? 0.7
@@ -862,6 +864,7 @@ package enum StudioCommandAdapter {
             draft.prompt = prompt
             draft.seed = studioDraft.seed
             draft.speechCFGScale = studioDraft.speechCFGScale
+            draft.speechMaxNewTokens = studioDraft.speechMaxNewTokens
             draft.secondaryText = secondary.isEmpty ? draft.secondaryText : secondary
             draft.model = studioDraft.model.isBlank ? draft.model : studioDraft.model
             draft.voiceMode = studioDraft.voiceMode
@@ -1489,6 +1492,7 @@ package enum ModelReadinessState: Equatable {
 package struct StudioModelCapability: Equatable {
     package let modelID: String
     package let isSupported: Bool
+    package var blockedOnlyByMemory = false
     package let minimumUnifiedMemoryGB: Int?
     package let recommendedUnifiedMemoryGB: Int?
     package let download: String?
@@ -1567,6 +1571,7 @@ package enum ModelCapabilitiesParser {
             package struct Model: Decodable {
                 package let id: String
                 package let supported: Bool
+                package let blockedOnlyByMemory: Bool?
                 package let minimumUnifiedMemoryGB: Int?
                 package let recommendedUnifiedMemoryGB: Int?
                 package let download: String?
@@ -1585,6 +1590,7 @@ package enum ModelCapabilitiesParser {
                 StudioModelCapability(
                     modelID: model.id,
                     isSupported: model.supported,
+                    blockedOnlyByMemory: model.blockedOnlyByMemory == true,
                     minimumUnifiedMemoryGB: model.minimumUnifiedMemoryGB,
                     recommendedUnifiedMemoryGB: model.recommendedUnifiedMemoryGB,
                     download: model.download,

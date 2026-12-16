@@ -21,7 +21,10 @@ package final class StudioJobMonitor: ObservableObject {
         self.store = store
         subscription = store.events.sink { [weak self] event in
             switch event {
-            case .queued, .reordered, .started, .finished:
+            case .started(let job), .finished(let job, _):
+                // Internal readiness probes have no card, queue entry or activity badge.
+                if job.lane != .probe { self?.generation += 1 }
+            case .queued, .reordered:
                 self?.generation += 1
             case .changed, .output:
                 break

@@ -208,9 +208,9 @@ private struct StudioWorkspaceView: View {
         return library.items.first { $0.id == activeConversationID && $0.isConversation }
     }
 
-    private var activeConversationLiveReply: ConversationTranscript.Reply? {
+    private var activeConversationStream: StudioConversationStream? {
         guard let activeConversationID else { return nil }
-        return controller.conversationLiveReplies[activeConversationID]
+        return controller.conversationStreams[activeConversationID]
     }
 
     private var activeConversationRunning: Bool {
@@ -234,7 +234,7 @@ private struct StudioWorkspaceView: View {
             openModels: { navigation.open(task: .modelsInstalled) },
             recheck: refreshReadiness,
             operations: StudioOperationSelection.prompt(mode, draft: $prompt.draft, source: scopeSource,
-                                                       capabilities: controller.modelCapabilitiesByID)
+                                                       capabilities: controller.blockedModelsByID)
         )
     }
 
@@ -247,7 +247,13 @@ private struct StudioWorkspaceView: View {
     }
 
     /// Domains whose default task needs a managed model this machine cannot run.
-    private var domainUnavailableMessages: [StudioDomain: String] {
+    @State private var domainUnavailableMessages: [StudioDomain: String] = [:]
+
+    private func refreshDomainAvailability() {
+        guard !controller.blockedModelsByID.isEmpty else {
+            domainUnavailableMessages = [:]
+            return
+        }
         var messages: [StudioDomain: String] = [:]
         for domain in StudioDomain.allCases {
             guard let candidate = domain.defaultTask.mode else { continue }
@@ -256,12 +262,12 @@ private struct StudioWorkspaceView: View {
             let requirement = StudioCommandAdapter.capabilityRequirement(for: candidate, draft: candidateDraft, source: scopeSource)
             guard let requirement,
                   case .managedModel(let modelID) = requirement,
-                  let message = controller.modelCapabilitiesByID[modelID]?.unavailableMessage(titles: models.titles) else {
+                  let message = controller.blockedModelsByID[modelID]?.unavailableMessage(titles: models.titles) else {
                 continue
             }
             messages[domain] = message
         }
-        return messages
+        domainUnavailableMessages = messages
     }
 
     private var showLibraryBinding: Binding<Bool> {
@@ -353,6 +359,9 @@ private struct StudioWorkspaceView: View {
             }
         }
         .overlay(alignment: .bottomLeading) { activityOverlay }
+        .onChange(of: controller.blockedModelsByID, initial: true) { refreshDomainAvailability() }
+        .onChange(of: models.titles) { refreshDomainAvailability() }
+        .onReceive(controller.modelIdentities.objectWillChange) { refreshDomainAvailability() }
         .onReceive(controller.localServer.$phase) { serverPhase = $0 }
         .onReceive(controller.servingMonitor.$runtime) { serverLoadedModel = $0?.loadedTextModels.first?.id }
     }
@@ -941,7 +950,7 @@ private struct StudioWorkspaceView: View {
         } else if showsConversation {
             StudioConversationView(
                 item: activeConversationItem,
-                liveReply: activeConversationLiveReply,
+                stream: activeConversationStream,
                 isRunning: activeConversationRunning,
                 mode: mode,
                 onNewChat: startNewConversation,
@@ -1093,7 +1102,7 @@ private struct StudioWorkspaceView: View {
         StudioConverseView(
             mode: mode,
             item: activeConversationItem,
-            liveReply: activeConversationLiveReply,
+            stream: activeConversationStream,
             isRunning: activeConversationRunning,
             readiness: readiness,
             error: studioError,
@@ -1130,6 +1139,7 @@ private struct StudioWorkspaceView: View {
             onRetake: { openVideoRetake() },
             videoInputs: mode == .video && !feedCards.isEmpty && !readiness.blocksRun ? $showingVideoInputs : nil
         )
+        .environment(\.studioScopeSource, scopeSource.preparing(mode: mode, draft: draft))
     }
 
     private func useVideoReference(_ url: URL) {
@@ -2067,7 +2077,7 @@ private struct StudioWorkspaceView: View {
             studioError = message
             return
         case .managedModel(let required):
-            if let message = controller.modelCapabilitiesByID[required]?.unavailableMessage(titles: models.titles) {
+            if let message = controller.blockedModelsByID[required]?.unavailableMessage(titles: models.titles) {
                 studioError = message
                 return
             }

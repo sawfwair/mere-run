@@ -59,9 +59,9 @@ public final class Drama3Model: Module {
 
     /// Prefill the tower using *next* prompt frames. All thirteen tower caches
     /// persist across acoustic time, rather than restarting for each codebook.
-    public func generate(prompt: [[Int32]], maxFrames: Int = 750, temperature: Float = 1,
+    public func generate(prompt: [[Int32]], maxFrames: Int = Drama3Prompt.defaultMaxFrames, temperature: Float = 1,
                          seed: UInt64? = nil, onFrame: ([Int32]) throws -> Void = { _ in }) throws -> [[Int32]] {
-        guard !prompt.isEmpty, prompt.allSatisfy({ $0.count == 11 }), maxFrames > 0,
+        guard !prompt.isEmpty, prompt.allSatisfy({ $0.count == 11 }), Drama3Prompt.frameLimits.contains(maxFrames),
               temperature.isFinite, temperature >= 0 else { throw Drama3Error.invalid("invalid generation parameters") }
         guard prompt.count + maxFrames <= config.text.maxPositionEmbeddings else {
             throw Drama3Error.invalid("prompt and generation exceed the context window")
@@ -88,8 +88,8 @@ public final class Drama3Model: Module {
         }
         guard var hidden = lastHidden else { throw Drama3Error.invalid("missing prompt states") }
         var previous = prompt.last!
-        var output: [[Int32]] = [], history: [Int] = []
-        var completed = false
+        var output = Drama3FrameBuffer()
+        var history: [Int] = []
         let candidates = [config.eos] + Array(config.semanticStart...config.semanticEnd)
         let candidateIDs = MLXArray(candidates.map(Int32.init))
         for _ in 0..<maxFrames {
@@ -107,10 +107,9 @@ public final class Drama3Model: Module {
             let input = MLXArray(previous).reshaped(1, 1, 11)
             let next = tower.decode(hidden: hidden, input: input, main: main,
                 sample: { Self.sample($0, temperature: temperature) }, cache: towerCache)
-            if main == config.eos { completed = true; break }
-            output.append(Array(next.dropFirst()))
+            if main == config.eos { return output.codes }
+            try output.append(Array(next.dropFirst()), hold: main == config.semanticStart, emit: onFrame)
             history.append(main)
-            try onFrame(Array(next.dropFirst()))
             let frames = MLXArray(next).reshaped(1, 1, 11)
             hidden = backbone(tower.backboneInput(frames, text: backbone.embeddings(frames[.ellipsis, 0])), cache: cache)
             MLX.eval(hidden)
@@ -119,10 +118,32 @@ public final class Drama3Model: Module {
             Memory.clearCache()
             previous = next
         }
-        guard completed else { throw Drama3Error.invalid("generation reached the acoustic frame limit; shorten the text") }
-        guard !output.isEmpty else { throw Drama3Error.invalid("model generated no audio frames") }
-        return (0..<10).map { book in output.map { $0[book] } }
+        try output.flush(emit: onFrame)
+        return output.codes
     }
 }
 
+/// A semantic zero immediately before EOS makes a click. Delay just that frame so
+/// both the streaming callback and the retained codes omit it only on natural EOS.
+struct Drama3FrameBuffer {
+    private var held: [Int32]?
+    private(set) var codes = Array(repeating: [Int32](), count: 10)
+
+    mutating func append(_ frame: [Int32], hold: Bool, emit: ([Int32]) throws -> Void) throws {
+        try flush(emit: emit)
+        if hold { held = frame } else { try publish(frame, emit: emit) }
+    }
+
+    mutating func flush(emit: ([Int32]) throws -> Void) throws {
+        if let held {
+            try publish(held, emit: emit)
+            self.held = nil
+        }
+    }
+
+    private mutating func publish(_ frame: [Int32], emit: ([Int32]) throws -> Void) throws {
+        for book in codes.indices { codes[book].append(frame[book]) }
+        try emit(frame)
+    }
+}
 #endif
