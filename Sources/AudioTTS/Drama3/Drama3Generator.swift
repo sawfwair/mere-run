@@ -72,25 +72,27 @@ public actor Drama3Generator {
             try await loadModel(root: resolved.url)
             Memory.clearCache()
             progressHandler?(TTSProgress(stage: .generating, message: "Generating DRAMA-3 speech..."))
-            let generated = try generateCodes(request, references: references, options: options,
-                continuation: continuation, progressHandler: progressHandler)
-            if options == nil {
-                // No local strong model/tokenizer binding may survive this phase.
-                model = nil; tokenizer = nil
+            let emit: (([Float]) -> Void)? = continuation.map { stream in
+                { samples in
+                    stream.yield(.audioChunk(samples: samples, sampleRate: Drama3Codec.sampleRate))
+                }
+            }
+            let samples = try Drama3Segments.render(request, generate: { part, offset in
+                try generateCodes(part, references: references, options: options, frameOffset: offset,
+                    continuation: continuation, progressHandler: progressHandler)
+            }, prepareDecoder: { totalFrames in
+                model = nil
+                tokenizer = nil
                 streams.synchronize()
                 Memory.clearCache()
-            }
-            let codes = generated.codes
-            progressHandler?(TTSProgress(stage: .decoding, tokensGenerated: codes[0].count,
-                message: "Decoding DRAMA-3 speech..."))
-            if codec == nil { codec = try Drama3Resources.loadCodec(root: resolved.url) }
-            let decoded = try codec!.decode(codes)
-            MLX.eval(decoded)
-            let samples = decoded.asArray(Float.self)
-            if options != nil, samples.count > generated.emittedSamples {
-                continuation?.yield(.audioChunk(samples: Array(samples.dropFirst(generated.emittedSamples)),
-                    sampleRate: Drama3Codec.sampleRate))
-            }
+                progressHandler?(TTSProgress(stage: .decoding, tokensGenerated: totalFrames,
+                    message: "Decoding DRAMA-3 speech..."))
+                codec = try Drama3Resources.loadCodec(root: resolved.url)
+            }, decode: { codes in
+                let decoded = try codec!.decode(codes)
+                MLX.eval(decoded)
+                return decoded.asArray(Float.self)
+            }, emit: emit)
             return try AudioWaveform(interleaved: samples, channels: 1, sampleRate: Drama3Codec.sampleRate)
         }
     }
@@ -103,9 +105,9 @@ public actor Drama3Generator {
     }
 
     private func generateCodes(_ request: TTSRequest, references: [Drama3Prompt.Reference],
-                               options: TTSStreamingOptions?,
+                               options: TTSStreamingOptions?, frameOffset: Int,
                                continuation: AsyncThrowingStream<TTSStreamingEvent, Error>.Continuation?,
-                               progressHandler: (@Sendable (TTSProgress) -> Void)?) throws -> (codes: [[Int32]], emittedSamples: Int) {
+                               progressHandler: (@Sendable (TTSProgress) -> Void)?) throws -> Drama3Segments.Generated {
         guard let model, let tokenizer else { throw Drama3Error.invalid("checkpoint did not load") }
         let prompt = try Drama3Prompt.rows(text: request.text, references: references, config: model.config,
             encode: { tokenizer.encode(text: $0, addSpecialTokens: false) })
@@ -113,7 +115,7 @@ public actor Drama3Generator {
         let codes = try model.generate(prompt: prompt, temperature: request.temperature, seed: request.seed, onFrame: { frame in
             frames.append(frame)
             if frames.count.isMultiple(of: 25) {
-                progressHandler?(TTSProgress(stage: .generating, tokensGenerated: frames.count,
+                progressHandler?(TTSProgress(stage: .generating, tokensGenerated: frameOffset + frames.count,
                     message: "Generating DRAMA-3 speech..."))
             }
             if options?.emitTokenEvents == true { continuation?.yield(.token(id: Int(frame[0]))) }
@@ -126,7 +128,7 @@ public actor Drama3Generator {
                 emittedSamples = values.count
             }
         })
-        return (codes, emittedSamples)
+        return .init(codes: codes, emittedSamples: emittedSamples)
     }
 
     public func unload() {

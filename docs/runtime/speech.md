@@ -606,9 +606,15 @@ References must be nonempty and at most 30 seconds. The CLI accepts one referenc
 the native prompt builder also accepts multiple references. Use `<|speaker:0|>`
 through `<|speaker:15|>` and event tags such as `[sighs]` or `[laughs]` in the text.
 DRAMA-3 infers language from text and doesn't use `--voice`, named `--speaker`
-values, or classifier-free guidance. `--stream` publishes causal waveform prefixes;
-its codec recomputes the accumulated prefix at each chunk. Reaching the acoustic
-frame limit fails the operation instead of publishing a truncated final WAV.
+values, or classifier-free guidance.
+
+Long scripts are split automatically at sentence or speaker boundaries when
+possible, then at words or individual characters. Each segment inherits the active
+speaker tag and the same clone reference. The runtime joins the decoded segments
+in order into one WAV. Delivery and voice timbre can vary at joins. With `--stream`,
+each segment finishes streaming before the next begins. The 750-frame limit
+(about 35 seconds) applies to each segment. If one still reaches the limit,
+synthesis fails without publishing a truncated final WAV.
 
 ## Phonon 31m
 

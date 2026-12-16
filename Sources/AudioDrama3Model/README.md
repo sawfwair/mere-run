@@ -35,7 +35,7 @@ include the token that crosses their nucleus threshold. When a draw repeats a
 semantic token from the last 16 frames, the redraw excludes those recent tokens
 and can still select end of speech. This helps the model resume after a short
 opening instead of cycling through the same quiet frames. Acoustic heads retain
-top-k 30 and exclude the crossing token. The generation limit is 750 acoustic frames.
+top-k 30 and exclude the crossing token. The generation limit is 750 acoustic frames per segment. AudioTTS splits long scripts and joins their decoded audio.
 
 Checkpoint: `fishaudio/drama-3@dd64a85cd82e9521f7202610ede97b367fc83946`.
 Built with Fish Audio. Weights remain subject to the Fish Audio Community License.
