@@ -32,7 +32,7 @@ extension StudioPromptTaskController {
         switch StudioCommandAdapter.capabilityRequirement(for: mode, draft: draft, source: controller.scopeSource) {
         case .unavailable(let message): throw ValidationError(message: message)
         case .managedModel(let modelID):
-            if let message = controller.modelCapabilitiesByID[modelID]?.unavailableMessage(titles: controller.modelStore.titles) {
+            if let message = controller.blockedModelsByID[modelID]?.unavailableMessage(titles: controller.modelStore.titles) {
                 throw ValidationError(message: message)
             }
         case nil: break

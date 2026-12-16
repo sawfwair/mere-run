@@ -187,6 +187,56 @@ final class MereRunControllerTests: XCTestCase {
         XCTAssertEqual(controller.modelCapabilitiesByID["image-zimage-nano"]?.minimumUnifiedMemoryGB, 12)
     }
 
+    func testMemoryOverrideRechecksReadinessAndOnlyRelaxesMemoryOnlyPulls() async throws {
+        let runner = RecordingProcessRunner()
+        let controller = MereRunController(secretStore: InMemorySecretStore(), processRunner: runner, resolvesCLIOnInit: false)
+        let original = controller.allowInsufficientMemory
+        defer {
+            controller.allowInsufficientMemory = original
+            controller.terminateAllProcesses()
+        }
+        controller.allowInsufficientMemory = false
+        controller.cliPath = "/usr/bin/true"
+        let draft = StudioDraft.baseline(for: .createImage)
+        controller.checkReadiness(for: .createImage, draft: draft)
+        runner.starts[0].stdout("""
+        {"models":[
+          {"id":"image-zimage-nano","supported":false,"blockedOnlyByMemory":true,"reasons":["Low memory"]},
+          {"id":"platform","supported":false,"blockedOnlyByMemory":false,"reasons":["Unsupported platform"]},
+          {"id":"legacy","supported":false,"reasons":["Low memory"]}]}
+        """)
+        runner.starts[0].termination(0)
+        await settle()
+        XCTAssertEqual(controller.readinessByMode[.createImage], .unsupported("Low memory"))
+        controller.allowInsufficientMemory = true
+        XCTAssertEqual(Set(controller.blockedModelsByID.keys), ["platform", "legacy"])
+        XCTAssertEqual(controller.readinessByMode[.createImage], .checking)
+        let probe = try XCTUnwrap(runner.starts.dropFirst().first)
+        XCTAssertEqual(probe.configuration.arguments.suffix(2), ["model", "list"])
+        probe.stdout("ID Category Status Size\nimage-zimage-nano image installed 1 GB\n")
+        probe.termination(0)
+        await settle()
+        XCTAssertEqual(controller.readinessByMode[.createImage], .ready)
+
+        let template = try XCTUnwrap(CommandCatalog.template(id: .modelPull))
+        func pull(_ id: String, all: Bool = false) throws -> [String] {
+            var options = template.defaultDraft()
+            options.model = id
+            options.all = all
+            let request = StudioRunRequest(mode: .createImage, templateID: .modelPull, template: template, draft: options)
+            XCTAssertTrue(controller.modelStore.startPull(request))
+            return try XCTUnwrap(controller.jobs.job(requestID: request.id)).request.configuration.arguments
+        }
+        let allowed = try pull("image-zimage-nano")
+        XCTAssertTrue(allowed.contains("--allow-unsupported"))
+        XCTAssertFalse(allowed.contains("--accept-model-license"))
+        XCTAssertFalse(try pull("platform").contains("--allow-unsupported"))
+        XCTAssertFalse(try pull("legacy").contains("--allow-unsupported"))
+        XCTAssertFalse(try pull("bulk", all: true).contains("--allow-unsupported"))
+        controller.allowInsufficientMemory = false
+        XCTAssertEqual(controller.readinessByMode[.createImage], .unsupported("Low memory"))
+    }
+
     func testReadinessCapturesRecommendedModelsFromJSONCapabilities() async throws {
         let runner = RecordingProcessRunner()
         let controller = MereRunController(secretStore: InMemorySecretStore(), processRunner: runner, resolvesCLIOnInit: false)

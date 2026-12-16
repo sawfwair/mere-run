@@ -7,6 +7,7 @@ package struct StudioModelCatalogMetadata: Decodable, Equatable {
     package let minimumUnifiedMemoryGB: Int
     package let recommendedUnifiedMemoryGB: Int
     package let supported: Bool
+    package let blockedOnlyByMemory: Bool?
     package let reasons: [String]
     package let estimatedDownloadBytes: Int64?
     package let sourceRepository: String?

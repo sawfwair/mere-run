@@ -121,6 +121,7 @@ public struct ManagedModelSupportReport: Hashable, Sendable {
     public let descriptor: ManagedModelCapabilityDescriptor
     public let machine: MereRunMachineProfile
     public let status: ManagedModelSupportStatus
+    public let blockedOnlyByMemory: Bool
     public let reasons: [String]
 
     public var isSupported: Bool {
@@ -261,7 +262,9 @@ public enum ManagedModelCapabilityCatalog {
             reasons.append("TerraMind Fire requires Apple Silicon macOS.")
         }
 
-        if machine.unifiedMemoryGB < descriptor.minimumUnifiedMemoryGB {
+        let belowMinimum = machine.unifiedMemoryGB < descriptor.minimumUnifiedMemoryGB
+        let blockedOnlyByMemory = belowMinimum && reasons.isEmpty
+        if belowMinimum {
             reasons.append(
                 "Requires at least \(descriptor.minimumUnifiedMemoryGB) GB unified memory; detected \(machine.unifiedMemoryGB) GB."
             )
@@ -272,6 +275,7 @@ public enum ManagedModelCapabilityCatalog {
             descriptor: descriptor,
             machine: machine,
             status: reasons.isEmpty ? .supported : .unsupported,
+            blockedOnlyByMemory: blockedOnlyByMemory,
             reasons: reasons
         )
     }

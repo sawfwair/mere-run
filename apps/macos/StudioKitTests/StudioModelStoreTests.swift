@@ -187,6 +187,35 @@ final class StudioModelStoreTests: XCTestCase {
         return StudioRunRequest(mode: .createImage, templateID: .modelPull, template: template, draft: draft)
     }
 
+    func testMemoryOverrideForCatalogDownloadBeforeAReadinessProbe() async throws {
+        let runner = RecordingProcessRunner()
+        let host = controller(runner)
+        let original = host.allowInsufficientMemory
+        defer {
+            host.allowInsufficientMemory = original
+            host.terminateAllProcesses()
+        }
+        host.allowInsufficientMemory = true
+        let id = "video-minimax-h3-fl2va-8bit-mlx"
+        let refresh = Task { await host.modelStore.refresh() }
+        let list = try await start(0, from: runner)
+        list.stdout(inventory(id))
+        list.termination(0)
+        let report = try await start(1, from: runner)
+        report.stdout("""
+        {"models":[{"id":"\(id)","title":"Video","summary":"Test","minimumUnifiedMemoryGB":96,
+          "recommendedUnifiedMemoryGB":128,"supported":false,"blockedOnlyByMemory":true,"reasons":["Low memory"]}]}
+        """)
+        report.termination(0)
+        await refresh.value
+        XCTAssertTrue(host.modelCapabilitiesByID.isEmpty)
+        XCTAssertEqual(host.modelStore.rows.first?.supported, false)
+        XCTAssertTrue(host.modelStore.startPull(try pull(id)))
+        let download = try await start(2, from: runner)
+        XCTAssertTrue(download.configuration.arguments.contains("--allow-unsupported"))
+        XCTAssertTrue(download.configuration.arguments.contains("--accept-model-license"))
+    }
+
     func testDownloadsShareAdmissionDeduplicationCancellationAndRetryWithoutViews() async throws {
         let runner = RecordingProcessRunner()
         let host = controller(runner)

@@ -503,6 +503,21 @@ final class ModelPullCommandParsingTests: XCTestCase {
         XCTAssertEqual(decoded.setupAgent?.id, "text-chat-gemma4-12b-4bit")
     }
 
+    func testCapabilitiesDistinguishMemoryOnlyFromPlatformBlocks() throws {
+        let spec = try XCTUnwrap(ManagedModelCatalog.spec(for: "video-minimax-h3-fl2va-8bit-mlx"))
+        func model(gb: UInt64, appleSilicon: Bool) -> ModelCapabilitiesModel {
+            let machine = MereRunMachineProfile(physicalMemoryBytes: gb * 1_073_741_824,
+                processorName: "Test", isAppleSiliconMac: appleSilicon)
+            return ModelCapabilitiesModel(ManagedModelCapabilityCatalog.support(for: spec, on: machine))
+        }
+        let small = model(gb: 64, appleSilicon: true)
+        XCTAssertFalse(small.supported)
+        XCTAssertTrue(small.blockedOnlyByMemory)
+        XCTAssertFalse(model(gb: 64, appleSilicon: false).blockedOnlyByMemory)
+        XCTAssertFalse(model(gb: 128, appleSilicon: false).blockedOnlyByMemory)
+        XCTAssertFalse(model(gb: 128, appleSilicon: true).blockedOnlyByMemory)
+    }
+
     func testModelCapabilitiesIncludeCheckpointAndPublisherMetadata() throws {
         let spec = try XCTUnwrap(ManagedModelCatalog.spec(for: "image-zimage-nano"))
         let machine = MereRunMachineProfile(

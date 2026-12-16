@@ -284,7 +284,26 @@ package final class MereRunController: ObservableObject {
     /// Readiness for the mode-less tasks on the shared task workspace, keyed by task; prompt
     /// tasks stay in `readinessByMode`. `readiness(for:)` reads whichever applies.
     @Published package var readinessByTask: [StudioTask: ModelReadinessState] = [:]
-    @Published package var modelCapabilitiesByID: [String: StudioModelCapability] = [:]
+    @Published package private(set) var modelCapabilitiesByID: [String: StudioModelCapability] = [:] {
+        didSet { updateModelBlocks() }
+    }
+    /// Keep the raw report for downloads and leave automatic model selection conservative.
+    package private(set) var blockedModelsByID: [String: StudioModelCapability] = [:]
+    @Published package var allowInsufficientMemory: Bool {
+        didSet {
+            guard oldValue != allowInsufficientMemory else { return }
+            UserDefaults.standard.set(allowInsufficientMemory, forKey: Keys.allowInsufficientMemory)
+            updateModelBlocks()
+            refreshRequestedReadiness()
+        }
+    }
+
+    private func updateModelBlocks() {
+        blockedModelsByID = modelCapabilitiesByID.filter { _, model in
+            !model.isSupported && !(allowInsufficientMemory && model.blockedOnlyByMemory)
+        }
+    }
+
     @Published package private(set) var recommendedChatModelID: String? = nil {
         didSet {
             guard oldValue != recommendedChatModelID else { return }
@@ -300,7 +319,10 @@ package final class MereRunController: ObservableObject {
     @Published package var cliPath: String {
         didSet {
             UserDefaults.standard.set(cliPath, forKey: Keys.cliPath)
-            if cliPath != oldValue { modelIdentities.forget() }
+            if cliPath != oldValue {
+                modelCapabilitiesByID = [:]
+                modelIdentities.forget()
+            }
         }
     }
     @Published package var modelsRoot: String {
@@ -355,6 +377,7 @@ package final class MereRunController: ObservableObject {
 
     private enum Keys {
         static let cliPath = "mererun.app.cliPath"
+        static let allowInsufficientMemory = "mererun.app.allowInsufficientMemory"
         static let modelsRoot = "mererun.app.modelsRoot"
         static let hubCache = "mererun.app.hubCache"
         static let workingDirectory = "mererun.app.workingDirectory"
@@ -487,6 +510,7 @@ package final class MereRunController: ObservableObject {
         let initial = CommandCatalog.templates.first!
         selectedTemplate = initial
         draft = initial.defaultDraft()
+        allowInsufficientMemory = UserDefaults.standard.bool(forKey: Keys.allowInsufficientMemory)
         cliPath = UserDefaults.standard.string(forKey: Keys.cliPath) ?? ""
         modelsRoot = UserDefaults.standard.string(forKey: Keys.modelsRoot) ?? ""
         hubCache = UserDefaults.standard.string(forKey: Keys.hubCache) ?? ""
@@ -1174,9 +1198,16 @@ package final class MereRunController: ObservableObject {
         ) {
             return shortCircuit
         }
+        var launchDraft = request.draft
+        if request.templateID == .modelPull, !launchDraft.all, request.execution == nil,
+           allowInsufficientMemory, modelStore.blockedOnlyByMemory(launchDraft.model) {
+            // The pull template maps this field to --allow-unsupported. Only the CLI
+            // can certify that memory is the sole reason for rejecting this model.
+            launchDraft.stream = true
+        }
         handedOff = submitInferenceJob(
             template: request.template,
-            draft: request.draft,
+            draft: launchDraft,
             requestID: request.id,
             conversationID: request.conversationID,
             queueNotice: "Queued \(request.mode.title.lowercased()) job.",
@@ -1256,7 +1287,7 @@ package final class MereRunController: ObservableObject {
         readinessRequests[task] = request
         setReadiness(.checking, for: task)
 
-        if let message = modelCapabilitiesByID[modelID]?.unavailableMessage(titles: modelStore.titles) {
+        if let message = blockedModelsByID[modelID]?.unavailableMessage(titles: modelStore.titles) {
             cancelReadinessProbe(for: task)
             setReadiness(.unsupported(message), for: task)
             return
@@ -1300,7 +1331,7 @@ package final class MereRunController: ObservableObject {
         }
 
         guard let modelID = readinessRequests[task]?.modelID else { return }
-        if let message = modelCapabilitiesByID[modelID]?.unavailableMessage(titles: modelStore.titles) {
+        if let message = blockedModelsByID[modelID]?.unavailableMessage(titles: modelStore.titles) {
             readinessProbes[task] = nil
             setReadiness(.unsupported(message), for: task)
             return
@@ -1325,7 +1356,7 @@ package final class MereRunController: ObservableObject {
             guard let self else { return }
             readinessProbes[task] = nil
             guard let modelID = readinessRequests[task]?.modelID else { return }
-            if let message = modelCapabilitiesByID[modelID]?.unavailableMessage(titles: modelStore.titles) {
+            if let message = blockedModelsByID[modelID]?.unavailableMessage(titles: modelStore.titles) {
                 setReadiness(.unsupported(message), for: task)
                 return
             }

@@ -234,7 +234,7 @@ private struct StudioWorkspaceView: View {
             openModels: { navigation.open(task: .modelsInstalled) },
             recheck: refreshReadiness,
             operations: StudioOperationSelection.prompt(mode, draft: $prompt.draft, source: scopeSource,
-                                                       capabilities: controller.modelCapabilitiesByID)
+                                                       capabilities: controller.blockedModelsByID)
         )
     }
 
@@ -250,7 +250,7 @@ private struct StudioWorkspaceView: View {
     @State private var domainUnavailableMessages: [StudioDomain: String] = [:]
 
     private func refreshDomainAvailability() {
-        guard !controller.modelCapabilitiesByID.isEmpty else {
+        guard !controller.blockedModelsByID.isEmpty else {
             domainUnavailableMessages = [:]
             return
         }
@@ -262,7 +262,7 @@ private struct StudioWorkspaceView: View {
             let requirement = StudioCommandAdapter.capabilityRequirement(for: candidate, draft: candidateDraft, source: scopeSource)
             guard let requirement,
                   case .managedModel(let modelID) = requirement,
-                  let message = controller.modelCapabilitiesByID[modelID]?.unavailableMessage(titles: models.titles) else {
+                  let message = controller.blockedModelsByID[modelID]?.unavailableMessage(titles: models.titles) else {
                 continue
             }
             messages[domain] = message
@@ -359,7 +359,7 @@ private struct StudioWorkspaceView: View {
             }
         }
         .overlay(alignment: .bottomLeading) { activityOverlay }
-        .onChange(of: controller.modelCapabilitiesByID, initial: true) { refreshDomainAvailability() }
+        .onChange(of: controller.blockedModelsByID, initial: true) { refreshDomainAvailability() }
         .onChange(of: models.titles) { refreshDomainAvailability() }
         .onReceive(controller.modelIdentities.objectWillChange) { refreshDomainAvailability() }
         .onReceive(controller.localServer.$phase) { serverPhase = $0 }
@@ -2075,7 +2075,7 @@ private struct StudioWorkspaceView: View {
             studioError = message
             return
         case .managedModel(let required):
-            if let message = controller.modelCapabilitiesByID[required]?.unavailableMessage(titles: models.titles) {
+            if let message = controller.blockedModelsByID[required]?.unavailableMessage(titles: models.titles) {
                 studioError = message
                 return
             }

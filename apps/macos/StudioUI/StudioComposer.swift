@@ -45,7 +45,7 @@ struct StudioComposer: View {
     @Environment(\.studioLibraryItems) private var libraryItems
     @State private var editingChip: StudioComposerChipKind?
     private var operations: [StudioOperationSelection] {
-        StudioOperationSelection.prompt(mode, draft: $draft, source: scopeSource, capabilities: controller.modelCapabilitiesByID)
+        StudioOperationSelection.prompt(mode, draft: $draft, source: scopeSource, capabilities: controller.blockedModelsByID)
     }
 
     private enum Metrics {

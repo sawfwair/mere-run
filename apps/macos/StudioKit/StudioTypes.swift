@@ -1489,6 +1489,7 @@ package enum ModelReadinessState: Equatable {
 package struct StudioModelCapability: Equatable {
     package let modelID: String
     package let isSupported: Bool
+    package var blockedOnlyByMemory = false
     package let minimumUnifiedMemoryGB: Int?
     package let recommendedUnifiedMemoryGB: Int?
     package let download: String?
@@ -1567,6 +1568,7 @@ package enum ModelCapabilitiesParser {
             package struct Model: Decodable {
                 package let id: String
                 package let supported: Bool
+                package let blockedOnlyByMemory: Bool?
                 package let minimumUnifiedMemoryGB: Int?
                 package let recommendedUnifiedMemoryGB: Int?
                 package let download: String?
@@ -1585,6 +1587,7 @@ package enum ModelCapabilitiesParser {
                 StudioModelCapability(
                     modelID: model.id,
                     isSupported: model.supported,
+                    blockedOnlyByMemory: model.blockedOnlyByMemory == true,
                     minimumUnifiedMemoryGB: model.minimumUnifiedMemoryGB,
                     recommendedUnifiedMemoryGB: model.recommendedUnifiedMemoryGB,
                     download: model.download,
