@@ -12,6 +12,15 @@ final class StudioOptionScopeTests: XCTestCase {
     private typealias Video = StudioScopeContracts.Video
     private let source = StudioScopeContracts.source([Music.capability, Video.capability])
 
+    func testPreparedComposerScopeOnlyAppliesToTheExactDraftAndMode() {
+        var draft = StudioDraft.baseline(for: .music)
+        let prepared = source.preparing(mode: .music, draft: draft)
+        XCTAssertEqual(prepared.scope(mode: .music, draft: draft), source.scope(mode: .music, draft: draft))
+        XCTAssertEqual(prepared.scope(mode: .video, draft: draft), source.scope(mode: .video, draft: draft))
+        draft.model = "music-yue2"
+        XCTAssertEqual(prepared.scope(mode: .music, draft: draft)?.family?.id, Music.yue2)
+    }
+
     // MARK: Hidden values
 
     func testAHiddenValueSurvivesAModelSwitchAndComesBack() throws {

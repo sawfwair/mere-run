@@ -6,10 +6,19 @@ import MereRunContract
 // and the copy a run validates and launches resets it.
 
 extension StudioScopeSource {
+    /// Share one resolution across the controls of a single composer render. The parent
+    /// prepares a new source on identity changes. Edits always resolve the changed draft.
+    package func preparing(mode: StudioMode, draft: StudioDraft) -> Self {
+        var source = self
+        source.prepared = Prepared(mode: mode, draft: draft, scope: scope(mode: mode, draft: draft))
+        return source
+    }
+
     /// A prompt mode's scope, read from the argv its draft builds as it stands: the model the
     /// composer sends (the template's when the draft names none), `--model-root`, and the
     /// selector flags are the ones the run carries.
     package func scope(mode: StudioMode, draft: StudioDraft) -> StudioOptionScope? {
+        if let prepared, prepared.mode == mode, prepared.draft == draft { return prepared.scope }
         let templateID = StudioCommandAdapter.templateID(for: mode, draft: draft)
         guard let template = CommandCatalog.template(id: templateID), let capability = capability(for: templateID) else {
             return nil

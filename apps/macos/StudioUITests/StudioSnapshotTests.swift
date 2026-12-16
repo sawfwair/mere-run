@@ -1167,7 +1167,7 @@ final class StudioSnapshotTests: XCTestCase {
         let size = CGSize(width: 900, height: 760)
         for appearance in StudioSnapshotAppearance.allCases {
             let states = StudioConversationView(
-                item: thread, liveReply: nil, isRunning: false, mode: .chat,
+                item: thread, stream: nil, isRunning: false, mode: .chat,
                 onNewChat: {}, onCopy: { _ in }, onRetry: {}, onEdit: { _ in }, onBranch: { _ in }
             )
             .background(MereRunTheme.background)
@@ -1178,11 +1178,11 @@ final class StudioSnapshotTests: XCTestCase {
             streaming.messages = Array(thread.messages?.prefix(5) ?? [])
             let live = StudioConversationView(
                 item: streaming,
-                liveReply: ConversationTranscript.Reply(
+                stream: StudioConversationStream(reply: ConversationTranscript.Reply(
                     answer: "",
                     reasoning: "The user wants MLX, so the tensors are MLXArray and the scheduler step is explicit.",
                     isThinking: true
-                ),
+                )),
                 isRunning: true, mode: .chat,
                 onNewChat: {}, onCopy: { _ in }, onRetry: {}, onEdit: { _ in }, onBranch: { _ in }
             )

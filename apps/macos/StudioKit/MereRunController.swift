@@ -3,6 +3,7 @@ import AVFoundation
 import Combine
 import Foundation
 import MereRunContract
+import Observation
 import UserNotifications
 
 package enum MereRunLaunch: Equatable {
@@ -223,6 +224,16 @@ package struct MereRunUtilityCommandResult: Equatable {
     }
 }
 
+/// Only the transcript observes the current turn. A token must not redraw every window.
+@MainActor @Observable
+package final class StudioConversationStream {
+    package fileprivate(set) var reply: ConversationTranscript.Reply?
+
+    package init(reply: ConversationTranscript.Reply? = nil) {
+        self.reply = reply
+    }
+}
+
 @MainActor
 package final class MereRunController: ObservableObject {
     /// The instrument groups `music transcribe --list-instruments` printed, read once per launch
@@ -265,7 +276,7 @@ package final class MereRunController: ObservableObject {
     /// The live reply per in-flight conversation — the answer so far, split from any reasoning —
     /// so a streaming bubble can render even for a background conversation (the foreground-only
     /// liveOutputText cannot).
-    @Published package private(set) var conversationLiveReplies: [UUID: ConversationTranscript.Reply] = [:]
+    package private(set) var conversationStreams: [UUID: StudioConversationStream] = [:]
     /// Latest parsed `status --json` snapshot for the Studio status pill (nil until first probe).
     @Published package private(set) var serverStatus: StudioServerStatus?
     @Published package private(set) var queuedRunCount = 0
@@ -1140,6 +1151,7 @@ package final class MereRunController: ObservableObject {
         if let conversationID = request.conversationID {
             guard conversationRequests[conversationID] == nil else { return false }
             conversationRequests[conversationID] = request.id
+            conversationStreams[conversationID] = StudioConversationStream()
             objectWillChange.send()
         }
         var handedOff = false
@@ -1629,11 +1641,15 @@ package final class MereRunController: ObservableObject {
     /// Mirrors `job`'s live state into the published console fields while it is the foreground.
     private func mirrorForeground(_ job: Job) {
         guard job === foregroundJob else { return }
-        logs = job.log.lines
-        liveOutputText = job.liveText
-        currentProgress = job.progress
-        status = job.status
-        if let url = job.primaryArtifactURL { lastOutputURL = url }
+        // The console observes the Job directly. Conversation output belongs to its
+        // transcript until finish copies the final buffers into the controller.
+        if job.request.conversationID == nil {
+            logs = job.log.lines
+            liveOutputText = job.liveText
+        }
+        if currentProgress != job.progress { currentProgress = job.progress }
+        if status != job.status { status = job.status }
+        if let url = job.primaryArtifactURL, url != lastOutputURL { lastOutputURL = url }
     }
 
     /// Publishes the per-request and per-conversation state every run reports, foreground or not.
@@ -1643,14 +1659,14 @@ package final class MereRunController: ObservableObject {
         }
         if let conversationID = job.request.conversationID, let requestID = job.request.requestID,
            conversationRequests[conversationID] == requestID,
-           conversationLiveReplies[conversationID] != job.conversationLiveReply {
-            conversationLiveReplies[conversationID] = job.conversationLiveReply
+           let stream = conversationStreams[conversationID], stream.reply != job.conversationLiveReply {
+            stream.reply = job.conversationLiveReply
         }
     }
 
     private func releaseConversation(requestID: UUID?, conversationID: UUID?) {
         guard let requestID, let conversationID, conversationRequests[conversationID] == requestID else { return }
-        conversationLiveReplies[conversationID] = nil
+        conversationStreams[conversationID] = nil
         conversationRequests[conversationID] = nil
         objectWillChange.send()
     }

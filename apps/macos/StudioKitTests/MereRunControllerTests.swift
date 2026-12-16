@@ -697,6 +697,32 @@ final class MereRunControllerTests: XCTestCase {
         XCTAssertTrue(captured.hasPrefix("A"))
     }
 
+    func testStreamingTurnUpdatesTranscriptWithoutInvalidatingWorkspace() async throws {
+        let runner = RecordingProcessRunner()
+        let controller = MereRunController(secretStore: InMemorySecretStore(), processRunner: runner, resolvesCLIOnInit: false)
+        controller.cliPath = "/usr/bin/true"
+        let template = try XCTUnwrap(CommandCatalog.template(id: .custom))
+        var draft = template.defaultDraft()
+        draft.extraArguments = "turn"
+        let id = UUID()
+        let request = StudioRunRequest(mode: .chat, templateID: .custom, template: template, draft: draft, conversationID: id)
+        XCTAssertTrue(controller.run(studio: request))
+        let stream = try XCTUnwrap(controller.conversationStreams[id])
+        var invalidations = 0
+        let subscription = controller.objectWillChange.sink { invalidations += 1 }
+        let chunk = String(repeating: "hello ", count: 16)
+        for _ in 0..<12 { runner.starts[0].stdout(chunk) }
+        await Task.yield()
+        XCTAssertEqual(stream.reply?.answer, String(repeating: chunk, count: 12).trimmingCharacters(in: .whitespaces))
+        XCTAssertEqual(invalidations, 0)
+        runner.starts[0].termination(0)
+        await Task.yield()
+        await Task.yield()
+        XCTAssertNil(controller.conversationStreams[id])
+        XCTAssertGreaterThan(invalidations, 0)
+        subscription.cancel()
+    }
+
     func testConversationReplyStripsThinkTagsLiveAndFinal() async throws {
         let runner = RecordingProcessRunner()
         let controller = MereRunController(secretStore: InMemorySecretStore(), processRunner: runner, resolvesCLIOnInit: false)
@@ -714,14 +740,14 @@ final class MereRunControllerTests: XCTestCase {
         runner.starts[0].stdout("<think>deliberating</think>Final answer.")
         await Task.yield()
         // Live, think-stripped text is published for the streaming bubble.
-        XCTAssertEqual(controller.conversationLiveReplies[conversationID]?.answer, "Final answer.")
+        XCTAssertEqual(controller.conversationStreams[conversationID]?.reply?.answer, "Final answer.")
 
         runner.starts[0].termination(0)
         await Task.yield()
         await Task.yield()
         XCTAssertEqual(controller.lastRunResult?.outputText, "Final answer.")
         // Cleared once finalized so the bubble switches to the persisted message.
-        XCTAssertNil(controller.conversationLiveReplies[conversationID])
+        XCTAssertNil(controller.conversationStreams[conversationID]?.reply)
     }
 
     func testTurnWithThinkingShownKeepsReasoningBesideTheReplyAndHiddenDropsIt() async throws {
@@ -745,11 +771,11 @@ final class MereRunControllerTests: XCTestCase {
         await Task.yield()
         // Live: the shown turn is thinking, with its reasoning so far; the hidden one just waits.
         XCTAssertEqual(
-            controller.conversationLiveReplies[shown],
+            controller.conversationStreams[shown]?.reply,
             ConversationTranscript.Reply(answer: "", reasoning: "weigh both", isThinking: true)
         )
         XCTAssertEqual(
-            controller.conversationLiveReplies[hidden],
+            controller.conversationStreams[hidden]?.reply,
             ConversationTranscript.Reply(answer: "", reasoning: nil, isThinking: false)
         )
 
