@@ -31,14 +31,17 @@ to register a read-only checkpoint on an external volume.
 - Use `<|speaker:0|>` through `<|speaker:15|>` and inline event tags in the text.
 - Use `--mode clone --ref-audio ./reference.wav --ref-text 'Exact transcript'`
   for one reference clip. References must be nonempty and at most 30 seconds.
-- Use `--temperature` and `--seed` to control sampling.
-- Use `--stream` and `--stream-chunk-tokens` for causal waveform prefixes.
-  The codec recomputes the accumulated prefix for each chunk.
+- Use `--temperature` (default 1.0) and `--seed` to control sampling.
+- Use `--stream` to receive new audio every seven frames. Change the interval
+  with `--stream-chunk-tokens`. The decoder retains context across chunks.
 - Language is inferred from text. Use inline tags instead of `--voice`, named
   `--speaker` values, or classifier-free guidance.
-- Generation has a 750-frame cap, approximately 35 seconds. Reaching the cap
-  fails instead of publishing a truncated final WAV. Split longer text into
-  shorter requests. Continuation editing isn't exposed through the CLI.
+- Scripts of up to 4,096 Unicode code points are split into chunks of about
+  300 UTF-8 bytes with at most three speakers each. The first and latest
+  spoken turns provide continuity. All chunks contribute to one WAV.
+- `--max-new-tokens` sets the budget per chunk (1–4,096 frames). The default
+  is 1,024 frames, about 47.6 seconds. If a chunk reaches its budget, the CLI
+  warns that speech may have been cut short and continues to the next chunk.
 - The model is available through the local CLI. iOS retains metadata and rejects
   execution; the API server excludes this model, including local paths.
 

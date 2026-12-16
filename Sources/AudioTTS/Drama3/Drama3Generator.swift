@@ -13,11 +13,17 @@ public actor Drama3Generator {
     private var tokenizer: (any Tokenizers.Tokenizer)?
     private let streams = Stream.Context()
 
-    public init() {}
+    private let onLengthLimit: (@Sendable (Int) -> Void)?
+
+    public init(onLengthLimit: (@Sendable (Int) -> Void)? = nil) {
+        self.onLengthLimit = onLengthLimit
+    }
 
     public func generateAudio(_ request: TTSRequest, modelPath: String?,
                               progressHandler: (@Sendable (TTSProgress) -> Void)?) async throws -> AudioWaveform {
-        try await synthesize(request, modelPath: modelPath, progressHandler: progressHandler, options: nil, continuation: nil)
+        let audio = try await synthesize(request, modelPath: modelPath, progressHandler: progressHandler,
+                                         options: nil, continuation: nil)
+        return try AudioWaveform(interleaved: audio.samples, channels: 1, sampleRate: Drama3Codec.sampleRate)
     }
 
     nonisolated public func generateStream(_ request: TTSRequest, options: TTSStreamingOptions,
@@ -29,7 +35,7 @@ public actor Drama3Generator {
                                                          options: options, continuation: continuation)
                     try Task.checkCancellation()
                     continuation.yield(.completed(result: TTSResult(audioURL: request.outputURL,
-                        duration: audio.duration, sampleRate: audio.sampleRate)))
+                        duration: Double(audio.sampleCount) / Double(Drama3Codec.sampleRate), sampleRate: Drama3Codec.sampleRate)))
                     continuation.finish()
                 } catch { continuation.finish(throwing: error) }
             }
@@ -39,8 +45,10 @@ public actor Drama3Generator {
 
     private func synthesize(_ request: TTSRequest, modelPath: String?,
                             progressHandler: (@Sendable (TTSProgress) -> Void)?, options: TTSStreamingOptions?,
-                            continuation: AsyncThrowingStream<TTSStreamingEvent, Error>.Continuation?) async throws -> AudioWaveform {
-        try Drama3Prompt.validate(request.text)
+                            continuation: AsyncThrowingStream<TTSStreamingEvent, Error>.Continuation?) async throws -> Drama3Segments.Rendered {
+        try Drama3Segments.validateFrameLimit(request.maxNewTokens)
+        try SpeechSynthesisPlan.validateStreamingOptions(options)
+        let chunks = try Drama3Segments.split(request.text)
         guard request.speaker == nil, request.cfgScale == nil else {
             throw Drama3Error.invalid("use inline <|speaker:N|> and event tags; named speakers and CFG are unsupported")
         }
@@ -77,9 +85,14 @@ public actor Drama3Generator {
                     stream.yield(.audioChunk(samples: samples, sampleRate: Drama3Codec.sampleRate))
                 }
             }
-            let samples = try Drama3Segments.render(request, generate: { part, offset in
-                try generateCodes(part, references: references, options: options, frameOffset: offset,
-                    continuation: continuation, progressHandler: progressHandler)
+            let state = Drama3Codec.DecodeState()
+            return try Drama3Segments.render(request, chunks: chunks, streamInterval: options?.chunkTokenInterval, generate: {
+                part, history, offset, push in
+                try generateCodes(part, references: references, history: history, frameOffset: offset,
+                    progressHandler: progressHandler) { frame in
+                    if options?.emitTokenEvents == true { continuation?.yield(.token(id: Int(frame[0]))) }
+                    try push(frame)
+                }
             }, prepareDecoder: { totalFrames in
                 model = nil
                 tokenizer = nil
@@ -89,11 +102,10 @@ public actor Drama3Generator {
                     message: "Decoding DRAMA-3 speech..."))
                 codec = try Drama3Resources.loadCodec(root: resolved.url)
             }, decode: { codes in
-                let decoded = try codec!.decode(codes)
+                let decoded = try self.codec!.decode(codes, state: state)
                 MLX.eval(decoded)
                 return decoded.asArray(Float.self)
             }, emit: emit)
-            return try AudioWaveform(interleaved: samples, channels: 1, sampleRate: Drama3Codec.sampleRate)
         }
     }
 
@@ -105,30 +117,25 @@ public actor Drama3Generator {
     }
 
     private func generateCodes(_ request: TTSRequest, references: [Drama3Prompt.Reference],
-                               options: TTSStreamingOptions?, frameOffset: Int,
-                               continuation: AsyncThrowingStream<TTSStreamingEvent, Error>.Continuation?,
-                               progressHandler: (@Sendable (TTSProgress) -> Void)?) throws -> Drama3Segments.Generated {
+                               history: [Drama3Prompt.Reference], frameOffset: Int,
+                               progressHandler: (@Sendable (TTSProgress) -> Void)?,
+                               onFrame: ([Int32]) throws -> Void) throws -> [[Int32]] {
         guard let model, let tokenizer else { throw Drama3Error.invalid("checkpoint did not load") }
-        let prompt = try Drama3Prompt.rows(text: request.text, references: references, config: model.config,
-            encode: { tokenizer.encode(text: $0, addSpecialTokens: false) })
-        var frames: [[Int32]] = [], emittedSamples = 0
-        let codes = try model.generate(prompt: prompt, temperature: request.temperature, seed: request.seed, onFrame: { frame in
-            frames.append(frame)
-            if frames.count.isMultiple(of: 25) {
-                progressHandler?(TTSProgress(stage: .generating, tokensGenerated: frameOffset + frames.count,
+        let prompt = try Drama3Prompt.rows(text: request.text, references: references, history: history,
+            config: model.config, encode: { tokenizer.encode(text: $0, addSpecialTokens: false) })
+        let limit = request.maxNewTokens ?? Drama3Prompt.defaultMaxFrames
+        var frames = frameOffset
+        let codes = try model.generate(prompt: prompt, maxFrames: limit, temperature: request.temperature,
+                                       seed: request.seed) { frame in
+            frames += 1
+            if frames.isMultiple(of: 25) {
+                progressHandler?(TTSProgress(stage: .generating, tokensGenerated: frames,
                     message: "Generating DRAMA-3 speech..."))
             }
-            if options?.emitTokenEvents == true { continuation?.yield(.token(id: Int(frame[0]))) }
-            if let options, let codec = self.codec, frames.count.isMultiple(of: options.chunkTokenInterval) {
-                let partial = try codec.decode((0..<10).map { b in frames.map { $0[b] } })
-                MLX.eval(partial)
-                let values = partial.asArray(Float.self)
-                continuation?.yield(.audioChunk(samples: Array(values.dropFirst(emittedSamples)),
-                    sampleRate: Drama3Codec.sampleRate))
-                emittedSamples = values.count
-            }
-        })
-        return .init(codes: codes, emittedSamples: emittedSamples)
+            try onFrame(frame)
+        }
+        if codes[0].count == limit { onLengthLimit?(limit) }
+        return codes
     }
 
     public func unload() {
@@ -140,7 +147,7 @@ public actor Drama3Generator {
 
 #else
 public actor Drama3Generator {
-    public init() {}
+    public init(onLengthLimit: (@Sendable (Int) -> Void)? = nil) {}
     public func generateAudio(_ request: TTSRequest, modelPath: String?,
                               progressHandler: (@Sendable (TTSProgress) -> Void)?) throws -> AudioWaveform {
         throw Drama3Error.invalid("native inference requires macOS or Linux")

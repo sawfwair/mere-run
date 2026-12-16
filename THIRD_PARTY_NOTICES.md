@@ -2004,6 +2004,36 @@ are governed by the [Fish Audio Community License, Version 1.0](https://huggingf
 The installer requires explicit acceptance. Standalone Q4 exports preserve the
 license and include the required attribution and a modification notice.
 
+### DRAMA-3 long-form speech and incremental decoding
+
+The Swift text splitter, conversation history and causal decoder adapt the
+[native SGLang-Omni MLX implementation](https://github.com/sgl-project/sglang-omni/tree/46d06d76c147679ce008bf0c5643367044aff900/sglang_omni_mlx/native/src)
+(Apache-2.0, copyright the SGLang-Omni contributors). That implementation
+credits [mlx-audio v0.6.2](https://github.com/Blaizzy/mlx-audio/tree/f6d5da9626bcdc5be6eccb3e7b79648548dd1b22)
+for DRAMA-3 and the Fish S1 DAC codec.
+
+MIT License
+
+Copyright (c) 2024 Prince Canuma
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+
 ## EmbeddingGemma 2 Core ML runtime and preprocessing
 
 `Sources/MereRunCoreMLModel/` contains tokenizer, image/audio decoding, bicubic

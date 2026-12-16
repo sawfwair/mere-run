@@ -941,6 +941,7 @@ package struct CommandDraft: Equatable, Codable {
     package var refAudioPath = ""
     package var refText = ""
     package var speechCFGScale: Double?
+    package var speechMaxNewTokens: Int?
     package var saveProfileName = ""
     /// A CustomVoice named speaker (`--speaker`), style mode only. Optional preserves decoding of
     /// Library rows created before speakers were exposed.

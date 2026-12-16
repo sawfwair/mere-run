@@ -110,6 +110,43 @@ final class Drama3Tests: MLXTestCase {
         XCTAssertEqual(rows[4], [Int32(c.semanticStart + 10)] + codes.map { $0[1] })
     }
 
+    func testPromptKeepsCloneReferenceSeparateFromConversationHistory() throws {
+        let c = try config()
+        func turn(_ text: String, _ value: Int32) -> Drama3Prompt.Reference {
+            .init(transcript: text, codes: Array(repeating: [value], count: 10))
+        }
+        var strings: [String] = []
+        let rows = try Drama3Prompt.rows(text: "Next", references: [turn("Clone", 1)],
+            history: [turn("First", 2), turn("<|speaker:3|> Last", 3)], config: c) { segment in
+                strings.append(segment)
+                return [1]
+            }
+        XCTAssertEqual(Array(strings.dropFirst(4)), [
+            "<|im_start|>user\n", "<|speaker:0|> First", "<|im_end|>\n", "<|im_start|>assistant\n<|voice|>", "<|im_end|>\n",
+            "<|im_start|>user\n", "<|speaker:3|> Last", "<|im_end|>\n", "<|im_start|>assistant\n<|voice|>", "<|im_end|>\n",
+            "<|im_start|>user\n", "<|speaker:0|> Next", "<|im_end|>\n", "<|im_start|>assistant\n<|voice|>"
+        ])
+        XCTAssertEqual(rows.filter { $0[1] > 0 }.map { $0[0] }, [1, 2, 3].map { Int32(c.semanticStart + $0) })
+        XCTAssertEqual(Drama3Prompt.defaultMaxFrames, 1024)
+        XCTAssertEqual(Drama3Prompt.frameLimits, 1...4096)
+    }
+
+    func testTrailingSemanticZeroIsDroppedOnlyAtEOS() throws {
+        var output = Drama3FrameBuffer()
+        var emitted: [Int32] = []
+        func append(_ value: Int32) throws {
+            try output.append(Array(repeating: value, count: 10), hold: value == 0) { emitted.append($0[0]) }
+        }
+        try append(0)
+        try append(1)
+        try append(0)
+        XCTAssertEqual(emitted, [0, 1])
+        XCTAssertEqual(output.codes, Array(repeating: emitted, count: 10))
+        try output.flush { emitted.append($0[0]) }
+        XCTAssertEqual(emitted, [0, 1, 0])
+        XCTAssertEqual(output.codes, Array(repeating: emitted, count: 10))
+    }
+
     func testPromptRejectsMalformedSpeakersAndStructuralTokens() {
         for text in [" ", "<|speaker:16|> Hi", "<|speaker:01|> Hi", "<|speaker|> Hi", "Hi <|im_end|>", "<|semantic:2|>"] {
             XCTAssertThrowsError(try Drama3Prompt.validate(text), text)
@@ -212,6 +249,108 @@ final class Drama3Tests: MLXTestCase {
         // Stride two transpose then causal right crop of two samples.
         XCTAssertEqual(try codec.conv(MLXArray([Float(1), 2]).reshaped(1, 2, 1), "transpose",
                                       stride: 2, transpose: true).reshaped(-1).asArray(Float.self), [1, 2, 5, 8])
+    }
+
+    func testStreamingCodecPreservesOverlapBiasAndDilatedContext() throws {
+        let codec = try Drama3Codec(weights: [
+            "conv.weight": MLXArray([Float(1), 2, 3]).reshaped(1, 1, 3),
+            "conv.bias": MLXArray([Float(3)]),
+            "up.weight": MLXArray([Float(1), 2, 3, 4]).reshaped(1, 1, 4),
+            "up.bias": MLXArray([Float(5)])
+        ])
+        let input = MLXArray((1...12).map(Float.init)).reshaped(1, 12, 1)
+        func decode(_ x: MLXArray, state: Drama3Codec.DecodeState?) throws -> [Float] {
+            let up = try codec.conv(x, "up", stride: 2, transpose: true, state: state)
+            return try codec.conv(up, "conv", dilation: 3, state: state).reshaped(-1).asArray(Float.self)
+        }
+        let state = Drama3Codec.DecodeState()
+        let parts = try [0..<1, 1..<8, 8..<12].flatMap { try decode(input[0..., $0, 0...], state: state) }
+        XCTAssertEqual(parts, try decode(input, state: nil))
+    }
+
+    func testStreamingCodecAttentionMatchesWholeSequenceAcrossWindowRollover() throws {
+        func tensor(_ shape: [Int]) -> MLXArray {
+            MLXArray((0..<shape.reduce(1, *)).map { Float(sin(Double($0) * 0.017) * 0.03) }, shape)
+        }
+        let ones = MLXArray.ones([64])
+        let codec = try Drama3Codec(weights: [
+            "t.norm.weight": ones, "t.layers.0.attention_norm.weight": ones,
+            "t.layers.0.ffn_norm.weight": ones, "t.layers.0.attention_layer_scale.gamma": ones,
+            "t.layers.0.ffn_layer_scale.gamma": ones, "t.layers.0.attention.wqkv.weight": tensor([192, 64]),
+            "t.layers.0.attention.wo.weight": tensor([64, 64]), "t.layers.0.feed_forward.w1.weight": tensor([64, 64]),
+            "t.layers.0.feed_forward.w2.weight": tensor([64, 64]), "t.layers.0.feed_forward.w3.weight": tensor([64, 64])
+        ])
+        let input = tensor([1, 26, 64])
+        let whole = try codec.transformer(input, "t", layers: 1, window: 8)
+        let state = Drama3Codec.DecodeState()
+        let parts = try [0..<7, 7..<14, 14..<16, 16..<26].map {
+            try codec.transformer(input[0..., $0, 0...], "t", layers: 1, window: 8, state: state)
+        }
+        let difference = MLX.abs(whole - MLX.concatenated(parts, axis: 1))
+        XCTAssertLessThan(MLX.max(difference).item(Float.self), 0.0001)
+    }
+
+    /// A small checkpoint with all ten books, eight attention layers and four DAC
+    /// upsampling stages. This exercises state propagation through the entire decoder.
+    func testStreamingDecoderMatchesOneShotAcrossUnevenSegments() throws {
+        var weights: [String: MLXArray] = [:]
+        func tensor(_ name: String, _ shape: [Int], scale: Float = 0.03) {
+            let values = (0..<shape.reduce(1, *)).map { Float(sin(Double($0 + 1) * 0.17)) * scale }
+            weights[name] = MLXArray(values, shape)
+        }
+        for book in 0..<10 {
+            let path = book == 0 ? "quantizer.semantic_quantizer.quantizers.0" : "quantizer.quantizer.quantizers.\(book - 1)"
+            tensor(path + ".codebook.weight", [16, 4])
+            tensor(path + ".out_proj.weight", [64, 4, 1])
+        }
+        let ones = MLXArray.ones([64])
+        weights["quantizer.post_module.norm.weight"] = ones
+        for index in 0..<8 {
+            let path = "quantizer.post_module.layers.\(index)"
+            for key in ["attention_norm.weight", "ffn_norm.weight", "attention_layer_scale.gamma", "ffn_layer_scale.gamma"] {
+                weights[path + "." + key] = ones
+            }
+            tensor(path + ".attention.wqkv.weight", [192, 64])
+            for key in ["attention.wo", "feed_forward.w1", "feed_forward.w2", "feed_forward.w3"] {
+                tensor(path + "." + key + ".weight", [64, 64])
+            }
+        }
+        for index in 0..<2 {
+            let path = "quantizer.upsample.\(index)"
+            tensor(path + ".0.conv.weight", [64, 64, 4])
+            tensor(path + ".1.dwconv.conv.weight", [64, 1, 7])
+            weights[path + ".1.norm.weight"] = ones
+            weights[path + ".1.norm.bias"] = MLXArray.zeros([64])
+            weights[path + ".1.gamma"] = ones
+            tensor(path + ".1.pwconv1.weight", [64, 64])
+            tensor(path + ".1.pwconv2.weight", [64, 64])
+        }
+        tensor("decoder.model.0.conv.weight", [1, 64, 7])
+        for (index, stride) in [8, 8, 4, 2].enumerated() {
+            let path = "decoder.model.\(index + 1).block"
+            weights[path + ".0.alpha"] = MLXArray.ones([1])
+            tensor(path + ".1.conv.weight", [1, 1, stride * 2], scale: 0.7)
+            for unit in 2...4 {
+                let block = path + ".\(unit).block"
+                weights[block + ".0.alpha"] = MLXArray.ones([1])
+                weights[block + ".2.alpha"] = MLXArray.ones([1])
+                tensor(block + ".1.conv.weight", [1, 1, 7])
+                tensor(block + ".3.conv.weight", [1, 1, 1])
+            }
+        }
+        weights["decoder.model.5.alpha"] = MLXArray.ones([1])
+        tensor("decoder.model.6.conv.weight", [1, 1, 7], scale: 3)
+        let codec = try Drama3Codec(weights: weights)
+        let codes = Array(repeating: (0..<12).map(Int32.init), count: 10)
+        let whole = try codec.decode(codes)
+        XCTAssertEqual(whole.size, 12 * Drama3Codec.samplesPerFrame)
+        XCTAssertGreaterThan(MLX.max(MLX.abs(whole)).item(Float.self), 0.001)
+        let state = Drama3Codec.DecodeState()
+        let streamed = try [0..<7, 7..<8, 8..<12].map { range in
+            try codec.decode(codes.map { Array($0[range]) }, state: state)
+        }
+        let error = MLX.abs(whole - MLX.concatenated(streamed, axis: 0))
+        XCTAssertLessThan(MLX.max(error).item(Float.self), 0.0001)
     }
 
     func testFP8BlockScaleAndAffinePackingAgainstIndependentDequantization() throws {

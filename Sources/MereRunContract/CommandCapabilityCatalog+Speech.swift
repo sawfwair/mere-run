@@ -48,8 +48,17 @@ extension MereRunCapabilityCatalog {
             ).scoped(SpeechSynthesizeFamily.only(.clone, .breezeClone, .drama3Clone, ignoredBy: [.style, .breeze])),
             .init(
                 flag: "--temperature", label: "Temperature", kind: .number,
-                defaultValue: "0.6", group: Group.sampling, tier: .standard, range: .init(min: 0, max: 2, step: 0.05)
+                group: Group.sampling, tier: .standard, range: .init(min: 0, max: 2, step: 0.05)
+            ).scoped(
+                SpeechSynthesizeFamily.rule(.drama3, defaultValue: "1"), .rule(.drama3Clone, defaultValue: "1"),
+                .rule(.style, defaultValue: "0.6"), .rule(.clone, defaultValue: "0.6"),
+                .rule(.customVoice, defaultValue: "0.6"), .rule(.phonon, defaultValue: "0.6"),
+                .rule(.breeze, defaultValue: "0.6"), .rule(.breezeClone, defaultValue: "0.6")
             ),
+            .init(flag: "--max-new-tokens", label: "Max frames per chunk", kind: .integer,
+                  group: Group.sampling, tier: .expert, range: .init(min: 1, max: 4096, step: 1))
+                .scoped(SpeechSynthesizeFamily.only(.drama3, .drama3Clone),
+                        .rule(.drama3, defaultValue: "1024"), .rule(.drama3Clone, defaultValue: "1024")),
             .init(flag: "--seed", label: "Seed", kind: .integer, group: Group.sampling, tier: .expert,
                   range: .init(min: 0, max: 2_147_483_647, step: 1))
                 .scoped(SpeechSynthesizeFamily.only(.breeze, .breezeClone, .phonon, .drama3, .drama3Clone)),
@@ -59,8 +68,12 @@ extension MereRunCapabilityCatalog {
             .init(flag: "--stream", label: "Stream", kind: .boolean, group: Group.output, tier: .expert),
             .init(
                 flag: "--stream-chunk-tokens", label: "Chunk tokens", kind: .integer,
-                defaultValue: "25", group: Group.output, tier: .expert, range: .init(min: 1, max: 500, step: 1), dependsOn: "--stream"
-            ).scoped(SpeechSynthesizeFamily.except(.phonon)),
+                group: Group.output, tier: .expert, range: .init(min: 1, max: 500, step: 1), dependsOn: "--stream"
+            ).scoped(
+                SpeechSynthesizeFamily.except(.phonon), .rule(.drama3, defaultValue: "7"), .rule(.drama3Clone, defaultValue: "7"),
+                .rule(.style, defaultValue: "25"), .rule(.clone, defaultValue: "25"), .rule(.customVoice, defaultValue: "25"),
+                .rule(.breeze, defaultValue: "25"), .rule(.breezeClone, defaultValue: "25")
+            ),
             .init(flag: "--quiet", aliases: ["-q"], label: "Quiet", kind: .boolean, group: Group.run, tier: .expert),
             progressJSONOption,
             receiptOption

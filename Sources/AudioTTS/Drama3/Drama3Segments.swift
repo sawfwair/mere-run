@@ -1,105 +1,80 @@
 import AudioCore
+import AudioDrama3Model
 import Foundation
 
-/// Each generation has about 35 seconds to reach EOS. Leave room for pauses and slow
-/// delivery. UTF-8 length gives scripts such as Han a smaller character budget.
-enum Drama3Segments {
-    static func split(_ text: String, budget: Int = 220) -> [String] {
-        var remaining = text[...]
-        var speaker: String?
-        var parts: [String] = []
-        while !remaining.isEmpty {
-            let end = boundary(in: remaining, budget: budget)
-            let body = remaining[..<end].trimmingCharacters(in: .whitespacesAndNewlines)
-            if !body.isEmpty {
-                if parts.isEmpty, end == text.endIndex { return [text] }
-                if let speaker, !body.hasPrefix("<|speaker:") {
-                    parts.append(speaker + " " + body)
-                } else {
-                    parts.append(body)
-                }
-                if let start = body.range(of: "<|speaker:", options: .backwards),
-                   let close = body[start.upperBound...].range(of: "|>") {
-                    speaker = String(body[start.lowerBound..<close.upperBound])
-                }
-            }
-            remaining = remaining[end...]
+package enum Drama3Segments {
+    package static func validateFrameLimit(_ limit: Int?) throws {
+        if let limit, !Drama3Prompt.frameLimits.contains(limit) {
+            throw Drama3Error.invalid("--max-new-tokens must be between 1 and 4096")
         }
-        return parts
     }
 
-    private static func boundary(in text: Substring, budget: Int) -> String.Index {
-        var cursor = text.startIndex
-        var sentence: String.Index?
-        var word: String.Index?
-        var cost = 0
-        var hasContent = false
-        while cursor < text.endIndex {
-            let character = text[cursor]
-            var next = text.index(after: cursor)
-            if character == "<", text[cursor...].hasPrefix("<|speaker:"),
-               let end = text[cursor...].range(of: "|>") {
-                if hasContent { sentence = cursor }
-                cursor = end.upperBound
-                continue
-            }
-            if character == "[", let close = text[next...].firstIndex(of: "]") {
-                next = text.index(after: close)
-                cost += 20
-            } else {
-                cost += character.isNumber ? 6 : character.utf8.count
-            }
-            if cost > budget, hasContent { return sentence ?? word ?? cursor }
-            if !character.isWhitespace { hasContent = true }
-            if hasContent {
-                if character.isNewline || ".?!。？！".contains(character) { sentence = next }
-                if character.isWhitespace || ",;:，；：".contains(character) { word = next }
-            }
-            cursor = next
-        }
-        return cursor
-    }
+    typealias Turn = Drama3Prompt.Reference
 
-    struct Generated {
-        let codes: [[Int32]]
-        let emittedSamples: Int
-    }
-
-    /// Streaming flushes each segment before the next starts. Batch synthesis holds
-    /// only codes until the model has been released, then decodes one segment at a time.
-    static func render(
-        _ request: TTSRequest,
-        generate: (TTSRequest, Int) throws -> Generated,
-        prepareDecoder: (Int) throws -> Void,
-        decode: ([[Int32]]) throws -> [Float],
-        emit: (([Float]) -> Void)?
-    ) throws -> [Float] {
-        var pending: [Generated] = []
+    struct Rendered {
         var samples: [Float] = []
+        var sampleCount = 0
+    }
+
+    /// Streaming pushes new frames as they arrive. Batch keeps integer codes until
+    /// the model is released. Both modes feed one continuous causal decoder.
+    static func render(
+        _ request: TTSRequest, chunks: [String], streamInterval: Int?,
+        generate: (TTSRequest, [Turn], Int, ([Int32]) throws -> Void) throws -> [[Int32]],
+        prepareDecoder: (Int) throws -> Void,
+        decode: @escaping ([[Int32]]) throws -> [Float],
+        emit: (([Float]) -> Void)?
+    ) throws -> Rendered {
+        var pending: [[[Int32]]] = []
+        var history: [Turn] = []
+        var result = Rendered()
         var frameOffset = 0
-        for (index, text) in split(request.text).enumerated() {
+        func push(_ codes: [[Int32]]) throws {
+            try Task.checkCancellation()
+            let audio = try decode(codes)
+            try Task.checkCancellation()
+            // The streaming exporter owns the audio once emitted. Only batch needs
+            // the whole waveform in memory to normalize and publish it.
+            if let emit { emit(audio) } else { result.samples += audio }
+            result.sampleCount += audio.count
+        }
+        for (index, text) in chunks.enumerated() {
             try Task.checkCancellation()
             var part = request
             part.text = text
             part.seed = request.seed.map { $0 &+ UInt64(index) }
-            let generated = try generate(part, frameOffset)
+            var frames: [[Int32]] = []
+            let codes = try generate(part, history, frameOffset) { frame in
+                guard let streamInterval else { return }
+                frames.append(frame)
+                if frames.count == streamInterval {
+                    try push(frame.indices.map { book in frames.map { $0[book] } })
+                    frames.removeAll(keepingCapacity: true)
+                }
+            }
             try Task.checkCancellation()
-            frameOffset += generated.codes[0].count
-            if let emit {
-                let audio = try decode(generated.codes)
-                if audio.count > generated.emittedSamples { emit(Array(audio.dropFirst(generated.emittedSamples))) }
-                samples += audio
-            } else {
-                pending.append(generated)
+            let count = codes[0].count
+            guard count > 0 else { continue }
+            frameOffset += count
+            // Pin the first nonempty turn for voice identity, plus the latest for prosody.
+            if history.count == 2 { history.removeLast() }
+            history.append(Turn(transcript: text, codes: codes))
+            if streamInterval == nil {
+                pending.append(codes)
+            } else if !frames.isEmpty {
+                try push(codes.map { Array($0.suffix(frames.count)) })
             }
         }
-        if emit == nil {
+        guard frameOffset > 0 else { throw Drama3Error.invalid("model generated no audio frames") }
+        if streamInterval == nil {
             try prepareDecoder(frameOffset)
-            for part in pending {
-                try Task.checkCancellation()
-                samples += try decode(part.codes)
+            for codes in pending {
+                for start in stride(from: 0, to: codes[0].count, by: 128) {
+                    let end = min(start + 128, codes[0].count)
+                    try push(codes.map { Array($0[start..<end]) })
+                }
             }
         }
-        return samples
+        return result
     }
 }

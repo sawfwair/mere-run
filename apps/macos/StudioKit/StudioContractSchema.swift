@@ -1097,6 +1097,7 @@ package enum StudioContractBindings {
         "--language": .text("language", \.language),
         "--temperature": .number("temperature", \.temperature),
         "--seed": .integerText("seed", \.seed),
+        "--max-new-tokens": .optionalInteger("speechMaxNewTokens", \.speechMaxNewTokens),
         "--cfg-scale": .optionalNumber("speechCFGScale", \.speechCFGScale),
         "--save-profile": .text("saveProfileName", \.saveProfileName),
     ]) { first, _ in first } }

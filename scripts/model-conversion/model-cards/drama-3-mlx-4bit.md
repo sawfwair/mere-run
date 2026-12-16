@@ -117,8 +117,10 @@ The 32 GiB catalog minimum remains an estimate; 36 GiB is the tested system.
 
 Streaming sample counts matched seeded batch runs, with maximum sample error
 below 0.000048 against the PCM16 batch exports. Cancellation released model
-graphs without publishing a partial WAV. The 750-frame generation cap remains;
-reaching it fails rather than publishing a truncated final file.
+graphs without publishing a partial WAV. Those measurements used a 750-frame
+cap. Current builds split long scripts automatically, default to 1,024 frames
+per chunk and warn when a chunk reaches the limit. The measurements above
+predate incremental decoding and multi-chunk generation.
 
 The synthetic reference verifies conditioning and text content, not perceptual
 voice identity. Broader languages, multi-speaker quality, maximum-length

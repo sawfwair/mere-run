@@ -121,6 +121,7 @@ extension CommandArguments {
         if !draft.language.isBlank, draft.language != "auto" { args.option(F.language, draft.language) }
         args.option(F.temperature, format(draft.temperature))
         if !draft.seed.isBlank { args.option(F.seed, draft.seed) }
+        if let limit = draft.speechMaxNewTokens { args.option(F.maxNewTokens, String(limit)) }
         if let scale = draft.speechCFGScale { args.option(F.cfgScale, format(scale)) }
         if draft.stream {
             args.flag(F.stream)
@@ -270,6 +271,9 @@ extension CommandCatalog {
     package static func speechValidationMessage(for id: CommandTemplateID, draft: CommandDraft) -> String? {
         switch id {
         case .speechSynthesize:
+            if let limit = draft.speechMaxNewTokens, !(1...4096).contains(limit) {
+                return "DRAMA-3 needs between 1 and 4096 frames per text chunk."
+            }
             if draft.stream && draft.speechStreamChunkTokens < 1 {
                 return "Streaming chunk tokens must be greater than zero."
             }

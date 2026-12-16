@@ -153,7 +153,9 @@ final class SpeechSynthesizeCommandParsingTests: XCTestCase {
         XCTAssertNil(cmd.refText)
         XCTAssertNil(cmd.saveProfile)
         XCTAssertFalse(cmd.stream)
-        XCTAssertEqual(cmd.streamChunkTokens, 25)
+        let stream = try SpeechSynthesize.parse(["Hello", "--output", "/tmp/out.wav", "--stream"])
+        let plan = try stream.synthesisPlan(outputURL: URL(fileURLWithPath: stream.output))
+        XCTAssertEqual(plan.streamingOptions?.chunkTokenInterval, 25)
     }
 
     func testSpeechSynthesizeParsesCloneModeOptions() throws {

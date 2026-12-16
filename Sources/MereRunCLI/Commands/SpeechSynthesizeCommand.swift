@@ -73,8 +73,11 @@ struct SpeechSynthesize: AsyncParsableCommand {
     @Option(name: [.long], help: "Save this reference as a reusable profile name.")
     var saveProfile: String?
 
-    @Option(name: [.long], help: "Sampling temperature (default: 0.6).")
-    var temperature: Float = TTSRequest.defaultTemperature
+    @Option(name: [.long], help: "Sampling temperature (DRAMA-3 defaults to 1.0, other models to 0.6).")
+    var temperature: Float?
+
+    @Option(name: [.long], help: "DRAMA-3 acoustic frames per text chunk (1–4096, default 1024).")
+    var maxNewTokens: Int?
 
     @Option(name: [.long], help: "Breeze TTS 2, Phonon, or DRAMA-3 sampling seed (unsigned integer).")
     var seed: UInt64?
@@ -85,8 +88,8 @@ struct SpeechSynthesize: AsyncParsableCommand {
     @Flag(name: [.long], help: "Enable streaming TTS mode.")
     var stream: Bool = false
 
-    @Option(name: [.customLong("stream-chunk-tokens")], help: "Token interval between streaming audio chunk emits.")
-    var streamChunkTokens: Int = 25
+    @Option(name: [.customLong("stream-chunk-tokens")], help: "Streaming interval (7 frames for DRAMA-3, otherwise 25 tokens).")
+    var streamChunkTokens: Int?
 
     @Flag(name: [.short, .long], help: "Quiet mode (suppress progress output).")
     var quiet: Bool = false
@@ -100,8 +103,10 @@ struct SpeechSynthesize: AsyncParsableCommand {
     /// Supplies fixture audio without loading a model. Tests restore it after each run.
     nonisolated(unsafe) static var synthesizerOverride: (any SpeechSynthesisExecutor)?
 
-    private var streamingOptions: TTSStreamingOptions? {
-        stream ? TTSStreamingOptions(chunkTokenInterval: streamChunkTokens, emitTokenEvents: !quiet || progressJson) : nil
+    private func streamingOptions(drama3: Bool) -> TTSStreamingOptions? {
+        guard stream else { return nil }
+        return TTSStreamingOptions(chunkTokenInterval: streamChunkTokens ?? (drama3 ? 7 : 25),
+                                   emitTokenEvents: !quiet || progressJson)
     }
 
     /// A named speaker already has a voice, so the default description would only fight it: with
@@ -112,22 +117,36 @@ struct SpeechSynthesize: AsyncParsableCommand {
         return normalized(speaker) != nil && voice == TTSRequest.defaultVoiceDescription ? "" : voice
     }
 
-    func synthesisPlan(outputURL: URL, cloneReference: TTSCloneReference? = nil) throws -> SpeechSynthesisPlan {
-        try SpeechSynthesisPlan(
+    private func validatedSelection() throws -> SpeechSynthesisModelSelection {
+        let selection = try SpeechSynthesisModelSelection.resolve(model)
+        if selection.backend == .drama3 {
+            try Drama3Segments.validateFrameLimit(maxNewTokens)
+            _ = try Drama3Segments.split(text)
+        } else if maxNewTokens != nil {
+            throw ValidationError("--max-new-tokens requires DRAMA-3.")
+        }
+        return selection
+    }
+
+    func synthesisPlan(outputURL: URL, cloneReference: TTSCloneReference? = nil,
+                       selection: SpeechSynthesisModelSelection? = nil) throws -> SpeechSynthesisPlan {
+        let drama3 = try (selection ?? validatedSelection()).backend == .drama3
+        return try SpeechSynthesisPlan(
             request: TTSRequest(
                 text: text, voiceDescription: voiceDescription, voiceMode: mode == .clone ? .clone : .style,
                 speaker: normalized(speaker), cloneReference: cloneReference, language: normalizedLanguageOrAuto(language),
-                temperature: temperature, seed: seed, cfgScale: cfgScale, outputURL: outputURL
+                temperature: temperature ?? (drama3 ? 1 : TTSRequest.defaultTemperature), seed: seed,
+                cfgScale: cfgScale, maxNewTokens: maxNewTokens, outputURL: outputURL
             ),
-            streamingOptions: streamingOptions
+            streamingOptions: streamingOptions(drama3: drama3)
         )
     }
 
     func run() async throws {
-        try SpeechSynthesisPlan.validateParameters(text: text, temperature: temperature, speed: TTSRequest.defaultSpeed)
-        try SpeechSynthesisPlan.validateStreamingOptions(streamingOptions)
+        try SpeechSynthesisPlan.validateParameters(text: text, temperature: temperature ?? TTSRequest.defaultTemperature, speed: TTSRequest.defaultSpeed)
+        try SpeechSynthesisPlan.validateStreamingOptions(streamingOptions(drama3: false))
         try SpeechSynthesisPlan.validateCFGScale(cfgScale)
-        let selection = try SpeechSynthesisModelSelection.resolve(model)
+        let selection = try validatedSelection()
         if selection.backend == .qwen3 && seed != nil {
             throw ValidationError("--seed requires Breeze TTS 2, Phonon 31m, or DRAMA-3.")
         }
@@ -135,7 +154,7 @@ struct SpeechSynthesize: AsyncParsableCommand {
             throw ValidationError("--cfg-scale is supported only by Breeze TTS 2.")
         }
         if selection.backend == .phonon {
-            try PhononGenerator.validate(synthesisPlan(outputURL: URL(fileURLWithPath: output)).request)
+            try PhononGenerator.validate(synthesisPlan(outputURL: URL(fileURLWithPath: output), selection: selection).request)
         }
         if (selection.backend == .breeze || selection.backend == .drama3) && mode == .clone
             && normalized(profile) == nil && normalized(refText) == nil {
@@ -146,13 +165,19 @@ struct SpeechSynthesize: AsyncParsableCommand {
         }
         let outputURL = URL(fileURLWithPath: output).standardizedFileURL
         let reference = mode == .clone ? try await resolveCloneReference(profileStore: VoiceProfileStore()) : nil
-        let plan = try synthesisPlan(outputURL: outputURL, cloneReference: reference)
+        let plan = try synthesisPlan(outputURL: outputURL, cloneReference: reference, selection: selection)
         try plan.validateForExecution()
         if let executor = Self.synthesizerOverride {
             try await run(plan: plan, executor: executor, modelName: selection.displayName)
             return
         }
-        let generator = selection.makeGenerator()
+        let generator = selection.makeGenerator { [progressJson] limit in
+            if progressJson {
+                JSONProgressStream().mark(stage: "frameLimitReached", step: limit, totalSteps: limit)
+            } else {
+                CLIStderr.write("Warning: a DRAMA-3 chunk reached \(limit) frames and may end early. Shorten the text or increase --max-new-tokens.\n")
+            }
+        }
         do {
             try await run(plan: plan, executor: selection.executor(using: generator),
                           modelName: selection.displayName)

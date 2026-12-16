@@ -2730,9 +2730,7 @@ extension CommandFlags {
             "--model": "speech-tts-qwen3-nano",
             "--voice": "A calm female voice with clear pronunciation",
             "--mode": "style",
-            "--language": "auto",
-            "--temperature": "0.6",
-            "--stream-chunk-tokens": "25"
+            "--language": "auto"
         ]
 
         package static let output = "--output"
@@ -2746,6 +2744,7 @@ extension CommandFlags {
         package static let language = "--language"
         package static let saveProfile = "--save-profile"
         package static let temperature = "--temperature"
+        package static let maxNewTokens = "--max-new-tokens"
         package static let seed = "--seed"
         package static let cfgScale = "--cfg-scale"
         package static let stream = "--stream"

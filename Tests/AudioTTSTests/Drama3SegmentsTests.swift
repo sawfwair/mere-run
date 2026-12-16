@@ -3,69 +3,91 @@ import AudioCore
 import XCTest
 
 final class Drama3SegmentsTests: XCTestCase {
-    private let request = TTSRequest(text: String(repeating: "A simple test sentence. ", count: 25),
-                                     seed: 42, outputURL: URL(fileURLWithPath: "/tmp/test.wav"))
+    private let request = TTSRequest(text: "Hello", seed: 42, outputURL: URL(fileURLWithPath: "/tmp/test.wav"))
 
-    func testShortScriptUnchangedAndLongScriptKeepsSpeakerAndEvents() {
-        let short = "  <|speaker:1|> [laughs] Hi! "
-        XCTAssertEqual(Drama3Segments.split(short), [short])
-        let script = "<|speaker:1|> Hello there. [laughs] Fine! <|speaker:15|> Good morning. Goodbye now."
-        XCTAssertEqual(Drama3Segments.split(script, budget: 29), [
-            "<|speaker:1|> Hello there.", "<|speaker:1|> [laughs] Fine!",
-            "<|speaker:15|> Good morning. Goodbye now."
+    func testNativeTextBoundariesAndSpeakerPacking() throws {
+        XCTAssertEqual(try Drama3Segments.split("  Hello  world! "), ["  Hello  world! "])
+        XCTAssertEqual(try Drama3Segments.split(" \r\n Hello  \n  there.\u{2028} "), ["Hello there."])
+        let scene = "A<|speaker:1|>B<|speaker:2|>C<|speaker:1|>D<|speaker:3|>E"
+        XCTAssertEqual(try Drama3Segments.split(scene), [
+            "<|speaker:0|> A\n<|speaker:1|> B\n<|speaker:2|> C\n<|speaker:1|> D", "<|speaker:3|> E"
         ])
-        let speech = "<|speaker:3|> " + String(repeating: "再见。", count: 60)
-        let parts = Drama3Segments.split(speech)
-        XCTAssertGreaterThan(parts.count, 1)
-        XCTAssertTrue(parts.allSatisfy { $0.hasPrefix("<|speaker:3|> ") && $0.hasSuffix("。") })
-        XCTAssertEqual(parts.map { $0.dropFirst("<|speaker:3|> ".count) }.joined(), String(speech.dropFirst("<|speaker:3|> ".count)))
+        let speech = "<|speaker:3|>" + String(repeating: "再见。", count: 60)
+        XCTAssertEqual(try Drama3Segments.split(speech), [33, 27].map {
+            "<|speaker:3|> " + String(repeating: "再见。", count: $0)
+        })
+        XCTAssertEqual(try Drama3Segments.split(String(repeating: "a", count: 301)).map(\.utf8.count), [300, 1])
     }
 
-    func testFallbacksDoNotLoseWordsOrSplitGraphemes() {
-        XCTAssertEqual(Drama3Segments.split("just some more words", budget: 11), ["just some", "more words"])
+    func testProtectedCuesDecimalsAndGraphemes() throws {
+        let prefix = String(repeating: "x", count: 295)
+        for cue in ["[a long pause]", "<voice tone='low'>long phrase</voice>", "<|special|>"] {
+            XCTAssertEqual(try Drama3Segments.split(prefix + cue), [prefix, cue])
+        }
+        let digits = String(repeating: "x", count: 297) + " 3.14 next"
+        XCTAssertEqual(try Drama3Segments.split(digits).last, "3.14 next")
         let unbroken = String(repeating: "👩🏽‍💻", count: 100)
-        let parts = Drama3Segments.split(unbroken)
+        let parts = try Drama3Segments.split(unbroken)
         XCTAssertGreaterThan(parts.count, 1)
         XCTAssertEqual(parts.joined(), unbroken)
-        XCTAssertTrue(parts.allSatisfy { $0.utf8.count <= 220 })
+        XCTAssertTrue(parts.allSatisfy { $0.utf8.count <= 300 })
     }
 
-    func testBatchReleasesModelBeforeDecodingAndJoinsInOrder() throws {
+    func testInputCountsUnicodeScalarsAndRejectsSpeakerOnlyScripts() throws {
+        XCTAssertNoThrow(try Drama3Segments.split(String(repeating: "字", count: 4096)))
+        XCTAssertThrowsError(try Drama3Segments.split(String(repeating: "a\u{0301}", count: 2049)))
+        for input in ["<|speaker:1|>   ", "<|speaker:16|> hello", "<|voice|>", ""] {
+            XCTAssertThrowsError(try Drama3Segments.split(input))
+        }
+    }
+
+    func testBatchPinsFirstAndLatestNonemptyTurnThenReleasesModelBeforeDecoding() throws {
+        let expected = [[], ["a"], ["a"], ["a", "b"], ["a", "c"]]
+        var calls = 0
         var released = false
-        var offsets: [Int] = []
-        let audio = try Drama3Segments.render(request, generate: { part, offset in
-            XCTAssertFalse(released)
-            XCTAssertEqual(part.seed, 42 + UInt64(offset))
-            offsets.append(offset)
-            return .init(codes: [[Int32(offset)]], emittedSamples: 0)
-        }, prepareDecoder: { count in
-            XCTAssertEqual(count, offsets.count)
-            released = true
-        }, decode: { codes in
-            XCTAssertTrue(released)
-            return [Float(codes[0][0])]
-        }, emit: nil)
-        XCTAssertGreaterThan(offsets.count, 1)
-        XCTAssertEqual(audio, (0..<offsets.count).map(Float.init))
+        let audio = try Drama3Segments.render(request, chunks: ["a", "empty", "b", "c", "d"], streamInterval: nil,
+            generate: { part, history, offset, _ in
+                XCTAssertFalse(released)
+                XCTAssertEqual(history.map(\.transcript), expected[calls])
+                XCTAssertEqual(history.map { Int($0.codes[0][0]) }, offset < 2 ? Array(0..<offset) : [0, offset - 1])
+                XCTAssertEqual(part.seed, 42 + UInt64(calls))
+                calls += 1
+                return part.text == "empty" ? [[]] : [[Int32(offset)]]
+            }, prepareDecoder: { count in
+                XCTAssertEqual(count, 4)
+                released = true
+            }, decode: { codes in
+                XCTAssertTrue(released)
+                return [Float(codes[0][0])]
+            }, emit: nil)
+        XCTAssertEqual(audio.samples, [0, 1, 2, 3])
+        XCTAssertEqual(audio.sampleCount, 4)
     }
 
-    func testStreamingFlushesOnlyEachUnsentTailBeforeNextSegment() throws {
-        var received: [Float] = []
-        let audio = try Drama3Segments.render(request, generate: { _, offset in
-            XCTAssertEqual(received.count, offset * 2)
-            received.append(Float(offset))
-            return .init(codes: [[Int32(offset)]], emittedSamples: 1)
-        }, prepareDecoder: { _ in XCTFail("Streaming keeps the codec loaded") },
-        decode: { [Float($0[0][0]), -1] }, emit: { received += $0 })
-        XCTAssertGreaterThan(received.count, 2)
-        XCTAssertEqual(audio, received)
+    func testStreamingEmitsOnlyNewFramesAndFlushesBeforeTheNextTurn() throws {
+        var received: [[Float]] = []
+        let audio = try Drama3Segments.render(request, chunks: ["a", "b"], streamInterval: 7,
+            generate: { _, _, offset, push in
+                XCTAssertEqual(received.flatMap { $0 }.count, offset)
+                let frames = (offset..<(offset + 10)).map(Int32.init)
+                for value in frames { try push([value]) }
+                return [frames]
+            }, prepareDecoder: { _ in XCTFail("Streaming keeps the codec loaded") },
+            decode: { $0[0].map(Float.init) }, emit: { received.append($0) })
+        XCTAssertEqual(received.map(\.count), [7, 3, 7, 3])
+        XCTAssertEqual(received.flatMap { $0 }, (0..<20).map(Float.init))
+        XCTAssertEqual(audio.sampleCount, 20)
+        XCTAssertTrue(audio.samples.isEmpty)
     }
 
-    func testFailedGenerationDoesNotDecodePartialBatch() {
-        enum Failure: Error { case limit }
-        XCTAssertThrowsError(try Drama3Segments.render(request, generate: { _, offset in
-            if offset > 0 { throw Failure.limit }
-            return .init(codes: [[0]], emittedSamples: 0)
-        }, prepareDecoder: { _ in XCTFail() }, decode: { _ in XCTFail(); return [] }, emit: nil))
+    func testFailedOrEmptyGenerationDoesNotDecodePartialBatch() {
+        enum Failure: Error { case generation }
+        for empty in [true, false] {
+            XCTAssertThrowsError(try Drama3Segments.render(request, chunks: ["a", "b"], streamInterval: nil,
+                generate: { _, _, offset, _ in
+                    if offset > 0 { throw Failure.generation }
+                    return empty ? [[]] : [[0]]
+                }, prepareDecoder: { _ in XCTFail() }, decode: { _ in XCTFail(); return [] }, emit: nil))
+        }
     }
 }
