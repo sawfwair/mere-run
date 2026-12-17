@@ -6,6 +6,30 @@ The format is based on Keep a Changelog.
 
 ## Unreleased
 
+## 0.86.0 - 2026-12-16
+
+- Open **Chat → Voice Router** in macOS Studio to record a turn or attach
+  audio. See the transcript, acoustic notes, and whether the compact model
+  answered or passed the recording to SOV Mixed. You can play replies aloud
+  and resume saved conversations.
+  [Voice Router](apps/macos/README.md)
+- Generate a single WAV from a DRAMA-3 script of up to 4,096 Unicode code
+  points. Batch and streaming modes split long scripts at natural breaks and
+  keep voice context across chunks. The default temperature is now 1.0.
+  Streaming emits audio every seven frames by default.
+- Set `--max-new-tokens` to give each DRAMA-3 chunk 1 to 4,096 acoustic
+  frames (default 1,024). If a chunk reaches its limit, the CLI warns and
+  continues with the next chunk. The affected sentence can end early.
+  [DRAMA-3 guide](docs/runtime/speech.md#drama-3-on-a-36-gb-mac)
+- Reduce lag while Studio streams a chat reply by updating the active turn
+  and reusing model checks in the composer and sidebar.
+- Try an individual model above this Mac’s recommended memory limit in
+  **Settings → Models → Memory**. This experimental option is off by default.
+  It applies only when memory is the sole catalog restriction. The CLI
+  reports this as `blockedOnlyByMemory` in `model capabilities --all --json`.
+  Runtime resource checks still apply.
+  [Model capabilities](docs/runtime/model-management.md#mererun-model-capabilities)
+
 ## 0.85.0 - 2026-12-15
 
 - Run Qwen4 35B-A3B 4-bit on native Metal by default on Apple Silicon.
