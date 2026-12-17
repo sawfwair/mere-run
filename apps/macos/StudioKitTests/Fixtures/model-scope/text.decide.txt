@@ -9,3 +9,6 @@ d1	console.textDecide	validated	--input --model --output --preflight --pretty
 laya	console.textDecide	emitted	--input --model --output --preflight --pretty
 laya	console.textDecide	shown	--input --model --output --preflight --pretty
 laya	console.textDecide	validated	--input --model --output --preflight --pretty
+nemotron-decision	console.textDecide	emitted	--input --model --output --preflight --pretty
+nemotron-decision	console.textDecide	shown	--input --model --output --preflight --pretty
+nemotron-decision	console.textDecide	validated	--input --model --output --preflight --pretty

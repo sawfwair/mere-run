@@ -192,9 +192,9 @@ enum InstalledModelSmokePlans {
         installedIDs: Set<String>
     ) -> InstalledModelSmokePlan? {
         switch spec.validationKind {
-        case .d1:
+        case .d1, .nemotronDecision:
             return direct(spec, route: "text decide") { runner in
-                try await runner.installedD1Check(model: spec.id)
+                try await runner.installedDecisionCheck(model: spec.id)
             }
         case .clef:
             return direct(spec, route: "text decide") { runner in
@@ -1195,12 +1195,12 @@ extension GateRunner {
         )
     }
 
-    func installedD1Check(model: String) async throws -> GateObservation {
-        let input = workDirectory.appending(path: "d1-request.json")
+    func installedDecisionCheck(model: String) async throws -> GateObservation {
+        let input = workDirectory.appending(path: "decision-request.json")
         let payload = #"{"state":"The parcel arrived on time.","questions":{"delivered":{"type":"noul","instructions":"Did the parcel arrive?"}}}"#
         try Data(payload.utf8).write(to: input, options: .atomic)
         let run = try await exec(["text", "decide", "--model", model, "--input", input.path], timeout: 900)
-        return jsonStdoutObservation(run, label: "D1 decision JSON")
+        return jsonStdoutObservation(run, label: "\(model) decision JSON")
     }
 
     func installedClefCheck(model: String) async throws -> GateObservation {

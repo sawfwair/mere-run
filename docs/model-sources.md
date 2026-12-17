@@ -232,6 +232,7 @@ Use `mere.run guide --model text-chat-gemma4-26b-a4b-bf16` for its text workflow
 | `text-decide` | `text-decide-laya-typed-decisions` |
 | `text-decide` | `text-decide-d1-3b-bf16` |
 | `text-decide` | `text-decide-d1-omni-600m-fp32` |
+| `text-decide` | `text-decide-nemotron-3.5-8b-nvfp4` |
 | `text-decide` | `text-decide-clef-4bit` |
 | `text-decide` | `text-decide-clef-flash-4bit` |
 | `text-decide` | `text-decide-clef-omni` |
@@ -2278,6 +2279,7 @@ review the upstream repository's license before you use the weights.
 | `text-decide-laya-typed-decisions` | `convaiinnovations/laya` | 846 MB | Not required |
 | `text-decide-d1-3b-bf16` | `LiquidAI/d1-3B` | 6.30 GB | Required |
 | `text-decide-d1-omni-600m-fp32` | `LiquidAI/d1-omni-600M` | 2.40 GB | Required |
+| `text-decide-nemotron-3.5-8b-nvfp4` | `nvidia/NVIDIA-Nemotron-3.5-Decision-8B-NVFP4` | 7.11 GB | Not required |
 | `text-decide-clef-4bit` | `mlx-community/clef-4bit` | 16.31 GB | Not required |
 | `text-decide-clef-flash-4bit` | `mlx-community/clef-flash-4bit` | 6.21 GB | Not required |
 | `text-decide-clef-omni` | `Cloudflare/clef-omni` | 70.80 GB | Not required |

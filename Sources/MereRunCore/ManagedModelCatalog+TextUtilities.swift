@@ -2,7 +2,7 @@ import Foundation
 
 extension ManagedModelCatalog {
     static let textUtilitySpecs: [ManagedModelSpec] =
-        baseTextUtilitySpecs + pplxEmbedV2Specs + glinerSpecs + layaSpecs + d1Specs + clefSpecs + clairicSpecs
+        baseTextUtilitySpecs + pplxEmbedV2Specs + glinerSpecs + layaSpecs + d1Specs + [nemotronDecision] + clefSpecs + clairicSpecs
 
     private static let clairicSpecs = ClairicCatalog.modelIDs.map { id in
         let isFlash = id == ClairicCatalog.flashModelID
@@ -359,6 +359,25 @@ extension ManagedModelCatalog {
             capability: capability
         )
     }
+
+    private static let nemotronDecision = ManagedModelSpec(
+        id: NemotronDecisionCatalog.modelID, category: .textDecide, installShape: .directoryRoot,
+        hubFallback: NemotronDecisionCatalog.fallback,
+        upstreamRepoId: NemotronDecisionCatalog.repository, upstreamRevision: NemotronDecisionCatalog.revision,
+        validationKind: .nemotronDecision, runtimeAutoDownloadAllowed: false,
+        estimatedDownloadBytes: 7_107_420_198,
+        defaultCLICommands: ["text decide"], apiAvailability: .cliOnly,
+        manifestTemplate: .init(
+            engine: .nemotronDecision, family: .nemotronDecision, tier: .base, variant: .standard,
+            precision: .int4, quantization: .init(bits: 4, groupSize: 16, scheme: "modelopt-nvfp4-fp8"),
+            supports: [.textDecision], components: .rootText, upstream: .spec
+        ),
+        capability: .init(
+            "Nemotron 3.5 Decision 8B",
+            "Native choice, score and yes/no decisions over text or JSON with mixed NVFP4 and FP8 projections.",
+            minimum: 16, recommended: 24
+        )
+    )
 
     private static let d1Specs: [ManagedModelSpec] = D1Catalog.modelIDs.map { modelID in
         let isOmni = modelID == D1Catalog.omniModelID

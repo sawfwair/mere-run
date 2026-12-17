@@ -34,6 +34,32 @@ final class SafetensorsStreamingLoaderTests: XCTestCase {
         XCTAssertEqual(fileMetadata, ["format": "pt"])
     }
 
+    func testMetadataPreservesE4M3WeightAndScaleBytes() throws {
+        let temp = try makeTempDirectory()
+        defer { try? FileManager.default.removeItem(at: temp) }
+
+        let url = temp.appendingPathComponent("mixed.safetensors")
+        try writeSafetensors(
+            header: """
+            {
+              "linear.weight": {"dtype": "F8_E4M3", "shape": [2, 2], "data_offsets": [0, 4]},
+              "linear.weight_scale": {"dtype": "F8_E4M3", "shape": [2], "data_offsets": [4, 6]}
+            }
+            """,
+            payloadByteCount: 6,
+            to: url
+        )
+
+        let metadata = try SafetensorsStreamingLoader.metadata(url: url)
+        let weights = try XCTUnwrap(metadata["linear.weight"])
+        let scales = try XCTUnwrap(metadata["linear.weight_scale"])
+        XCTAssertEqual(weights.dtype, .uint8)
+        XCTAssertEqual(scales.dtype, .uint8)
+        XCTAssertEqual(weights.endOffset - weights.startOffset, 4)
+        XCTAssertEqual(scales.startOffset, weights.endOffset)
+        XCTAssertEqual(scales.endOffset - scales.startOffset, 2)
+    }
+
     func testMetadataRejectsMalformedTensorHeader() throws {
         let temp = try makeTempDirectory()
         defer { try? FileManager.default.removeItem(at: temp) }

@@ -352,6 +352,8 @@ public extension ManagedModelSpec {
             return Qwen3VLEmbeddingResources(rootURL: rootURL).validate(fileManager: fileManager)
         case .laya:
             return LayaCatalog.validate(root: rootURL, modelID: id, fileManager: fileManager)
+        case .nemotronDecision:
+            return NemotronDecisionCatalog.invalidResources(root: rootURL, includeWeights: true)
         case .d1:
             return D1Catalog.validate(root: rootURL, modelID: id, fileManager: fileManager)
         case .clairic:

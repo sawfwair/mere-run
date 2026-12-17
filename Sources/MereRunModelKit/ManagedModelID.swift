@@ -141,6 +141,7 @@ public enum ManagedModelID: String, CaseIterable, Hashable, Sendable {
     case laya = "text-decide-laya"
     case layaMultilingual = "text-decide-laya-multilingual"
     case layaTypedDecisions = "text-decide-laya-typed-decisions"
+    case nemotronDecision8BNVFP4 = "text-decide-nemotron-3.5-8b-nvfp4"
     case d1BF16 = "text-decide-d1-3b-bf16"
     case d1OmniFP32 = "text-decide-d1-omni-600m-fp32"
     case clef2 = "text-decide-clef-2"

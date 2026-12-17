@@ -400,7 +400,7 @@ public enum SafetensorsStreamingLoader {
         case "I32": return .int32
         case "I16": return .int16
         case "I8": return .int8
-        case "U8": return .uint8
+        case "U8", "F8_E4M3": return .uint8 // Preserve raw E4M3 bytes for MLX.fromFP8 and NVFP4 scales.
         case "U32": return .uint32
         case "BOOL": return .bool
         default: return .float32

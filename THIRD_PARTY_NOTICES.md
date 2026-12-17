@@ -1945,6 +1945,18 @@ in `licenses/clef-APACHE-2.0.txt`.
   and sigmoid MoE routing with selection-only expert bias and routed scaling
 - no trained weights or tokenizer are bundled in this repository
 
+## NVIDIA Nemotron 3.5 Decision
+
+The native Swift/MLX implementation in `Sources/MereRunTextUtilities/NemotronDecision`
+follows the [NVIDIA decision reference](https://huggingface.co/nvidia/NVIDIA-Nemotron-3.5-Decision-8B-BF16)
+and [NVFP4 release](https://huggingface.co/nvidia/NVIDIA-Nemotron-3.5-Decision-8B-NVFP4/tree/ef1a265d1bb1cf78685ef48cf249a9e3e0b28535).
+Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+The separately downloaded checkpoint includes its OpenMDW-1.1 LICENSE
+and NOTICE with origin credits for Nemotron-Labs-Diffusion-8B and
+Ministral-3-8B-Instruct-2512-BF16. Answer confidence follows the
+[Transformers decision API](https://github.com/huggingface/transformers/tree/main/src/transformers/decision)
+(Apache-2.0).
+
 ## D1 native decision implementation
 
 - source: [LiquidAI/d1-3B](https://huggingface.co/LiquidAI/d1-3B/tree/da1fe36a861f24690f27f622dca1d8688503d113), revision `da1fe36a861f24690f27f622dca1d8688503d113`

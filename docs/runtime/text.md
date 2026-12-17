@@ -18,7 +18,7 @@ family. Models with their own guide are listed in
 | `mere.run text chat` | Run local chat, tool loops, image input, and JSON output with chat models. |
 | `mere.run text code` | Generate code with GGUF models through llama.cpp. |
 | `mere.run text embed` | Create Qwen3, [EmbeddingGemma 2](./embeddinggemma2.md), or [PPLX Embed v2](./pplx-embed-v2.md) embeddings for text, code, images, audio, and video. |
-| `mere.run text decide` | Answer typed choice, score, and yes-or-no questions with [Laya](./laya.md), [Clef](./clef.md), or [D1](./d1.md). |
+| `mere.run text decide` | Answer typed choice, score, and yes-or-no questions with [Laya](./laya.md), [Clef](./clef.md), [D1](./d1.md), or [Nemotron Decision](./nemotron-decision.md). |
 | `mere.run text classify` | Classify text against labels you supply with [GLiNER2.5 Decide](./gliner25-decide.md). |
 | `mere.run text extract` | Extract entities and relations with [GLiNER2.5 Decide](./gliner25-decide.md), or typed fields from text, images, and PDFs with [Clairic](./clairic.md). |
 | `mere.run text anonymize` | Detect and redact PII with OpenAI Privacy Filter. |
@@ -45,6 +45,7 @@ validation results:
 | [Clairic](./clairic.md) | `text-extract-clairic-flash-bf16`, `text-extract-clairic-bf16` | Typed extraction from documents |
 | [Laya](./laya.md) | `text-decide-laya`, `text-decide-laya-multilingual`, `text-decide-laya-typed-decisions` | Typed decisions over plain text; the `text decide` default |
 | [Clef](./clef.md) | `text-decide-clef-2`, `text-decide-clef-2-4bit`, `text-decide-clef-4bit`, `text-decide-clef-flash-4bit`, `text-decide-clef-omni` | Typed decisions over JSON state, images, video, and audio |
+| [Nemotron Decision](./nemotron-decision.md) | `text-decide-nemotron-3.5-8b-nvfp4` | Choice, ordinal, and boolean answers over text or JSON |
 | [D1](./d1.md) | `text-decide-d1-3b-bf16`, `text-decide-d1-omni-600m-fp32` | Typed decisions over text, JSON, images, or audio |
 
 For pinned sources, licenses, and sizes of every managed model, see
@@ -122,6 +123,7 @@ groups the chat model IDs by family:
   `text-decide-laya-multilingual`, and `text-decide-laya-typed-decisions`
 - Clef: `text-decide-clef-2`, `text-decide-clef-2-4bit`, `text-decide-clef-4bit`, `text-decide-clef-flash-4bit`, and
   `text-decide-clef-omni`
+- [Nemotron Decision](./nemotron-decision.md) uses `text-decide-nemotron-3.5-8b-nvfp4`
 - D1: `text-decide-d1-3b-bf16` and `text-decide-d1-omni-600m-fp32`
 - GLiNER2.5 Decide: `text-classify-gliner25-decide`
 
@@ -920,9 +922,10 @@ and contextual chunk vectors, see [PPLX Embed v2](./pplx-embed-v2.md).
 These commands score answers instead of generating text, and they read a JSON
 request from `--input` or stdin:
 
-- `text decide` answers typed choice, score, and yes-or-no questions. Laya is
-  the default; Clef and D1 add JSON state, images, video, and audio. See
-  [Laya](./laya.md), [Clef](./clef.md), and [D1](./d1.md).
+- `text decide` answers typed choice, score, and yes-or-no questions.
+  [Laya](./laya.md) is the default. [Nemotron Decision](./nemotron-decision.md)
+  reads text or JSON and supports independent and shared state.
+  [Clef](./clef.md) and [D1](./d1.md) also support media inputs.
 - `text classify` and `text extract` label text and extract entities, relations,
   and structures. See [GLiNER2.5 Decide](./gliner25-decide.md).
 
@@ -1248,7 +1251,7 @@ Other text features use these directories:
 
 - Code generation: `Sources/MereRunCore/CodeGen/`
 - Embeddings: `Sources/MereRunTextUtilities/Embeddings/` and `MereRunCoreMLModel`
-- Decisions: `Sources/MereRunTextUtilities/Laya/`, `Clef/`, and `D1/`, with
+- Decisions: `Sources/MereRunTextUtilities/Laya/`, `Clef/`, `NemotronDecision/`, and `D1/`, with
   `MereRunLayaModel` and `MereRunD1Model`
 - Classification and extraction: `Sources/MereRunTextUtilities/GLiNER/` and
   `MereRunGLiNERModel`

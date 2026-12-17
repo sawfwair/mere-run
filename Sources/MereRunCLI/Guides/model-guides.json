@@ -871,6 +871,13 @@
     "resourceName": "handbook-laya.md"
   },
   {
+    "topic": "handbook-nemotron-decision",
+    "title": "NVIDIA Nemotron 3.5 Decision 8B",
+    "category": "Text",
+    "models": ["text-decide-nemotron-3.5-8b-nvfp4"],
+    "resourceName": "handbook-nemotron-decision.md"
+  },
+  {
     "topic": "handbook-d1",
     "title": "D1 multimodal decisions (LiquidAI)",
     "category": "Text",

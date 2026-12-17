@@ -23,6 +23,7 @@ public struct MereRunModelManifest: Codable, Hashable, Sendable {
         case clef
         case clairic
         case d1
+        case nemotronDecision = "nemotron-decision"
         case gliner25Decide = "gliner25-decide"
         /// FLUX.1 Diffusers family.
         case flux1 = "flux1"
@@ -168,6 +169,7 @@ public struct MereRunModelManifest: Codable, Hashable, Sendable {
         case clef
         case clairic
         case d1
+        case nemotronDecision = "nemotron-decision"
         case gliner
         case flux1
         case klein
