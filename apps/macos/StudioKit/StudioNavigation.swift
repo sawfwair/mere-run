@@ -158,7 +158,7 @@ package enum StudioDomain: String, CaseIterable, Codable, Identifiable {
              .visionTrack, .visionTrackLive, .visionFaceDetect, .visionFaceEmbed, .visionFaceCompare,
              .visionFaceBatch, .visionPose, .visionFlow:
             self = .vision
-        case .speechTranscribe, .speechRoute, .speechDiarize, .speechDiarizeLive, .speechListen, .audioEnhance:
+        case .speechTranscribe, .speechRoute, .speechDiarize, .speechDiarizeLive, .speechListen, .speechRealtime, .audioEnhance:
             self = .audio
         case .textEmbed, .textAnonymize, .textDecide, .textClassify, .textExtract:
             self = .text
@@ -242,6 +242,7 @@ package enum StudioTask: String, CaseIterable, Codable, Identifiable {
 
     case audioTranscribe = "audio.transcribe"
     case audioWhoSpoke = "audio.whoSpoke"
+    case audioRealtime = "audio.realtime"
     case audioEnhance = "audio.enhance"
     case audioLive = "audio.live"
 
@@ -287,7 +288,7 @@ package enum StudioTask: String, CaseIterable, Codable, Identifiable {
         case .visionRead, .visionFind, .visionSegment, .visionTrack, .visionDocument, .visionFaces,
              .visionPose, .visionFlow, .visionLive:
             return .vision
-        case .audioTranscribe, .audioWhoSpoke, .audioEnhance, .audioLive: return .audio
+        case .audioTranscribe, .audioWhoSpoke, .audioRealtime, .audioEnhance, .audioLive: return .audio
         case .textEmbeddings, .textAnonymize, .textDecide, .textClassify, .textExtract: return .text
         case .earthFlood, .earthFire, .earthTessera, .earthOlmoEarth: return .earth
         case .modelsInstalled, .modelsLocations, .modelsHealth, .modelsBenchmarks, .modelsAdapters:
@@ -337,6 +338,7 @@ package enum StudioTask: String, CaseIterable, Codable, Identifiable {
         case .visionGeometry: return "Geometry"
         case .visionLive, .audioLive: return "Live"
         case .audioWhoSpoke: return "Speakers"
+        case .audioRealtime: return "Fish Realtime"
         case .audioEnhance: return "Enhance"
         case .textDecide: return "Decide"
         case .textClassify: return "Classify"

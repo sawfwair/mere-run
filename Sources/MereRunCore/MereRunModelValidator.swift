@@ -195,6 +195,8 @@ public enum MereRunModelValidator {
             || spec?.validationKind == .sheetSage2
             || spec?.validationKind == .roFormer
             || spec?.validationKind == .auk
+            || spec?.validationKind == .fishRealtimeATD
+            || spec?.validationKind == .fishRealtimeThinker
             || spec?.validationKind == .aukThinker
             || spec?.validationKind == .apBWE
             || spec?.validationKind == .univerSR
@@ -547,8 +549,9 @@ public enum MereRunModelValidator {
                 && engine != .magentaRT3
                 && engine != .muScriptor:
                 warnings.append("Manifest engine mismatch: family=music expects ace-step, minimax-music3, yue2, sheetsage2, bs-roformer, magenta-rt2, magenta-rt3, or muscriptor.")
-            case .audio where engine != .apBWE && engine != .univerSR && engine != .auk:
-                warnings.append("Manifest engine mismatch: family=audio expects ap-bwe, universr, or auk.")
+            case .audio where engine != .apBWE && engine != .univerSR && engine != .auk
+                && engine != .fishRealtimeATD && engine != .fishRealtimeThinker:
+                warnings.append("Manifest engine mismatch: family=audio expects ap-bwe, universr, auk, or Fish Realtime1-Mini.")
             case .sfx where engine != .woosh && engine != .mmaudio:
                 warnings.append("Manifest engine mismatch: family=sfx expects woosh or mmaudio.")
             case .video where engine != .ltxVideo && engine != .wanVideo && engine != .miniMaxH3:

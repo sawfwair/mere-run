@@ -99,7 +99,7 @@ public enum QuantizedModelManifestWriter {
             case .lightOnOCR, .unlimitedOCR: return .ocr
             case .unlimitedSVG: return .vectorization
             case .aceStep, .miniMaxMusic3, .yue2, .magentaRT2, .magentaRT3, .muScriptor, .sheetSage2, .roFormer: return .music
-            case .apBWE, .univerSR, .auk, .haru: return .audio
+            case .apBWE, .univerSR, .auk, .haru, .fishRealtimeATD, .fishRealtimeThinker: return .audio
             case .woosh, .mmaudio: return .sfx
             case .ltxVideo, .wanVideo, .miniMaxH3, .cosmos3Edge: return .video
             case .psiChat: return .psi
@@ -204,6 +204,10 @@ public enum QuantizedModelManifestWriter {
                     return [.imageTo3D, .meshGeneration]
                 case .instantMesh:
                     return [.multiViewReconstruction, .meshGeneration]
+                case .fishRealtimeATD:
+                    return [.turnDetection]
+                case .fishRealtimeThinker:
+                    return [.audioUnderstanding]
                 case .haru:
                     return [.speechConversation]
                 case .qwen3TTS, .breezeTTS, .drama3TTS, .phononTTS:
@@ -353,7 +357,7 @@ public enum QuantizedModelManifestWriter {
                 break
             case .laya, .clef, .clairic, .d1, .nemotronDecision, .gliner25Decide, .qwen3TTS, .breezeTTS, .drama3TTS, .phononTTS, .qwen3ASR, .parakeetASR, .whistleASR, .nemotronTranscribeASR, .sovTranscribeASR, .cohereTranscribeASR, .sortformer, .qwen3Embedding, .embeddingGemma2, .embeddingGemma2CoreML, .pplxEmbedV2, .openAIPrivacyFilter,
                  .qwen3Coder, .northMiniCode, .lightOnOCR, .unlimitedOCR, .unlimitedSVG, .woosh, .mmaudio, .psiChat, .deepseekV4Flash,
-                 .magentaRT3, .muScriptor, .sheetSage2, .roFormer, .apBWE, .univerSR, .auk, .inkling2, .inkling, .haru:
+                 .magentaRT3, .muScriptor, .sheetSage2, .roFormer, .apBWE, .univerSR, .auk, .inkling2, .inkling, .haru, .fishRealtimeATD, .fishRealtimeThinker:
                 break
             case .aceStep, .magentaRT2, .ltxVideo:
                 manifest.defaults = MereRunModelManifest.Defaults(steps: 8, cfg: 1.0)

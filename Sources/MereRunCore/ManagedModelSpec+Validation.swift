@@ -304,6 +304,9 @@ public extension ManagedModelSpec {
             return Trellis2Resources.validate(rootURL: rootURL, fileManager: fileManager)
         case .qwen3TTS:
             return Self.missingQwen3TTSPaths(in: rootURL, fileManager: fileManager)
+        case .fishRealtimeATD, .fishRealtimeThinker:
+            let files = FishRealtimeResources.files(atd: validationKind == .fishRealtimeATD)
+            return Self.missingFiles(files, in: rootURL, fileManager: fileManager)
         case .haru4B:
             return Self.missingFiles(HaruResources.files, in: rootURL, fileManager: fileManager)
         case .drama3TTS:

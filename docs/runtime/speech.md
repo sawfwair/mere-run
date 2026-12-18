@@ -14,6 +14,144 @@ Two ASR backends have their own pages:
   file and per-utterance live model, its INT4 default and BF16 option, and its
   measured tradeoffs.
 
+## Fish Realtime1-Mini
+
+Built with Fish Audio. The CLI runs [ATD](https://huggingface.co/fishaudio/realtime1-mini-atd)
+and [Thinker](https://huggingface.co/fishaudio/realtime1-mini-thinker) locally in Swift and MLX.
+Review each model’s Fish Audio Community License 1.1 before accepting it.
+Downloads are explicit. You can also pass the original checkpoint directory as
+`--model`. No Python or remote model code runs.
+
+In macOS Studio, open **Audio → Fish Realtime**. Select ATD or Thinker and
+attach a recording. The inspector shows the controls for the selected model.
+
+### Detect turns
+
+```bash
+mere.run model pull speech-fish-realtime1-mini-atd --accept-model-license
+mere.run speech realtime --input conversation.wav
+mere.run speech realtime --live
+```
+
+ATD is the default (9.73 GB download). File replay and the macOS microphone
+emit one JSON line per complete 320 ms chunk with 15 ms of lookahead.
+The first result needs 5,360 samples at 16 kHz. The four silent preroll
+chunks produce no output. Each line includes the raw prediction, aggregated
+event, final `decoded` event and probabilities by token. For example,
+`<|user_turn_end_eager|>` can be cancelled by `<|user_turn_resumed|>`.
+Use `<|user_turn_end|>` for a committed turn. Pass `--playing` to simulate
+assistant playback for the entire input. Stop live capture with Ctrl-C.
+
+### Answer a recording
+
+```bash
+mere.run model pull speech-fish-realtime1-mini-thinker --accept-model-license
+mere.run speech realtime --model speech-fish-realtime1-mini-thinker --input question.wav
+mere.run speech realtime --model speech-fish-realtime1-mini-thinker --input conversation.wav \
+  --atd-model speech-fish-realtime1-mini-atd --system "Give short answers." --temperature 0
+```
+
+Thinker takes a recording directly and writes a JSON reply with `text`,
+`generatedTokens`, `audioTokens`, and `finishReason`. The default 1,024-token
+budget includes reasoning. Increase `--max-tokens` if the reason is `length`
+and the visible reply is empty. A temperature of zero selects greedy decoding.
+Tool calls remain text and are never executed.
+
+Without `--atd-model` the entire clip is one question. With it, ATD detects turns
+and Thinker answers each committed turn in order, retaining the earlier audio
+and visible answers. An uncommitted tail is omitted. Allow silence after the
+last question for turn confirmation. Speech synthesis is separate. This command
+does not provide full-duplex voice playback or S2-Pro synthesis.
+
+The Thinker download is about 72.36 GB. Its routed experts use affine
+4-bit groups of 64. The optional MTP head is unused.
+
+### Keep the checkpoints loaded
+
+Use `--resident` to handle multiple recordings in one process. Add
+`--expert-cache` to reuse packed weights across launches. Choose a local
+folder with at least 19 GB free for the published Thinker checkpoint.
+
+```bash
+mere.run speech realtime --model speech-fish-realtime1-mini-thinker \
+  --atd-model speech-fish-realtime1-mini-atd --temperature 0 \
+  --expert-cache "$HOME/Library/Caches/MereRun/Fish" --resident
+```
+
+Wait for the `ready` JSON line. Send one JSON object per line on stdin.
+
+```text
+{"input":"conversation.wav"}
+{"input":"another.wav"}
+```
+
+Thinker emits `reply` records with the answer in `reply.text`. ATD alone emits
+the usual turn records. Wait for `done` or `error` before sending the next
+recording. History resets between recordings, including after errors.
+Close stdin to release
+the models and the process's inference reservation. No network listener
+is opened.
+
+The first cached load packs and writes 80 expert banks. Later launches
+report the number reused in `ready.cachedBanks`. Changing checkpoint
+metadata or replacing a shard selects a new cache. Damaged entries are
+rebuilt independently. The cache contains derived weights, subject to the
+model license. The original checkpoint must remain available. To reclaim
+space, stop the process and remove the generated `fish-q4-…` directory
+inside the folder you selected. Omit `--expert-cache` to avoid cache I/O.
+
+### Detect turns during generation
+
+With Thinker and `--atd-model`, resident sessions detect turns while
+generating replies in conversation order. Add `--paced` to replay audio
+on a real-time clock. It also works with `--input`. In paced resident
+mode, `segmentEnd` is the audio boundary in seconds, `committedSeconds`
+is elapsed time when ATD confirmed the turn, and `done.detection.lateFrames`
+counts frames processed over 320 ms after their audio became available.
+Ordinary `--input` without pacing still scans before loading Thinker to
+keep memory use lower.
+
+On macOS you can also listen continuously and get text replies.
+
+```bash
+mere.run speech realtime --model speech-fish-realtime1-mini-thinker \
+  --atd-model speech-fish-realtime1-mini-atd --live
+```
+
+This keeps both models in memory. Stop with Ctrl-C. If more than four
+committed turns queue behind a reply, the session reports an error.
+For microphone input and paced replay, Thinker lets an active detection
+step finish before it starts another prompt chunk or token. Busy hardware
+and first-use shader setup can still delay frames.
+
+### Recorded speech results before caching
+
+On 14 December 2026, a release build on an M5 Max with 128 GiB of unified
+memory ran both checkpoints from external storage. The input was a 57.1-second
+recording of eight short English questions spoken by three macOS voices.
+With greedy decoding and a 256-token limit, the CLI answered all eight
+correctly, including a correction and a follow-up. With white noise at a
+10 dB signal-to-noise ratio, it answered six of eight correctly. ATD merged
+two questions and Thinker answered only the second. Thinker also answered
+“52” when asked for seven plus five.
+
+| Measurement | Result |
+| --- | --- |
+| ATD alone, time to process the clean file | 9.83 s |
+| Combined CLI, launch to first complete answer, clean file | 152.82 s |
+| Combined CLI, launch to process exit, clean file | 163.67 s |
+| Separate paced replay with both models loaded, speech end to complete text | 4.15 s median, 2.34–5.97 s range |
+
+The original file command scanned the entire recording before loading Thinker. Setup time
+varied across launches. The later noisy run returned its first answer in
+94.13 s. Each file was measured once, with no filesystem cache flush.
+The paced test used a separate Swift harness that fed the recording at
+normal speed.
+Answer generation blocked detection long enough for 85 of 178 chunks to
+fall more than 320 ms behind. These measurements cover recorded speech to
+text only. Microphone latency, synthesized replies and broader accuracy
+remain untested.
+
 ## Haru-4B spoken conversations
 
 Haru listens and generates speech in 3,200-sample frames at 24 kHz. It can
@@ -64,6 +202,7 @@ audio path as JSON on stdout. Haru-4B downloads about 10.56 GB.
 | `mere.run speech diarize-live` | Emit incremental Nemotron 3 speaker activity from a microphone or PCM stdin. |
 | `mere.run speech listen` | Transcribe a macOS microphone with live Qwen3-ASR, Parakeet, Whistle, or Nemotron Transcribe. |
 | `mere.run speech converse` | Listen and respond simultaneously with Haru-4B from a file or the macOS microphone. |
+| `mere.run speech realtime` | Detect turns or answer a recording with Fish Realtime1-Mini. |
 | `mere.run speech profile create` | Create a reusable voice profile from reference audio. |
 | `mere.run speech profile list` | List saved speech voice profiles. |
 | `mere.run speech profile delete` | Delete a speech profile by id. |

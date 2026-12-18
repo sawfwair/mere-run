@@ -784,7 +784,7 @@ private struct StudioWorkspaceView: View {
         case .imageDatasets, .imageDecompose, .videoEdit, .videoCosmos, .musicAccompany, .musicAnalyze, .musicTranscribe, .musicSeparate,
              .soundFoley, .soundScore, .soundLatents, .voiceEdit,
              .threeDFromImage, .visionDocument, .visionDepth, .visionPose, .visionFaces, .visionFlow,
-             .visionGeometry, .audioWhoSpoke, .audioEnhance,
+             .visionGeometry, .audioWhoSpoke, .audioRealtime, .audioEnhance,
              .textEmbeddings, .textAnonymize, .earthFlood, .earthFire, .earthTessera,
              .earthOlmoEarth:
             // One workspace per task: a reused view would keep the previous task's state and

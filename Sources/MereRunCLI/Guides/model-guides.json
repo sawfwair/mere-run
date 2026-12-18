@@ -445,6 +445,13 @@
     "resourceName": "handbook-privacy-filter.md"
   },
   {
+    "topic": "handbook-fish-realtime",
+    "title": "Fish Realtime1-Mini",
+    "category": "Speech",
+    "models": ["speech-fish-realtime1-mini-atd", "speech-fish-realtime1-mini-thinker"],
+    "resourceName": "handbook-fish-realtime.md"
+  },
+  {
     "topic": "handbook-haru-4b",
     "title": "Haru-4B",
     "category": "Speech",

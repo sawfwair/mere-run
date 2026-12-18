@@ -2,6 +2,8 @@ import Foundation
 
 extension ManagedModelCatalog {
     static let speechSpecs: [ManagedModelSpec] = cohereTranscribeSpecs + [
+        FishRealtimeResources.spec(atd: true),
+        FishRealtimeResources.spec(atd: false),
         ManagedModelSpec(
             id: HaruResources.modelID,
             category: .audio,
