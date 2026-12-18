@@ -1,5 +1,43 @@
 import Foundation
 
+/// How spoken replies are synthesized in Chat ▸ Voice Router.
+package enum StudioVoiceSpeechMode: String, Codable, Equatable, Sendable, CaseIterable {
+    case autoNeuralThenSystem = "auto"
+    case systemInstant = "system"
+    case muted = "muted"
+
+    package var title: String {
+        switch self {
+        case .autoNeuralThenSystem: return "Local Neural TTS (System fallback)"
+        case .systemInstant: return "System Voice (Instant)"
+        case .muted: return "Muted"
+        }
+    }
+}
+
+/// How linked function tools participate in `mere.run speech route`.
+package enum StudioVoiceToolMode: String, Codable, Equatable, Sendable, CaseIterable {
+    case safeConfirm = "safe_confirm"
+    case directAuto = "direct_auto"
+    case off = "off"
+
+    package var title: String {
+        switch self {
+        case .safeConfirm: return "Safe Confirm (VoiceToolSession)"
+        case .directAuto: return "Direct Auto-Execute"
+        case .off: return "Off (Conversation Only)"
+        }
+    }
+
+    package var shortLabel: String {
+        switch self {
+        case .safeConfirm: return "Safe confirm"
+        case .directAuto: return "Auto-run"
+        case .off: return "Off"
+        }
+    }
+}
+
 /// Persisted settings for the Chat ▸ Voice Router workspace (`mere.run speech route`).
 package struct StudioVoiceRouterSettings: Codable, Equatable, Sendable {
     package static let defaultCompactModel = "text-chat-gemma4-turbo"
@@ -13,6 +51,12 @@ package struct StudioVoiceRouterSettings: Codable, Equatable, Sendable {
     package var verifyBystanders: Bool
     package var releaseTranscription: Bool
     package var speakReplies: Bool
+    package var speechMode: StudioVoiceSpeechMode
+    package var ttsModel: String
+    package var toolMode: StudioVoiceToolMode
+    package var tools: [StudioVoiceLinkedTool]
+    package var silenceTimeoutMs: Int
+    package var allowHandsFreeBargeIn: Bool
     package var maxTokens: Int
     package var timeout: Int
 
@@ -24,6 +68,12 @@ package struct StudioVoiceRouterSettings: Codable, Equatable, Sendable {
         verifyBystanders: Bool = false,
         releaseTranscription: Bool = false,
         speakReplies: Bool = true,
+        speechMode: StudioVoiceSpeechMode = .autoNeuralThenSystem,
+        ttsModel: String = "",
+        toolMode: StudioVoiceToolMode = .safeConfirm,
+        tools: [StudioVoiceLinkedTool] = StudioVoiceLinkedTool.builtInDefaults(),
+        silenceTimeoutMs: Int = 850,
+        allowHandsFreeBargeIn: Bool = false,
         maxTokens: Int = 512,
         timeout: Int = 180
     ) {
@@ -34,8 +84,52 @@ package struct StudioVoiceRouterSettings: Codable, Equatable, Sendable {
         self.verifyBystanders = verifyBystanders
         self.releaseTranscription = releaseTranscription
         self.speakReplies = speakReplies
+        self.speechMode = speechMode
+        self.ttsModel = ttsModel
+        self.toolMode = toolMode
+        self.tools = tools
+        self.silenceTimeoutMs = silenceTimeoutMs
+        self.allowHandsFreeBargeIn = allowHandsFreeBargeIn
         self.maxTokens = maxTokens
         self.timeout = timeout
+    }
+
+    private enum CodingKeys: String, CodingKey {
+        case compactModel, compactEndpoint, fallbackEndpoint
+        case attachAudio, verifyBystanders, releaseTranscription
+        case speakReplies, speechMode, ttsModel
+        case toolMode, tools, silenceTimeoutMs, allowHandsFreeBargeIn
+        case maxTokens, timeout
+    }
+
+    package init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        compactModel = try container.decodeIfPresent(String.self, forKey: .compactModel) ?? Self.defaultCompactModel
+        compactEndpoint = try container.decodeIfPresent(String.self, forKey: .compactEndpoint) ?? Self.defaultCompactEndpoint
+        fallbackEndpoint = try container.decodeIfPresent(String.self, forKey: .fallbackEndpoint) ?? Self.defaultFallbackEndpoint
+        attachAudio = try container.decodeIfPresent(Bool.self, forKey: .attachAudio) ?? true
+        verifyBystanders = try container.decodeIfPresent(Bool.self, forKey: .verifyBystanders) ?? false
+        releaseTranscription = try container.decodeIfPresent(Bool.self, forKey: .releaseTranscription) ?? false
+        speakReplies = try container.decodeIfPresent(Bool.self, forKey: .speakReplies) ?? true
+        speechMode = try container.decodeIfPresent(StudioVoiceSpeechMode.self, forKey: .speechMode)
+            ?? (speakReplies ? .autoNeuralThenSystem : .muted)
+        ttsModel = try container.decodeIfPresent(String.self, forKey: .ttsModel) ?? ""
+        toolMode = try container.decodeIfPresent(StudioVoiceToolMode.self, forKey: .toolMode) ?? .safeConfirm
+        tools = try container.decodeIfPresent([StudioVoiceLinkedTool].self, forKey: .tools)
+            ?? StudioVoiceLinkedTool.builtInDefaults()
+        silenceTimeoutMs = try container.decodeIfPresent(Int.self, forKey: .silenceTimeoutMs) ?? 850
+        allowHandsFreeBargeIn = try container.decodeIfPresent(Bool.self, forKey: .allowHandsFreeBargeIn) ?? false
+        maxTokens = try container.decodeIfPresent(Int.self, forKey: .maxTokens) ?? 512
+        timeout = try container.decodeIfPresent(Int.self, forKey: .timeout) ?? 180
+    }
+
+    package var activeTools: [StudioVoiceLinkedTool] {
+        guard toolMode != .off else { return [] }
+        return tools.filter { $0.isEnabled && $0.toOpenAITool() != nil }
+    }
+
+    package var activeToolSchemas: [StudioVoiceToolSchema] {
+        activeTools.compactMap { $0.toOpenAITool() }
     }
 
     package static let recommendedCompactModels: [(id: String, title: String)] = [
@@ -46,33 +140,67 @@ package struct StudioVoiceRouterSettings: Codable, Equatable, Sendable {
 }
 
 /// Typed manifest written to disk and passed to `mere.run speech route <manifest>`.
+/// Conversational runs pass the compact model via `--compact-model` (manifest `compact_model`
+/// is reserved by the CLI for `tool_session` manifests).
 package struct StudioVoiceRouteManifest: Encodable, Equatable, Sendable {
     package struct Turn: Encodable, Equatable, Sendable {
         package let audio: String
         package let assistantText: String?
+        package let transcript: String?
+        package let includeAssistantEntry: Bool
 
         private enum CodingKeys: String, CodingKey {
             case audio
             case assistantText = "assistant_text"
+            case transcript
         }
 
-        package init(audio: String, assistantText: String? = nil) {
+        package init(
+            audio: String,
+            assistantText: String? = nil,
+            transcript: String? = nil,
+            includeAssistantEntry: Bool = false
+        ) {
             self.audio = audio
             self.assistantText = assistantText
+            self.transcript = transcript
+            self.includeAssistantEntry = includeAssistantEntry || assistantText != nil
+        }
+
+        package func encode(to encoder: Encoder) throws {
+            var container = encoder.container(keyedBy: CodingKeys.self)
+            try container.encode(audio, forKey: .audio)
+            if includeAssistantEntry {
+                try container.encode(assistantText, forKey: .assistantText)
+            }
+            if let transcript, !transcript.isEmpty {
+                try container.encode(transcript, forKey: .transcript)
+            }
         }
     }
 
-    package let compactModel: String
     package let turns: [Turn]
+    package let tools: [StudioVoiceToolSchema]?
+    package let toolChoice: String?
+    package let toolSession: StudioVoiceToolSessionState?
 
     private enum CodingKeys: String, CodingKey {
-        case compactModel = "compact_model"
         case turns
+        case tools
+        case toolChoice = "tool_choice"
+        case toolSession = "tool_session"
     }
 
-    package init(compactModel: String, turns: [Turn]) {
-        self.compactModel = compactModel
+    package init(
+        turns: [Turn],
+        tools: [StudioVoiceToolSchema]? = nil,
+        toolChoice: String? = nil,
+        toolSession: StudioVoiceToolSessionState? = nil
+    ) {
         self.turns = turns
+        self.tools = tools
+        self.toolChoice = toolChoice
+        self.toolSession = toolSession
     }
 }
 
@@ -82,11 +210,13 @@ package struct StudioVoiceRouteOutput: Decodable, Equatable, Sendable {
         package let answer: String
         package let finishReason: String?
         package let seconds: Double
+        package let toolCalls: [StudioVoiceToolCall]?
 
         private enum CodingKeys: String, CodingKey {
             case answer
             case finishReason = "finish_reason"
             case seconds
+            case toolCalls = "tool_calls"
         }
     }
 
@@ -99,6 +229,9 @@ package struct StudioVoiceRouteOutput: Decodable, Equatable, Sendable {
     package let detectionSeconds: Double
     package let totalSeconds: Double
     package let acousticNotes: [String?]?
+    package let toolSession: StudioVoiceToolSessionState?
+    package let toolSessionStatus: String?
+    package let modelRequests: Int?
 
     private enum CodingKeys: String, CodingKey {
         case route
@@ -110,6 +243,9 @@ package struct StudioVoiceRouteOutput: Decodable, Equatable, Sendable {
         case detectionSeconds = "detection_seconds"
         case totalSeconds = "total_seconds"
         case acousticNotes = "acoustic_notes"
+        case toolSession = "tool_session"
+        case toolSessionStatus = "tool_session_status"
+        case modelRequests = "model_requests"
     }
 }
 
@@ -143,6 +279,10 @@ package struct StudioVoiceTurn: Identifiable, Codable, Equatable, Sendable {
     package let transcriptionSeconds: Double
     package let replySeconds: Double
     package let totalSeconds: Double
+    package let toolSessionStatus: String?
+    package let modelRequests: Int?
+    package let proposedToolCalls: [StudioVoiceToolCall]
+    package var toolExecutions: [StudioVoiceToolExecutionRecord]
     package let createdAt: Date
 
     package init(
@@ -157,6 +297,10 @@ package struct StudioVoiceTurn: Identifiable, Codable, Equatable, Sendable {
         transcriptionSeconds: Double,
         replySeconds: Double,
         totalSeconds: Double,
+        toolSessionStatus: String? = nil,
+        modelRequests: Int? = nil,
+        proposedToolCalls: [StudioVoiceToolCall] = [],
+        toolExecutions: [StudioVoiceToolExecutionRecord] = [],
         createdAt: Date = Date()
     ) {
         self.id = id
@@ -170,7 +314,37 @@ package struct StudioVoiceTurn: Identifiable, Codable, Equatable, Sendable {
         self.transcriptionSeconds = transcriptionSeconds
         self.replySeconds = replySeconds
         self.totalSeconds = totalSeconds
+        self.toolSessionStatus = toolSessionStatus
+        self.modelRequests = modelRequests
+        self.proposedToolCalls = proposedToolCalls
+        self.toolExecutions = toolExecutions
         self.createdAt = createdAt
+    }
+
+    private enum CodingKeys: String, CodingKey {
+        case id, audioPath, transcript, reply, route, reason, acousticNote
+        case compactModel, transcriptionSeconds, replySeconds, totalSeconds
+        case toolSessionStatus, modelRequests, proposedToolCalls, toolExecutions, createdAt
+    }
+
+    package init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        id = try container.decode(UUID.self, forKey: .id)
+        audioPath = try container.decode(String.self, forKey: .audioPath)
+        transcript = try container.decode(String.self, forKey: .transcript)
+        reply = try container.decode(String.self, forKey: .reply)
+        route = try container.decode(StudioVoiceRouteKind.self, forKey: .route)
+        reason = try container.decode(String.self, forKey: .reason)
+        acousticNote = try container.decodeIfPresent(String.self, forKey: .acousticNote)
+        compactModel = try container.decode(String.self, forKey: .compactModel)
+        transcriptionSeconds = try container.decode(Double.self, forKey: .transcriptionSeconds)
+        replySeconds = try container.decode(Double.self, forKey: .replySeconds)
+        totalSeconds = try container.decode(Double.self, forKey: .totalSeconds)
+        toolSessionStatus = try container.decodeIfPresent(String.self, forKey: .toolSessionStatus)
+        modelRequests = try container.decodeIfPresent(Int.self, forKey: .modelRequests)
+        proposedToolCalls = try container.decodeIfPresent([StudioVoiceToolCall].self, forKey: .proposedToolCalls) ?? []
+        toolExecutions = try container.decodeIfPresent([StudioVoiceToolExecutionRecord].self, forKey: .toolExecutions) ?? []
+        createdAt = try container.decode(Date.self, forKey: .createdAt)
     }
 }
 
@@ -179,6 +353,8 @@ package struct StudioVoiceSessionDocument: Identifiable, Codable, Equatable, Sen
     package let id: UUID
     package var title: String
     package var turns: [StudioVoiceTurn]
+    package var toolSessionState: StudioVoiceToolSessionState?
+    package var executedCallIDs: [String]
     package var createdAt: Date
     package var updatedAt: Date
 
@@ -186,14 +362,33 @@ package struct StudioVoiceSessionDocument: Identifiable, Codable, Equatable, Sen
         id: UUID = UUID(),
         title: String = "New voice session",
         turns: [StudioVoiceTurn] = [],
+        toolSessionState: StudioVoiceToolSessionState? = nil,
+        executedCallIDs: [String] = [],
         createdAt: Date = Date(),
         updatedAt: Date = Date()
     ) {
         self.id = id
         self.title = title
         self.turns = turns
+        self.toolSessionState = toolSessionState
+        self.executedCallIDs = executedCallIDs
         self.createdAt = createdAt
         self.updatedAt = updatedAt
+    }
+
+    private enum CodingKeys: String, CodingKey {
+        case id, title, turns, toolSessionState, executedCallIDs, createdAt, updatedAt
+    }
+
+    package init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        id = try container.decode(UUID.self, forKey: .id)
+        title = try container.decode(String.self, forKey: .title)
+        turns = try container.decode([StudioVoiceTurn].self, forKey: .turns)
+        toolSessionState = try container.decodeIfPresent(StudioVoiceToolSessionState.self, forKey: .toolSessionState)
+        executedCallIDs = try container.decodeIfPresent([String].self, forKey: .executedCallIDs) ?? []
+        createdAt = try container.decode(Date.self, forKey: .createdAt)
+        updatedAt = try container.decode(Date.self, forKey: .updatedAt)
     }
 }
 
@@ -242,6 +437,14 @@ package struct StudioVoiceSessionStore: Sendable {
                 .appendingPathComponent("MereRun", isDirectory: true)
                 .appendingPathComponent("VoiceRouter", isDirectory: true)
         }
+    }
+
+    package var recordingsDirectory: URL {
+        rootDirectory.appendingPathComponent("Recordings", isDirectory: true)
+    }
+
+    package var notesDirectory: URL {
+        rootDirectory.appendingPathComponent("Notes", isDirectory: true)
     }
 
     package func loadAll() -> [StudioVoiceSessionDocument] {
