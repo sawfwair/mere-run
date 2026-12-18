@@ -76,12 +76,14 @@ The 62 tasks use six surface archetypes: 10 Generate, 2 Converse, 28 Analyze,
   three Train projects, Video ▸ Animate, Write ▸ Draft, Music ▸ Realtime,
   Chat ▸ Conversation, Chat ▸ Voice Router, Audio ▸ Live, Vision ▸ Live, Voice ▸ Voices, Models,
   Server, Runs, and Plugins.
-- Chat ▸ Voice Router drives the local compact-first speech router (`mere.run speech route`),
-  pairing Parakeet ASR, on-device `SoundAnalysis`/prosody acoustic notes, and a local compact
-  LLM server (defaulting to Gemma 4 26B-A4B) with optional SOV Mixed escalation. Its model
-  layer lives in `StudioKit/VoiceRouter/` with session persistence under
-  `Application Support/MereRun/VoiceRouter`, and its workspace view lives in
-  `StudioUI/VoiceRouter/`.
+- Chat ▸ Voice Router drives an interactive hands-free local voice assistant over
+  `mere.run speech route`: continuous `AVAudioEngine` mic capture with adaptive VAD
+  and barge-in, Parakeet ASR, on-device `SoundAnalysis`/prosody acoustic notes,
+  Gemma 4 26B-A4B (with optional SOV Mixed escalation), linked built-in and custom
+  function tools (supporting `VoiceToolSession` safe confirmation or direct execution),
+  and local `/v1/audio/speech` neural TTS with system-voice fallback. Its model layer
+  lives in `StudioKit/VoiceRouter/` (`Application Support/MereRun/VoiceRouter`) and
+  its views live in `StudioUI/VoiceRouter/`.
 - Write ▸ Draft is a branching writer for Inkling 2 Mini Base. It talks to the
   local server's `/v1/completions` rather than launching a CLI job per branch,
   so the model stays loaded and sibling continuations share a prefix. Its model

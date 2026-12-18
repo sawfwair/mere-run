@@ -78,73 +78,237 @@ final class StudioVoiceRouterTests: XCTestCase {
         XCTAssertEqual(decoded.totalSeconds, 1.14, accuracy: 0.001)
     }
 
+    func testTurnDetectorSpeechOnsetSilenceFlushBargeInAndWAVWriter() throws {
+        var detector = StudioVoiceTurnDetector(sampleRate: 16_000, silenceTimeoutMs: 400)
+        let quietChunk = [Float](repeating: 0.001, count: 1_600) // 100ms
+        let speechChunk = [Float](repeating: 0.12, count: 1_600)  // 100ms
+
+        for _ in 0..<3 {
+            let res = detector.process(quietChunk)
+            XCTAssertTrue(res.events.isEmpty)
+        }
+
+        var started = false
+        for _ in 0..<3 {
+            let res = detector.process(speechChunk)
+            if res.events.contains(.speechStarted(bargeIn: false)) {
+                started = true
+            }
+        }
+        XCTAssertTrue(started)
+        XCTAssertTrue(detector.isHearingSpeech)
+
+        var readySamples: [Float]?
+        for _ in 0..<6 {
+            let res = detector.process(quietChunk)
+            for event in res.events {
+                if case .utteranceReady(let samples) = event {
+                    readySamples = samples
+                }
+            }
+        }
+        let samples = try XCTUnwrap(readySamples)
+        XCTAssertGreaterThan(samples.count, 4_000)
+
+        let wavURL = FileManager.default.temporaryDirectory.appendingPathComponent("voice-vad-\(UUID().uuidString).wav")
+        defer { try? FileManager.default.removeItem(at: wavURL) }
+        try StudioVoiceWAVWriter.writePCM16(samples: samples, sampleRate: 16_000, to: wavURL)
+        let wavData = try Data(contentsOf: wavURL)
+        XCTAssertEqual(String(decoding: wavData.prefix(4), as: UTF8.self), "RIFF")
+        XCTAssertEqual(wavData.count, 44 + samples.count * 2)
+
+        // Barge-in while assistant is speaking requires louder sustained speech
+        detector.isAssistantSpeaking = true
+        var didBargeIn = false
+        for _ in 0..<4 {
+            let res = detector.process(speechChunk)
+            if res.events.contains(.speechStarted(bargeIn: true)) {
+                didBargeIn = true
+            }
+        }
+        XCTAssertTrue(didBargeIn)
+    }
+
+    func testBuiltInToolExecutionAndWebhookLoopbackGuard() async throws {
+        let tempDir = FileManager.default.temporaryDirectory
+            .appendingPathComponent("studio-voice-tools-\(UUID().uuidString)", isDirectory: true)
+        defer { try? FileManager.default.removeItem(at: tempDir) }
+
+        final class TimerCapture: @unchecked Sendable {
+            var label: String?
+            var seconds: Int?
+        }
+        let timerCapture = TimerCapture()
+        let context = StudioVoiceToolExecutor.Context(
+            compactEndpoint: "http://127.0.0.1:8080",
+            apiKey: nil,
+            notesDirectory: tempDir,
+            onStartTimer: { label, seconds in
+                timerCapture.label = label
+                timerCapture.seconds = seconds
+            }
+        )
+
+        var tools = StudioVoiceLinkedTool.builtInDefaults()
+        tools.append(StudioVoiceLinkedTool(
+            name: "remote_hook",
+            description: "Should block non-loopback host",
+            parametersJSON: #"{"type":"object","properties":{}}"#,
+            handler: .localWebhook,
+            webhookURL: "https://example.com/hook"
+        ))
+
+        let calc = await StudioVoiceToolExecutor.execute(
+            call: .init(id: "c1", function: .init(name: "run_calculation", arguments: #"{"expression":"(12 + 8) * 3.5"}"#)),
+            tools: tools,
+            context: context
+        )
+        XCTAssertTrue(calc.succeeded)
+        XCTAssertTrue(calc.output.contains("70"))
+
+        let badCalc = await StudioVoiceToolExecutor.execute(
+            call: .init(id: "c2", function: .init(name: "run_calculation", arguments: #"{"expression":"1 + + ("}"#)),
+            tools: tools,
+            context: context
+        )
+        XCTAssertFalse(badCalc.succeeded)
+
+        let timerRes = await StudioVoiceToolExecutor.execute(
+            call: .init(id: "c3", function: .init(name: "set_timer", arguments: #"{"duration_seconds":180,"label":"pasta"}"#)),
+            tools: tools,
+            context: context
+        )
+        XCTAssertTrue(timerRes.succeeded)
+        XCTAssertEqual(timerCapture.label, "pasta")
+        XCTAssertEqual(timerCapture.seconds, 180)
+
+        let noteRes = await StudioVoiceToolExecutor.execute(
+            call: .init(id: "c4", function: .init(name: "create_note", arguments: #"{"title":"Release Plan","body":"Ship Voice Router"}"#)),
+            tools: tools,
+            context: context
+        )
+        XCTAssertTrue(noteRes.succeeded)
+        let notePath = try XCTUnwrap(noteRes.artifactPath)
+        XCTAssertTrue(FileManager.default.fileExists(atPath: notePath))
+
+        let blockedHook = await StudioVoiceToolExecutor.execute(
+            call: .init(id: "c5", function: .init(name: "remote_hook", arguments: "{}")),
+            tools: tools,
+            context: context
+        )
+        XCTAssertFalse(blockedHook.succeeded)
+        XCTAssertTrue(blockedHook.output.contains("localhost"))
+    }
+
     @MainActor
-    func testSessionSubmitBuildsCumulativeManifestAndPersistsTurns() async throws {
+    func testSessionToolLifecycleStagesConfirmsExecutesAndDeduplicates() async throws {
         let tempDir = FileManager.default.temporaryDirectory
             .appendingPathComponent("studio-voice-router-tests-\(UUID().uuidString)", isDirectory: true)
         defer { try? FileManager.default.removeItem(at: tempDir) }
         let store = StudioVoiceSessionStore(rootDirectory: tempDir)
 
         actor CallRecorder {
-            var calls: [[String]] = []
-            func append(_ args: [String]) { calls.append(args) }
-            func all() -> [[String]] { calls }
+            var count = 0
+            func next() -> Int { count += 1; return count }
         }
         let recorder = CallRecorder()
 
         let session = StudioVoiceRouterSession(
             controller: nil,
             store: store,
-            routeRunner: { args, _ in
-                await recorder.append(args)
-                let callCount = await recorder.all().count
+            routeRunner: { _, _ in
+                let callNumber = await recorder.next()
                 let json: String
-                if callCount == 1 {
+                if callNumber == 1 {
                     json = """
                     {
                       "route": "small",
-                      "reason": "ordinary_turn",
+                      "reason": "awaiting_confirmation",
                       "fallback_requests": 0,
-                      "transcripts": ["What is the microwave beeping about?"],
-                      "acoustic_notes": ["[Acoustic note: background=microwave oven]"],
-                      "reply": {"answer": "Sounds like your microwave finished!", "finish_reason": "stop", "seconds": 0.8},
-                      "transcription_seconds": 0.15,
-                      "detection_seconds": 0.02,
-                      "total_seconds": 0.97
+                      "model_requests": 1,
+                      "tool_session_status": "awaiting_confirmation",
+                      "tool_session": {
+                        "first_reply": "native",
+                        "pending": {
+                          "offered_after_turn": 0,
+                          "calls": [
+                            {
+                              "id": "call_timer_01",
+                              "type": "function",
+                              "function": {
+                                "name": "set_timer",
+                                "arguments": "{\\"duration_seconds\\":180,\\"label\\":\\"pasta\\"}"
+                              }
+                            }
+                          ]
+                        }
+                      },
+                      "transcripts": ["Set a 3 minute timer for pasta"],
+                      "reply": {
+                        "answer": "Please confirm set timer {\\"duration_seconds\\":180,\\"label\\":\\"pasta\\"}.",
+                        "finish_reason": "stop",
+                        "seconds": 0.65
+                      },
+                      "transcription_seconds": 0.14,
+                      "detection_seconds": 0.0,
+                      "total_seconds": 0.79
                     }
                     """
                 } else {
                     json = """
                     {
-                      "route": "sov",
-                      "reason": "fallback_requested",
-                      "fallback_requests": 1,
-                      "transcripts": ["What is the microwave beeping about?", "Can you check the tone again?"],
-                      "acoustic_notes": [null, null],
-                      "reply": {"answer": "Escalated answer from SOV Mixed.", "finish_reason": "stop", "seconds": 3.2},
-                      "transcription_seconds": 0.16,
-                      "detection_seconds": 0.05,
-                      "total_seconds": 3.41
+                      "route": "small",
+                      "reason": "confirmed",
+                      "fallback_requests": 0,
+                      "model_requests": 0,
+                      "tool_session_status": "confirmed",
+                      "tool_session": {"first_reply": "native"},
+                      "transcripts": ["Set a 3 minute timer for pasta", "Yes"],
+                      "reply": {
+                        "answer": "The request is confirmed.",
+                        "finish_reason": "tool_calls",
+                        "seconds": 0.0,
+                        "tool_calls": [
+                          {
+                            "id": "call_timer_01",
+                            "type": "function",
+                            "function": {
+                              "name": "set_timer",
+                              "arguments": "{\\"duration_seconds\\":180,\\"label\\":\\"pasta\\"}"
+                            }
+                          }
+                        ]
+                      },
+                      "transcription_seconds": 0.11,
+                      "detection_seconds": 0.0,
+                      "total_seconds": 0.11
                     }
                     """
                 }
                 return StudioVoiceRouteExecutionResult(exitCode: 0, stdout: Data(json.utf8), stderr: "")
             }
         )
-        session.settings.speakReplies = false
+        session.settings.speechMode = .muted
+        session.settings.toolMode = .safeConfirm
 
         await session.submitAudioFile(URL(fileURLWithPath: "/tmp/t1.wav"))
         XCTAssertEqual(session.phase, .idle)
         XCTAssertEqual(session.document.turns.count, 1)
-        XCTAssertEqual(session.document.turns[0].route, .compact)
-        XCTAssertEqual(session.document.turns[0].acousticNote, "[Acoustic note: background=microwave oven]")
-        XCTAssertEqual(session.document.title, "What is the microwave beeping about?")
+        XCTAssertEqual(session.document.turns[0].toolSessionStatus, "awaiting_confirmation")
+        XCTAssertEqual(session.pendingAction?.calls.count, 1)
+        XCTAssertTrue(session.activeTimers.isEmpty)
 
         await session.submitAudioFile(URL(fileURLWithPath: "/tmp/t2.wav"))
         XCTAssertEqual(session.document.turns.count, 2)
-        XCTAssertEqual(session.document.turns[1].route, .fallback)
-        XCTAssertEqual(session.document.turns[1].reply, "Escalated answer from SOV Mixed.")
+        XCTAssertEqual(session.document.turns[1].modelRequests, 0)
+        XCTAssertEqual(session.document.turns[1].toolExecutions.count, 1)
+        XCTAssertTrue(session.document.turns[1].toolExecutions[0].succeeded)
+        XCTAssertEqual(session.activeTimers.count, 1)
+        XCTAssertEqual(session.activeTimers[0].label, "pasta")
+        XCTAssertNil(session.pendingAction)
+        XCTAssertEqual(session.document.executedCallIDs, ["call_timer_01"])
 
+        session.cancelTimer(id: session.activeTimers[0].id)
         let persisted = store.loadAll()
         XCTAssertEqual(persisted.count, 1)
         XCTAssertEqual(persisted[0].turns.count, 2)
