@@ -12,6 +12,12 @@ bs-roformer-4stem	console.musicSeparate	validated	--dtype --model --model-path -
 bs-roformer-4stem	task.musicSeparate	emitted	--dtype --model --model-path --output-dir --overlap --quiet
 bs-roformer-4stem	task.musicSeparate	shown	--dtype --model --model-path --overlap --quiet
 bs-roformer-4stem	task.musicSeparate	validated	--dtype --model --model-path --output-dir --overlap --quiet
+deformer	console.musicSeparate	emitted	--dtype --model --model-path --output-dir --overlap --quiet
+deformer	console.musicSeparate	shown	--dtype --model --model-path --output-dir --overlap --quiet
+deformer	console.musicSeparate	validated	--dtype --model --model-path --output-dir --overlap --quiet
+deformer	task.musicSeparate	emitted	--dtype --model --model-path --output-dir --overlap --quiet
+deformer	task.musicSeparate	shown	--dtype --model --model-path --overlap --quiet
+deformer	task.musicSeparate	validated	--dtype --model --model-path --output-dir --overlap --quiet
 mel-roformer-denoise	console.musicSeparate	emitted	--dtype --model --model-path --output-dir --overlap --quiet
 mel-roformer-denoise	console.musicSeparate	shown	--dtype --model --model-path --output-dir --overlap --quiet
 mel-roformer-denoise	console.musicSeparate	validated	--dtype --model --model-path --output-dir --overlap --quiet

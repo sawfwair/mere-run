@@ -282,6 +282,10 @@ Use `mere.run guide --model text-chat-gemma4-26b-a4b-bf16` for its text workflow
 | `music` | `music-separate-bs-roformer-4stem` |
 | `music` | `music-separate-mel-roformer-dereverb` |
 | `music` | `music-separate-mel-roformer-denoise` |
+| `music` | `music-separate-deformer-s` |
+| `music` | `music-separate-deformer-m` |
+| `music` | `music-separate-deformer-paper` |
+| `music` | `music-separate-deformer-paper-adv` |
 | `audio` | `audio-auk-base` |
 | `audio` | `audio-auk-flash` |
 | `audio` | `audio-auk-thinker` |

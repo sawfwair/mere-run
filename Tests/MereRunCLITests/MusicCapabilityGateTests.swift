@@ -98,6 +98,15 @@ private func report(_ commandLine: String...) throws -> MereRunFamilyResolutionR
     #expect(fourStem.family == "bs-roformer-4stem" && fourStem.violations.count == 1)
     #expect(try report("music", "separate", "a.wav", "--model", "music-separate-bs-roformer-4stem", "--overlap", "11")
         .violations.isEmpty)
+
+    // DeFormer chunks are 176,400 samples (divisible by 2 and 4, not 11) and allow bfloat16.
+    let deformer = try report(
+        "music", "separate", "a.wav", "--model", "music-separate-deformer-m", "--dtype", "bfloat16", "--overlap", "4"
+    )
+    #expect(deformer.family == "deformer" && deformer.violations.isEmpty)
+    #expect(try report("music", "separate", "a.wav", "--model", "music-separate-deformer-s", "--overlap", "11")
+        .violations.count == 1)
+    #expect(try report("music", "separate", "a.wav", "--dtype", "bfloat16").violations.count == 1)
 }
 
 @Test func serveScopesMiniMaxAndACEStepOptions() throws {

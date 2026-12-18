@@ -130,6 +130,7 @@ public enum ManagedModelValidationKind: String, Hashable, Sendable {
     case magentaRT3
     case muScriptor
     case roFormer
+    case deformer
     case apBWE
     case univerSR
     case auk

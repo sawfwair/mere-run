@@ -735,6 +735,18 @@
     "resourceName": "handbook-roformer.md"
   },
   {
+    "topic": "handbook-deformer",
+    "title": "DeFormer 12-stem separation",
+    "category": "Music and audio",
+    "models": [
+      "music-separate-deformer-s",
+      "music-separate-deformer-m",
+      "music-separate-deformer-paper",
+      "music-separate-deformer-paper-adv"
+    ],
+    "resourceName": "handbook-deformer.md"
+  },
+  {
     "topic": "handbook-audio-enhance",
     "title": "AP-BWE and UniverSR",
     "category": "Music and audio",

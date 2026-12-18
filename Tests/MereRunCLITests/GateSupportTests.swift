@@ -359,6 +359,17 @@ final class GateSupportTests: XCTestCase {
             ),
             ["dry"]
         )
+        for modelID in [
+            ModelResolver.ModelID.deformerSmall,
+            .deformerMedium,
+            .deformerPaper,
+            .deformerPaperAdv,
+        ] {
+            XCTAssertEqual(
+                try GateRunner.expectedMusicSeparationStemNames(for: modelID.rawValue),
+                DeFormerConfiguration.defaultSources
+            )
+        }
         XCTAssertThrowsError(
             try GateRunner.expectedMusicSeparationStemNames(for: "music-separate-unknown")
         )
