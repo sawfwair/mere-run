@@ -101,7 +101,7 @@ package final class StudioVoiceRouterSession: ObservableObject {
         guard let server = controller?.localServer else { return nil }
         if server.phase.isServing || server.phase == .starting { return nil }
         var options = server.options
-        if options.engine.isBlank || options.engine == "text-chat-gemma4" {
+        if options.engine.isBlank || settings.compactModel.hasPrefix("text-chat-gemma4") {
             options.engine = "text-chat-gemma4"
         }
         if !settings.compactModel.isBlank {
@@ -139,13 +139,14 @@ package final class StudioVoiceRouterSession: ObservableObject {
         phase = .routing
 
         let priorTurns = document.turns.map { turn in
-            StudioVoiceRouteManifest.Turn(
+            let trimmedReply = turn.reply.trimmingCharacters(in: .whitespacesAndNewlines)
+            return StudioVoiceRouteManifest.Turn(
                 audio: turn.audioPath,
-                assistantText: turn.reply.isEmpty ? nil : turn.reply
+                assistantText: trimmedReply.isEmpty ? nil : trimmedReply,
+                includeAssistantEntry: true
             )
         }
         let manifest = StudioVoiceRouteManifest(
-            compactModel: settings.compactModel,
             turns: priorTurns + [StudioVoiceRouteManifest.Turn(audio: audioURL.path)]
         )
 
@@ -155,9 +156,7 @@ package final class StudioVoiceRouterSession: ObservableObject {
             let apiKey = controller?.runtimeAPIKey
             let execution = try await routeRunner(arguments, apiKey)
             guard execution.exitCode == 0 else {
-                let detail = execution.stderr.trimmingCharacters(in: .whitespacesAndNewlines)
-                let message = detail.isEmpty ? "speech route exited with code \(execution.exitCode)." : detail
-                phase = .failed(message)
+                phase = .failed(formattedFailure(exitCode: execution.exitCode, stderr: execution.stderr))
                 return
             }
 
@@ -219,6 +218,21 @@ package final class StudioVoiceRouterSession: ObservableObject {
         isSpeaking = false
     }
 
+    private func formattedFailure(exitCode: Int32, stderr: String) -> String {
+        let detail = stderr.trimmingCharacters(in: .whitespacesAndNewlines)
+        if detail.contains("transcription_unavailable"),
+           let server = controller?.localServer,
+           !server.endpoint.isEmpty,
+           settings.compactEndpoint.trimmingCharacters(in: .whitespacesAndNewlines) == server.endpoint,
+           !server.phase.isServing {
+            if server.phase == .starting {
+                return "Local server is still starting on \(server.endpoint). Wait for Local Server Ready, then retry."
+            }
+            return "Local server is stopped on \(server.endpoint). Click Start Server in the top bar so Parakeet ASR and \(settings.compactModel) are running, then try again."
+        }
+        return detail.isEmpty ? "speech route exited with code \(exitCode)." : detail
+    }
+
     private func persistSettings() {
         controller?.taskSessions.set(settings, for: Self.settingsKey)
     }
@@ -265,8 +279,20 @@ package final class StudioVoiceRouterSession: ObservableObject {
 
                 do {
                     try process.run()
-                    let stdoutData = stdoutPipe.fileHandleForReading.readDataToEndOfFile()
-                    let stderrData = stderrPipe.fileHandleForReading.readDataToEndOfFile()
+                    var stdoutData = Data()
+                    var stderrData = Data()
+                    let readGroup = DispatchGroup()
+                    readGroup.enter()
+                    DispatchQueue.global(qos: .userInitiated).async {
+                        stdoutData = stdoutPipe.fileHandleForReading.readDataToEndOfFile()
+                        readGroup.leave()
+                    }
+                    readGroup.enter()
+                    DispatchQueue.global(qos: .userInitiated).async {
+                        stderrData = stderrPipe.fileHandleForReading.readDataToEndOfFile()
+                        readGroup.leave()
+                    }
+                    readGroup.wait()
                     process.waitUntilExit()
                     let stderrText = String(decoding: stderrData, as: UTF8.self)
                     continuation.resume(returning: StudioVoiceRouteExecutionResult(

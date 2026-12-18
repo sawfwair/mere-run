@@ -46,32 +46,37 @@ package struct StudioVoiceRouterSettings: Codable, Equatable, Sendable {
 }
 
 /// Typed manifest written to disk and passed to `mere.run speech route <manifest>`.
+/// Conversational runs pass the compact model via `--compact-model` (manifest `compact_model`
+/// is reserved by the CLI for `tool_session` manifests).
 package struct StudioVoiceRouteManifest: Encodable, Equatable, Sendable {
     package struct Turn: Encodable, Equatable, Sendable {
         package let audio: String
         package let assistantText: String?
+        package let includeAssistantEntry: Bool
 
         private enum CodingKeys: String, CodingKey {
             case audio
             case assistantText = "assistant_text"
         }
 
-        package init(audio: String, assistantText: String? = nil) {
+        package init(audio: String, assistantText: String? = nil, includeAssistantEntry: Bool = false) {
             self.audio = audio
             self.assistantText = assistantText
+            self.includeAssistantEntry = includeAssistantEntry || assistantText != nil
+        }
+
+        package func encode(to encoder: Encoder) throws {
+            var container = encoder.container(keyedBy: CodingKeys.self)
+            try container.encode(audio, forKey: .audio)
+            if includeAssistantEntry {
+                try container.encode(assistantText, forKey: .assistantText)
+            }
         }
     }
 
-    package let compactModel: String
     package let turns: [Turn]
 
-    private enum CodingKeys: String, CodingKey {
-        case compactModel = "compact_model"
-        case turns
-    }
-
-    package init(compactModel: String, turns: [Turn]) {
-        self.compactModel = compactModel
+    package init(turns: [Turn]) {
         self.turns = turns
     }
 }

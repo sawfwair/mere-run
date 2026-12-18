@@ -416,7 +416,10 @@ struct StudioVoiceRouterView: View {
     }
 
     private func attachAndSubmitAudio() {
-        guard let url = StudioFilePanels.chooseFile(title: "Choose Spoken Audio Turn", allowedContentTypes: [.audio]).first else {
+        guard let url = StudioFilePanels.chooseFile(
+            title: "Choose Spoken Audio Turn (WAV or MP3)",
+            allowedContentTypes: [.wav, .mp3]
+        ).first else {
             return
         }
         Task { await session.submitAudioFile(url) }

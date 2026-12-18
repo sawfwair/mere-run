@@ -39,16 +39,20 @@ final class StudioVoiceRouterTests: XCTestCase {
 
     func testManifestEncodingAndOutputDecodingRoundTrip() throws {
         let manifest = StudioVoiceRouteManifest(
-            compactModel: "text-chat-gemma4-turbo",
             turns: [
-                .init(audio: "/tmp/turn1.wav", assistantText: "Sure, what date?"),
-                .init(audio: "/tmp/turn2.wav"),
+                .init(audio: "/tmp/turn1.wav", assistantText: "Sure, what date?", includeAssistantEntry: true),
+                .init(audio: "/tmp/turn2.wav", assistantText: nil, includeAssistantEntry: true),
+                .init(audio: "/tmp/turn3.wav"),
             ]
         )
-        let data = try JSONEncoder().encode(manifest)
+        let encoder = JSONEncoder()
+        encoder.outputFormatting = [.sortedKeys]
+        let data = try encoder.encode(manifest)
         let text = String(decoding: data, as: UTF8.self)
-        XCTAssertTrue(text.contains("\"compact_model\":\"text-chat-gemma4-turbo\""))
+        XCTAssertFalse(text.contains("compact_model"), "Conversational manifests must pass compact model via --compact-model, not manifest compact_model.")
         XCTAssertTrue(text.contains("\"assistant_text\":\"Sure, what date?\""))
+        XCTAssertTrue(text.contains("\"assistant_text\":null"))
+        XCTAssertTrue(text.contains("{\"audio\":\"\\/tmp\\/turn3.wav\"}") || text.contains("{\"audio\":\"/tmp/turn3.wav\"}"))
 
         let stdout = """
         {
