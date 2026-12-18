@@ -12,16 +12,23 @@ struct NemoMetalOperation {
     let output: Int
     let mode: Mode
     var sparseOnly = false
-    enum Mode { case rows, matrix, recurrence, scores, ranks, selection, hidden, head }
+    var prefillExpert: (pipeline: MTLComputePipelineState, jobs: MTLBuffer, dispatch: MTLBuffer)?
+    enum Mode { case routes, rows, matrix, recurrence, scores, ranks, selection, hidden, head }
 
     func encode(_ encoder: MTLComputeCommandEncoder, position: Int, rows: Int) {
         let span = position + rows
         if sparseOnly && span <= 2048 { return }
         let batch = mode == .matrix || mode == .head
-        encoder.setComputePipelineState(pipelines[batch ? rows.trailingZeroBitCount : 0])
+        if mode == .routes && rows <= 4 { return }
+        let expert = rows > 4 ? prefillExpert : nil
+        let tiled = mode == .matrix && rows > 4
+        // Matrix variants cover one, two, four and tiled multiples of four.
+        let index = tiled ? 3 : (batch ? rows.trailingZeroBitCount : 0)
+        encoder.setComputePipelineState(expert?.pipeline ?? pipelines[index])
         for (i, buffer) in buffers.enumerated() {
             let offset = mode == .head && i == 0 ? position * 3072 * 4 : 0
-            encoder.setBuffer(buffer, offset: offset, index: i)
+            let binding = i == 3 ? (expert?.jobs ?? buffer) : buffer
+            encoder.setBuffer(binding, offset: offset, index: i)
         }
         let width: Int
         switch mode {
@@ -32,7 +39,20 @@ struct NemoMetalOperation {
         }
         var shape = SIMD4<UInt32>(UInt32(rows), UInt32(position), UInt32(width), UInt32(output))
         encoder.setBytes(&shape, length: 16, index: 29)
-        let n = threads * (batch || mode == .recurrence ? 1 : rows) * (mode == .scores || mode == .ranks ? width : 1)
+        if let expert {
+            // groupRoutes emits two consecutive uint3 dispatch records, w1 then w2.
+            encoder.dispatchThreadgroups(indirectBuffer: expert.dispatch, indirectBufferOffset: input == 768 ? 0 : 12,
+                                         threadsPerThreadgroup: MTLSize(width: 256, height: 1, depth: 1))
+            return
+        }
+        // One SIMD group computes a 4 x 4 tile in the prefill projections.
+        let n: Int
+        switch mode {
+        case .matrix: n = tiled ? (threads / 4) * (rows / 4) : threads
+        case .head, .recurrence, .routes: n = threads
+        case .scores, .ranks: n = threads * rows * width
+        default: n = threads * rows
+        }
         encoder.dispatchThreads(MTLSize(width: n, height: 1, depth: 1),
                                 threadsPerThreadgroup: MTLSize(width: 256, height: 1, depth: 1))
     }
@@ -62,16 +82,18 @@ final class NemoMetalPlan {
             }
         }
         let capacity = NemoMetalDecoder.capacity
+        let rows = NemoMetalDecoder.prefillRows
         for (name, count) in [
-            "ids": capacity + 1, "hidden": capacity*3072, "streams": 4*9216, "logits": 2*262144,
-            "indexK": 4*128, "indexQ": 4*512, "indexNorm": 4*3072, "indexWeights": 4*4,
-            "ranks": 4*capacity, "selected": 4*2048,
-            "q": 4*4096, "k": 4*9216, "v": 4*4608, "cq": 4*3072, "ck": 4*9216, "cv": 4*4608,
-            "dt": 4*24, "beta": 4*72, "gate": 4*1536, "factors": 4*96, "scores": 4*16*2048,
-            "attended": 4*4096, "gated": 4*1536, "update": 4*3072, "norm": 4*3072,
-            "shortcut": 4*3072, "dense": 4*12288, "shared": 4*3072, "router": 4*512,
-            "slots": 40, "scales": 40, "latent": 4*768, "up": 40*4096, "down": 40*768,
-            "routed": 4*3072, "pair": 4*6144, "residual": 4*3072, "draft": 3072
+            "ids": capacity + 1, "hidden": capacity*3072, "streams": rows*9216, "logits": 2*262144,
+            "indexK": rows*128, "indexQ": rows*512, "indexNorm": rows*3072, "indexWeights": rows*4,
+            "ranks": rows*capacity, "selected": rows*2048,
+            "q": rows*4096, "k": rows*9216, "v": rows*4608, "cq": rows*3072, "ck": rows*9216, "cv": rows*4608,
+            "dt": rows*24, "beta": rows*72, "gate": rows*1536, "factors": rows*96, "scores": rows*16*2048,
+            "attended": rows*4096, "gated": rows*1536, "update": rows*3072, "norm": rows*3072,
+            "shortcut": rows*3072, "dense": rows*12288, "shared": rows*3072, "router": rows*512,
+            "jobs": rows*10*6, "dispatch": 6,
+            "slots": rows*10, "scales": rows*10, "latent": rows*768, "up": rows*10*4096, "down": rows*10*768,
+            "routed": rows*3072, "pair": rows*6144, "residual": rows*3072, "draft": 3072
         ] { try allocate(name, count) }
     }
 
@@ -84,7 +106,8 @@ final class NemoMetalPlan {
 
     func op(_ kernel: String, _ args: [String], _ threads: Int, _ input: Int = 0,
             _ output: Int = 0, mode: NemoMetalOperation.Mode = .rows) {
-        let names = mode == .matrix || mode == .head ? [1, 2, 4].map { kernel + String($0) } : [kernel]
+        var names = mode == .matrix || mode == .head ? [1, 2, 4].map { kernel + String($0) } : [kernel]
+        if mode == .matrix { names.append(kernel + "Tile") }
         ops.append(.init(pipelines: names.map { pipelines[$0]! }, buffers: args.map { buffers[$0]! },
                          threads: threads, input: input, output: output, mode: mode))
     }
@@ -108,10 +131,12 @@ final class NemoMetalPlan {
     func moe() {
         matrix("shortcut", "gate", "router", 3072, 512, "router")
         op("route", ["router", layer + "router_biases", "slots", "scales"], 32)
+        op("groupRoutes", ["slots", "jobs", "dispatch"], 256, mode: .routes)
         matrix("shortcut", "routed_expert_down_proj", "latent", 3072, 768)
         for (name, input, output, cols, rows) in [("w1", "latent", "up", 768, 4096), ("w2", "up", "down", 4096, 768)] {
             let prefix = layer + "experts.\(name).weight"
             op("expert", [input, prefix, prefix + "_scale", "slots", output], rows*10*32, cols, rows)
+            ops[ops.count-1].prefillExpert = (pipelines["groupedExpert"]!, buffers["jobs"]!, buffers["dispatch"]!)
         }
         op("combine", ["down", "scales", layer + "routed_expert_norm.weight", "latent"], 256)
         matrix("latent", "routed_expert_up_proj", "routed", 768, 3072)
@@ -119,11 +144,14 @@ final class NemoMetalPlan {
         matrix("dense", "shared_experts.w2", "shared", 4096, 3072)
     }
 
+    // Keep three preceding rows live throughout the largest parallel convolution.
+    static let historyRows = NemoMetalDecoder.prefillRows + 4
+
     func recurrent() throws {
         let a = layer + "attention."
         for (key, width) in [("q", 3072), ("k", 9216), ("v", 4608)] {
             matrix("norm", "attention.w" + key, key, 3072, width)
-            try allocate(a + key, 8*width)
+            try allocate(a + key, Self.historyRows*width)
             op("conv", [key, a + key + "_conv1d.weight", a + key, "c" + key], width, width)
             if key != "v" { op("unit128", ["c" + key], width/4) }
         }

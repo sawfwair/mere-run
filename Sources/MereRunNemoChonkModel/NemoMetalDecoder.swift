@@ -62,6 +62,7 @@ extension NemoMetalPlan {
 package final class NemoMetalDecoder {
     package static var supported: Bool { MTLCreateSystemDefaultDevice()?.supportsFamily(.apple9) == true }
     package static let capacity = 32_768
+    static let prefillRows = 64
     private let queue: MTLCommandQueue
     private let ids: MTLBuffer
     private let output: MTLBuffer
@@ -127,7 +128,10 @@ package final class NemoMetalDecoder {
         drafted = 0
         self.limit = speculate ? limit : 0
         for (i, token) in prompt.enumerated() { tokens[i] = UInt32(token) }
-        func block(_ count: Int) -> Int { count >= 4 ? 4 : min(count, 2) }
+        // Cover the prompt exactly without padding any causal or recurrent state.
+        func block(_ count: Int) -> Int {
+            count >= 4 ? min(Self.prefillRows, count - count % 4) : min(count, 2)
+        }
         while position < prompt.count {
             let n = block(prompt.count - position)
             try submit {

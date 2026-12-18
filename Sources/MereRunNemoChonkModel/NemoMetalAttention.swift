@@ -2,16 +2,17 @@
 extension NemoMetalSource {
     static let attention = """
     // The convolution ring retains three committed samples even after a
-    // rejected verification row. All four prefill rows can run in parallel.
+    // rejected verification row. All prefill rows can run in parallel.
+    constant uint historyRows = \(NemoMetalPlan.historyRows);
     kernel void conv(F x,B w,F history,F out,ARGS) {
         uint r=gid/d.z, i=gid%d.z, p=d.y+r;
         float v=0;
         for(uint j=0;j<4;j++) {
             uint back=3-j;
-            float a=back<=r?x[(r-back)*d.z+i]:(back<=p?history[((p-back)&7)*d.z+i]:0.f);
+            float a=back<=r?x[(r-back)*d.z+i]:(back<=p?history[((p-back)%historyRows)*d.z+i]:0.f);
             v+=a*float(w[i*4+j]);
         }
-        history[(p&7)*d.z+i]=x[gid];
+        history[(p%historyRows)*d.z+i]=x[gid];
         v=bf(v);
         float y=v*sig(v);
         out[gid]=y;

@@ -4,44 +4,8 @@ import XCTest
 @testable import MereRunNemoChonkModel
 
 final class NemoMetalSparseTests: XCTestCase {
-    private struct GPU {
-        let device: MTLDevice
-        let library: MTLLibrary
-        let queue: MTLCommandQueue
-
-        init() throws {
-            guard NemoMetalDecoder.supported, let device = MTLCreateSystemDefaultDevice() else {
-                throw XCTSkip("Requires Apple9 GPU")
-            }
-            self.device = device
-            library = try device.makeLibrary(source: NemoMetalSource.library, options: nil)
-            queue = try XCTUnwrap(device.makeCommandQueue())
-        }
-
-        func buffer<T>(_ values: [T]) throws -> MTLBuffer {
-            try values.withUnsafeBytes { bytes in
-                try XCTUnwrap(device.makeBuffer(bytes: bytes.baseAddress!, length: bytes.count))
-            }
-        }
-
-        func run(_ name: String, _ inputs: [MTLBuffer], _ threads: Int, _ mode: NemoMetalOperation.Mode,
-                 _ position: Int, _ rows: Int) throws {
-            let fn = try XCTUnwrap(library.makeFunction(name: name))
-            let pipeline = try device.makeComputePipelineState(function: fn)
-            let cmd = try XCTUnwrap(queue.makeCommandBuffer())
-            let encoder = try XCTUnwrap(cmd.makeComputeCommandEncoder())
-            let op = NemoMetalOperation(pipelines: [pipeline], buffers: inputs, threads: threads,
-                                        input: 0, output: 0, mode: mode)
-            op.encode(encoder, position: position, rows: rows)
-            encoder.endEncoding()
-            cmd.commit()
-            cmd.waitUntilCompleted()
-            XCTAssertEqual(cmd.status, .completed)
-        }
-    }
-
     func testExactRadixSelectionAndCausality() throws {
-        let gpu = try GPU()
+        let gpu = try NemoMetalTestGPU()
         for (position, rows) in [(2047, 2), (2046, 4), (4095, 1), (8190, 2), (NemoMetalDecoder.capacity - 4, 4)] {
             let span = position + rows
             var ranks = [UInt32](repeating: 0, count: rows*span)
@@ -74,7 +38,7 @@ final class NemoMetalSparseTests: XCTestCase {
     }
 
     func testSignedIndexScoresAndCausalMask() throws {
-        let gpu = try GPU()
+        let gpu = try NemoMetalTestGPU()
         // Negative head weights must preserve the order -4 < -2 < 0 < 2.
         let q = try gpu.buffer([Float](repeating: 1, count: 2*512))
         var keys = [UInt16](repeating: 0, count: 4*128)
@@ -95,7 +59,7 @@ final class NemoMetalSparseTests: XCTestCase {
     }
 
     func testIndexAndAttentionGatherAcrossDenseBoundary() throws {
-        let gpu = try GPU()
+        let gpu = try NemoMetalTestGPU()
         let span = 2049
         // The final position dominates after ReLU. Row zero cannot see it.
         var indexKeys = [UInt16](repeating: 0, count: span*128)

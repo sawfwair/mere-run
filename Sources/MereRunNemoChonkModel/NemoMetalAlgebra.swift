@@ -1,6 +1,6 @@
 #if os(macOS) && arch(arm64)
 enum NemoMetalSource {
-    static let library = [algebra, attention, indexer, draft].joined(separator: "\n")
+    static let library = [algebra, experts, attention, indexer, draft].joined(separator: "\n")
     static let algebra = """
     #include <metal_stdlib>
     using namespace metal;
@@ -76,6 +76,33 @@ enum NemoMetalSource {
     LINEAR(router2,2,2)
     LINEAR(router4,4,2)
 
+    // Interleave row tiles within a stripe of 128 output features. Neighbouring
+    // SIMD groups reuse the same weight stripe while it is still in cache.
+    // Preserve the decode kernels' dot products and reduction order.
+    template<uint Mode>
+    inline void projectTile(F x, B w, F y, uint4 d, uint gid, uint lane) {
+        uint tile=gid/32, rows=d.x/4, stripe=min(d.w/4,32u);
+        uint col=(tile/(stripe*rows)*stripe+tile%stripe)*4;
+        uint row=(tile/stripe)%rows*4;
+        float sums[4][4]={};
+        for(uint i=lane*4;i<d.z;i+=128) {
+            float4 weights[4];
+            for(uint j=0;j<4;j++) weights[j]=float4(*((device const bfloat4*)(w+(col+j)*d.z+i)));
+            for(uint r=0;r<4;r++) {
+                float4 v=*((device float4*)(x+(row+r)*d.z+i));
+                for(uint j=0;j<4;j++) sums[r][j]+=dot(weights[j],v);
+            }
+        }
+        for(uint r=0;r<4;r++) for(uint j=0;j<4;j++) {
+            float v=simd_sum(sums[r][j]);
+            if(!lane) y[(row+r)*d.w+col+j]=Mode==1?activation(v):(Mode==2?v:bf(v));
+        }
+    }
+    #define TILE(N,M) kernel void N(F x,B w,F y,ARGS) { projectTile<M>(x,w,y,d,gid,lane); }
+    TILE(linearTile,0)
+    TILE(squareTile,1)
+    TILE(routerTile,2)
+
     // Each lane considers 16 experts. The correction bias affects selection
     // only. Break exact score ties with the lower global expert index.
     kernel void route(F logits, device const float *bias, device uint *ids, F scales, ARGS) {
@@ -101,8 +128,9 @@ enum NemoMetalSource {
 
     // One packed UInt32 holds eight low-nibble-first E2M1 values.
     inline float e2(uint q) {
-        constexpr float table[8]={0.f,.5f,1.f,1.5f,2.f,3.f,4.f,6.f};
-        return (q&8u)?-table[q&7u]:table[q&7u];
+        // Twice the eight E2M1 magnitudes in low-to-high nibble order.
+        float v=float((0xc8643210u>>(4*(q&7u)))&15u)*.5f;
+        return (q&8u)?-v:v;
     }
     kernel void expert(F x, device const uint *packed, device const uchar *scale,
                        device const uint *ids, F out, ARGS) {
