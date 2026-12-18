@@ -115,6 +115,8 @@ public enum ManagedModelID: String, CaseIterable, Hashable, Sendable {
     case qwen3TTSCustomVoice = "speech-tts-qwen3-customvoice"
     case phonon31m = "speech-tts-phonon-31m"
     case breezeTTS2 = "speech-tts-breeze-2"
+    case fishRealtimeATD = "speech-fish-realtime1-mini-atd"
+    case fishRealtimeThinker = "speech-fish-realtime1-mini-thinker"
     case haru4B = "speech-haru-4b"
     case drama3TTS = "speech-tts-drama-3"
     case qwen3ASR = "speech-asr-qwen3"

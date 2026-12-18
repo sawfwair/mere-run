@@ -34,13 +34,23 @@ package enum StudioCommandChecks {
                 return "Use a style prompt or a style recording."
             }
             return nil
-        case MereRunCapabilityCatalog.speechConverse.id:
+        case MereRunCapabilityCatalog.speechConverse.id, MereRunCapabilityCatalog.speechRealtime.id:
             let isLive = draft["--live"].flag == true
             let hasInput = !draft.text("--input").isBlank
             if isLive == hasInput {
                 return "Choose either the microphone or an audio file."
             }
-            if !isLive, draft.text("--output").isBlank {
+            if capability.id == MereRunCapabilityCatalog.speechRealtime.id {
+                let scope = StudioScopeSource.contract.scope(capability: capability, form: draft)
+                if case .family("thinker", _, _) = scope.resolution {
+                    let paced = draft["--paced"].flag == true
+                    if paced && isLive { return "Use real-time replay with a recording." }
+                    if (paced || isLive) && draft.text("--atd-model").isBlank {
+                        return "Select a turn detector for Thinker."
+                    }
+                }
+            }
+            if capability.id == MereRunCapabilityCatalog.speechConverse.id, !isLive, draft.text("--output").isBlank {
                 return "Choose where to save Haru’s reply."
             }
             return nil

@@ -125,7 +125,7 @@ package enum StudioTaskSchema {
             let types: [UTType]
             if option.kind == .directory {
                 types = [.folder]
-            } else if templateID == .speechConverse, option.flag == "--input" {
+            } else if templateID == .speechConverse || templateID == .speechRealtime, option.flag == "--input" {
                 types = template.inputKind.allowedTypes
             } else {
                 types = acceptedTypes(forFlag: option.flag)
@@ -218,7 +218,12 @@ package enum StudioTaskSchema {
     /// preflight is how a run plan is checked.
     package static func hiddenFlags(for capability: MereRunCommandCapability) -> Set<String> {
         let launcherFlags = ["--json", "--pretty", "--receipt", "--progress-json"]
-        let consoleOnly = capability.id == MereRunCapabilityCatalog.musicAccompany.id ? ["--interactive"] : []
+        let consoleOnly: [String]
+        switch capability.id {
+        case MereRunCapabilityCatalog.musicAccompany.id: consoleOnly = ["--interactive"]
+        case MereRunCapabilityCatalog.speechRealtime.id: consoleOnly = ["--resident"]
+        default: consoleOnly = []
+        }
         return outputFlags(for: capability).union(launcherFlags).union(consoleOnly)
     }
 

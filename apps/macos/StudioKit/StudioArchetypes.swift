@@ -33,7 +33,7 @@ extension StudioTask {
         case .chatChat, .chatCode:
             return .converse
         case .visionRead, .visionFind, .visionSegment, .visionTrack, .visionDocument, .visionDepth, .visionPose,
-             .visionFaces, .visionFlow, .visionGeometry, .audioTranscribe, .audioWhoSpoke, .audioEnhance,
+             .visionFaces, .visionFlow, .visionGeometry, .audioTranscribe, .audioWhoSpoke, .audioRealtime, .audioEnhance,
              .musicAnalyze, .musicTranscribe, .musicSeparate, .soundScore, .soundLatents,
              .textEmbeddings, .textAnonymize, .textDecide, .textClassify, .textExtract,
              .earthFlood, .earthFire, .earthTessera,
@@ -57,7 +57,7 @@ extension StudioTask {
         .soundFoley, .soundScore, .soundLatents,
         .musicAccompany, .musicAnalyze, .musicTranscribe,
         .visionDocument, .visionDepth, .visionPose, .visionFaces, .visionFlow, .visionGeometry, .visionLive,
-        .audioWhoSpoke, .audioEnhance, .musicSeparate, .audioLive, .voiceVoices,
+        .audioWhoSpoke, .audioRealtime, .audioEnhance, .musicSeparate, .audioLive, .voiceVoices,
         .textEmbeddings, .textAnonymize, .imageDatasets, .imageDecompose,
         .threeDFromImage,
         .earthFlood, .earthFire, .earthTessera, .earthOlmoEarth,
@@ -405,6 +405,12 @@ extension StudioTask {
                 emptyMessage: "Name what to follow, then start. When you stop, the annotated clip appears in the Library.",
                 promptPlaceholder: "What should mere.run track?",
                 examplePrompts: ["the person", "the red mug"]
+            )
+        case .audioRealtime:
+            return StudioTaskPresentation(
+                title: title, systemImage: "waveform.and.bubble.left",
+                emptyTitle: "Detect turns or answer spoken questions",
+                emptyMessage: "Attach a recording and select ATD for turn events or Thinker for text replies. ATD also accepts live microphone input."
             )
         case .audioWhoSpoke:
             return StudioTaskPresentation(

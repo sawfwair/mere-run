@@ -1983,6 +1983,20 @@ reference is the public [Whistle WebGPU port](https://huggingface.co/spaces/mrfa
 No ONNX graph or Cactus executable is included or executed by the native runtime.
 The publisher's Apache-2.0 license is retained in `licenses/whistle-APACHE-2.0.txt`.
 
+## Fish Audio Realtime1-Mini
+
+Built with Fish Audio. The native Swift implementation uses the
+[ATD reference code](https://huggingface.co/fishaudio/realtime1-mini-atd/tree/86d58f08907d3c9f304eff936109f586516fb2d2)
+(Apache-2.0) for the audio encoder, continuous feature extraction and turn
+decoding, and the [vLLM-Omni Thinker frontend](https://github.com/vllm-project/vllm-omni/pull/12270)
+for the whole-clip preprocessing conventions. The implementation uses MLX
+and packs Thinker's routed experts to affine 4-bit weights in memory.
+No upstream Python code or model weights are bundled.
+
+The separately downloaded [ATD](https://huggingface.co/fishaudio/realtime1-mini-atd/blob/86d58f08907d3c9f304eff936109f586516fb2d2/LICENSE)
+and [Thinker](https://huggingface.co/fishaudio/realtime1-mini-thinker/blob/ef956067ef3ec89fc59d9391719b5472854d8a59/LICENSE)
+checkpoints use the Fish Audio Community License 1.1.
+
 ## DRAMA-3 architecture reference and model weights
 
 The native DRAMA-3 graph follows the SGLang-Omni implementation at

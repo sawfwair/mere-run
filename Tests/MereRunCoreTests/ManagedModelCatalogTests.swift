@@ -349,6 +349,8 @@ final class ManagedModelCatalogTests: XCTestCase {
             D1Catalog.omniModelID,
             "speech-tts-breeze-2",
             "speech-tts-drama-3",
+            "speech-fish-realtime1-mini-atd",
+            "speech-fish-realtime1-mini-thinker",
             "image-qwen-21",
             "image-qwen-21-turbo",
             "image-flux3-klein",

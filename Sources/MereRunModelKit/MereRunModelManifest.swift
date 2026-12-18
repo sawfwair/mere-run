@@ -82,6 +82,8 @@ public struct MereRunModelManifest: Codable, Hashable, Sendable {
         case qwen3TTS = "qwen3-tts"
         case phononTTS = "phonon-tts"
         case breezeTTS = "breeze-tts"
+        case fishRealtimeATD = "fish-realtime1-mini-atd"
+        case fishRealtimeThinker = "fish-realtime1-mini-thinker"
         case haru = "haru"
         case drama3TTS = "drama3-tts"
         /// Qwen3 ASR family.
@@ -257,6 +259,7 @@ public struct MereRunModelManifest: Codable, Hashable, Sendable {
         case textDecision = "text_decision"
         case textClassification = "text_classification"
         case textExtraction = "text_extraction"
+        case turnDetection = "turn_detection"
         case speechConversation = "speech_conversation"
         case speechSynthesis = "speech_synthesis"
         case speechRecognition = "speech_recognition"

@@ -279,6 +279,47 @@ extension MereRunCapabilityCatalog {
         output: .init(kind: .text)
     )
 
+    enum RealtimeFamily: String, MereRunFamilyID {
+        case atd, thinker
+    }
+
+    public static let speechRealtime = MereRunCommandCapability(
+        id: "speech.realtime",
+        command: ["speech", "realtime"],
+        title: "Fish Realtime1-Mini",
+        summary: "Detect speech turns or answer spoken questions with Fish Realtime1-Mini.",
+        options: [
+            .init(flag: "--model", aliases: ["-m"], label: "Model", kind: .string,
+                  defaultValue: "speech-fish-realtime1-mini-atd", group: Group.modelAndAdapters, tier: .essential),
+            .init(flag: "--input", label: "Recording", kind: .file, group: Group.inputs, tier: .essential),
+            .init(flag: "--live", label: "Microphone", kind: .boolean, group: Group.inputs, tier: .essential),
+            .init(flag: "--resident", label: "JSON requests on stdin", kind: .boolean, group: Group.run, tier: .expert),
+            .init(flag: "--paced", label: "Real-time replay", kind: .boolean, group: Group.run, tier: .expert)
+                .scoped(RealtimeFamily.only(.thinker)),
+            .init(flag: "--expert-cache", label: "Packed expert cache", kind: .directory,
+                  group: Group.modelAndAdapters, tier: .expert)
+                .scoped(RealtimeFamily.only(.thinker)),
+            .init(flag: "--playing", label: "Assistant playing", kind: .boolean, group: Group.inputs, tier: .standard)
+                .scoped(RealtimeFamily.only(.atd)),
+            .init(flag: "--atd-model", label: "Turn detector", kind: .string, group: Group.modelAndAdapters, tier: .standard)
+                .scoped(RealtimeFamily.only(.thinker)),
+            .init(flag: "--system", label: "System prompt", kind: .string, group: Group.prompt, tier: .standard)
+                .scoped(RealtimeFamily.only(.thinker)),
+            .init(flag: "--max-tokens", label: "Maximum tokens", kind: .integer, group: Group.sampling, tier: .standard)
+                .scoped(RealtimeFamily.only(.thinker)),
+            .init(flag: "--temperature", label: "Temperature", kind: .number, group: Group.sampling, tier: .standard)
+                .scoped(RealtimeFamily.only(.thinker)),
+        ],
+        output: .init(kind: .text),
+        routing: .init(
+            modelFlags: ["--model"], defaultModels: [.always("speech-fish-realtime1-mini-atd")],
+            families: [
+                .init(id: "atd", title: "Automatic turn detection", models: ["speech-fish-realtime1-mini-atd"]),
+                .init(id: "thinker", title: "Spoken questions", models: ["speech-fish-realtime1-mini-thinker"])
+            ]
+        )
+    )
+
     public static let speechConverse = MereRunCommandCapability(
         id: "speech.converse",
         command: ["speech", "converse"],
