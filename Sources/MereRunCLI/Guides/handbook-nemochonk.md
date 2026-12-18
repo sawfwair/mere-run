@@ -23,7 +23,24 @@ Add `--image photo.jpg` to include a local image. Use `--reasoning-effort`
 with 0 for low, 0.5 for high (default), or 1 for max. The default context
 is 8,192 tokens. Increase `--context-size` when needed. The architecture
 allows 1,048,576 tokens. Full-context memory use and speed remain untested.
-LoRA, constrained JSON and speculative decoding are unavailable.
+LoRA and constrained JSON are unavailable.
+
+## Native Metal and speculative decoding
+
+For short text requests on Apple GPU family 9 or newer, try the experimental
+Metal decoder and the checkpoint’s built-in multi-token prediction head.
+
+```bash
+MERERUN_NEMOCHONK_NATIVE_METAL=1 MERERUN_NEMOCHONK_MTP=1 \
+  mere.run text chat --model vision-chat-nemochonk-nano-95b-a7b \
+  --prompt "Explain tides." --max-tokens 256 --temperature 0 --stats
+```
+
+Set `MERERUN_NEMOCHONK_MTP=0` for the target alone. Both switches default off.
+The CLI defaults to 2,048 new tokens. Use a smaller `--max-tokens` value
+or set `--context-size 2048` to leave room for the prompt.
+Images and requests with a combined prompt and generation budget
+above 2,048 tokens use MLX. Switching backends reloads the model.
 
 ## Iterate and review
 

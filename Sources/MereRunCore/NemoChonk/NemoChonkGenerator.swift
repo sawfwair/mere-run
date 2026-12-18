@@ -1,23 +1,59 @@
 import Foundation
+import MereRunEnvironment
 import MLX
 import MLXRandom
 import MereRunNemoChonkModel
 
 public actor NemoChonkGenerator: ChatGenerator {
-    private var loaded: (root: URL, tokenizer: NemoChonkTokenizer, model: NemoChonkModel)?
+    private enum Backend {
+        case mlx(NemoChonkModel)
+        #if os(macOS) && arch(arm64)
+        case metal(NemoMetalDecoder)
+        #endif
+
+        func step(_ token: MLXArray, cache: NemoChonkCache) throws -> MLXArray {
+            switch self {
+            case .mlx(let model): return try model.forward(model.embed(token), cache: cache)
+            #if os(macOS) && arch(arm64)
+            case .metal(let decoder): return try decoder.step(token.item(Int.self))
+            #endif
+            }
+        }
+    }
+
+    private var loaded: (root: URL, tokenizer: NemoChonkTokenizer, backend: Backend, metal: Bool)?
+    private let mtp = MereRunEnvironmentSwitch.isEnabled("MERERUN_NEMOCHONK_MTP", default: false)
+    private var wantsMetal: Bool {
+        #if os(macOS) && arch(arm64)
+        return NemoMetalDecoder.supported && MereRunEnvironmentSwitch.isEnabled("MERERUN_NEMOCHONK_NATIVE_METAL", default: false)
+        #else
+        return false
+        #endif
+    }
 
     public init() {}
 
-    private func load(_ path: String?, _ progress: (@Sendable (ChatProgress) -> Void)?) throws {
+    private func load(_ path: String?, _ progress: (@Sendable (ChatProgress) -> Void)?,
+                      tokenizer: NemoChonkTokenizer? = nil, useMetal: Bool? = nil) throws {
         guard let path else {
             throw ChatRequestIssue("model", "Run 'mere.run model pull \(NemoChonkResources.modelID)' or pass the original checkpoint directory.")
         }
         let root = URL(fileURLWithPath: path).standardizedFileURL
-        if loaded?.root == root { return }
+        let metal = useMetal ?? wantsMetal
+        if loaded?.root == root && loaded?.metal == metal { return }
         try Task.checkCancellation()
         unload()
-        progress?(ChatProgress(stage: .loadingModel, message: "Loading NemoChonk Nano Preview"))
-        loaded = (root, try NemoChonkTokenizer(root: root), try NemoChonkModel(root: root))
+        let codec = try tokenizer ?? NemoChonkTokenizer(root: root)
+        #if os(macOS) && arch(arm64)
+        if metal {
+            let mode = mtp ? "Metal + MTP" : "Metal"
+            progress?(ChatProgress(stage: .loadingModel, message: "Loading NemoChonk Nano Preview (\(mode))"))
+            loaded = (root, codec, .metal(try NemoMetalDecoder(root: root, draft: mtp)), true)
+            return
+        }
+        #endif
+        progress?(ChatProgress(stage: .loadingModel, message: "Loading NemoChonk Nano Preview (MLX)"))
+        loaded = (root, codec, .mlx(try NemoChonkModel(root: root)), false)
     }
 
     public func prepare(modelPath: String?, progressHandler: (@Sendable (ChatProgress) -> Void)?) async throws {
@@ -53,22 +89,35 @@ public actor NemoChonkGenerator: ChatGenerator {
                      progressHandler: (@Sendable (ChatProgress) -> Void)?) async throws -> ChatResponse {
         try await MLXRequestStreams.withStream(isolation: self) {
             let start = Date()
-            try load(modelPath, progressHandler)
-            guard let (_, tokenizer, model) = loaded else { throw ChatRequestIssue("model", "NemoChonk is not loaded.") }
-            let loadTime = Date().timeIntervalSince(start)
+            guard let modelPath else { throw ChatRequestIssue("model", "NemoChonk requires a checkpoint directory.") }
+            let root = URL(fileURLWithPath: modelPath).standardizedFileURL
+            let tokenizer: NemoChonkTokenizer
+            if let loaded, loaded.root == root { tokenizer = loaded.tokenizer }
+            else { tokenizer = try NemoChonkTokenizer(root: root) }
             if let seed = request.seed { MLXRandom.seed(seed) }
-            let prefill = Date()
             let prompt = try NemoChonkPrompt(request, tokenizer: tokenizer)
             let n = prompt.tokens.count
             let budget = min(request.maxTokens, context(request) - n)
             guard budget > 0 else { throw ChatRequestIssue("context-size", "Leave room for output after \(n) prompt tokens.") }
-            let embeddings = try prompt.embeddings(model)
+            let metal = wantsMetal && prompt.images.isEmpty && n + budget <= 2048
+            try load(modelPath, progressHandler, tokenizer: tokenizer, useMetal: metal)
+            guard let backend = loaded?.backend else { throw ChatRequestIssue("model", "NemoChonk is not loaded.") }
+            let loadTime = Date().timeIntervalSince(start)
+            let prefill = Date()
             let cache = NemoChonkCache()
             var logits: MLXArray?
-            for i in stride(from: 0, to: n, by: 32) {
-                let end = min(n, i + 32)
-                let output = try model.forward(embeddings[i..<end], cache: cache, logits: end == n)
-                if end == n { logits = output }
+            switch backend {
+            case .mlx(let model):
+                let embeddings = try prompt.embeddings(model)
+                for i in stride(from: 0, to: n, by: 32) {
+                    let end = min(n, i + 32)
+                    let output = try model.forward(embeddings[i..<end], cache: cache, logits: end == n)
+                    if end == n { logits = output }
+                }
+            #if os(macOS) && arch(arm64)
+            case .metal(let decoder):
+                logits = try decoder.prefill(prompt.tokens, limit: n + budget, speculate: mtp)
+            #endif
             }
             guard let logits else { throw ChatRequestIssue("messages", "Empty prompt.") }
             eval(logits)
@@ -84,7 +133,7 @@ public actor NemoChonkGenerator: ChatGenerator {
                 .init(initialLogits: logits, generationConfig: sampling, eosTokens: request.stopOnEOS ? [2] : [],
                       tokenBudget: budget, historySeedTokens: prompt.tokens, logprobCapture: request.logprobCapture,
                       logprobRegion: request.logprobRegionHint ?? .visible),
-                stepForward: { try model.forward(model.embed($0), cache: cache) },
+                stepForward: { try backend.step($0, cache: cache) },
                 decodeToken: { tokenizer.decode([$0]) },
                 decodeTokens: { ids in
                     output = tokenizer.response(ids)

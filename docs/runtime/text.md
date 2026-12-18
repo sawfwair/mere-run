@@ -310,12 +310,33 @@ The default context budget is 8,192 tokens. The configured ceiling of
 The native path uses the target decoder with FP32 recurrent state, BF16
 projections and attention caches, and packed MXFP4 experts. The expert up
 projection retains its original weights and scales. The clamped squared
-ReLU runs in FP32. Mistral’s
+ReLU runs in FP32. Constrained JSON and LoRA are unsupported.
+
+#### Experimental Metal decoder
+
+For short text requests on arm64 macOS with Apple GPU family 9 or
+newer, enable the dedicated Metal kernels and optionally the bundled
+multi-token prediction (MTP) head. No companion download is needed.
+
+```bash
+MERERUN_NEMOCHONK_NATIVE_METAL=1 MERERUN_NEMOCHONK_MTP=1 \
+  mere.run text chat --model vision-chat-nemochonk-nano-95b-a7b \
+  --prompt "Explain tides." --max-tokens 256 --temperature 0 --stats
+```
+
+The CLI defaults to 2,048 new tokens. Use a smaller `--max-tokens` value
+or set `--context-size 2048` to leave room for the prompt.
+Both switches default off. For Metal without speculation, set only
+`MERERUN_NEMOCHONK_NATIVE_METAL=1`. The MTP head proposes one token at a
+time. The target sampler verifies each proposal with the requested sampling
+settings. Acceptance and speed depend on the prompt and sampling settings.
+
+The Metal path covers up to 2,048 tokens including the requested output
+budget. Images, longer requests and older GPUs use MLX. Switching between
+backends reloads the weights. Check the loading message to identify the
+backend. Output parity with Mistral’s
 [reference runtime](https://github.com/mistral/Mistral5-NemoChonk-Preview)
-also offers FP8 execution and MTP speculation. A short text generation
-passed on Apple Silicon with 128 GB of memory. Output parity, sustained
-throughput and the minimum memory requirement remain unverified. Constrained
-JSON and LoRA are unsupported.
+and the minimum memory requirement remain unverified.
 
 ### Gemma 4
 

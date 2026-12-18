@@ -71,7 +71,35 @@ package enum NemoChonkCheckpoint {
 
     /// Check the entire layout before allocating large buffers.
     static func read(root: URL, metadataOnly: Bool = false) throws -> [String: MLXArray] {
+        var result = [String: MLXArray]()
+        try visit(root: root, metadataOnly: metadataOnly, draft: false) { tensor, buffer in
+            let shape = tensor.keys.count == 1 ? tensor.shape : [tensor.keys.count] + tensor.shape
+            let array = MLXArray(buffer, shape, dtype: tensor.dtype)
+            result[tensor.name] = tensor.packed ? array.view(dtype: .uint32) : array
+        }
+        return result
+    }
+
+    static func visit(root: URL, metadataOnly: Bool, draft: Bool, consume: (Tensor, Data) throws -> Void) throws {
         try validateParameters(root: root)
+        if draft {
+            struct DraftConfig: Decodable {
+                struct Head: Decodable {
+                    let n_layers, depth: Int
+                    let target_activation_layers, norm_strategy, nope: String
+                    let is_moe, shortcut_moe: Bool
+                    let dsa: Parameters.DSA
+                }
+                let mtp: Head
+            }
+            let file = try Data(contentsOf: root.appendingPathComponent("params.json"))
+            let head = try JSONDecoder().decode(DraftConfig.self, from: file).mtp
+            guard head.n_layers == 1, head.depth == 3, head.norm_strategy == "megatron",
+                  head.target_activation_layers == "-1", head.nope == "nope", head.shortcut_moe,
+                  head.is_moe, head.dsa.topk == 2048, head.dsa.rope_head_dim == 0 else {
+                throw NemoChonkError("Unsupported MTP configuration.")
+            }
+        }
         let url = root.appendingPathComponent("consolidated.safetensors.index.json")
         let index = try JSONDecoder().decode(Index.self, from: Data(contentsOf: url)).weight_map
         var files = [String: FileHandle]()
@@ -82,8 +110,7 @@ package enum NemoChonkCheckpoint {
             headers[name] = try SafetensorsStreamingLoader.metadata(url: shard)
             if !metadataOnly { files[name] = try FileHandle(forReadingFrom: shard) }
         }
-        var result = [String: MLXArray]()
-        let layout = expectedTensors()
+        let layout = expectedTensors(draft: draft)
         for tensor in layout {
             for name in tensor.keys {
                 guard let file = index[name], let header = headers[file]?[name],
@@ -93,8 +120,8 @@ package enum NemoChonkCheckpoint {
                 }
             }
         }
-        if metadataOnly { return result }
-        func load(_ tensor: Tensor) throws -> MLXArray {
+        if metadataOnly { return }
+        func load(_ tensor: Tensor) throws {
             var buffer = tensor.keys.count == 1 ? Data() : Data(capacity: tensor.bytes * tensor.keys.count)
             for name in tensor.keys {
                 guard let file = index[name], let header = headers[file]?[name], let handle = files[file] else {
@@ -106,21 +133,18 @@ package enum NemoChonkCheckpoint {
                 }
                 if tensor.keys.count == 1 { buffer = data } else { buffer.append(data) }
             }
-            let shape = tensor.keys.count == 1 ? tensor.shape : [tensor.keys.count] + tensor.shape
-            let array = MLXArray(buffer, shape, dtype: tensor.dtype)
-            return tensor.packed ? array.view(dtype: .uint32) : array
+            try consume(tensor, buffer)
         }
         for tensor in layout {
             try Task.checkCancellation()
             #if canImport(ObjectiveC)
             // FileHandle can retain autoreleased reads for the whole synchronous
-            // load. Drain each group once MLX has copied its bytes.
-            result[tensor.name] = try autoreleasepool { try load(tensor) }
+            // load. Drain each group once the backend has copied its bytes.
+            try autoreleasepool { try load(tensor) }
             #else
-            result[tensor.name] = try load(tensor)
+            try load(tensor)
             #endif
         }
-        return result
     }
 }
 
@@ -134,7 +158,7 @@ extension NemoChonkCheckpoint {
         var packed: Bool { dtype == .uint8 && name.hasSuffix(".weight") }
     }
 
-    static func expectedTensors() -> [Tensor] {
+    static func expectedTensors(draft: Bool = false) -> [Tensor] {
         var tensors = [Tensor]()
         var prefix = ""
         func add(_ name: String, _ shape: [Int], _ dtype: DType = .bfloat16) {
@@ -220,6 +244,19 @@ extension NemoChonkCheckpoint {
                 experts("w1.weight_scale", [4096, 24])
                 experts("w2.weight", [768, 2048])
                 experts("w2.weight_scale", [768, 128])
+            }
+        }
+        if draft {
+            // The head uses the same sparse mixer and shortcut MoE as layer 5
+            // with a single residual instead of the three wide streams.
+            prefix = ""
+            for norm in ["mtp_norm_e", "mtp_norm_h", "mtp_norm"] { add(norm + ".weight", [3072]) }
+            add("mtp_linear.weight", [3072, 6144])
+            for tensor in tensors where tensor.name.hasPrefix("layers.5.")
+                && !tensor.name.contains("_connection.") && !tensor.name.contains("shortcut_moe_reader.") {
+                func draftKey(_ key: String) -> String { "mtp_layers.0." + key.dropFirst("layers.5.".count) }
+                tensors.append(Tensor(name: draftKey(tensor.name), keys: tensor.keys.map(draftKey),
+                                      shape: tensor.shape, dtype: tensor.dtype))
             }
         }
         return tensors
