@@ -152,7 +152,11 @@ final class FishRealtimeTests: MLXTestCase {
     }
 
     func testPackedExpertsPreserveGateUpOrderAcrossExperts() throws {
-        let bank = MLXArray((0..<512).map { Float(($0 / 64) * 16 + $0 % 16) }).reshaped(2, 4, 64)
+        let values = (0..<512).map { (index: Int) -> Float in
+            let rowStart = (index / 64) * 16
+            return Float(rowStart + index % 16)
+        }
+        let bank = MLXArray(values).reshaped(2, 4, 64)
         let parts = try FishModel.packExperts(bank, fused: true)
         XCTAssertEqual(parts.count, 6)
         for i in 0..<2 {
@@ -160,8 +164,10 @@ final class FishRealtimeTests: MLXTestCase {
             let decoded = MLX.dequantized(parts[start], scales: parts[start + 1], biases: parts[start + 2],
                                           groupSize: 64, bits: 4)
             XCTAssertEqual(decoded.shape, [2, 2, 64])
-            let expected = bank[0..., (2 * i)..<(2 * i + 2)]
-            XCTAssertLessThan(MLX.abs(decoded - expected).max().item(Float.self), 1e-4)
+            let rows = (2 * i)..<(2 * i + 2)
+            let expected: MLXArray = bank[0..., rows]
+            let difference: MLXArray = decoded - expected
+            XCTAssertLessThan(MLX.abs(difference).max().item(Float.self), 1e-4)
         }
     }
 
