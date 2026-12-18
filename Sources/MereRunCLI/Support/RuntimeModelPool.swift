@@ -1207,7 +1207,7 @@ actor RuntimeModelPool {
             prefixCache = inkling2PrefixKVCacheEnabled
             batching = nil
         case .textCode, .textChatKlein, .textChatDiffusionGemma, .textChatDeepseekV4Flash,
-             .textChatMuseGlimmer, .textChatNemotronH, .textChatNemotronOmni, .textChatFlint, .textChatKolibri:
+             .textChatMuseGlimmer, .textChatNemotronH, .textChatNemotronOmni, .textChatNemoChonk, .textChatFlint, .textChatKolibri:
             prefixCache = nil
             batching = nil
         }
@@ -1436,7 +1436,7 @@ actor RuntimeModelPool {
              .textChatDeepseekV4Flash,
              .textChatNemotronH:
             return ManagedModelCategory.textChat.rawValue
-        case .textChatInkling2, .textChatMuseGlimmer:
+        case .textChatNemoChonk, .textChatInkling2, .textChatMuseGlimmer:
             return ManagedModelCategory.visionChat.rawValue
         case .textChatNemotronOmni:
             return ManagedModelCategory.omniChat.rawValue

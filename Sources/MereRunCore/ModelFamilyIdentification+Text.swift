@@ -26,6 +26,7 @@ extension ModelFamilyIdentifier {
             return .gemma4Unified
         }
         if let inkling = Inkling2Resources.family(for: model) { return inkling }
+        if NemoChonkResources.handles(modelSpec: model) { return .nemoChonk }
         if FlintResources.handles(modelSpec: model) { return .flint }
         if KolibriResources.handles(modelSpec: model) { return .kolibri }
         if LagunaResources.handles(modelSpec: model) {
@@ -75,6 +76,7 @@ extension ModelFamilyIdentifier {
     static func textChatProbe(model: String, invocation: MereRunCommandInvocation) -> MereRunModelIdentification? {
         let model = model.trimmingCharacters(in: .whitespacesAndNewlines)
         if let inkling = Inkling2Resources.family(for: model) { return .family(inkling.rawValue) }
+        if NemoChonkResources.localModelRoot(for: model) != nil { return .family("nemochonk") }
         if FlintResources.localModelRoot(for: model) != nil { return .family("flint") }
         if KolibriResources.localModelRoot(for: model) != nil { return .family("kolibri") }
         if SOVOmniResources.localModelRoot(for: model) != nil { return .family("sov-omni") }

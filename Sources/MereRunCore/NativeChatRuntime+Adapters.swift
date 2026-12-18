@@ -111,6 +111,7 @@ extension Psi3ChatGenerator: StandardNativeChatGenerator {}
 extension InklingGenerator: StandardNativeChatGenerator {}
 extension CodeGenGenerator: StandardNativeChatGenerator {}
 extension DiffusionGemmaGenerator: StandardNativeChatGenerator {}
+extension NemoChonkGenerator: StandardNativeChatGenerator {}
 extension FlintGenerator: StandardNativeChatGenerator {}
 extension KolibriGenerator: StandardNativeChatGenerator {}
 extension NemotronBoltGenerator: StandardNativeChatGenerator {}

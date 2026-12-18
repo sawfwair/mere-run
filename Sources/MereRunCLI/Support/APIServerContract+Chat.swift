@@ -46,8 +46,9 @@ extension APIServerContract {
                 "model", "/v1/completions continues raw prompts only with \(Inkling2Resources.miniBaseModelID)"
             )
         }
+        let preserveImageOrder = servedModelID == NemoChonkResources.modelID
         var messages = try openaiRequest.messages.flatMap { msg -> [ChatMessage] in
-            if rawPrompt, let parts = msg.decodedParts {
+            if rawPrompt || (preserveImageOrder && !msg.imageURLs.isEmpty), let parts = msg.decodedParts {
                 var message = try chatMessage(from: msg, capabilities: capabilities, imageURL: msg.imageURLs.first)
                 message.contentBlocks = try parts.map { part in
                     if let reference = part.image_url?.url ?? part.input_image?.url {

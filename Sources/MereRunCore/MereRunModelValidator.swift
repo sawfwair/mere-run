@@ -91,7 +91,7 @@ public enum MereRunModelValidator {
         // Root marker checks: diffusers-style models should have model_index.json, but allow fallback markers.
         let validationRoot = spec?.normalizedRootURL(rootURL, fileManager: fileManager) ?? rootURL
         let modelIndex = validationRoot.appendingPathComponent("model_index.json")
-        let rootConfig = validationRoot.appendingPathComponent("config.json")
+        let rootConfig = validationRoot.appendingPathComponent(spec?.validationKind == .nemoChonk ? "params.json" : "config.json")
         let sourceManifest = validationRoot.appendingPathComponent("manifest.json")
 
         let hasRootMarker = fileManager.fileExists(atPath: modelIndex.path)
@@ -230,6 +230,7 @@ public enum MereRunModelValidator {
             || spec?.validationKind == .olmoEarth
             || spec?.validationKind == .nemotronOmni
             || spec?.validationKind == .nemotronBolt
+            || spec?.validationKind == .nemoChonk
             || spec?.validationKind == .inkling2
             || spec?.validationKind == .inkling {
             errors.append(contentsOf: spec?.validationMessages(in: rootURL, fileManager: fileManager) ?? [])
@@ -632,7 +633,7 @@ public enum MereRunModelValidator {
                 return true
             }
             switch manifest.engine {
-            case .qwen3Coder?, .northMiniCode?, .inkling2?, .inkling?, .deepseekV4Flash?, .aceStep?, .miniMaxMusic3?, .yue2?, .sheetSage2?, .magentaRT2?, .magentaRT3?, .muScriptor?, .roFormer?, .auk?, .apBWE?, .univerSR?, .woosh?, .mmaudio?, .ltxVideo?,
+            case .qwen3Coder?, .northMiniCode?, .nemoChonk?, .inkling2?, .inkling?, .deepseekV4Flash?, .aceStep?, .miniMaxMusic3?, .yue2?, .sheetSage2?, .magentaRT2?, .magentaRT3?, .muScriptor?, .roFormer?, .auk?, .apBWE?, .univerSR?, .woosh?, .mmaudio?, .ltxVideo?,
                  .wanVideo?, .moge2?, .videoDepthAnything?, .depthAnything3?, .marigoldV2?, .tripoSR?, .instantMesh?, .trellis2?,
                  .insightFace?, .sortformer?, .whistleASR?, .nemotronTranscribeASR?, .sovTranscribeASR?, .cohereTranscribeASR?, .terramindFlood?, .terramindFire?, .tessera?, .olmoEarth?:
                 return true

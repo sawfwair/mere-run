@@ -10,6 +10,7 @@ public enum NativeChatRuntime: Sendable {
     case textChatGemma4(Gemma4Generator, modelPath: String?)
     case textChatDiffusionGemma(DiffusionGemmaGenerator, modelPath: String?)
     case textChatInkling2(Inkling2Generator, modelPath: String?)
+    case textChatNemoChonk(NemoChonkGenerator, modelPath: String?)
     case textChatFlint(FlintGenerator, modelPath: String?)
     case textChatKolibri(KolibriGenerator, modelPath: String?)
     case textChatLaguna(LagunaGenerator, modelPath: String?)
@@ -36,6 +37,8 @@ public enum NativeChatRuntime: Sendable {
         case .textChatDiffusionGemma(let generator, let modelPath):
             BoundChatRuntimeAdapter(generator: generator, modelPath: modelPath)
         case .textChatInkling2(let generator, let modelPath):
+            BoundChatRuntimeAdapter(generator: generator, modelPath: modelPath)
+        case .textChatNemoChonk(let generator, let modelPath):
             BoundChatRuntimeAdapter(generator: generator, modelPath: modelPath)
         case .textChatFlint(let generator, let modelPath):
             BoundChatRuntimeAdapter(generator: generator, modelPath: modelPath)
