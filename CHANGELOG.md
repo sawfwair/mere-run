@@ -6,6 +6,14 @@ The format is based on Keep a Changelog.
 
 ## Unreleased
 
+- Separate stereo music into 12 instrument-family stems (`drums`, `bass`,
+  `vocals`, `piano`, `ac_guitar`, `e_guitar`, `wind`, `pitched_perc`, `keys`,
+  `sitar`, `sfx`, `strings`) locally with Meta FAIR’s
+  [DeFormer](docs/runtime/music.md#source-separation-and-restoration) models
+  (`music separate --model music-separate-deformer-m`, `-s`, `-paper`, and
+  `-paper-adv`). The native Swift/MLX runtime reads Meta’s `.pt` checkpoints
+  directly with no Python or PyTorch runtime and supports `float16`,
+  `bfloat16`, and `float32` compute.
 - Run [Nemotron 3.5 Decision 8B](docs/runtime/nemotron-decision.md) on text or
   JSON with `text decide --model text-decide-nemotron-3.5-8b-nvfp4`. The native
   Swift runtime reads NVIDIA’s mixed NVFP4 and FP8 checkpoint. Each question

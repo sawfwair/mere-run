@@ -7,7 +7,7 @@ Music generation, sound-effects synthesis, stem separation, music transcription,
   generation, adapter training, and realtime music synthesis.
 - `MagentaRT3/` generates accompaniment from audio files or live input on
   Apple Silicon macOS. This target loads the Magenta runtimes from the model store.
-- `MuScriptor/` and `RoFormer/`: music transcription and BS-RoFormer / MelBand-RoFormer stem separation.
+- `MuScriptor/`, `RoFormer/`, and `DeFormer/`: music transcription, BS-RoFormer / MelBand-RoFormer stem separation and restoration, and Meta FAIR's 12-stem DeFormer source separation.
 - `MMAudio/` and `Woosh/`: video-to-audio and text-to-SFX generation.
 - `APBWE/` and `UniverSR/`: audio bandwidth extension and restoration.
 - `MusicWaveformAdapter.swift`: shared waveform adaptation over `AudioCore`.

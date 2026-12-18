@@ -126,6 +126,8 @@ public struct MereRunModelManifest: Codable, Hashable, Sendable {
         case muScriptor = "muscriptor"
         /// Band-split RoFormer music source-separation family.
         case roFormer = "bs-roformer"
+        /// Meta DeFormer 12-stem latent music source-separation family.
+        case deformer = "deformer"
         /// AP-BWE speech bandwidth-extension family.
         case apBWE = "ap-bwe"
         /// UniverSR flow-matching general-audio super-resolution family.

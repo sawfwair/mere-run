@@ -69,6 +69,37 @@ final class PyTorchStateDictArchiveTests: XCTestCase {
         XCTAssertEqual(try archive.rawData(named: "weight"), floatData([1.5, -2]))
     }
 
+    func testAcceptsVersionedConfigAndModelStateDictWrapper() throws {
+        struct SampleConfig: Decodable, Equatable {
+            let sampleRate: Int
+            let mlpRatio: Double
+            let sources: [String]
+            let enabled: Bool
+
+            enum CodingKeys: String, CodingKey {
+                case sampleRate = "sample_rate"
+                case mlpRatio = "mlp_ratio"
+                case sources
+                case enabled
+            }
+        }
+        let url = try writeCheckpoint(
+            pickle: versionedModelWrapperPickle(shape: [2], stride: [1], storageElementCount: 2),
+            storage: floatData([1.5, -2])
+        )
+        defer { try? FileManager.default.removeItem(at: url) }
+
+        let archive = try PyTorchStateDictArchive(url: url)
+        XCTAssertEqual(archive.formatVersion, 1)
+        XCTAssertEqual(archive.tensors.map(\.name), ["weight"])
+        XCTAssertEqual(try archive.rawData(named: "weight"), floatData([1.5, -2]))
+        let config = try archive.decodeConfig(SampleConfig.self)
+        XCTAssertEqual(
+            config,
+            SampleConfig(sampleRate: 44_100, mlpRatio: 4.0, sources: ["drums", "bass"], enabled: true)
+        )
+    }
+
     func testAcceptsCUDAStorageLocationWithoutExecutingDeviceCode() throws {
         let url = try writeCheckpoint(
             pickle: stateDictPickle(
@@ -428,6 +459,48 @@ private func generatorStateDictPickle(
     data.append(inner)
     data.append(contentsOf: [0x75, 0x2E]) // SETITEMS, STOP
     return data
+}
+
+private func versionedModelWrapperPickle(
+    shape: [Int],
+    stride: [Int],
+    storageElementCount: Int
+) -> Data {
+    var inner = stateDictPickle(
+        shape: shape,
+        stride: stride,
+        storageElementCount: storageElementCount
+    )
+    inner.removeFirst(2)
+    inner.removeLast()
+
+    var data = Data([0x80, 0x02, 0x7D, 0x28]) // PROTO 2, EMPTY_DICT, MARK
+    appendUnicode("format_version", to: &data)
+    appendInteger(1, to: &data)
+    appendUnicode("config", to: &data)
+    data.append(contentsOf: [0x7D, 0x28]) // EMPTY_DICT, MARK
+    appendUnicode("sample_rate", to: &data)
+    appendInteger(44_100, to: &data)
+    appendUnicode("mlp_ratio", to: &data)
+    appendFloat(4.0, to: &data)
+    appendUnicode("sources", to: &data)
+    data.append(contentsOf: [0x5D, 0x28]) // EMPTY_LIST, MARK
+    appendUnicode("drums", to: &data)
+    appendUnicode("bass", to: &data)
+    data.append(0x65) // APPENDS
+    appendUnicode("enabled", to: &data)
+    data.append(0x88) // NEWTRUE
+    data.append(0x75) // SETITEMS (config)
+    appendUnicode("model", to: &data)
+    data.append(inner)
+    data.append(contentsOf: [0x75, 0x2E]) // SETITEMS (outer), STOP
+    return data
+}
+
+private func appendFloat(_ value: Double, to data: inout Data) {
+    data.append(0x47) // BINFLOAT
+    var bigEndian = value.bitPattern.bigEndian
+    withUnsafeBytes(of: &bigEndian) { data.append(contentsOf: $0) }
 }
 
 private func appendUnicode(_ value: String, to data: inout Data) {

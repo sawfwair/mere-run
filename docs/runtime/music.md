@@ -26,7 +26,7 @@ vocoder stack locally; Magenta RT2 takes CC knobs while it is still generating.
 | `mere.run music train-adapter` | Train a reloadable ACE-Step LoRA or LoKr adapter. |
 | `mere.run music accompany` | Add Magenta RealTime 3 accompaniment to a file or live input. |
 | `mere.run music realtime` | Run Magenta RealTime 2 music generation with stdin or CoreMIDI steering. |
-| `mere.run music separate` | Separate stems or restore audio with native BS/MelBand RoFormer models. |
+| `mere.run music separate` | Separate stems or restore audio with native BS/MelBand RoFormer and DeFormer models. |
 | `mere.run music transcribe` | Transcribe a full music mix into instrument-separated MIDI with MuScriptor. |
 
 The macOS Studio app exposes its music workflows through the **Music**
@@ -131,6 +131,10 @@ resumes interrupted jobs on request.
 - `music-separate-bs-roformer-4stem`
 - `music-separate-mel-roformer-dereverb`
 - `music-separate-mel-roformer-denoise`
+- `music-separate-deformer-s`
+- `music-separate-deformer-m`
+- `music-separate-deformer-paper`
+- `music-separate-deformer-paper-adv`
 
 ## Options each model uses
 
@@ -153,9 +157,9 @@ always runs guidance 1, so another `--guidance-scale` only warns.
 - Magenta RT2 rejects lyrics, `--seed`, `--steps`, and the ACE-Step guidance
   and diffusion controls, and ignores the export, recipe, and ACE-Step
   planning options.
-- Each RoFormer model accepts the `--overlap` values that divide its chunk
-  size: 352,800 samples for ViperX, dereverb, and denoise, and 485,100 for
-  four-stem.
+- Each separation model accepts the `--overlap` values that divide its chunk
+  size: 352,800 samples for ViperX, dereverb, and denoise, 485,100 for
+  four-stem, and 176,400 for DeFormer. DeFormer also accepts `--dtype bfloat16`.
 
 To see the decision without running anything:
 
