@@ -155,8 +155,10 @@ final class NemotronDecisionTests: MereRunCoreTestCase {
         weights["p.input_scale"] = MLXArray(Float(0.0028))
         let different = try DecisionProjection("p", weights: weights, optimized: true)
         for rows in rowCounts {
-            let values = (0..<(rows * 256)).map { i in
-                i / 16 % 17 == 0 ? Float.zero : Float((i * 271) % 2_051 - 1_025) / 127
+            let values = (0..<(rows * 256)).map { (i: Int) -> Float in
+                if (i / 16).isMultiple(of: 17) { return 0 }
+                let sample = (i * 271) % 2_051 - 1_025
+                return Float(sample) / 127
             }
             let x = MLXArray(values).reshaped(rows, 256).asType(.bfloat16)
             XCTAssertNil(fast.sharedActivation(x, with: different))
