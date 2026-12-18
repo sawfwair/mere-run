@@ -31,6 +31,24 @@ final class NemoChonkIntegrationTests: XCTestCase {
         }
     }
 
+    #if os(macOS) && arch(arm64)
+    func testMetalRequestBudgetAndFallbacks() {
+        let enabled = ["MERERUN_NEMOCHONK_NATIVE_METAL": "1"]
+        func metal(_ tokens: Int, supported: Bool = true, images: Bool = false, env: [String: String] = [:]) -> Bool {
+            NemoChonkGenerator.usesMetal(supported: supported, hasImages: images, totalTokens: tokens, environment: env)
+        }
+        XCTAssertTrue(metal(2048))
+        XCTAssertTrue(metal(2049))
+        XCTAssertTrue(metal(32_768))
+        XCTAssertFalse(metal(32_769))
+        XCTAssertTrue(metal(32_768, env: enabled))
+        XCTAssertFalse(metal(32_769, env: enabled))
+        XCTAssertFalse(metal(8192, supported: false, env: enabled))
+        XCTAssertFalse(metal(8192, images: true, env: enabled))
+        XCTAssertFalse(metal(8192, env: ["MERERUN_NEMOCHONK_NATIVE_METAL": "0", "MERERUN_NEMOCHONK_MTP": "1"]))
+    }
+    #endif
+
     func testByteRanksAndV15Controls() throws {
         let codec = try tokenizer()
         XCTAssertEqual(codec.encode("abc"), [1097, 1256])

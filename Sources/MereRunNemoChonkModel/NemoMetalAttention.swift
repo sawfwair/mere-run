@@ -59,15 +59,17 @@ extension NemoMetalSource {
         keys[d.y*256+gid]=bfloat(k[gid]);
         values[d.y*256+gid]=bfloat(v[gid]);
     }
-    kernel void score(F q,B keys,F scores,ARGS) {
+    kernel void score(F q,B keys,F scores,device const uint *selected,ARGS) {
         uint i=gid/32, h=i/d.z, p=i%d.z;
+        uint row=h/16, key=d.y+row<2048?p:selected[row*2048+p];
         float sum=0;
-        for(uint j=lane;j<256;j+=32) sum+=q[h*256+j]*float(keys[p*256+j]);
+        for(uint j=lane;j<256;j+=32) sum+=q[h*256+j]*float(keys[key*256+j]);
         sum=simd_sum(sum);
         if(!lane) scores[h*2048+p]=p<=d.y+h/16?sum/16.f:-INFINITY;
     }
-    kernel void attend(F scores,B values,F out,ARGS) {
-        uint h=gid/256, end=d.y+h/16+1;
+    kernel void attend(F scores,B values,F out,device const uint *selected,ARGS) {
+        uint h=gid/256, row=h/16, span=d.y+row+1;
+        uint end=min(2048u,span);
         threadgroup float buf[2048], high[8], sums[8];
         float m=-INFINITY;
         for(uint i=tid;i<end;i+=256) m=max(m,scores[h*2048+i]);
@@ -82,7 +84,10 @@ extension NemoMetalSource {
         }
         float inv=1.f/sum256(den,tid,sums);
         float y=0;
-        for(uint i=0;i<end;i++) y+=bf(buf[i]*inv)*float(values[i*256+tid]);
+        for(uint i=0;i<end;i++) {
+            uint key=span<=2048?i:selected[row*2048+i];
+            y+=bf(buf[i]*inv)*float(values[key*256+tid]);
+        }
         out[h*256+tid]=bf(y);
     }
     """

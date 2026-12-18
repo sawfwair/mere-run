@@ -106,6 +106,10 @@ extension APIServerContract {
             reasoning.thinking = enabled && reasoning.thinking != false
             if reasoning.thinking == false { reasoning.strength = nil }
         }
+        if laneModelID == NemoChonkResources.modelID {
+            // Tekken's effort setting is independent of channel visibility.
+            reasoning.thinking = openaiRequest.chat_template_kwargs?.enable_thinking
+        }
         let instruct = reasoning.thinking == false
             && [Q35Resources.q38TwentySevenBModelId, Q35Resources.q38TwentySevenB4BitModelId].contains(laneModelID)
         let logprobCapture: ChatLogprobCapture

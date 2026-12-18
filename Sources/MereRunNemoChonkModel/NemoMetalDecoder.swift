@@ -61,7 +61,7 @@ extension NemoMetalPlan {
 /// target sampler. The head only guesses which next row to evaluate early.
 package final class NemoMetalDecoder {
     package static var supported: Bool { MTLCreateSystemDefaultDevice()?.supportsFamily(.apple9) == true }
-    package static let capacity = 2048
+    package static let capacity = 32_768
     private let queue: MTLCommandQueue
     private let ids: MTLBuffer
     private let output: MTLBuffer

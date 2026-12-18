@@ -95,7 +95,7 @@ enum MereRunEnvironmentCatalog {
     ]
 
     static let textModelRuntimes: [MereRunEnvironmentVariable] = [
-        .init(name: "MERERUN_NEMOCHONK_NATIVE_METAL", category: .experimental, valueKind: .bool, owner: "nemochonk", summary: "Opt into the native Metal text decoder through 2048 total tokens."),
+        .init(name: "MERERUN_NEMOCHONK_NATIVE_METAL", category: .runtimeTuning, valueKind: .bool, owner: "nemochonk", summary: "Use native Metal by default for eligible text requests through 32,768 total tokens. Set to 0 for MLX."),
         .init(name: "MERERUN_NEMOCHONK_MTP", category: .experimental, valueKind: .bool, owner: "nemochonk", summary: "Enable one-token MTP verification on the native NemoChonk Metal path."),
         .init(name: "MERERUN_GEMMA4_COMPILED_SEGMENTS", category: .runtimeTuning, valueKind: .bool, owner: "gemma4", summary: "Runtime tuning knob for gemma4 (Gemma4FusedProjections)."),
         .init(name: "MERERUN_GEMMA4_CONTINUOUS_BATCHING", category: .runtimeTuning, valueKind: .bool, owner: "gemma4", summary: "Override Gemma4 continuous decode batching (1 forces on, 0 forces serial)."),

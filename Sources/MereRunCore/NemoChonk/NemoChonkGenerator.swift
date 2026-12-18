@@ -23,9 +23,17 @@ public actor NemoChonkGenerator: ChatGenerator {
 
     private var loaded: (root: URL, tokenizer: NemoChonkTokenizer, backend: Backend, metal: Bool)?
     private let mtp = MereRunEnvironmentSwitch.isEnabled("MERERUN_NEMOCHONK_MTP", default: false)
-    private var wantsMetal: Bool {
+    #if os(macOS) && arch(arm64)
+    static func usesMetal(supported: Bool, hasImages: Bool, totalTokens: Int,
+                          environment: [String: String] = ProcessInfo.processInfo.environment) -> Bool {
+        supported && !hasImages && totalTokens <= NemoMetalDecoder.capacity
+            && MereRunEnvironmentSwitch.isEnabled("MERERUN_NEMOCHONK_NATIVE_METAL", default: true, environment: environment)
+    }
+    #endif
+
+    private func wantsMetal(hasImages: Bool = false, totalTokens: Int = 0) -> Bool {
         #if os(macOS) && arch(arm64)
-        return NemoMetalDecoder.supported && MereRunEnvironmentSwitch.isEnabled("MERERUN_NEMOCHONK_NATIVE_METAL", default: false)
+        return Self.usesMetal(supported: NemoMetalDecoder.supported, hasImages: hasImages, totalTokens: totalTokens)
         #else
         return false
         #endif
@@ -39,7 +47,7 @@ public actor NemoChonkGenerator: ChatGenerator {
             throw ChatRequestIssue("model", "Run 'mere.run model pull \(NemoChonkResources.modelID)' or pass the original checkpoint directory.")
         }
         let root = URL(fileURLWithPath: path).standardizedFileURL
-        let metal = useMetal ?? wantsMetal
+        let metal = useMetal ?? wantsMetal()
         if loaded?.root == root && loaded?.metal == metal { return }
         try Task.checkCancellation()
         unload()
@@ -99,7 +107,7 @@ public actor NemoChonkGenerator: ChatGenerator {
             let n = prompt.tokens.count
             let budget = min(request.maxTokens, context(request) - n)
             guard budget > 0 else { throw ChatRequestIssue("context-size", "Leave room for output after \(n) prompt tokens.") }
-            let metal = wantsMetal && prompt.images.isEmpty && n + budget <= 2048
+            let metal = wantsMetal(hasImages: !prompt.images.isEmpty, totalTokens: n + budget)
             try load(modelPath, progressHandler, tokenizer: tokenizer, useMetal: metal)
             guard let backend = loaded?.backend else { throw ChatRequestIssue("model", "NemoChonk is not loaded.") }
             let loadTime = Date().timeIntervalSince(start)
@@ -129,6 +137,7 @@ public actor NemoChonkGenerator: ChatGenerator {
                 presencePenalty: Float(request.presencePenalty), frequencyPenalty: Float(request.frequencyPenalty),
                 penaltyPromptTokenCount: n)
             var output = ""
+            var channels = NativeChatContentStream(initialReasoning: false, parseTools: false)
             let result = try AutoregressiveDecodeEngine.decode(
                 .init(initialLogits: logits, generationConfig: sampling, eosTokens: request.stopOnEOS ? [2] : [],
                       tokenBudget: budget, historySeedTokens: prompt.tokens, logprobCapture: request.logprobCapture,
@@ -140,11 +149,15 @@ public actor NemoChonkGenerator: ChatGenerator {
                     let text = TextGenerationStopSequences.trimming(output, sequences: request.stopSequences).text
                     return request.showThinking ? text : ChatReasoningMarkup.splitThinkBlocks(in: text).visibleContent
                 },
-                emitPiece: { _, text in progressHandler?(ChatProgress(stage: .generating, message: text)) },
+                emitPiece: { _, text in
+                    progressHandler?(ChatProgress(stage: .generating, message: text))
+                    for event in channels.append(text) { progressHandler?(.init(stage: .generating, event: event)) }
+                },
                 shouldContinue: { _, _ in
                     TextGenerationStopSequences.trimming(output, sequences: request.stopSequences).matchedSequence == nil
                 },
                 checkCancellation: { try Task.checkCancellation() })
+            for event in channels.append("", final: true) { progressHandler?(.init(stage: .generating, event: event)) }
             let trimmed = TextGenerationStopSequences.trimming(output, sequences: request.stopSequences)
             let calls = NemoChonkPrompt.toolCalls(result.generatedTokens, tokenizer: tokenizer, request: request)
             return ChatResponse(

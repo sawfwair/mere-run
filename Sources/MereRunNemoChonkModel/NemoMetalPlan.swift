@@ -11,19 +11,28 @@ struct NemoMetalOperation {
     let input: Int
     let output: Int
     let mode: Mode
-    enum Mode { case rows, matrix, recurrence, scores, hidden, head }
+    var sparseOnly = false
+    enum Mode { case rows, matrix, recurrence, scores, ranks, selection, hidden, head }
 
     func encode(_ encoder: MTLComputeCommandEncoder, position: Int, rows: Int) {
+        let span = position + rows
+        if sparseOnly && span <= 2048 { return }
         let batch = mode == .matrix || mode == .head
         encoder.setComputePipelineState(pipelines[batch ? rows.trailingZeroBitCount : 0])
         for (i, buffer) in buffers.enumerated() {
             let offset = mode == .head && i == 0 ? position * 3072 * 4 : 0
             encoder.setBuffer(buffer, offset: offset, index: i)
         }
-        let width = mode == .scores ? position + rows : (mode == .hidden ? position : input)
+        let width: Int
+        switch mode {
+        case .scores: width = min(2048, span)
+        case .ranks, .selection: width = span
+        case .hidden: width = position
+        default: width = input
+        }
         var shape = SIMD4<UInt32>(UInt32(rows), UInt32(position), UInt32(width), UInt32(output))
         encoder.setBytes(&shape, length: 16, index: 29)
-        let n = threads * (batch || mode == .recurrence ? 1 : rows) * (mode == .scores ? width : 1)
+        let n = threads * (batch || mode == .recurrence ? 1 : rows) * (mode == .scores || mode == .ranks ? width : 1)
         encoder.dispatchThreads(MTLSize(width: n, height: 1, depth: 1),
                                 threadsPerThreadgroup: MTLSize(width: 256, height: 1, depth: 1))
     }
@@ -38,23 +47,25 @@ final class NemoMetalPlan {
 
     init(device: MTLDevice, root: URL, draft: Bool) throws {
         self.device = device
-        let source = [NemoMetalSource.algebra, NemoMetalSource.attention, NemoMetalSource.draft].joined(separator: "\n")
+        let source = NemoMetalSource.library
         let lib = try device.makeLibrary(source: source, options: nil)
         pipelines = try Dictionary(uniqueKeysWithValues: lib.functionNames.map {
             ($0, try device.makeComputePipelineState(function: lib.makeFunction(name: $0)!))
         })
         try NemoChonkCheckpoint.visit(root: root, metadataOnly: false, draft: draft) { tensor, data in
             let name = tensor.name
-            if name.hasPrefix("vision") || name.hasPrefix("patch_") || name.hasPrefix("pre_mm")
-                || name.contains(".indexer.") { return }
+            if name.hasPrefix("vision") || name.hasPrefix("patch_") || name.hasPrefix("pre_mm") { return }
             buffers[name] = try data.withUnsafeBytes { ptr in
                 guard let buffer = device.makeBuffer(bytes: ptr.baseAddress!, length: ptr.count, options: .storageModeShared)
                 else { throw NemoChonkError("Metal allocation failed for \(name).") }
                 return buffer
             }
         }
+        let capacity = NemoMetalDecoder.capacity
         for (name, count) in [
-            "ids": 2049, "hidden": 2048*3072, "streams": 4*9216, "logits": 2*262144,
+            "ids": capacity + 1, "hidden": capacity*3072, "streams": 4*9216, "logits": 2*262144,
+            "indexK": 4*128, "indexQ": 4*512, "indexNorm": 4*3072, "indexWeights": 4*4,
+            "ranks": 4*capacity, "selected": 4*2048,
             "q": 4*4096, "k": 4*9216, "v": 4*4608, "cq": 4*3072, "ck": 4*9216, "cv": 4*4608,
             "dt": 4*24, "beta": 4*72, "gate": 4*1536, "factors": 4*96, "scores": 4*16*2048,
             "attended": 4*4096, "gated": 4*1536, "update": 4*3072, "norm": 4*3072,
@@ -129,15 +140,27 @@ final class NemoMetalPlan {
     func appendKV() throws {
         for key in ["k", "v"] {
             matrix("norm", "attention.w" + key, key, 3072, 256)
-            try allocate(layer + key, 2048*256/2)
+            try allocate(layer + key, NemoMetalDecoder.capacity*256/2)
         }
         op("appendKV", ["k", "v", layer + "k", layer + "v"], 256)
+        let index = layer + "attention.indexer."
+        try allocate(layer + "indexKeys", NemoMetalDecoder.capacity*128/2)
+        matrix("norm", "attention.indexer.wk", "indexK", 3072, 128)
+        op("indexKey", ["indexK", index + "k_norm.weight", index + "k_norm.bias", layer + "indexKeys"], 32)
     }
 
     func attention() {
+        let start = ops.count
+        let norm = layer + "attention.indexer.q_input_norm."
+        op("indexNorm", ["norm", norm + "weight", norm + "bias", "indexNorm"], 256)
+        matrix("indexNorm", "attention.indexer.wq_b", "indexQ", 3072, 512)
+        matrix("norm", "attention.indexer.weights_proj", "indexWeights", 3072, 4)
+        op("indexScores", ["indexQ", layer + "indexKeys", "indexWeights", "ranks"], 32, mode: .ranks)
+        op("selectKeys", ["ranks", "selected"], 256, mode: .selection)
+        for i in start..<ops.count { ops[i].sparseOnly = true }
         matrix("norm", "attention.wq", "q", 3072, 4096)
-        op("score", ["q", layer + "k", "scores"], 16*32, mode: .scores)
-        op("attend", ["scores", layer + "v", "attended"], 16*256)
+        op("score", ["q", layer + "k", "scores", "selected"], 16*32, mode: .scores)
+        op("attend", ["scores", layer + "v", "attended", "selected"], 16*256)
         matrix("attended", "attention.wo", "update", 4096, 3072)
     }
 }

@@ -21,7 +21,7 @@ final class NemoChonkCommandTests: XCTestCase {
     func testAPIKeepsImageOrderAndMapsReasoning() throws {
         let id = NemoChonkResources.modelID
         let json = """
-        {"model":"\(id)", "reasoning_effort":"max", "messages":[{"role":"user","content":[
+        {"model":"\(id)", "reasoning_effort":"max", "chat_template_kwargs":{"enable_thinking":true}, "messages":[{"role":"user","content":[
             {"type":"image_url","image_url":{"url":"file:///one.png"}},
             {"type":"text","text":"Compare with"},
             {"type":"image_url","image_url":{"url":"file:///two.png"}}
@@ -32,6 +32,7 @@ final class NemoChonkCommandTests: XCTestCase {
         let request = try APIServerContract.chatRequest(
             from: wire, fallbackLoraPath: nil, contextSize: 8192,
             capabilities: .catalog(profile), servedModelID: id, apiProfile: profile)
+        XCTAssertTrue(request.showThinking)
         XCTAssertEqual(request.reasoningEffort, 1)
         XCTAssertEqual(request.minP, 0.005)
         XCTAssertEqual(request.messages.first?.contentBlocks, [

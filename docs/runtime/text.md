@@ -298,13 +298,13 @@ mere.run api serve --engine text-chat-nemochonk
 
 For a local snapshot, pass the directory with `params.json`, `tekken.json`,
 `consolidated.safetensors.index.json` and all four consolidated shards to
-`--model`. Inference uses Swift and MLX directly. Pulling is explicit.
+`--model`. Inference runs locally in Swift with Metal or MLX. Pulling is explicit.
 
 Temperature and top-p default to 1 and min-p to 0.005. The CLI maps
 `--reasoning-effort` below 0.25 to low, 0.25 through values below 0.75 to
 high (default), and 0.75 through 1 to max. The API accepts `low`, `high`
 and `max`. Display controls only affect whether reasoning is shown.
-The default context budget is 8,192 tokens. The configured ceiling of
+The CLI context defaults to 8,192 tokens. The configured ceiling of
 1,048,576 tokens is untested and requires additional memory.
 
 The native path uses the target decoder with FP32 recurrent state, BF16
@@ -312,29 +312,29 @@ projections and attention caches, and packed MXFP4 experts. The expert up
 projection retains its original weights and scales. The clamped squared
 ReLU runs in FP32. Constrained JSON and LoRA are unsupported.
 
-#### Experimental Metal decoder
+#### Native Metal and speculative decoding
 
-For short text requests on arm64 macOS with Apple GPU family 9 or
-newer, enable the dedicated Metal kernels and optionally the bundled
-multi-token prediction (MTP) head. No companion download is needed.
+Text requests on arm64 macOS with Apple GPU family 9 or newer use Metal
+by default for up to 32,768 tokens, including the output budget. Set
+`--context-size 32768` to use that full budget in the CLI. After 2,048
+tokens, each sparse attention layer selects 2,048 keys from the entire
+visible prefix. Processing long prompts can take several minutes.
+
+To enable speculative decoding with the built-in multi-token prediction
+(MTP) head, set `MERERUN_NEMOCHONK_MTP=1`. The target sampler verifies
+each proposal. Speed depends on the prompt and sampling settings.
 
 ```bash
-MERERUN_NEMOCHONK_NATIVE_METAL=1 MERERUN_NEMOCHONK_MTP=1 \
+MERERUN_NEMOCHONK_MTP=1 \
   mere.run text chat --model vision-chat-nemochonk-nano-95b-a7b \
   --prompt "Explain tides." --max-tokens 256 --temperature 0 --stats
 ```
 
-The CLI defaults to 2,048 new tokens. Use a smaller `--max-tokens` value
-or set `--context-size 2048` to leave room for the prompt.
-Both switches default off. For Metal without speculation, set only
-`MERERUN_NEMOCHONK_NATIVE_METAL=1`. The MTP head proposes one token at a
-time. The target sampler verifies each proposal with the requested sampling
-settings. Acceptance and speed depend on the prompt and sampling settings.
+Set `MERERUN_NEMOCHONK_NATIVE_METAL=0` to force MLX. Images, larger
+budgets and older GPUs use MLX automatically. Switching backends reloads
+the weights. The loading message identifies the active backend.
 
-The Metal path covers up to 2,048 tokens including the requested output
-budget. Images, longer requests and older GPUs use MLX. Switching between
-backends reloads the weights. Check the loading message to identify the
-backend. Output parity with Mistral’s
+Output parity with Mistral’s
 [reference runtime](https://github.com/mistral/Mistral5-NemoChonk-Preview)
 and the minimum memory requirement remain unverified.
 

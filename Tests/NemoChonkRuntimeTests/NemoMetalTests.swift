@@ -22,7 +22,7 @@ final class NemoMetalTests: MLXTestCase {
 
     func testMetalPipelinesCompile() throws {
         guard NemoMetalDecoder.supported, let device = MTLCreateSystemDefaultDevice() else { throw XCTSkip("Requires Apple9 GPU") }
-        let source = [NemoMetalSource.algebra, NemoMetalSource.attention, NemoMetalSource.draft].joined(separator: "\n")
+        let source = NemoMetalSource.library
         let library = try device.makeLibrary(source: source, options: nil)
         for name in library.functionNames {
             let function = try XCTUnwrap(library.makeFunction(name: name))

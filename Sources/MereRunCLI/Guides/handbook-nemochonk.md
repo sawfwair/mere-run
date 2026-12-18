@@ -27,20 +27,25 @@ LoRA and constrained JSON are unavailable.
 
 ## Native Metal and speculative decoding
 
-For short text requests on Apple GPU family 9 or newer, try the experimental
-Metal decoder and the checkpoint’s built-in multi-token prediction head.
+Text requests on arm64 macOS with Apple GPU family 9 or newer use Metal
+by default for up to 32,768 tokens, including the output budget. Set
+`--context-size 32768` to use that full budget in the CLI. After 2,048
+tokens, each sparse attention layer selects 2,048 keys from the entire
+visible prefix. Processing long prompts can take several minutes.
+
+To enable speculative decoding with the built-in multi-token prediction
+(MTP) head, set `MERERUN_NEMOCHONK_MTP=1`. The target sampler verifies
+each proposal. Speed depends on the prompt and sampling settings.
 
 ```bash
-MERERUN_NEMOCHONK_NATIVE_METAL=1 MERERUN_NEMOCHONK_MTP=1 \
+MERERUN_NEMOCHONK_MTP=1 \
   mere.run text chat --model vision-chat-nemochonk-nano-95b-a7b \
   --prompt "Explain tides." --max-tokens 256 --temperature 0 --stats
 ```
 
-Set `MERERUN_NEMOCHONK_MTP=0` for the target alone. Both switches default off.
-The CLI defaults to 2,048 new tokens. Use a smaller `--max-tokens` value
-or set `--context-size 2048` to leave room for the prompt.
-Images and requests with a combined prompt and generation budget
-above 2,048 tokens use MLX. Switching backends reloads the model.
+Set `MERERUN_NEMOCHONK_NATIVE_METAL=0` to force MLX. Images, larger
+budgets and older GPUs use MLX automatically. Switching backends reloads
+the weights. The loading message identifies the active backend.
 
 ## Iterate and review
 

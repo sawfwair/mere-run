@@ -1,5 +1,6 @@
 #if os(macOS) && arch(arm64)
 enum NemoMetalSource {
+    static let library = [algebra, attention, indexer, draft].joined(separator: "\n")
     static let algebra = """
     #include <metal_stdlib>
     using namespace metal;

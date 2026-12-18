@@ -2295,6 +2295,7 @@ actor CodeGenServer {
             do {
                 let streamedContent = StreamingContentTracker()
                 let useChannels = Q35Resources.isQ38ModelId(modelID) || modelID == Q35Resources.qwen4ThirtyFiveB4BitModelId
+                    || modelID == NemoChonkResources.modelID
                 let shouldBufferForToolCalls = request.tools?.isEmpty == false
                 let result = try await session.chat { progress in
                     guard !shouldBufferForToolCalls else { return }
