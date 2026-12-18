@@ -98,6 +98,7 @@ public enum ManagedModelValidationKind: String, Hashable, Sendable {
     case clef
     case clairic
     case d1
+    case nemotronDecision
     case gliner25Decide
     case codegenGGUF
     case deepseekV4FlashIMatrixGGUF

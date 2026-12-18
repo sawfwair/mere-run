@@ -90,6 +90,7 @@ public enum QuantizedModelManifestWriter {
             case .qwen3Embedding, .embeddingGemma2, .embeddingGemma2CoreML, .pplxEmbedV2: return .embed
             case .laya: return .laya
             case .d1: return .d1
+            case .nemotronDecision: return .nemotronDecision
             case .clef: return .clef
             case .clairic: return .clairic
             case .gliner25Decide: return .gliner
@@ -215,7 +216,7 @@ public enum QuantizedModelManifestWriter {
                     return [.textEmbedding]
                 case .openAIPrivacyFilter:
                     return [.textAnonymization]
-                case .laya, .clef, .d1:
+                case .laya, .clef, .d1, .nemotronDecision:
                     return [.textDecision]
                 case .clairic:
                     return [.textExtraction]
@@ -350,7 +351,7 @@ public enum QuantizedModelManifestWriter {
                  .videoDepthAnything, .depthAnything3, .marigoldV2,
                  .tripoSR, .instantMesh, .trellis2:
                 break
-            case .laya, .clef, .clairic, .d1, .gliner25Decide, .qwen3TTS, .breezeTTS, .drama3TTS, .phononTTS, .qwen3ASR, .parakeetASR, .whistleASR, .nemotronTranscribeASR, .sovTranscribeASR, .cohereTranscribeASR, .sortformer, .qwen3Embedding, .embeddingGemma2, .embeddingGemma2CoreML, .pplxEmbedV2, .openAIPrivacyFilter,
+            case .laya, .clef, .clairic, .d1, .nemotronDecision, .gliner25Decide, .qwen3TTS, .breezeTTS, .drama3TTS, .phononTTS, .qwen3ASR, .parakeetASR, .whistleASR, .nemotronTranscribeASR, .sovTranscribeASR, .cohereTranscribeASR, .sortformer, .qwen3Embedding, .embeddingGemma2, .embeddingGemma2CoreML, .pplxEmbedV2, .openAIPrivacyFilter,
                  .qwen3Coder, .northMiniCode, .lightOnOCR, .unlimitedOCR, .unlimitedSVG, .woosh, .mmaudio, .psiChat, .deepseekV4Flash,
                  .magentaRT3, .muScriptor, .sheetSage2, .roFormer, .apBWE, .univerSR, .auk, .inkling2, .inkling, .haru:
                 break

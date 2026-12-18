@@ -48,7 +48,7 @@ against the CLI and fails if they disagree.
   - `mere.run text code` — Run local code generation with GGUF models via llama.cpp.
   - `mere.run text embed` — Generate native text, multimodal, or PPLX multi-vector embeddings.
   - `mere.run text anonymize` — Detect and redact PII using OpenAI Privacy Filter.
-  - `mere.run text decide` — Evaluate typed questions with native Laya, Clef, or D1 decision models.
+  - `mere.run text decide` — Evaluate typed questions with native decision models.
   - `mere.run text classify` — Classify text with native GLiNER2.5 Decide.
   - `mere.run text extract` — Run native GLiNER2.5 Decide or Clairic extraction.
   - `mere.run text train-lora` — Train a native text or image-conditioned LoRA adapter from chat-style SFT JSONL.
@@ -384,7 +384,7 @@ install state, run `mere.run model list`. Common managed IDs by area:
   `text-embed-pplx-v2-late-0.6b`, `text-embed-pplx-v2-late-9b`,
   `text-embed-pplx-v2-context-9b-preview`
 - Text decide, classify, and anonymize: `text-decide-laya`,
-  `text-decide-clef-4bit`, `text-decide-d1-3b-bf16`,
+  `text-decide-clef-4bit`, `text-decide-d1-3b-bf16`, `text-decide-nemotron-3.5-8b-nvfp4`,
   `text-classify-gliner25-decide`, `text-anonymize-privacy-filter`
 - Multimodal embed: `vision-embed-qwen3-vl-2b`
 - Speech TTS: `speech-tts-qwen3-nano`, `speech-tts-qwen3-customvoice`,
@@ -1535,7 +1535,7 @@ Key options:
 
 ### `mere.run text decide`
 
-Evaluate typed questions with a native Laya, Clef, or D1 decision model. The
+Evaluate typed questions with a native decision model. The
 command reads a JSON request from `--input` or stdin and prints a JSON result.
 
 ```bash
@@ -1546,7 +1546,7 @@ cat ./decision.json | swift run mere.run text decide --model text-decide-clef-4b
 Key options:
 
 - `--input`, `-i`: JSON request file; omit it or pass `-` to read stdin
-- `--model`, `-m`: managed Laya, Clef, or D1 id, or a local checkpoint
+- `--model`, `-m`: managed decision model id, or a local checkpoint
   directory; defaults to `text-decide-laya`
 - `--output`, `-o`: also save the JSON result to a file
 - `--pretty`: pretty-print JSON
@@ -1554,7 +1554,7 @@ Key options:
   weights
 
 For request formats and model choices, see the [Laya](/runtime/laya),
-[Clef](/runtime/clef), and [D1](/runtime/d1) runtime pages.
+[Clef](/runtime/clef), [D1](/runtime/d1), and [Nemotron Decision](/runtime/nemotron-decision) runtime pages.
 
 ### `mere.run text classify` and `mere.run text extract`
 

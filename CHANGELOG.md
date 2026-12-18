@@ -6,6 +6,12 @@ The format is based on Keep a Changelog.
 
 ## Unreleased
 
+- Run [Nemotron 3.5 Decision 8B](docs/runtime/nemotron-decision.md) on text or
+  JSON with `text decide --model text-decide-nemotron-3.5-8b-nvfp4`. The native
+  Swift runtime reads NVIDIA’s mixed NVFP4 and FP8 checkpoint. Each question
+  has an independent read by default. You can also share the state across
+  questions in a request.
+
 ## 0.86.0 - 2026-12-16
 
 - Open **Chat → Voice Router** in macOS Studio to record a turn or attach

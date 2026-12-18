@@ -1235,6 +1235,7 @@ targets.append(
       "Embeddings/README.md",
       "GLiNER/README.md",
       "Laya/README.md",
+      "NemotronDecision/README.md",
       "PrivacyFilter/README.md",
       "README.md"
     ],

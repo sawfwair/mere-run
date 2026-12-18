@@ -147,6 +147,7 @@ export default defineConfig({
           { text: 'Laya decisions', link: '/runtime/laya' },
           { text: 'Clef decisions', link: '/runtime/clef' },
           { text: 'D1 decisions', link: '/runtime/d1' },
+          { text: 'Nemotron Decision', link: '/runtime/nemotron-decision' },
           { text: 'Speech runtime', link: '/runtime/speech' },
           { text: 'Native Whistle', link: '/runtime/whistle' },
           { text: 'Native SOV-Transcribe-1', link: '/runtime/sov-transcribe' },

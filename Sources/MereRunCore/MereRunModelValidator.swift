@@ -180,6 +180,7 @@ public enum MereRunModelValidator {
         } else if spec?.validationKind == .embeddingGemma2CoreML
             || spec?.validationKind == .laya
             || spec?.validationKind == .clairic
+            || spec?.validationKind == .nemotronDecision
             || spec?.validationKind == .clef
             || spec?.validationKind == .gliner25Decide
             || spec?.validationKind == .qwenImage21
