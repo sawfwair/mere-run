@@ -13,6 +13,7 @@ package struct StudioVoiceTurnDetector: Sendable {
     package let sampleRate: Int
     package var silenceTimeoutMs: Int
     package var isAssistantSpeaking: Bool = false
+    package var allowHandsFreeBargeIn: Bool = false
     package var isPausedForRouting: Bool = false
 
     private let preRollCapacity: Int
@@ -21,6 +22,7 @@ package struct StudioVoiceTurnDetector: Sendable {
     private var isCapturingSpeech = false
     private var consecutiveSpeechSamples = 0
     private var consecutiveSilenceSamples = 0
+    private var echoCooldownSamples = 0
     private var noiseFloor: Float = 0.004
 
     /// Minimum utterance duration (0.25s) to avoid sending stray clicks.
@@ -53,6 +55,18 @@ package struct StudioVoiceTurnDetector: Sendable {
         let normalizedLevel = min(1.0, max(0.0, rms * 9.0))
 
         if isPausedForRouting {
+            appendPreRoll(samples)
+            return (normalizedLevel, [])
+        }
+
+        if isAssistantSpeaking && !allowHandsFreeBargeIn {
+            echoCooldownSamples = (sampleRate * 300) / 1_000
+            if isCapturingSpeech { reset() }
+            return (normalizedLevel, [])
+        }
+
+        if !allowHandsFreeBargeIn, echoCooldownSamples > 0 {
+            echoCooldownSamples = max(0, echoCooldownSamples - samples.count)
             appendPreRoll(samples)
             return (normalizedLevel, [])
         }
@@ -196,24 +210,30 @@ package final class StudioVoiceLiveMic: ObservableObject {
     }
 
     package func updateSilenceTimeoutMs(_ ms: Int) {
-        detectorBox.lock.lock()
-        detectorBox.detector.silenceTimeoutMs = max(350, min(3_000, ms))
-        detectorBox.lock.unlock()
+        detectorBox.lock.withLock {
+            detectorBox.detector.silenceTimeoutMs = max(350, min(3_000, ms))
+        }
+    }
+
+    package func updateAllowHandsFreeBargeIn(_ allow: Bool) {
+        detectorBox.lock.withLock {
+            detectorBox.detector.allowHandsFreeBargeIn = allow
+        }
     }
 
     package func setAssistantSpeaking(_ speaking: Bool) {
-        detectorBox.lock.lock()
-        detectorBox.detector.isAssistantSpeaking = speaking
-        detectorBox.lock.unlock()
+        detectorBox.lock.withLock {
+            detectorBox.detector.isAssistantSpeaking = speaking
+        }
     }
 
     package func setPausedForRouting(_ paused: Bool) {
-        detectorBox.lock.lock()
-        detectorBox.detector.isPausedForRouting = paused
-        if paused {
-            detectorBox.detector.reset()
+        detectorBox.lock.withLock {
+            detectorBox.detector.isPausedForRouting = paused
+            if paused {
+                detectorBox.detector.reset()
+            }
         }
-        detectorBox.lock.unlock()
         if paused {
             isHearingSpeech = false
         }
@@ -221,6 +241,7 @@ package final class StudioVoiceLiveMic: ObservableObject {
 
     package func start(
         silenceTimeoutMs: Int,
+        allowHandsFreeBargeIn: Bool,
         onBargeIn: @escaping @MainActor () -> Void,
         onUtteranceReady: @escaping @MainActor (URL) -> Void
     ) async -> Bool {
@@ -237,7 +258,9 @@ package final class StudioVoiceLiveMic: ObservableObject {
         self.onUtteranceReady = onUtteranceReady
 
         detectorBox.lock.withLock {
-            detectorBox.detector = StudioVoiceTurnDetector(sampleRate: 16_000, silenceTimeoutMs: silenceTimeoutMs)
+            var detector = StudioVoiceTurnDetector(sampleRate: 16_000, silenceTimeoutMs: silenceTimeoutMs)
+            detector.allowHandsFreeBargeIn = allowHandsFreeBargeIn
+            detectorBox.detector = detector
         }
 
         let audioEngine = AVAudioEngine()
@@ -248,29 +271,19 @@ package final class StudioVoiceLiveMic: ObservableObject {
             return false
         }
 
-        guard let targetFormat = AVAudioFormat(
-            commonFormat: .pcmFormatFloat32,
-            sampleRate: 16_000,
-            channels: 1,
-            interleaved: false
-        ), let converter = AVAudioConverter(from: inputFormat, to: targetFormat) else {
-            errorMessage = "Could not initialize 16 kHz microphone converter."
-            return false
-        }
-
         let box = detectorBox
         let queue = processingQueue
         let outputDir = recordingsDirectory
 
         inputNode.installTap(onBus: 0, bufferSize: 1_024, format: inputFormat) { [weak self] buffer, _ in
-            guard let samples = Self.convertTo16kMono(buffer: buffer, converter: converter, targetFormat: targetFormat) else {
+            guard let samples = Self.resampleTo16kMono(buffer: buffer) else {
                 return
             }
             queue.async { [weak self] in
-                box.lock.lock()
-                let result = box.detector.process(samples)
-                let hearing = box.detector.isHearingSpeech
-                box.lock.unlock()
+                let (result, hearing) = box.lock.withLock {
+                    let result = box.detector.process(samples)
+                    return (result, box.detector.isHearingSpeech)
+                }
 
                 var wavURL: URL?
                 var didBargeIn = false
@@ -344,33 +357,42 @@ package final class StudioVoiceLiveMic: ObservableObject {
         detectorBox.lock.unlock()
     }
 
-    private nonisolated static func convertTo16kMono(
-        buffer: AVAudioPCMBuffer,
-        converter: AVAudioConverter,
-        targetFormat: AVAudioFormat
-    ) -> [Float]? {
-        let ratio = targetFormat.sampleRate / buffer.format.sampleRate
-        let capacity = AVAudioFrameCount(ceil(Double(buffer.frameLength) * ratio)) + 16
-        guard capacity > 0,
-              let converted = AVAudioPCMBuffer(pcmFormat: targetFormat, frameCapacity: capacity) else {
+    /// Downmixes any channel count and linearly resamples hardware float PCM to 16 kHz mono.
+    private nonisolated static func resampleTo16kMono(buffer: AVAudioPCMBuffer) -> [Float]? {
+        let frameCount = Int(buffer.frameLength)
+        let channels = Int(buffer.format.channelCount)
+        let sourceRate = buffer.format.sampleRate
+        guard frameCount > 0, channels > 0, sourceRate > 0, let channelData = buffer.floatChannelData else {
             return nil
         }
 
-        final class InputFlag: @unchecked Sendable { var provided = false }
-        let flag = InputFlag()
-        var error: NSError?
-        converter.convert(to: converted, error: &error) { _, outStatus in
-            if flag.provided {
-                outStatus.pointee = .noDataNow
-                return nil
+        var mono = [Float](repeating: 0, count: frameCount)
+        if channels == 1 {
+            let ptr = channelData[0]
+            for i in 0..<frameCount { mono[i] = ptr[i] }
+        } else {
+            let scale = 1.0 / Float(channels)
+            for ch in 0..<channels {
+                let ptr = channelData[ch]
+                for i in 0..<frameCount { mono[i] += ptr[i] * scale }
             }
-            flag.provided = true
-            outStatus.pointee = .haveData
-            return buffer
         }
-        guard error == nil, converted.frameLength > 0, let channel = converted.floatChannelData?[0] else {
-            return nil
+
+        let targetRate = 16_000.0
+        if abs(sourceRate - targetRate) < 1.0 {
+            return mono
         }
-        return Array(UnsafeBufferPointer(start: channel, count: Int(converted.frameLength)))
+
+        let outputCount = max(1, Int((Double(frameCount) * targetRate / sourceRate).rounded()))
+        let step = sourceRate / targetRate
+        var output = [Float](repeating: 0, count: outputCount)
+        for i in 0..<outputCount {
+            let pos = Double(i) * step
+            let idx = min(frameCount - 1, Int(pos))
+            let nextIdx = min(frameCount - 1, idx + 1)
+            let frac = Float(pos - Double(idx))
+            output[i] = mono[idx] * (1.0 - frac) + mono[nextIdx] * frac
+        }
+        return output
     }
 }

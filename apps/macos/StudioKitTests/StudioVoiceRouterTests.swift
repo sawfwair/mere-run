@@ -117,8 +117,18 @@ final class StudioVoiceRouterTests: XCTestCase {
         XCTAssertEqual(String(decoding: wavData.prefix(4), as: UTF8.self), "RIFF")
         XCTAssertEqual(wavData.count, 44 + samples.count * 2)
 
-        // Barge-in while assistant is speaking requires louder sustained speech
+        // Echo-safe default: does NOT false-trigger barge-in while speaking unless allowHandsFreeBargeIn is enabled
         detector.isAssistantSpeaking = true
+        detector.allowHandsFreeBargeIn = false
+        var echoTriggered = false
+        for _ in 0..<4 {
+            let res = detector.process(speechChunk)
+            if !res.events.isEmpty { echoTriggered = true }
+        }
+        XCTAssertFalse(echoTriggered)
+
+        // With headphones barge-in enabled, louder sustained speech triggers barge-in
+        detector.allowHandsFreeBargeIn = true
         var didBargeIn = false
         for _ in 0..<4 {
             let res = detector.process(speechChunk)

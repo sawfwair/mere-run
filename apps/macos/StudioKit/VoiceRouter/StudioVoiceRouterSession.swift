@@ -36,8 +36,13 @@ package final class StudioVoiceRouterSession: ObservableObject {
     @Published package var savedSessions: [StudioVoiceSessionDocument]
     @Published package var settings: StudioVoiceRouterSettings {
         didSet {
+            if settings.speakReplies != (settings.speechMode != .muted) {
+                settings.speakReplies = settings.speechMode != .muted
+                return
+            }
             persistSettings()
             liveMic.updateSilenceTimeoutMs(settings.silenceTimeoutMs)
+            liveMic.updateAllowHandsFreeBargeIn(settings.allowHandsFreeBargeIn)
         }
     }
     @Published package private(set) var phase: Phase = .idle
@@ -188,6 +193,7 @@ package final class StudioVoiceRouterSession: ObservableObject {
 
             let started = await self.liveMic.start(
                 silenceTimeoutMs: self.settings.silenceTimeoutMs,
+                allowHandsFreeBargeIn: self.settings.allowHandsFreeBargeIn,
                 onBargeIn: { [weak self] in
                     self?.stopSpeaking()
                 },
@@ -490,7 +496,7 @@ package final class StudioVoiceRouterSession: ObservableObject {
     // MARK: - Neural Local TTS + System Fallback
 
     private var shouldSpeakReplies: Bool {
-        settings.speakReplies && settings.speechMode != .muted
+        settings.speechMode != .muted
     }
 
     private func spokenReply(for turn: StudioVoiceTurn) -> String {
@@ -532,7 +538,7 @@ package final class StudioVoiceRouterSession: ObservableObject {
                     model: ttsModel.isEmpty ? nil : ttsModel,
                     apiKey: apiKey
                 ), !Task.isCancelled {
-                    self.playAudioData(wavData)
+                    self.playAudioData(wavData, fallbackText: cleaned)
                 } else if !Task.isCancelled {
                     self.speakWithSystemVoice(cleaned)
                 }
@@ -542,13 +548,12 @@ package final class StudioVoiceRouterSession: ObservableObject {
         }
     }
 
-    private func playAudioData(_ data: Data) {
+    private func playAudioData(_ data: Data, fallbackText: String) {
         do {
             let player = try AVAudioPlayer(data: data)
             player.prepareToPlay()
             guard player.play() else {
-                speakWithSystemVoice("")
-                stopSpeaking()
+                speakWithSystemVoice(fallbackText)
                 return
             }
             self.audioPlayer = player
@@ -566,8 +571,7 @@ package final class StudioVoiceRouterSession: ObservableObject {
                 }
             }
         } catch {
-            isSpeaking = false
-            liveMic.setAssistantSpeaking(false)
+            speakWithSystemVoice(fallbackText)
         }
     }
 

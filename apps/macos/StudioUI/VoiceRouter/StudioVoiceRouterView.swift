@@ -179,11 +179,28 @@ struct StudioVoiceRouterView: View {
     }
 
     private var acousticBadge: some View {
-        HStack(spacing: 6) {
-            Image(systemName: session.settings.attachAudio ? "waveform.badge.magnifyingglass" : "text.bubble")
+        let usesToolSession = session.settings.toolMode == .safeConfirm && !session.settings.activeTools.isEmpty
+        let icon: String
+        let label: String
+        let active: Bool
+        if usesToolSession {
+            icon = "checkmark.shield"
+            label = "Pending-Action Guard"
+            active = true
+        } else if session.settings.attachAudio {
+            icon = "waveform.badge.magnifyingglass"
+            label = "SoundAnalysis (0 MB)"
+            active = true
+        } else {
+            icon = "text.bubble"
+            label = "Transcript Only"
+            active = false
+        }
+        return HStack(spacing: 6) {
+            Image(systemName: icon)
                 .font(.caption)
-                .foregroundStyle(session.settings.attachAudio ? MereRunTheme.accent : MereRunTheme.textMuted)
-            Text(session.settings.attachAudio ? "SoundAnalysis (0 MB)" : "Transcript Only")
+                .foregroundStyle(active ? MereRunTheme.accent : MereRunTheme.textMuted)
+            Text(label)
                 .font(MereRunTheme.captionFont)
                 .foregroundStyle(MereRunTheme.textSecondary)
         }
@@ -644,6 +661,8 @@ struct StudioVoiceRouterView: View {
                     }
                 }
 
+                Toggle("Hands-free barge-in while speaking (recommended with headphones)", isOn: $session.settings.allowHandsFreeBargeIn)
+                    .toggleStyle(.checkbox)
                 Toggle("Attach acoustic cues (on-device SoundAnalysis + prosody)", isOn: $session.settings.attachAudio)
                     .toggleStyle(.checkbox)
                 Toggle("Verify bystander speech before routing", isOn: $session.settings.verifyBystanders)

@@ -56,6 +56,7 @@ package struct StudioVoiceRouterSettings: Codable, Equatable, Sendable {
     package var toolMode: StudioVoiceToolMode
     package var tools: [StudioVoiceLinkedTool]
     package var silenceTimeoutMs: Int
+    package var allowHandsFreeBargeIn: Bool
     package var maxTokens: Int
     package var timeout: Int
 
@@ -72,6 +73,7 @@ package struct StudioVoiceRouterSettings: Codable, Equatable, Sendable {
         toolMode: StudioVoiceToolMode = .safeConfirm,
         tools: [StudioVoiceLinkedTool] = StudioVoiceLinkedTool.builtInDefaults(),
         silenceTimeoutMs: Int = 850,
+        allowHandsFreeBargeIn: Bool = false,
         maxTokens: Int = 512,
         timeout: Int = 180
     ) {
@@ -87,6 +89,7 @@ package struct StudioVoiceRouterSettings: Codable, Equatable, Sendable {
         self.toolMode = toolMode
         self.tools = tools
         self.silenceTimeoutMs = silenceTimeoutMs
+        self.allowHandsFreeBargeIn = allowHandsFreeBargeIn
         self.maxTokens = maxTokens
         self.timeout = timeout
     }
@@ -95,7 +98,7 @@ package struct StudioVoiceRouterSettings: Codable, Equatable, Sendable {
         case compactModel, compactEndpoint, fallbackEndpoint
         case attachAudio, verifyBystanders, releaseTranscription
         case speakReplies, speechMode, ttsModel
-        case toolMode, tools, silenceTimeoutMs
+        case toolMode, tools, silenceTimeoutMs, allowHandsFreeBargeIn
         case maxTokens, timeout
     }
 
@@ -115,6 +118,7 @@ package struct StudioVoiceRouterSettings: Codable, Equatable, Sendable {
         tools = try container.decodeIfPresent([StudioVoiceLinkedTool].self, forKey: .tools)
             ?? StudioVoiceLinkedTool.builtInDefaults()
         silenceTimeoutMs = try container.decodeIfPresent(Int.self, forKey: .silenceTimeoutMs) ?? 850
+        allowHandsFreeBargeIn = try container.decodeIfPresent(Bool.self, forKey: .allowHandsFreeBargeIn) ?? false
         maxTokens = try container.decodeIfPresent(Int.self, forKey: .maxTokens) ?? 512
         timeout = try container.decodeIfPresent(Int.self, forKey: .timeout) ?? 180
     }
