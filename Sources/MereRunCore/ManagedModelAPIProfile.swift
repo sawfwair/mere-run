@@ -421,6 +421,14 @@ public extension ManagedModelAPIProfile {
               supportsProviderThinkingControls: true)
     }
 
+    static func nemoChonk() -> ManagedModelAPIProfile {
+        .chat(servingEngine: .textChatNemoChonk, inputModalities: [.text, .image],
+              contextWindow: NemoChonkResources.maximumContextLength, maximumOutputTokens: 131_072,
+              thinkingLevels: [.low, .high, .max], reasoningEffortStrengths: [.low: 0, .high: 0.5, .max: 1],
+              toolCall: true, compatibility: .init(supportsReasoningEffort: true),
+              supportsStopSequences: true, supportsSeed: true, supportsPenalties: true, supportsLogprobs: true)
+    }
+
     static func flint() -> ManagedModelAPIProfile {
         .chat(servingEngine: .textChatFlint, contextWindow: FlintResources.maximumContextLength,
               maximumOutputTokens: 32_768, toolCall: true,
@@ -441,6 +449,8 @@ public extension ManagedModelAPIProfile {
             return .diffusionGemma()
         case .textChatInkling2:
             return .inkling2()
+        case .textChatNemoChonk:
+            return .nemoChonk()
         case .textChatFlint:
             return .flint()
         case .textChatKolibri:

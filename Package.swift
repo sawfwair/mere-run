@@ -209,6 +209,7 @@ mereRunCoreDependencies.append("MereRunDecode")
 mereRunCoreDependencies.append("MereRunQwenModel")
 mereRunCoreDependencies.append("MereRunKolibriModel")
 mereRunCoreDependencies.append("MereRunFlintModel")
+mereRunCoreDependencies.append("MereRunNemoChonkModel")
 mereRunCoreDependencies.append("MereRunInkling2Model")
 mereRunCoreDependencies.append("MereRunNemotronBoltModel")
 mereRunCoreDependencies.append("MereRunGemmaModel")
@@ -490,6 +491,24 @@ targets.append(
     linkerSettings: prebuiltMLXLinkerSettings
   )
 )
+targets.append(
+  .target(
+    name: "MereRunNemoChonkModel",
+    dependencies: ["MereRunTensor"] + mlxDependency("MLX") + mlxDependency("MLXFast") + mlxDependency("MLXNN"),
+    path: "Sources/MereRunNemoChonkModel",
+    exclude: ["README.md"],
+    swiftSettings: commonSwiftSettings
+  )
+)
+targets.append(
+  .testTarget(
+    name: "NemoChonkRuntimeTests",
+    dependencies: ["MereRunNemoChonkModel", "MereRunMLXTestSupport"] + mlxDependency("MLX") + mlxDependency("MLXNN"),
+    path: "Tests/NemoChonkRuntimeTests",
+    swiftSettings: commonSwiftSettings
+  )
+)
+
 targets.append(
   .target(
     name: "MereRunFlintModel",

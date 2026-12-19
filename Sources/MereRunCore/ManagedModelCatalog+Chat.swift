@@ -3,6 +3,32 @@ import Foundation
 extension ManagedModelCatalog {
     static let chatSpecs: [ManagedModelSpec] = [
         ManagedModelSpec(
+            id: NemoChonkResources.modelID, category: .visionChat, installShape: .directoryRoot,
+            hubFallback: HubFallbackConfig(repoId: NemoChonkResources.repository, revision: NemoChonkResources.revision,
+                                           patterns: NemoChonkResources.snapshotPatterns),
+            upstreamRepoId: NemoChonkResources.repository, upstreamRevision: NemoChonkResources.revision,
+            usageRestriction: usageRestriction(
+                summary: "Review Mistral's separate licensing requirements for model service providers and groups with over USD 1 billion in revenue, including the evaluation exception.",
+                component: "NemoChonk Nano 95B-A7B Preview",
+                license: "Mistral 5 Ecosystem Open-Weight License",
+                sourceRepoId: NemoChonkResources.repository,
+                sourceRevision: NemoChonkResources.revision,
+                licenseURL: "https://huggingface.co/\(NemoChonkResources.repository)/blob/\(NemoChonkResources.revision)/LICENSE.md"
+            ),
+            validationKind: .nemoChonk, runtimeAutoDownloadAllowed: false, estimatedDownloadBytes: 63_350_000_000,
+            defaultCLICommands: ["text chat", "api serve"], apiProfile: .nemoChonk(),
+            manifestTemplate: .init(
+                engine: .nemoChonk, family: .nemoChonk, tier: .nano, variant: .standard, precision: .int4,
+                quantization: .init(bits: 4, groupSize: 32, scheme: "mixed-mxfp4-bf16"),
+                supports: [.chat, .codeGeneration, .visionChat]
+            ),
+            capability: .init(
+                "Mistral NemoChonk Nano 95B-A7B Preview",
+                "Native Swift/MLX text and image chat with resident MXFP4 experts. Mistral 5 Ecosystem Open-Weight License.",
+                minimum: 80, recommended: 96
+            )
+        ),
+        ManagedModelSpec(
             id: Inkling2Resources.modelID, category: .visionChat, installShape: .directoryRoot,
             hubFallback: HubFallbackConfig(repoId: Inkling2Resources.repository, revision: Inkling2Resources.revision, patterns: Inkling2Resources.snapshotPatterns),
             upstreamRepoId: Inkling2Resources.repository, upstreamRevision: Inkling2Resources.revision,

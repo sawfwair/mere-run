@@ -41,6 +41,7 @@ public enum ManagedModelID: String, CaseIterable, Hashable, Sendable {
     case gemma4Max = "text-chat-gemma4-max"
     case gemma4Turbo = "text-chat-gemma4-turbo"
     case gemma4A4BBF16 = "text-chat-gemma4-26b-a4b-bf16"
+    case nemoChonkNano = "vision-chat-nemochonk-nano-95b-a7b"
     case flint4Bit = "text-chat-flint-4bit"
     case flintBF16 = "text-chat-flint-bf16"
     case diffusionGemma26BOptiQ4Bit = "text-chat-diffusiongemma-26b-optiq-4bit"
