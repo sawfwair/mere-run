@@ -61,15 +61,15 @@ Adapt the model to the machine and the prompt to the user's request. First
 inspect the download; this command does not pull the model:
 
 ```bash
-mere.run model pull image-zimage-nano --preflight --json
+mere.run model pull image-zimage-turbo-4bit --preflight --json
 ```
 
 After resolving the reported blockers, download the selected model and check
 the exact generation request:
 
 ```bash
-mere.run model pull image-zimage-nano
-mere.run image generate --model image-zimage-nano \
+mere.run model pull image-zimage-turbo-4bit
+mere.run image generate --model image-zimage-turbo-4bit \
     --prompt "a ceramic mug in soft morning light" --seed 42 \
     --output ./mug.png --preflight --json
 ```
@@ -78,7 +78,7 @@ Read the report before proceeding. If it permits the run and the output path
 is suitable, keep the same generation arguments and change only output modes:
 
 ```bash
-mere.run image generate --model image-zimage-nano \
+mere.run image generate --model image-zimage-turbo-4bit \
     --prompt "a ceramic mug in soft morning light" --seed 42 \
     --output ./mug.png --receipt --progress-json
 ```

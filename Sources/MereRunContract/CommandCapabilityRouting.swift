@@ -16,8 +16,8 @@ public struct MereRunCapabilityRouting: Codable, Equatable, Sendable {
     /// that cannot run it. Resolving to one is an error that names `reason`.
     public let excludedModels: [MereRunExcludedModel]
     /// Managed models whose family depends on the checkpoint the command finds installed:
-    /// `video-ltx-av` can run an installed LTX 2.3 Full folder, and `MERERUN_MUSIC_ACESTEP_ROOT`
-    /// can hold a different ACE-Step checkpoint than `music-acestep`'s own install. The resolver
+    /// `video-ltx2-distilled-bf16` can run an installed LTX 2.3 Full folder, and `MERERUN_MUSIC_ACESTEP_ROOT`
+    /// can hold a different ACE-Step checkpoint than `music-acestep-1.5-turbo`'s own install. The resolver
     /// asks `identify` about them first, as an explicit model, through an alias, and as a default.
     /// Without an answer, a model a family lists resolves to that family, and one no family lists
     /// is unidentified. Shells without an identifier ask `catalog resolve` for these models.
@@ -322,7 +322,7 @@ public struct MereRunExcludedModel: Codable, Equatable, Sendable {
     /// One sentence naming the command it does run: "Woosh CLAP scores audio; use `sfx clap score`."
     public let reason: String
     /// `.error`: the CLI refuses the model. `.warning`: the CLI accepts it and runs its default
-    /// instead (`speech listen --model speech-asr-parakeet` runs Qwen3-ASR), so the named model
+    /// instead (`speech listen --model speech-asr-parakeet-tdt-0.6b-v3` runs Qwen3-ASR), so the named model
     /// has no effect. Pickers offer neither.
     public let severity: MereRunOptionViolation.Severity
 

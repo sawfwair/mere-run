@@ -30,7 +30,7 @@ public enum ManagedModelCatalog {
 
     public static func spec(for id: String) -> ManagedModelSpec? {
         let normalized = id.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
-        if let exact = specsByExactID[normalized] {
+        if let exact = specsByExactID[ManagedModelID.canonicalID(normalized)] {
             return exact
         }
         return allKnownSpecs.first {
@@ -39,7 +39,8 @@ public enum ManagedModelCatalog {
     }
 
     public static func spec(forExactID id: String) -> ManagedModelSpec? {
-        specsByExactID[id.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()]
+        let normalized = id.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+        return specsByExactID[ManagedModelID.canonicalID(normalized)]
     }
 
     public static func missingHubSourceMessage(for modelId: String) -> String {

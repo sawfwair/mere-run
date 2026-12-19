@@ -35,7 +35,7 @@ final class ImageValidateCommandTests: XCTestCase {
 
         let (resources, loadedManifest) = try ImageValidate().resolvedZImageResources(modelURL: root)
 
-        XCTAssertEqual(loadedManifest?.id, "image-zimage-nano")
+        XCTAssertEqual(loadedManifest?.id, "image-zimage-turbo-4bit")
         XCTAssertEqual(resources.tokenizerDirURL.standardizedFileURL, tokenizer.standardizedFileURL)
         XCTAssertEqual(resources.textEncoderDirURL.standardizedFileURL, textEncoder.standardizedFileURL)
         XCTAssertEqual(resources.transformerDirURL.standardizedFileURL, transformer.standardizedFileURL)

@@ -393,7 +393,7 @@ public enum MereRunAgentModelCatalog {
     private static func qwen3CoderNext() -> MereRunAgentModelRecommendation {
         MereRunAgentModelRecommendation(
             id: CodeGenResources.defaultModelId,
-            displayName: "Qwen3-Coder Next",
+            displayName: "Qwen3-Coder-Next Q4_K_M GGUF",
             summary: "Large GGUF coding-agent tier for 64 GB and larger Macs.",
             minimumUnifiedMemoryGB: 64,
             recommendedUnifiedMemoryGB: 96,

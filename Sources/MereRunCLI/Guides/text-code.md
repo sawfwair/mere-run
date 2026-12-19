@@ -6,7 +6,7 @@ Run a local coding assistant for code generation, explanation, patches, and focu
 
 ## Required Models
 
-Default `text code` managed id: `text-code-qwen3`. You can also pass a local
+Default `text code` managed id: `text-code-qwen3-coder-next-q4-k-m`. You can also pass a local
 GGUF model path with `--model`.
 
 For lower-memory coding experiments, `text-code-north-mini` installs the
@@ -23,7 +23,7 @@ RAM-appropriate speed, balanced, or quality tier.
 ## Install And Check
 
 ```bash
-mere.run model pull text-code-qwen3
+mere.run model pull text-code-qwen3-coder-next-q4-k-m
 mere.run model pull text-code-north-mini
 mere.run model pull text-agent-ornith-35b-mlx-4bit
 mere.run model pull text-agent-ornith-35b
@@ -84,7 +84,7 @@ mere.run text code \
 
 ## Troubleshooting
 
-- No model found: run `mere.run model pull text-code-qwen3` or pass a GGUF path with `--model`.
+- No model found: run `mere.run model pull text-code-qwen3-coder-next-q4-k-m` or pass a GGUF path with `--model`.
 - North Mini Code fails to load: rebuild or update the bundled llama.cpp runtime
   so it includes `cohere2moe` support.
 - Ornith 35B answers with long reasoning: reduce `--max-tokens` or ask for code

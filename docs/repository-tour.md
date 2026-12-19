@@ -66,15 +66,18 @@ import MereRunModelKit
 
 func displayName(for id: ManagedModelID) -> String {
     switch id {
-    case .kleinNano: "Klein Nano"
+    case .kleinNano: "FLUX.2 Klein 4B 4-bit"
     default: id.rawValue
     }
 }
 ```
 
 `ManagedModelID.allCases` lists the IDs known to the installed SDK.
-`ManagedModelID(rawValue:)` still requires an exact canonical ID and returns
-`nil` for unknown IDs, repository aliases, and file paths.
+`ManagedModelID(rawValue:)` accepts exact current IDs and
+[previous catalog IDs](runtime/model-management.md#model-id-aliases).
+For example, `ManagedModelID(rawValue: "image-klein-nano")?.rawValue` returns
+`"image-flux2-klein-4b-4bit"`. Unknown IDs, repository names, and file paths
+return `nil`.
 
 ### Executables
 

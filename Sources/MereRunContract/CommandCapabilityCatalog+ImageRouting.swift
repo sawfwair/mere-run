@@ -51,7 +51,7 @@ extension MereRunCapabilityCatalog {
 
     static let imageGenerateRouting = MereRunCapabilityRouting(
         modelFlags: ["--model"],
-        defaultModels: [.always("image-zimage-nano")],
+        defaultModels: [.always("image-zimage-turbo-4bit")],
         families: [
             .init(ImageGenerateFamily.nemotronImage, title: "Nemotron Labs Image 30B-A3B", models: ["image-nemotron-labs-30b-a3b-q6", "image-nemotron-labs-30b-a3b-q8", "image-nemotron-labs-30b-a3b"]),
             .init(ImageGenerateFamily.h3Image, title: "MiniMax-H3-Image", models: ["image-minimax-h3"]),
@@ -61,7 +61,7 @@ extension MereRunCapabilityCatalog {
                 ImageGenerateFamily.klein,
                 title: "FLUX.2 Klein",
                 models: [
-                    "image-klein-nano", "image-klein-max", "image-klein-9b", "image-klein-base", "image-klein-base-9b",
+                    "image-flux2-klein-4b-4bit", "image-flux2-klein-4b-bf16", "image-flux2-klein-9b-bf16", "image-flux2-klein-base-4b", "image-flux2-klein-base-9b",
                     "image-bonsai-binary", "image-bonsai-ternary"
                 ]
             ),
@@ -69,7 +69,7 @@ extension MereRunCapabilityCatalog {
             .init(
                 ImageGenerateFamily.zimage,
                 title: "Z-Image",
-                models: ["image-zimage-nano", "image-zimage-max", "image-zimage-base"]
+                models: ["image-zimage-turbo-4bit", "image-zimage-turbo", "image-zimage-base"]
             ),
             .init(ImageGenerateFamily.hidream, title: "HiDream-O1", models: ["image-hidream-o1", "image-hidream-o1-dev"]),
             .init(ImageGenerateFamily.sensenova, title: "SenseNova U1.5", models: ["image-sensenova-u1-5-8b-mot"]),
@@ -92,27 +92,27 @@ extension MereRunCapabilityCatalog {
             )
         ],
         excludedModels: .models(
-            ["image-klein-shared"],
-            reason: "It holds the components the Klein models share; pick a Klein model such as `image-klein-nano`."
+            ["image-flux2-klein-shared"],
+            reason: "It holds the components the Klein models share; pick a Klein model such as `image-flux2-klein-4b-4bit`."
         )
     )
 
     static let imageTrainLoRARouting = MereRunCapabilityRouting(
         modelFlags: ["--model"],
         defaultModels: [
-            .init(whenAny: [.init(flag: "--recipe", values: ["klein-fast-style"])], models: ["image-klein-base-9b"]),
+            .init(whenAny: [.init(flag: "--recipe", values: ["klein-fast-style"])], models: ["image-flux2-klein-base-9b"]),
             .always("image-krea2-raw")
         ],
         families: [
             .init(ImageTrainLoRAFamily.krea, title: "Krea 2", models: ["image-krea2-raw"]),
-            .init(ImageTrainLoRAFamily.klein, title: "FLUX.2 Klein", models: ["image-klein-base-9b", "image-klein-base"])
+            .init(ImageTrainLoRAFamily.klein, title: "FLUX.2 Klein", models: ["image-flux2-klein-base-9b", "image-flux2-klein-base-4b"])
         ],
         excludedModels: .models(
             ["image-krea2-turbo"],
             reason: "Krea 2 Turbo is distilled and can't be trained; train on `image-krea2-raw` and load the LoRA on Turbo."
         ).and(
             ["image-zimage-base"],
-            reason: "mere.run trains Krea 2 and FLUX.2 Klein LoRAs only; use `image-krea2-raw` or `image-klein-base-9b`."
+            reason: "mere.run trains Krea 2 and FLUX.2 Klein LoRAs only; use `image-krea2-raw` or `image-flux2-klein-base-9b`."
         )
     )
 

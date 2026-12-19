@@ -73,7 +73,7 @@ package struct HaruReplyTranscript: Equatable, Sendable {
 package struct HaruConversationEvent: Codable, Sendable {
     package static let environmentKey = "MERERUN_STUDIO_HARU_EVENTS"
     package static let inputTranscriptionEnvironmentKey = "MERERUN_STUDIO_HARU_INPUT_TRANSCRIPT"
-    package static let inputTranscriptionModelID = "speech-asr-parakeet"
+    package static let inputTranscriptionModelID = "speech-asr-parakeet-tdt-0.6b-v3"
 
     package enum Kind: String, Codable, Sendable {
         case capturing

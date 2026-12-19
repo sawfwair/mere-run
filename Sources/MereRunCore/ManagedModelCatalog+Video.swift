@@ -3,7 +3,7 @@ import Foundation
 extension ManagedModelCatalog {
     static let videoSpecs: [ManagedModelSpec] = [
         ManagedModelSpec(
-            id: "video-ltx-av",
+            id: ManagedModelID.ltxVideoAV.rawValue,
             category: .video,
             installShape: .structuredRoot,
             hubFallback: HubFallbackConfig(
@@ -39,7 +39,7 @@ extension ManagedModelCatalog {
                 upstream: .spec
             ),
             capability: .init(
-                "Video generation",
+                "LTX-2 Distilled BF16",
                 "Generates short audio-video clips with the LTX unified AV model stack.",
                 minimum: 64,
                 recommended: 96

@@ -22,7 +22,7 @@ cp .build/arm64-apple-macosx/release/Resources/default.metallib \
    .build/arm64-apple-macosx/release/MereRunPackageTests.xctest/Contents/MacOS/mlx.metallib
 ```
 
-## Klein Nano step profile (1024², 4-bit, approximately 3.8 seconds per step)
+## FLUX.2 Klein 4B step profile (1024², 4-bit, approximately 3.8 seconds per step)
 
 Cumulative-prefix timing of one single-block attention and block-count scaling
 of the full transformer close the ledger:
@@ -77,9 +77,9 @@ lower resolution, or smaller models — not kernel work.
 
 ## Klein-nano facts worth remembering
 
-- The managed `image-klein-nano` transformer ships 4-bit groupwise quantized
+- The managed `image-flux2-klein-4b-4bit` transformer ships 4-bit groupwise quantized
   (109 U32 weight tensors + scales/biases in a 2.0 GB single-file
-  checkpoint); `image-klein-9b` ships float16. Quantized single-file loads
+  checkpoint); `image-flux2-klein-9b-bf16` ships float16. Quantized single-file loads
   go through `applyQuantizedWeightsFromArrays` → `PortableQuantizedLinear`.
 - Geometry: hidden 3072 (24 heads × 128), 5 double + 20 single blocks,
   mlp_ratio 3, 4096 image tokens at 1024² plus ~512 text tokens.

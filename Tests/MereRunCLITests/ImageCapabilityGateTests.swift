@@ -76,7 +76,7 @@ private func report(_ commandLine: [String]) throws -> MereRunFamilyResolutionRe
 
 @Test func imageGenerateDefaultsToZImageNano() throws {
     let blank = try report(["image", "generate", "--prompt", "a mug"])
-    #expect(blank.family == "zimage" && blank.model == "image-zimage-nano" && blank.source == .defaultModel)
+    #expect(blank.family == "zimage" && blank.model == "image-zimage-turbo-4bit" && blank.source == .defaultModel)
 }
 
 @Test func qwenImageTurboUsesItsSavedEightStepRecipe() throws {
@@ -94,7 +94,7 @@ private func report(_ commandLine: [String]) throws -> MereRunFamilyResolutionRe
 @Test func theKleinRecipeChoosesTheKleinBaseWhenNoModelIsGiven() throws {
     let output = ["--output", "/tmp/style.safetensors"]
     let klein = try report(["image", "train-lora", "--data", "/tmp/data", "--recipe", "klein-fast-style"] + output)
-    #expect(klein.family == "klein" && klein.model == "image-klein-base-9b" && klein.source == .defaultModel)
+    #expect(klein.family == "klein" && klein.model == "image-flux2-klein-base-9b" && klein.source == .defaultModel)
     #expect(klein.violations.isEmpty)
 
     let krea = try report(["image", "train-lora", "--data", "/tmp/data", "--recipe", "krea-fast-style"] + output)
@@ -198,7 +198,7 @@ private func report(_ commandLine: [String]) throws -> MereRunFamilyResolutionRe
             let blank = base + ["--recipe", written]
             let resolved = try report(blank)
             #expect(resolved.family == (trainsKlein ? "klein" : "krea"), "\(written)")
-            #expect(resolved.model == (trainsKlein ? "image-klein-base-9b" : "image-krea2-raw"), "\(written)")
+            #expect(resolved.model == (trainsKlein ? "image-flux2-klein-base-9b" : "image-krea2-raw"), "\(written)")
             #expect(resolved.violations.isEmpty && resolved.warnings.isEmpty, "\(written)")
             #expect(throws: Never.self, "\(written)") { try CLICapabilityGate.check(arguments: ["mere.run"] + blank) }
 

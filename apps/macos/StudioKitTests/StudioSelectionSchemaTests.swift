@@ -39,7 +39,7 @@ final class StudioSelectionSchemaTests: XCTestCase {
             XCTAssertEqual(StudioTaskSchema.modelID(for: draft, source: .contract), item.model)
             let models = try XCTUnwrap(StudioTaskSchema.modelScope(for: draft, source: .contract).runnableModels)
             XCTAssertTrue(models.contains(item.model))
-            if item.backend != "lighton" { XCTAssertFalse(models.contains("vision-ocr-lighton")) }
+            if item.backend != "lighton" { XCTAssertFalse(models.contains("vision-ocr-lighton-3-1b")) }
             let invocation = MereRunCommandInvocation(capability: try XCTUnwrap(draft.capability),
                                                      arguments: Array(draft.arguments(source: .contract).dropFirst(2)))
             XCTAssertEqual(invocation.value(item.flag), item.model)
@@ -49,7 +49,7 @@ final class StudioSelectionSchemaTests: XCTestCase {
     func testExternalOCRAndModelFreeCommandsHaveNoManagedModelMenu() {
         var draft = StudioTaskDraft(templateID: .visionOCR)
         draft.form["--backend"] = .text("glm")
-        draft.model = "vision-ocr-lighton"
+        draft.model = "vision-ocr-lighton-3-1b"
         XCTAssertNil(StudioTaskSchema.modelPickerFlag(for: draft, source: .contract))
         XCTAssertEqual(StudioTaskSchema.modelID(for: draft, source: .contract), "")
         XCTAssertNil(StudioTaskSchema.requirement(for: draft, source: .contract))
@@ -72,20 +72,20 @@ final class StudioSelectionSchemaTests: XCTestCase {
         var voice = StudioDraft()
         voice.reset(for: .speak)
         voice.voiceMode = "style"
-        voice.model = "speech-tts-qwen3-customvoice"
+        voice.model = "speech-tts-qwen3-1.7b-customvoice"
         let style = StudioModelScope(mode: .speak, draft: voice, source: .contract)
-        XCTAssertTrue(style.runnableModels?.contains("speech-tts-qwen3-customvoice") == true)
+        XCTAssertTrue(style.runnableModels?.contains("speech-tts-qwen3-1.7b-customvoice") == true)
         XCTAssertEqual(StudioScopeSource.contract.scope(mode: .speak, draft: voice)?.family?.id, "custom-voice")
         voice.voiceMode = "clone"
         let clone = StudioModelScope(mode: .speak, draft: voice, source: .contract)
-        XCTAssertTrue(clone.runnableModels?.contains("speech-tts-qwen3-customvoice") == true)
+        XCTAssertTrue(clone.runnableModels?.contains("speech-tts-qwen3-1.7b-customvoice") == true)
         XCTAssertEqual(StudioScopeSource.contract.scope(mode: .speak, draft: voice)?.family?.id, "clone")
 
         var speech = StudioDraft()
         speech.reset(for: .listen)
         speech.backend = "qwen"
         let forced = try XCTUnwrap(StudioModelScope(mode: .listen, draft: speech, source: .contract).runnableModels)
-        XCTAssertTrue(forced.contains("speech-asr-qwen3"))
+        XCTAssertTrue(forced.contains("speech-asr-qwen3-1.7b-8bit"))
         XCTAssertFalse(forced.contains("speech-asr-parakeet-tdt"))
     }
 
@@ -98,12 +98,12 @@ final class StudioSelectionSchemaTests: XCTestCase {
         next.backend = "qwen"
         next.reconcileModelAfterOperationChange(from: previous, mode: .listen, source: .contract)
         XCTAssertEqual(next.model, "")
-        XCTAssertEqual(StudioModelScope(mode: .listen, draft: next, source: .contract).defaultModelID, "speech-asr-qwen3")
-        previous.model = "speech-asr-qwen3"
+        XCTAssertEqual(StudioModelScope(mode: .listen, draft: next, source: .contract).defaultModelID, "speech-asr-qwen3-1.7b-8bit")
+        previous.model = "speech-asr-qwen3-1.7b-8bit"
         next = previous
         next.backend = "qwen"
         next.reconcileModelAfterOperationChange(from: previous, mode: .listen, source: .contract)
-        XCTAssertEqual(next.model, "speech-asr-qwen3", "a compatible explicit choice stays selected")
+        XCTAssertEqual(next.model, "speech-asr-qwen3-1.7b-8bit", "a compatible explicit choice stays selected")
         previous.model = "/tmp/local-model"
         next = previous
         next.backend = "qwen"

@@ -46,7 +46,7 @@ package enum ConversationTranscript {
         if requestedContextSize > 0 { return requestedContextSize }
         let identity = model.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !identity.isEmpty,
-              let window = inventory.first(where: { $0.id == identity })?.contextWindow,
+              let window = inventory.first(where: { $0.matchesModelID(identity) })?.contextWindow,
               window > 0 else { return nil }
         return window
     }

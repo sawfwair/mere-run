@@ -358,8 +358,7 @@ struct AgentOnboard: AsyncParsableCommand {
     }
 
     private func providerModel(for modelID: String) throws -> PiProviderModel {
-        let normalized = modelID.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
-        guard let recommendation = SetupAgentRuntime.recommendation(forManagedModelID: normalized) else {
+        guard let recommendation = SetupAgentRuntime.recommendation(forManagedModelID: modelID) else {
             throw ValidationError("Unsupported Pi provider model: \(modelID)")
         }
         guard recommendation.isStartableByMereRun else {
@@ -640,7 +639,7 @@ struct AgentStart: AsyncParsableCommand {
         on machine: MereRunMachineProfile,
         fileManager: FileManager = .default
     ) -> Bool {
-        let normalized = modelID.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+        let normalized = ManagedModelID.canonicalID(modelID.trimmingCharacters(in: .whitespacesAndNewlines).lowercased())
         return MereRunAgentModelCatalog.allTierRecommendations(on: machine)
             .contains { recommendation in
                 guard let managedModelID = recommendation.managedModelID,

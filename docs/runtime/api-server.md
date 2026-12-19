@@ -397,17 +397,17 @@ curl http://127.0.0.1:8080/v1/embeddings \
 Image generation and editing return base64 PNG JSON by default:
 
 ```bash
-swift run mere.run model pull image-zimage-nano
+swift run mere.run model pull image-zimage-turbo-4bit
 curl http://127.0.0.1:8080/v1/images/generations \
   -H "Content-Type: application/json" \
   --data '{
-    "model": "image-zimage-nano",
+    "model": "image-zimage-turbo-4bit",
     "prompt": "a compact local AI workstation in morning light",
     "size": "1024x1024"
   }'
 
 curl http://127.0.0.1:8080/v1/images/edits \
-  -F model=image-zimage-nano \
+  -F model=image-zimage-turbo-4bit \
   -F prompt="make the workstation dusk-lit while preserving the layout" \
   -F image=@input.png
 ```
@@ -415,21 +415,21 @@ curl http://127.0.0.1:8080/v1/images/edits \
 Audio endpoints use the same base URL:
 
 ```bash
-swift run mere.run model pull speech-tts-qwen3-nano
-swift run mere.run model pull speech-asr-parakeet
+swift run mere.run model pull speech-tts-qwen3-1.7b-voicedesign
+swift run mere.run model pull speech-asr-parakeet-tdt-0.6b-v3
 
 curl http://127.0.0.1:8080/v1/audio/speech \
   -H "Content-Type: application/json" \
   --output speech.wav \
   --data '{
-    "model": "speech-tts-qwen3-nano",
+    "model": "speech-tts-qwen3-1.7b-voicedesign",
     "input": "mere.run is serving native audio.",
     "voice": "nova",
     "response_format": "wav"
   }'
 
 curl http://127.0.0.1:8080/v1/audio/transcriptions \
-  -F model=speech-asr-parakeet \
+  -F model=speech-asr-parakeet-tdt-0.6b-v3 \
   -F response_format=json \
   -F file=@speech.wav
 ```
@@ -588,7 +588,7 @@ swift run mere.run api serve \
   benchmarks prove the end-to-end model path.
 - Gemma4, Qwen-family, and LFM2 runtime settings can set `kvCacheMode` to
   explicit `affine8` as a memory control relative to full-precision KV.
-  Qwen-family and LFM2 dequantize the generic cache for attention. Gemma Turbo
+  Qwen-family and LFM2 dequantize the generic cache for attention. Gemma 4 26B-A4B NVFP4
   already defaults to a smaller 4-bit TurboQuant cache, so forcing affine 8-bit
   can increase its KV residency. `default` restores the engine/model/server
   default, not necessarily full precision. Gemma additionally accepts `polar2`
@@ -794,7 +794,7 @@ Engine compatibility:
 - `vision-chat-gemma4-12b`: uses the Gemma4 serving engine and accepts one
   OpenAI image content part per message. The native runtime accepts local file
   paths, `file://` URLs, or base64 data URLs; it does not fetch remote images.
-- `text-chat-q36-nano`: uses the Qwen-family serving engine with Qwen3.6
+- `text-chat-qwen36-35b-a3b-optiq-4bit`: uses the Qwen-family serving engine with Qwen3.6
   35B-A3B OptiQ chat weights, accepts function tools, and accepts one image
   content part per message. It also accepts
   `response_format: {"type":"json_object"}` and reports structured-output
@@ -855,7 +855,7 @@ Engine compatibility:
 - `text-chat-klein`: supports `response_format: {"type":"json_object"}` with
   local JSON retry behavior.
 - `text-code`: accepts plain text chat requests and OpenAI `stop` sequences;
-  use it for GGUF code models such as `text-code-qwen3`,
+  use it for GGUF code models such as `text-code-qwen3-coder-next-q4-k-m`,
   `text-code-north-mini`, and `text-agent-ornith-35b`. It rejects tools,
   images, reasoning controls, logprobs, seed, and structured outputs with
   explicit errors.
@@ -940,7 +940,7 @@ Qwen3 embedding model has a fixed vector size and returns float vectors.
 `POST /v1/images/generations` accepts:
 
 - `model`: a mere.run image model ID, local image model path, or an OpenAI image
-  model name such as `dall-e-3` mapped to `image-zimage-nano`
+  model name such as `dall-e-3` mapped to `image-zimage-turbo-4bit`
 - `prompt`: required text prompt
 - `size`: `WIDTHxHEIGHT`; defaults to `1024x1024`; each dimension must be a
   multiple of 16 from 16 through 4,096 pixels, with total area limited to
@@ -957,7 +957,7 @@ Qwen3 embedding model has a fixed vector size and returns float vectors.
 - `mask`: optional mask file part
 - `model`: a mere.run image model ID, local image model path, `qwen-image-edit`,
   or an OpenAI image model name such as `gpt-image-1` mapped to
-  `image-zimage-nano`
+  `image-zimage-turbo-4bit`
 - `prompt`: required edit instruction
 - `size`: `WIDTHxHEIGHT`; defaults to `1024x1024`; each dimension must be a
   multiple of 16 from 16 through 4,096 pixels, with total area limited to
@@ -980,7 +980,7 @@ whole-image conditioning rather than strict masked inpainting.
 
 `POST /v1/audio/speech` accepts:
 
-- `model`: `speech-tts-qwen3-nano` (default), `speech-tts-qwen3-customvoice`,
+- `model`: `speech-tts-qwen3-1.7b-voicedesign` (default), `speech-tts-qwen3-1.7b-customvoice`,
   `speech-tts-breeze-2`, `speech-tts-phonon-31m`, a local supported TTS model
   path, or the OpenAI names `tts-1`, `tts-1-hd`, and `gpt-4o-mini-tts`, which
   map to the default. `speech-tts-drama-3` is available only through
@@ -1011,11 +1011,11 @@ response body, including partial transcoding output on failure.
 `POST /v1/audio/transcriptions` accepts multipart form fields:
 
 - `file`: required audio file part
-- `model`: `speech-asr-parakeet` (default), `speech-asr-qwen3`,
+- `model`: `speech-asr-parakeet-tdt-0.6b-v3` (default), `speech-asr-qwen3-1.7b-8bit`,
   `speech-asr-whistle`, `speech-asr-nemotron-35-transcribe`, its
   `speech-asr-nemotron-35-transcribe-bf16` variant, or a local ASR model path.
   The OpenAI names `whisper-1`, `gpt-4o-transcribe`, and
-  `gpt-4o-mini-transcribe` map to `speech-asr-parakeet`.
+  `gpt-4o-mini-transcribe` map to `speech-asr-parakeet-tdt-0.6b-v3`.
 - `language`
 - `task`: `transcribe` or `translate`. Qwen3-ASR and Nemotron Transcribe
   translate to English; a Parakeet translation request selects Qwen3-ASR.
@@ -1035,7 +1035,7 @@ instead of being ignored.
 `POST /v1/audio/diarizations` accepts multipart form fields:
 
 - `file`: one required audio file part
-- `model`: `speech-diarization-nemotron3` (default) or `speech-diarization-sortformer`
+- `model`: `speech-diarization-nemotron3` (default) or `speech-diarization-sortformer-4spk-v2.1`
 - `response_format`: `json` (default) or `rttm`
 - `threshold`: speaker activity threshold from 0 through 1; defaults to 0.5
 - `min_duration`, `merge_gap`: nonnegative seconds; both default to 0.25
@@ -1212,7 +1212,7 @@ docker run -d \
   -e ENABLE_IMAGE_GENERATION=True \
   -e ENABLE_IMAGE_EDIT=False \
   -e IMAGE_GENERATION_ENGINE=openai \
-  -e IMAGE_GENERATION_MODEL=image-zimage-nano \
+  -e IMAGE_GENERATION_MODEL=image-zimage-turbo-4bit \
   -e IMAGE_SIZE=1024x1024 \
   -e IMAGE_EDIT_ENGINE=openai \
   -e IMAGE_EDIT_MODEL=qwen-image-edit \
@@ -1222,13 +1222,13 @@ docker run -d \
   -e IMAGES_EDIT_OPENAI_API_BASE_URL=http://host.docker.internal:8080/v1 \
   -e IMAGES_EDIT_OPENAI_API_KEY="$MERERUN_API_KEY" \
   -e AUDIO_TTS_ENGINE=openai \
-  -e AUDIO_TTS_MODEL=speech-tts-qwen3-nano \
+  -e AUDIO_TTS_MODEL=speech-tts-qwen3-1.7b-voicedesign \
   -e AUDIO_TTS_VOICE=nova \
   -e AUDIO_TTS_OPENAI_API_BASE_URL=http://host.docker.internal:8080/v1 \
   -e AUDIO_TTS_OPENAI_API_KEY="$MERERUN_API_KEY" \
   -e AUDIO_TTS_OPENAI_PARAMS='{"response_format":"wav"}' \
   -e AUDIO_STT_ENGINE=openai \
-  -e AUDIO_STT_MODEL=speech-asr-parakeet \
+  -e AUDIO_STT_MODEL=speech-asr-parakeet-tdt-0.6b-v3 \
   -e AUDIO_STT_OPENAI_API_BASE_URL=http://host.docker.internal:8080/v1 \
   -e AUDIO_STT_OPENAI_API_KEY="$MERERUN_API_KEY" \
   -e ENABLE_PERSISTENT_CONFIG=False \
@@ -1250,11 +1250,11 @@ the same values in the admin UI:
 - Chat model: an installed `text-chat-*` model from `/v1/models`
 - Vision model: `vision-chat-gemma4-12b`
 - RAG embedding model: `text-embed-qwen3-0.6b`
-- Image generation engine/model: `openai` / `image-zimage-nano`
+- Image generation engine/model: `openai` / `image-zimage-turbo-4bit`
 - Image editing: disabled for the live smoke path with `ENABLE_IMAGE_EDIT=False`
 - Image edit engine/model when enabled: `openai` / `qwen-image-edit`
-- TTS engine/model: `openai` / `speech-tts-qwen3-nano`
-- STT engine/model: `openai` / `speech-asr-parakeet`
+- TTS engine/model: `openai` / `speech-tts-qwen3-1.7b-voicedesign`
+- STT engine/model: `openai` / `speech-asr-parakeet-tdt-0.6b-v3`
 - Function calling: native mode with `{"function_calling":"native"}`
 
 ### Docker Compose host path
@@ -1317,18 +1317,18 @@ services:
       ENABLE_IMAGE_GENERATION: "True"
       ENABLE_IMAGE_EDIT: "False"
       IMAGE_GENERATION_ENGINE: openai
-      IMAGE_GENERATION_MODEL: image-zimage-nano
+      IMAGE_GENERATION_MODEL: image-zimage-turbo-4bit
       IMAGE_SIZE: 1024x1024
       IMAGES_OPENAI_API_BASE_URL: ${MERERUN_OPENWEBUI_API_URL:-http://host.docker.internal:8080/v1}
       IMAGES_OPENAI_API_KEY: ${MERERUN_API_KEY}
       AUDIO_TTS_ENGINE: openai
-      AUDIO_TTS_MODEL: speech-tts-qwen3-nano
+      AUDIO_TTS_MODEL: speech-tts-qwen3-1.7b-voicedesign
       AUDIO_TTS_VOICE: nova
       AUDIO_TTS_OPENAI_API_BASE_URL: ${MERERUN_OPENWEBUI_API_URL:-http://host.docker.internal:8080/v1}
       AUDIO_TTS_OPENAI_API_KEY: ${MERERUN_API_KEY}
       AUDIO_TTS_OPENAI_PARAMS: '{"response_format":"wav"}'
       AUDIO_STT_ENGINE: openai
-      AUDIO_STT_MODEL: speech-asr-parakeet
+      AUDIO_STT_MODEL: speech-asr-parakeet-tdt-0.6b-v3
       AUDIO_STT_OPENAI_API_BASE_URL: ${MERERUN_OPENWEBUI_API_URL:-http://host.docker.internal:8080/v1}
       AUDIO_STT_OPENAI_API_KEY: ${MERERUN_API_KEY}
     volumes:
@@ -1370,7 +1370,7 @@ RAG_EMBEDDING_MODEL=text-embed-qwen3-0.6b \
 ENABLE_IMAGE_GENERATION=True \
 ENABLE_IMAGE_EDIT=False \
 IMAGE_GENERATION_ENGINE=openai \
-IMAGE_GENERATION_MODEL=image-zimage-nano \
+IMAGE_GENERATION_MODEL=image-zimage-turbo-4bit \
 IMAGE_SIZE=1024x1024 \
 IMAGE_EDIT_ENGINE=openai \
 IMAGE_EDIT_MODEL=qwen-image-edit \
@@ -1380,13 +1380,13 @@ IMAGES_OPENAI_API_KEY="$MERERUN_API_KEY" \
 IMAGES_EDIT_OPENAI_API_BASE_URL=http://127.0.0.1:8080/v1 \
 IMAGES_EDIT_OPENAI_API_KEY="$MERERUN_API_KEY" \
 AUDIO_TTS_ENGINE=openai \
-AUDIO_TTS_MODEL=speech-tts-qwen3-nano \
+AUDIO_TTS_MODEL=speech-tts-qwen3-1.7b-voicedesign \
 AUDIO_TTS_VOICE=nova \
 AUDIO_TTS_OPENAI_API_BASE_URL=http://127.0.0.1:8080/v1 \
 AUDIO_TTS_OPENAI_API_KEY="$MERERUN_API_KEY" \
 AUDIO_TTS_OPENAI_PARAMS='{"response_format":"wav"}' \
 AUDIO_STT_ENGINE=openai \
-AUDIO_STT_MODEL=speech-asr-parakeet \
+AUDIO_STT_MODEL=speech-asr-parakeet-tdt-0.6b-v3 \
 AUDIO_STT_OPENAI_API_BASE_URL=http://127.0.0.1:8080/v1 \
 AUDIO_STT_OPENAI_API_KEY="$MERERUN_API_KEY" \
 ENABLE_PERSISTENT_CONFIG=False \
@@ -1432,17 +1432,17 @@ RAG_EMBEDDING_MODEL=text-embed-qwen3-0.6b \
 ENABLE_IMAGE_GENERATION=True \
 ENABLE_IMAGE_EDIT=False \
 IMAGE_GENERATION_ENGINE=openai \
-IMAGE_GENERATION_MODEL=image-zimage-nano \
+IMAGE_GENERATION_MODEL=image-zimage-turbo-4bit \
 IMAGES_OPENAI_API_BASE_URL=http://127.0.0.1:8080/v1 \
 IMAGES_OPENAI_API_KEY="$MERERUN_API_KEY" \
 AUDIO_TTS_ENGINE=openai \
-AUDIO_TTS_MODEL=speech-tts-qwen3-nano \
+AUDIO_TTS_MODEL=speech-tts-qwen3-1.7b-voicedesign \
 AUDIO_TTS_VOICE=nova \
 AUDIO_TTS_OPENAI_API_BASE_URL=http://127.0.0.1:8080/v1 \
 AUDIO_TTS_OPENAI_API_KEY="$MERERUN_API_KEY" \
 AUDIO_TTS_OPENAI_PARAMS='{"response_format":"wav"}' \
 AUDIO_STT_ENGINE=openai \
-AUDIO_STT_MODEL=speech-asr-parakeet \
+AUDIO_STT_MODEL=speech-asr-parakeet-tdt-0.6b-v3 \
 AUDIO_STT_OPENAI_API_BASE_URL=http://127.0.0.1:8080/v1 \
 AUDIO_STT_OPENAI_API_KEY="$MERERUN_API_KEY" \
 ENABLE_PERSISTENT_CONFIG=False \

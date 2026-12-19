@@ -68,30 +68,30 @@ final class StudioPromptTaskControllerTests: XCTestCase {
         activate(.createImage)
         prompt.draft.prompt = "A ceramic mug"
         prompt.draft.seed = "42"
-        try await refreshInventory(#"[{"id":"image-zimage-nano","category":"image","status":"missing"},{"id":"image-klein-nano","category":"image","status":"installed"}]"#)
-        XCTAssertEqual(prompt.draft.model, "image-klein-nano")
+        try await refreshInventory(#"[{"id":"image-zimage-turbo-4bit","category":"image","status":"missing"},{"id":"image-flux2-klein-4b-4bit","category":"image","status":"installed"}]"#)
+        XCTAssertEqual(prompt.draft.model, "image-flux2-klein-4b-4bit")
         XCTAssertEqual(prompt.draft.prompt, "A ceramic mug")
         XCTAssertEqual(prompt.draft.seed, "42")
-        XCTAssertEqual(prompt.freshDraft(for: .createImage).model, "image-klein-nano")
+        XCTAssertEqual(prompt.freshDraft(for: .createImage).model, "image-flux2-klein-4b-4bit")
         XCTAssertEqual(controller.taskSessions.value(for: StudioTask.imageGenerate.rawValue + ".draft", default: StudioDraft()), prompt.draft)
         let submission = try XCTUnwrap(prompt.runPrompt(inventory: controller.modelStore.rows, prepareOutput: temporaryOutput))
-        XCTAssertEqual(submission.request.draft.model, "image-klein-nano")
+        XCTAssertEqual(submission.request.draft.model, "image-flux2-klein-4b-4bit")
         let args = submission.request.execution?.arguments ?? submission.request.template.arguments(from: submission.request.draft, source: .contract)
         let index = try XCTUnwrap(args.firstIndex(of: "--model"))
-        XCTAssertEqual(args[index + 1], "image-klein-nano")
+        XCTAssertEqual(args[index + 1], "image-flux2-klein-4b-4bit")
     }
 
     func testInventoryFallbackPreservesExplicitModelsAndExistingConversations() async throws {
         activate(.createImage)
         prompt.draft.model = "image-qwen-edit-2511"
-        try await refreshInventory(#"[{"id":"image-klein-nano","category":"image","status":"installed"}]"#)
+        try await refreshInventory(#"[{"id":"image-flux2-klein-4b-4bit","category":"image","status":"installed"}]"#)
         XCTAssertEqual(prompt.draft.model, "image-qwen-edit-2511")
         activate(.chat)
         XCTAssertEqual(controller.taskSessions.value(for: StudioTask.imageGenerate.rawValue + ".draft", default: StudioDraft()).model, "image-qwen-edit-2511")
         let id = UUID()
         library.appendUser(conversationID: id, mode: .chat, model: StudioChatDefaults.fallbackModelID, systemPrompt: "", content: "Hello")
         activate(.chat, selected: id)
-        try await refreshInventory(#"[{"id":"text-chat-q36-nano","category":"text-chat","status":"installed"}]"#)
+        try await refreshInventory(#"[{"id":"text-chat-qwen36-35b-a3b-optiq-4bit","category":"text-chat","status":"installed"}]"#)
         XCTAssertEqual(prompt.activeConversationID, id)
         XCTAssertEqual(prompt.draft.model, StudioChatDefaults.fallbackModelID)
     }
@@ -99,21 +99,21 @@ final class StudioPromptTaskControllerTests: XCTestCase {
     func testMissingPreferredDefaultFallsBackWithoutChangingTheSavedPreference() async throws {
         activate(.createImage)
         prompt.setPreferredModel("image-qwen-edit-2511", for: .createImage)
-        try await refreshInventory(#"[{"id":"image-qwen-edit-2511","category":"image","status":"missing"},{"id":"image-klein-nano","category":"image","status":"installed"}]"#)
-        XCTAssertEqual(prompt.draft.model, "image-klein-nano")
+        try await refreshInventory(#"[{"id":"image-qwen-edit-2511","category":"image","status":"missing"},{"id":"image-flux2-klein-4b-4bit","category":"image","status":"installed"}]"#)
+        XCTAssertEqual(prompt.draft.model, "image-flux2-klein-4b-4bit")
         XCTAssertEqual(controller.taskSessions.preferredModel(for: .createImage), "image-qwen-edit-2511")
-        XCTAssertEqual(prompt.freshDraft(for: .createImage).model, "image-klein-nano")
+        XCTAssertEqual(prompt.freshDraft(for: .createImage).model, "image-flux2-klein-4b-4bit")
         prompt.draft.model = ""
-        XCTAssertEqual(prompt.draft.model, "image-klein-nano", "Auto follows the installed default too")
+        XCTAssertEqual(prompt.draft.model, "image-flux2-klein-4b-4bit", "Auto follows the installed default too")
     }
 
     func testChoosingTheMissingDefaultKeepsItAndAutoFollowsInventory() async throws {
         activate(.createImage)
         let defaultID = StudioModelNaming.defaultModelID(for: .createImage)
-        let missing = #"[{"id":"\#(defaultID)","category":"image","status":"missing"},{"id":"image-klein-nano","category":"image","status":"installed"}]"#
+        let missing = #"[{"id":"\#(defaultID)","category":"image","status":"missing"},{"id":"image-flux2-klein-4b-4bit","category":"image","status":"installed"}]"#
         try await refreshInventory(missing)
-        XCTAssertEqual(prompt.draft.model, "image-klein-nano")
-        XCTAssertEqual(prompt.draft.modelSource, .automatic("image-klein-nano"))
+        XCTAssertEqual(prompt.draft.model, "image-flux2-klein-4b-4bit")
+        XCTAssertEqual(prompt.draft.modelSource, .automatic("image-flux2-klein-4b-4bit"))
 
         prompt.draft.model = defaultID
         XCTAssertEqual(prompt.draft.model, defaultID, "A model picked to download stays selected")
@@ -122,8 +122,8 @@ final class StudioPromptTaskControllerTests: XCTestCase {
         XCTAssertEqual(prompt.draft.model, defaultID)
 
         prompt.draft.model = ""
-        XCTAssertEqual(prompt.draft.model, "image-klein-nano")
-        try await refreshInventory(#"[{"id":"\#(defaultID)","category":"image","status":"installed"},{"id":"image-klein-nano","category":"image","status":"installed"}]"#)
+        XCTAssertEqual(prompt.draft.model, "image-flux2-klein-4b-4bit")
+        try await refreshInventory(#"[{"id":"\#(defaultID)","category":"image","status":"installed"},{"id":"image-flux2-klein-4b-4bit","category":"image","status":"installed"}]"#)
         XCTAssertEqual(prompt.draft.model, defaultID, "A stand-in gives way once the default is installed")
         XCTAssertNil(prompt.draft.modelSource)
     }

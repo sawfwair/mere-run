@@ -27,8 +27,8 @@ final class ChatDeviceDiagnosticsUITests: XCTestCase {
             ).firstMatch
             XCTAssertTrue(menuChip.waitForExistence(timeout: 5), "A model chip must exist.")
             menuChip.tap()
-            let liquid = app.buttons["Liquid Chat"]
-            XCTAssertTrue(liquid.waitForExistence(timeout: 5), "Liquid Chat must be installed for this diagnostic.")
+            let liquid = app.buttons["LFM2.5 2.6B 4-bit"]
+            XCTAssertTrue(liquid.waitForExistence(timeout: 5), "LFM2.5 2.6B 4-bit must be installed for this diagnostic.")
             liquid.tap()
         }
 

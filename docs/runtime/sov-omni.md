@@ -80,7 +80,7 @@ Install Parakeet and Gemma 4 12B 4-bit. Start the compact server for
 requests that can use the transcript.
 
 ```bash
-mere.run model pull speech-asr-parakeet
+mere.run model pull speech-asr-parakeet-tdt-0.6b-v3
 mere.run model pull text-chat-gemma4-12b-4bit
 mere.run api serve --engine text-chat-gemma4 --model text-chat-gemma4-12b-4bit \
   --host 127.0.0.1 --port 18970 --mlx-buffer-cache-mib 512
@@ -322,13 +322,13 @@ turns. The default first reply uses the model's native tool calls.
 ### Attach an acoustic prefix projector to Gemma 4
 
 To pass Parakeet multi-layer acoustic cues into a Gemma 4 text model (such as
-`text-chat-gemma4-turbo`), install the 26 MB managed companion and start
+`text-chat-gemma4-26b-a4b-nvfp4`), install the 26 MB managed companion and start
 `mere.run api serve` with `--acoustic-projector`:
 
 ```bash
-mere.run model pull text-chat-gemma4-turbo-acoustic-projector
-mere.run api serve --engine text-chat-gemma4 --model text-chat-gemma4-turbo \
-  --acoustic-projector text-chat-gemma4-turbo-acoustic-projector \
+mere.run model pull text-chat-gemma4-26b-a4b-nvfp4-acoustic-projector
+mere.run api serve --engine text-chat-gemma4 --model text-chat-gemma4-26b-a4b-nvfp4 \
+  --acoustic-projector text-chat-gemma4-26b-a4b-nvfp4-acoustic-projector \
   --host 127.0.0.1 --port 18970
 ```
 
@@ -338,7 +338,7 @@ sibling `.config.json`. The server extracts Parakeet 80 ms log-mel statistics
 and FastConformer layers 4 and 12 from inline `input_audio` or `audio_url`
 parts (up to 60 s per clip) and projects them into Gemma 4 audio soft tokens.
 
-Pass `--compact-model text-chat-gemma4-turbo` on `mere.run speech route` to
+Pass `--compact-model text-chat-gemma4-26b-a4b-nvfp4` on `mere.run speech route` to
 target that server, and add `--attach-audio` when you want per-turn background
 sound and vocal-tone notes probed through the acoustic projector and injected
 into conversational replies (tool sessions remain transcript-only to preserve

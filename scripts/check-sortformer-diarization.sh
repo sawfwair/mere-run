@@ -13,7 +13,7 @@ Required environment:
 
 Optional environment:
   MERERUN_SORTFORMER_MODEL_DIR   Model id or local model directory.
-                                 Default: speech-diarization-sortformer
+                                 Default: speech-diarization-sortformer-4spk-v2.1
   MERERUN_SORTFORMER_BIN         mere.run executable.
                                  Default: .build/release/mere.run
   MERERUN_SORTFORMER_OUTPUT      Preserve JSON at this path. A temporary file
@@ -46,7 +46,7 @@ done
 
 repo_root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 audio="${MERERUN_SORTFORMER_AUDIO:-}"
-model="${MERERUN_SORTFORMER_MODEL_DIR:-speech-diarization-sortformer}"
+model="${MERERUN_SORTFORMER_MODEL_DIR:-speech-diarization-sortformer-4spk-v2.1}"
 binary="${MERERUN_SORTFORMER_BIN:-$repo_root/.build/release/mere.run}"
 output="${MERERUN_SORTFORMER_OUTPUT:-}"
 temporary_output=0

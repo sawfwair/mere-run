@@ -12,7 +12,7 @@ public enum Psi3ChatError: LocalizedError {
     public var errorDescription: String? {
         switch self {
         case .modelNotLoaded:
-            return "Psi model not loaded"
+            return "GLM-4.7-Flash model not loaded"
         case .unsupportedModelId(let modelId):
             return "Unsupported model id: \(modelId)"
         case .missingFiles(let files):

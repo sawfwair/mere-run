@@ -18,11 +18,11 @@ needs; the following table lists them.
 | Check | Operation | Failure conditions |
 | --- | --- | --- |
 | `text-gemma-*`, `text-ornith-*`, `text-lfm2-*` (`-short` and `-long`) | `text chat` at temperature 0 with `text-chat-gemma4-12b-4bit`, `text-agent-ornith-35b-mlx`, and `text-chat-lfm25-a1b-8bit`; the long lane uses a prompt of about 1,200 tokens; each check runs twice | Run-to-run nondeterminism, empty output, or output hash drift from the baseline |
-| `tts-wav` | `speech synthesize` at temperature 0 with `speech-tts-qwen3-nano` | WAV hash drift or truncated audio |
-| `stt-roundtrip` | `speech transcribe` with `speech-asr-parakeet` on the TTS output, twice | Transcript nondeterminism or less than 85% word recovery of the spoken sentence |
+| `tts-wav` | `speech synthesize` at temperature 0 with `speech-tts-qwen3-1.7b-voicedesign` | WAV hash drift or truncated audio |
+| `stt-roundtrip` | `speech transcribe` with `speech-asr-parakeet-tdt-0.6b-v3` on the TTS output, twice | Transcript nondeterminism or less than 85% word recovery of the spoken sentence |
 | `stt-live-stream` | `speech transcribe --stream` with Parakeet on the TTS output | Less than 85% word recovery of the spoken sentence |
-| `ocr-page` | `vision ocr` with `vision-ocr-lighton` on a deterministically rendered text page, twice | Transcript nondeterminism or less than 90% word recovery |
-| `image-klein-seed7` | Seeded `image generate` with `image-klein-nano` | PNG hash drift or truncated file |
+| `ocr-page` | `vision ocr` with `vision-ocr-lighton-3-1b` on a deterministically rendered text page, twice | Transcript nondeterminism or less than 90% word recovery |
+| `image-klein-seed7` | Seeded `image generate` with `image-flux2-klein-4b-4bit` | PNG hash drift or truncated file |
 | `embeddings` | `text embed` with `text-embed-qwen3-0.6b`, twice | Nondeterministic or drifted vector bytes |
 | `video-ltx23-draft` | 9-frame native LTX 2.3 distilled render with `video-ltx23-av-mlx` | Generation failure or MP4 decode failure |
 | `video-ltx23-full-av` | 9-frame full two-stage LTX 2.3 render with generated audio, using `video-ltx23-full-mlx` | Generation failure, MP4 decode failure, or missing or silent audio |

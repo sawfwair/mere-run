@@ -54,7 +54,7 @@ struct ImageGenerate: AsyncParsableCommand {
     @Option(name: [.long], help: "Random seed (UInt64).")
     var seed: UInt64?
 
-    @Option(name: [.customShort("m"), .long], help: "Model path or canonical model id (default: image-zimage-nano).")
+    @Option(name: [.customShort("m"), .long], help: "Model path or canonical model id (default: image-zimage-turbo-4bit).")
     var model: String?
 
     @Option(

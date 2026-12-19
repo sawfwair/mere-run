@@ -23,7 +23,7 @@ final class TranscriptionRunCommandTests: XCTestCase {
             )
             let plan = try APITranscription.plan(audioURL: audio, options: options)
             XCTAssertEqual(plan.decision.backend, backend, modelID)
-            XCTAssertEqual(plan.modelID, modelID)
+            XCTAssertEqual(plan.modelID, ManagedModelID.canonicalID(modelID))
         }
         let translate = APIServerContract.TranscriptionPlan(
             modelID: WhistleGenerator.modelID, language: nil, responseFormat: "json", task: .translate, maxTokens: 64

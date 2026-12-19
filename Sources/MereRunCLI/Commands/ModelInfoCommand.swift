@@ -8,7 +8,7 @@ struct ModelInfo: ParsableCommand {
         abstract: "Print a model's manifest, validation status, and resolved component paths."
     )
 
-    @Argument(help: "Canonical model id (for example: text-chat-gemma4 or image-zimage-nano) or local model root path.")
+    @Argument(help: "Canonical model id (for example: text-chat-gemma4 or image-zimage-turbo-4bit) or local model root path.")
     var target: String
 
     @Flag(

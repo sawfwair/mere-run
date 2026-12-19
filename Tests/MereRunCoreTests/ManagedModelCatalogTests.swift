@@ -3,12 +3,50 @@ import XCTest
 @testable import MereRunCore
 
 final class ManagedModelCatalogTests: XCTestCase {
+    func testPreviousIDsResolveToOneCanonicalEntryAndMatchTheMigrationGuide() throws {
+        let document = try String(contentsOfFile: "docs/runtime/model-management.md", encoding: .utf8)
+        let ids = Set(ManagedModelCatalog.allKnownSpecs.map(\.id))
+        XCTAssertEqual(ManagedModelID.legacyAliases.count, 24)
+        for (alias, id) in ManagedModelID.legacyAliases {
+            XCTAssertFalse(ids.contains(alias))
+            XCTAssertTrue(ids.contains(id.rawValue))
+            XCTAssertTrue(id.aliases.contains(alias))
+            XCTAssertEqual(ManagedModelID(rawValue: alias), id)
+            XCTAssertEqual(ManagedModelID(rawValue: id.rawValue), id)
+            XCTAssertEqual(ManagedModelCatalog.spec(for: alias)?.id, id.rawValue)
+            XCTAssertEqual(ManagedModelCatalog.spec(forExactID: " \(alias.uppercased())\n")?.id, id.rawValue)
+            XCTAssertEqual(ManagedModelCapabilityCatalog.descriptor(for: alias)?.modelID, id.rawValue)
+            XCTAssertTrue(document.contains("| `\(alias)` | `\(id.rawValue)` |"), alias)
+        }
+        for other in ["./image-klein-nano", "image-klein-nano-local", "IMAGE-KLEIN-NANO", "user/image-klein-nano"] {
+            XCTAssertEqual(ManagedModelID.canonicalID(other), other)
+            XCTAssertNil(ManagedModelID(rawValue: other))
+        }
+    }
+
+    func testCatalogTitlesNameTheCheckpointAndPrecision() {
+        let titles = [
+            "text-chat-glm-4.7-flash": "GLM-4.7-Flash (local)",
+            "image-flux2-klein-4b-4bit": "FLUX.2 Klein 4B 4-bit",
+            "image-flux2-klein-4b-bf16": "FLUX.2 Klein 4B BF16",
+            "image-zimage-turbo": "Z-Image Turbo",
+            "text-chat-gemma4-26b-a4b-nvfp4": "Gemma 4 26B-A4B NVFP4",
+            "speech-tts-qwen3-1.7b-voicedesign": "Qwen3-TTS 12Hz 1.7B VoiceDesign"
+        ]
+        for (id, title) in titles {
+            XCTAssertEqual(ManagedModelCapabilityCatalog.descriptor(for: id)?.title, title)
+        }
+        XCTAssertTrue(Gemma4Resources.usesTurboDefaults(modelSpec: "text-chat-gemma4-turbo"))
+        XCTAssertNotNil(Q35Resources.profile(for: "text-chat-q36-nano"))
+        XCTAssertEqual(NativeChatRuntime.commandFamily(modelID: "text-chat-psi-agent"), .psi)
+    }
+
     func testRepositoryAliasesKeepFirstPublishedModelPrecedence() {
         let aliases = [
             (" QWEN/QWEN-IMAGE-EDIT-2511\n", "image-qwen-edit-2511"),
             ("google/gemma-4-31B-it", "text-chat-gemma4"),
             ("google/gemma-4-12B-it", "text-chat-gemma4-12b"),
-            ("ACE-Step/Ace-Step1.5", "music-acestep"),
+            ("ACE-Step/Ace-Step1.5", "music-acestep-1.5-turbo"),
             ("google/magenta-realtime-2", "music-magenta-rt2-small"),
             ("google/magenta-realtime-3", "music-magenta-rt3-base"),
             ("dgrauet/ltx-2.3-mlx", "video-ltx23-av-mlx")
@@ -361,8 +399,8 @@ final class ManagedModelCatalogTests: XCTestCase {
             "image-nemotron-labs-30b-a3b-q8",
             "image-flux1-dev",
             "image-flux2-dev",
-            "image-klein-9b",
-            "image-klein-base-9b",
+            "image-flux2-klein-9b-bf16",
+            "image-flux2-klein-base-9b",
             "image-krea2-raw",
             "image-krea2-turbo",
             "image-ideogram4-sdnq-uint4",
@@ -417,7 +455,7 @@ final class ManagedModelCatalogTests: XCTestCase {
             "sfx-woosh-vflow-8s",
             "sfx-woosh-dvflow-8s",
             "sfx-mmaudio-large-44k-v2",
-            "video-ltx-av",
+            "video-ltx2-distilled-bf16",
             "video-ltx23-av-mlx",
             "video-ltx23-full-mlx",
             "video-ltx23-a2vid-mlx",
@@ -1588,7 +1626,7 @@ final class ManagedModelCatalogTests: XCTestCase {
     func testQ36NanoGGUFUsesUpstreamFilePath() throws {
         let spec = try XCTUnwrap(ManagedModelCatalog.spec(for: "text-chat-q36-nano-gguf"))
 
-        XCTAssertEqual(spec.installShape, .singleFile(relativePath: "text-chat-q36-nano-gguf.gguf"))
+        XCTAssertEqual(spec.installShape, .singleFile(relativePath: "text-chat-qwen36-35b-a3b-ud-q4-k-m-gguf.gguf"))
         XCTAssertEqual(spec.hubFallback?.repoId, "unsloth/Qwen3.6-35B-A3B-GGUF")
         XCTAssertEqual(spec.hubFallback?.patterns, ["Qwen3.6-35B-A3B-UD-Q4_K_M.gguf"])
         XCTAssertEqual(spec.hubFallback?.filePath, "Qwen3.6-35B-A3B-UD-Q4_K_M.gguf")

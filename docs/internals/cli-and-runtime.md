@@ -67,8 +67,8 @@ Run `mere.run --help` for the complete list.
 
 ### Canonical public model IDs
 
-The runtime uses explicit public IDs, such as `image-klein-max`,
-`text-chat-gemma4`, `text-chat-q36-nano`, and `speech-tts-qwen3-nano`. Docs,
+The runtime uses explicit public IDs, such as `image-flux2-klein-4b-bf16`,
+`text-chat-gemma4`, `text-chat-qwen36-35b-a3b-optiq-4bit`, and `speech-tts-qwen3-1.7b-voicedesign`. Docs,
 tests, and examples use the canonical IDs that `mere.run model list` reports.
 
 ### Quiet default output

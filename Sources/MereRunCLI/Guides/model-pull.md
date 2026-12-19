@@ -12,7 +12,7 @@ No model is required before running pull, but the target id must exist in the ma
 
 ```bash
 mere.run model capabilities
-mere.run model pull image-zimage-nano
+mere.run model pull image-zimage-turbo-4bit
 mere.run status
 mere.run model list
 ```
@@ -42,11 +42,11 @@ mere.run model list
 ## Examples
 
 ```bash
-mere.run model pull image-zimage-nano --preflight --json
+mere.run model pull image-zimage-turbo-4bit --preflight --json
 ```
 
 ```bash
-mere.run model pull text-chat-gemma4-nano
+mere.run model pull text-chat-gemma4-e4b-bf16
 mere.run model pull text-chat-lfm25-1.2b-qad-4bit --accept-model-license
 mere.run model pull text-chat-lfm25-2.6b-4bit --accept-model-license
 mere.run model pull text-chat-lfm25-a1b-8bit --accept-model-license
@@ -58,7 +58,7 @@ mere.run model pull text-chat-laguna-xs-2-1
 
 ```bash
 MERERUN_MODELS_DIR=/Volumes/Models/mere.run \
-  mere.run model pull music-acestep
+  mere.run model pull music-acestep-1.5-turbo
 MERERUN_MODELS_DIR=/Volumes/Models/mere.run \
   mere.run model pull music-magenta-rt2-small
 MERERUN_MODELS_DIR=/Volumes/Models/mere.run \

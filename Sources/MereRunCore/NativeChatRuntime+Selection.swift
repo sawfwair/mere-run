@@ -85,11 +85,11 @@ extension NativeChatRuntime {
     /// The `text chat` family that runs `modelID`: the contract's exact managed ids first, then
     /// the identifier's reading of any other id.
     public static func commandFamily(modelID: String) -> MereRunCapabilityCatalog.TextChatFamily {
-        MereRunCapabilityCatalog.TextChatFamily(managedModel: modelID)
+        MereRunCapabilityCatalog.TextChatFamily(managedModel: ManagedModelID.canonicalID(modelID))
             ?? ModelFamilyIdentifier.textChatFamily(matching: modelID)
     }
 
-    /// Preserves command family selection, including command-only Psi and
+    /// Preserves command family selection, including command-only GLM-4.7-Flash and
     /// Inkling runtimes. API selection uses its managed serving profile.
     public static func command(
         modelID: String, modelPath: String?,

@@ -1,7 +1,7 @@
 import Foundation
 
 public struct Gemma4AcousticProjectorResources: Sendable, Hashable {
-    public static let modelId = "text-chat-gemma4-turbo-acoustic-projector"
+    public static let modelId = ManagedModelID.gemma4TurboAcousticProjector.rawValue
     public static let upstreamRepoId = "Sawfwair/Gemma-4-26B-A4B-Acoustic-Prefix-Projector-v2"
     public static let upstreamRevision = "cac966d7c7cb7a084ac77d68254e6aa93b4bcfb7"
     public static let estimatedDownloadBytes: Int64 = 26_068_335

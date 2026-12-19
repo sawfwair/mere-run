@@ -14,7 +14,7 @@ extension CommandCatalog {
             secondaryLabel: "Lyrics",
             outputKind: .file("wav"),
             defaultPrompt: "upbeat electronic groove",
-            defaultModel: "music-acestep"
+            defaultModel: "music-acestep-1.5-turbo"
         ),
         CommandTemplate(
             id: .musicAccompany,
@@ -50,7 +50,7 @@ extension CommandCatalog {
             subtitle: "ACE-Step audio understanding (JSON)",
             systemImage: "waveform.badge.magnifyingglass",
             inputKind: .audio,
-            defaultModel: "music-acestep"
+            defaultModel: "music-acestep-1.5-turbo"
         ),
         CommandTemplate(
             id: .musicTranscribe,
@@ -91,7 +91,7 @@ extension CommandCatalog {
             systemImage: "tuningfork",
             inputKind: .file([.json]),
             outputKind: .file("safetensors"),
-            defaultModel: "music-acestep"
+            defaultModel: "music-acestep-1.5-turbo"
         ),
         CommandTemplate(
             id: .musicServe,
@@ -99,7 +99,7 @@ extension CommandCatalog {
             title: "Resident music API",
             subtitle: "Keep ACE-Step, LM, and adapters warm",
             systemImage: "server.rack",
-            defaultModel: "music-acestep"
+            defaultModel: "music-acestep-1.5-turbo"
         )
     ]
 }

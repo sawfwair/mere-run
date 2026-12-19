@@ -68,9 +68,9 @@ final class SkillContractTests: XCTestCase {
         XCTAssertThrowsError(try recipeModel(parse(implicit), example: example))
 
         var mismatched = example.arguments
-        mismatched[modelIndex + 1] = "image-klein-max"
+        mismatched[modelIndex + 1] = "image-flux2-klein-4b-bf16"
         XCTAssertThrowsError(try checkRecipe(
-            parse(mismatched), example: example, pulledModels: ["image-zimage-nano"]
+            parse(mismatched), example: example, pulledModels: ["image-zimage-turbo-4bit"]
         ))
         var changedSeed = example.arguments
         let seedIndex = try XCTUnwrap(changedSeed.firstIndex(of: "--seed"))

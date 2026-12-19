@@ -261,7 +261,7 @@ final class ModelPullCommandParsingTests: XCTestCase {
         XCTAssertEqual(envelope.command, ["model", "pull"])
         XCTAssertEqual(envelope.result.mode, "single")
         XCTAssertEqual(envelope.result.models.count, 1)
-        XCTAssertEqual(envelope.result.models.first?.id, "image-klein-nano")
+        XCTAssertEqual(envelope.result.models.first?.id, "image-flux2-klein-4b-4bit")
         XCTAssertEqual(envelope.result.models.first?.status, "will_download")
         XCTAssertEqual(envelope.result.models.first?.hasDownloadSource, true)
         XCTAssertEqual(envelope.result.models.first?.installed, false)
@@ -277,7 +277,7 @@ final class ModelPullCommandParsingTests: XCTestCase {
             "mere.run",
             "model",
             "pull",
-            "image-klein-nano",
+            "image-flux2-klein-4b-4bit",
             "--allow-unsupported",
         ])
 
@@ -285,7 +285,7 @@ final class ModelPullCommandParsingTests: XCTestCase {
         let decoder = JSONDecoder()
         decoder.dateDecodingStrategy = .iso8601
         let decoded = try decoder.decode(ModelPullPreflightEnvelope.self, from: Data(encoded.utf8))
-        XCTAssertEqual(decoded.result.models.first?.id, "image-klein-nano")
+        XCTAssertEqual(decoded.result.models.first?.id, "image-flux2-klein-4b-4bit")
         XCTAssertEqual(decoded.result.models.first?.runtimeReady, false)
         XCTAssertEqual(decoded.result.models.first?.conversionRequired, false)
     }
@@ -408,7 +408,7 @@ final class ModelPullCommandParsingTests: XCTestCase {
         XCTAssertEqual(
             envelope.result.models.first?.installPath,
             missingModelStore
-                .appendingPathComponent("image-klein-nano", isDirectory: true)
+                .appendingPathComponent("image-flux2-klein-4b-4bit", isDirectory: true)
                 .standardizedFileURL
                 .path
         )
@@ -494,8 +494,8 @@ final class ModelPullCommandParsingTests: XCTestCase {
         XCTAssertEqual(decoded.machine.unifiedMemoryGB, 32)
         XCTAssertEqual(decoded.recommendedChatModel?.modelID, "text-chat-gemma4-12b-4bit")
         XCTAssertEqual(decoded.recommendedChatModel?.alternateModelIDs, [
-            "text-chat-gemma4-turbo",
-            "text-chat-q36-nano",
+            "text-chat-gemma4-26b-a4b-nvfp4",
+            "text-chat-qwen36-35b-a3b-optiq-4bit",
         ])
         XCTAssertTrue(decoded.recommendedChatModel?.currentMachine == true)
         XCTAssertEqual(decoded.recommendedCodeModel?.id, "text-code-north-mini")
@@ -516,6 +516,17 @@ final class ModelPullCommandParsingTests: XCTestCase {
         XCTAssertFalse(model(gb: 64, appleSilicon: false).blockedOnlyByMemory)
         XCTAssertFalse(model(gb: 128, appleSilicon: false).blockedOnlyByMemory)
         XCTAssertFalse(model(gb: 128, appleSilicon: true).blockedOnlyByMemory)
+    }
+
+    func testCapabilitiesExposeFormerIDsWithoutDuplicatingModels() throws {
+        let models = ManagedModelCapabilityCatalog.allDescriptors
+        for (alias, id) in ManagedModelID.legacyAliases {
+            let spec = try XCTUnwrap(ManagedModelCatalog.spec(for: alias))
+            let entry = ModelCapabilitiesModel(ManagedModelCapabilityCatalog.support(for: spec))
+            XCTAssertEqual(entry.id, id.rawValue)
+            XCTAssertEqual(entry.aliases, id.aliases)
+            XCTAssertFalse(models.contains { $0.modelID == alias })
+        }
     }
 
     func testModelCapabilitiesIncludeCheckpointAndPublisherMetadata() throws {

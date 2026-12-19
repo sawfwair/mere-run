@@ -233,7 +233,7 @@ scripts/compare-ltx-av-audio.py \
   --mere ./mere-unified-av.mp4 \
   --ltx ./ltx-reference.mp4 \
   --ltx-repo /path/to/LTX-2 \
-  --model-root "$HOME/Library/Application Support/MereRun/models/video-ltx-av" \
+  --model-root "$HOME/Library/Application Support/MereRun/models/video-ltx2-distilled-bf16" \
   --json-out ./ltx-av-audio-report.json
 ```
 
@@ -410,7 +410,7 @@ Check:
 ```bash
 swift run mere.run status
 swift run mere.run model list
-swift run mere.run model info image-klein-max
+swift run mere.run model info image-flux2-klein-4b-bf16
 ```
 
 `status` shows the active model store first; `model info` is better when you

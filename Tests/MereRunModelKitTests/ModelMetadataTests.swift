@@ -14,7 +14,9 @@ final class ModelMetadataTests: XCTestCase {
         }
     }
 
-    func testManagedModelIDRequiresAnExactCanonicalID() {
+    func testManagedModelIDAcceptsExactCurrentAndFormerIDs() {
+        XCTAssertEqual(ManagedModelID(rawValue: "image-flux2-klein-4b-4bit"), .kleinNano)
+        XCTAssertEqual(ManagedModelID(rawValue: "image-klein-nano")?.rawValue, "image-flux2-klein-4b-4bit")
         XCTAssertEqual(ManagedModelID(rawValue: "image-klein-nano"), .kleinNano)
         for selector in ["", "unknown-model", "IMAGE-KLEIN-NANO", "image-klein-nano ", "./image-klein-nano"] {
             XCTAssertNil(ManagedModelID(rawValue: selector), selector)
@@ -42,7 +44,8 @@ final class ModelMetadataTests: XCTestCase {
         XCTAssertEqual(try MereRunModelManifest.loadRequired(from: root), manifest)
         let legacy = Data(#"{"schemaVersion":1,"id":"image-klein-nano"}"#.utf8)
         let decoded = try JSONDecoder().decode(MereRunModelManifest.self, from: legacy)
-        XCTAssertEqual(decoded.id, manifest.id)
+        XCTAssertEqual(decoded.id, "image-klein-nano")
+        XCTAssertEqual(ManagedModelID(rawValue: decoded.id), .kleinNano)
         XCTAssertNil(decoded.sources)
         XCTAssertNil(decoded.usageTermsAcknowledged)
     }

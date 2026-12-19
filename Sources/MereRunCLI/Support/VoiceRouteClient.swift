@@ -6,7 +6,7 @@ import MereRunCore
 
 struct VoiceRouteClient {
     static let compactModel = "text-chat-gemma4-12b-4bit"
-    static let transcriptionModel = "speech-asr-parakeet"
+    static let transcriptionModel = "speech-asr-parakeet-tdt-0.6b-v3"
     static let fallbackModel = "omni-chat-sov-omni-1-mini-mixed"
     static let compactAddress = "http://127.0.0.1:18970"
     static let fallbackAddress = "http://127.0.0.1:18971"
@@ -154,7 +154,7 @@ struct VoiceRouteClient {
         self.compactEndpoint = compactEndpoint
         self.fallbackEndpoint = fallbackEndpoint
         self.apiKey = apiKey
-        let trimmedModel = compactModel?.trimmingCharacters(in: .whitespacesAndNewlines)
+        let trimmedModel = compactModel.map { ManagedModelID.canonicalID($0.trimmingCharacters(in: .whitespacesAndNewlines)) }
         self.defaultCompactModel = (trimmedModel?.isEmpty == false ? trimmedModel : nil) ?? Self.compactModel
         let config = URLSessionConfiguration.ephemeral
         config.timeoutIntervalForRequest = Double(timeout)

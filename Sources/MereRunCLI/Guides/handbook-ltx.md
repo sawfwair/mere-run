@@ -57,7 +57,7 @@ file-preparation checklists. Reading a guide doesn't start inference.
 To read this guide in a terminal, run the following command:
 
 ```bash
-mere.run guide --model video-ltx-av
+mere.run guide --model video-ltx2-distilled-bf16
 ```
 
 To inspect the available command options, run the following command:
@@ -73,7 +73,7 @@ save the prompt or input, model ID, parameters, and output together.
 
 This guide covers the following managed model IDs:
 
-- `video-ltx-av`
+- `video-ltx2-distilled-bf16`
 - `video-ltx23-av-mlx`
 - `video-ltx23-full-mlx`
 - `video-ltx23-a2vid-mlx`

@@ -500,7 +500,7 @@ final class APIServeCommandTests: XCTestCase {
             includeLoopbackArtifactModels: false
         )
 
-        XCTAssertTrue(remoteIDs.contains("image-zimage-nano"))
+        XCTAssertTrue(remoteIDs.contains("image-zimage-turbo-4bit"))
         XCTAssertTrue(APIVFXArtifactRoutePolicy.modelIDs.isDisjoint(with: remoteIDs))
     }
 
@@ -858,9 +858,9 @@ final class APIServeCommandTests: XCTestCase {
         ]))
 
         XCTAssertTrue(ids.contains("text-embed-qwen3-0.6b"))
-        XCTAssertTrue(ids.contains("image-zimage-nano"))
-        XCTAssertTrue(ids.contains("speech-tts-qwen3-nano"))
-        XCTAssertTrue(ids.contains("speech-asr-parakeet"))
+        XCTAssertTrue(ids.contains("image-zimage-turbo-4bit"))
+        XCTAssertTrue(ids.contains("speech-tts-qwen3-1.7b-voicedesign"))
+        XCTAssertTrue(ids.contains("speech-asr-parakeet-tdt-0.6b-v3"))
         XCTAssertTrue(ids.contains("qwen-image-edit"))
         XCTAssertTrue(ids.contains("image-qwen-edit-2511"))
         XCTAssertTrue(ids.contains("image-qwen-edit-2511-lightning"))
@@ -1884,7 +1884,7 @@ final class APIServeCommandTests: XCTestCase {
 
         let plan = try APIServerContract.imageGenerationPlan(from: request)
 
-        XCTAssertEqual(plan.modelID, "image-zimage-nano")
+        XCTAssertEqual(plan.modelID, "image-zimage-turbo-4bit")
         XCTAssertEqual(plan.prompt, "workstation in morning light")
         XCTAssertEqual(plan.width, 512)
         XCTAssertEqual(plan.height, 768)
@@ -2207,7 +2207,7 @@ final class APIServeCommandTests: XCTestCase {
             maskImageURL: maskURL
         )
 
-        XCTAssertEqual(plan.modelID, "image-zimage-nano")
+        XCTAssertEqual(plan.modelID, "image-zimage-turbo-4bit")
         XCTAssertEqual(plan.prompt, "add warm light")
         XCTAssertEqual(plan.width, 768)
         XCTAssertEqual(plan.height, 512)
@@ -2232,7 +2232,7 @@ final class APIServeCommandTests: XCTestCase {
 
         let plan = try APIServerContract.speechPlan(from: request)
 
-        XCTAssertEqual(plan.modelID, "speech-tts-qwen3-nano")
+        XCTAssertEqual(plan.modelID, "speech-tts-qwen3-1.7b-voicedesign")
         XCTAssertEqual(plan.input, "hello from mere.run")
         XCTAssertTrue(plan.voiceDescription.contains("deep"))
         XCTAssertTrue(plan.voiceDescription.contains("friendly pace"))
@@ -2340,7 +2340,7 @@ final class APIServeCommandTests: XCTestCase {
 
         let plan = try APIServerContract.transcriptionPlan(from: form)
 
-        XCTAssertEqual(plan.modelID, "speech-asr-parakeet")
+        XCTAssertEqual(plan.modelID, "speech-asr-parakeet-tdt-0.6b-v3")
         XCTAssertEqual(plan.language, "en")
         XCTAssertEqual(plan.responseFormat, "verbose_json")
         XCTAssertEqual(plan.task, .transcribe)

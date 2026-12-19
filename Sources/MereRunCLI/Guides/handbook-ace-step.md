@@ -65,7 +65,7 @@ file-preparation checklists. Reading a guide doesn't start inference.
 To read this guide in a terminal, run the following command:
 
 ```bash
-mere.run guide --model music-acestep
+mere.run guide --model music-acestep-1.5-turbo
 ```
 
 To inspect the available command options, run the following command:
@@ -81,7 +81,7 @@ save the prompt or input, model ID, parameters, and output together.
 
 This guide covers the following managed model IDs:
 
-- `music-acestep`
+- `music-acestep-1.5-turbo`
 - `music-acestep-xl-base`
 - `music-acestep-xl-sft`
 - `music-acestep-xl-turbo`

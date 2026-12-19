@@ -23,14 +23,14 @@ struct SpeechSynthesize: AsyncParsableCommand {
         and DRAMA-3 require an explicit license-reviewed model pull.
         DRAMA-3 uses inline event and speaker tags for delivery control.
 
-        The CustomVoice checkpoint (speech-tts-qwen3-customvoice) also speaks as a named speaker in
+        The CustomVoice checkpoint (speech-tts-qwen3-1.7b-customvoice) also speaks as a named speaker in
         style mode: \(Qwen3TTSResources.customVoiceSpeakers.joined(separator: ", ")).
         A local CustomVoice checkpoint lists its own in config.json (talker_config.spk_id).
 
         Example:
           mere.run speech synthesize "Hello, world!" -o hello.wav
           mere.run speech synthesize "Welcome to mere.run." --voice "A calm British male voice" -o welcome.wav
-          mere.run speech synthesize "Welcome to mere.run." --model speech-tts-qwen3-customvoice --speaker ryan -o welcome.wav
+          mere.run speech synthesize "Welcome to mere.run." --model speech-tts-qwen3-1.7b-customvoice --speaker ryan -o welcome.wav
           mere.run speech synthesize "Hello." --model speech-tts-phonon-31m -o phonon.wav
           mere.run speech synthesize "Hello." --model speech-tts-breeze-2 --voice "A warm voice" -o breeze.wav
           mere.run speech synthesize "[excited] Hello!" --model speech-tts-drama-3 --seed 42 -o drama.wav

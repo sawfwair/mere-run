@@ -98,14 +98,14 @@ public extension ManagedModelSpec {
             if direct.isEmpty {
                 return base
             }
-            let nested = base.appendingPathComponent(id, isDirectory: true)
+            let nested = MereRunModelPaths.modelDir(id, in: base, fileManager: fileManager)
             return missingPathsWithoutNormalization(in: nested, fileManager: fileManager).isEmpty ? nested : base
         case .parakeetNested:
             let direct = missingPathsWithoutNormalization(in: base, fileManager: fileManager)
             if direct.isEmpty {
                 return base
             }
-            let nested = base.appendingPathComponent(id, isDirectory: true)
+            let nested = MereRunModelPaths.modelDir(id, in: base, fileManager: fileManager)
             return missingPathsWithoutNormalization(in: nested, fileManager: fileManager).isEmpty ? nested : base
         }
     }

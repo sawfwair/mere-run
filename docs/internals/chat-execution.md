@@ -66,7 +66,7 @@ separators, and retain typed tool references and error state in model history.
 
 `NativeChatRuntime` includes desktop-only GGUF and process-backed runtimes; the
 iOS app selects its on-device generators directly. Commands use the family
-selection rules, including the command-only Psi and Inkling runtimes. The API
+selection rules, including the command-only GLM-4.7-Flash and Inkling runtimes. The API
 selects its engine from the serving profile and passes its cache and batching
 settings to the same runtime factory.
 

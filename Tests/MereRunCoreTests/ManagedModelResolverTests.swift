@@ -310,7 +310,7 @@ final class ManagedModelResolverTests: XCTestCase {
         )
 
         XCTAssertEqual(defaultManifest?.id, "text-chat-gemma4")
-        XCTAssertEqual(maxManifest?.id, "text-chat-gemma4-max")
+        XCTAssertEqual(maxManifest?.id, "text-chat-gemma4-31b-bf16")
         XCTAssertEqual(try MereRunModelManifest.loadRequired(from: snapshot).id, "text-chat-gemma4")
         XCTAssertTrue(ManagedModelResolver.isManagedInstallComplete(spec: defaultSpec, at: defaultInstall))
         XCTAssertTrue(ManagedModelResolver.isManagedInstallComplete(spec: maxSpec, at: maxInstall))
@@ -411,7 +411,7 @@ final class ManagedModelResolverTests: XCTestCase {
             fileManager: .default
         )
 
-        XCTAssertEqual(manifest?.id, "image-klein-base-9b")
+        XCTAssertEqual(manifest?.id, "image-flux2-klein-base-9b")
         XCTAssertEqual(manifest?.usageTermsAcknowledged, true)
         let mountedTextConfig = install.appendingPathComponent("text_encoder/config.json")
         XCTAssertEqual(

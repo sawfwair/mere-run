@@ -46,7 +46,7 @@ public enum Qwen3EmbeddingCatalog {
             return nestedDirect.path
         }
 
-        let acestepRoot = MereRunModelPaths.resolveModelDir("music-acestep") { root in
+        let acestepRoot = MereRunModelPaths.resolveModelDir(ManagedModelID.aceStep.rawValue) { root in
             let nested = root.appendingPathComponent(modelDirectoryName, isDirectory: true)
             return Qwen3EmbeddingResources(rootURL: nested).validate(fileManager: fileManager).isEmpty
         }

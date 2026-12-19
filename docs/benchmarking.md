@@ -105,7 +105,7 @@ sanity check, not a corpus-wide model ranking.
 
 `model benchmark chat` runs a grounded behavior slice against local assistant
 models. Without `--models`, it compares `text-chat-gemma4-12b-4bit`,
-`text-chat-lfm25-a1b-8bit`, and `text-chat-gemma4-nano`. The default suite,
+`text-chat-lfm25-a1b-8bit`, and `text-chat-gemma4-e4b-bf16`. The default suite,
 `mere-chat-slice`, contains 52 original fixtures, `MereChat/0` through
 `MereChat/51`. They cover:
 
@@ -137,7 +137,7 @@ To debug, run a narrow slice:
 
 ```bash
 mere.run model benchmark chat \
-  --models text-chat-lfm25-a1b-8bit,text-chat-gemma4-nano \
+  --models text-chat-lfm25-a1b-8bit,text-chat-gemma4-e4b-bf16 \
   --cases MereChat/0,MereChat/1,MereChat/3 \
   --log-responses
 ```
@@ -148,14 +148,14 @@ mere.run model benchmark chat \
 It passes synthetic `ToolDefinition` schemas to the model and scores the
 parsed `toolCalls` it returns. It doesn't run shell commands, write files,
 change local data, or call the real Mere command plane. Without `--models`, it
-compares `text-chat-q36-nano` and `text-chat-gemma4-12b-4bit` on cases
+compares `text-chat-qwen36-35b-a3b-optiq-4bit` and `text-chat-gemma4-12b-4bit` on cases
 `MereTool/0` through `MereTool/9`.
 
 Use it to check whether a model picks the right local tool and arguments:
 
 ```bash
 mere.run model benchmark tool-calls \
-  --models text-chat-q36-nano,text-chat-gemma4-12b-4bit \
+  --models text-chat-qwen36-35b-a3b-optiq-4bit,text-chat-gemma4-12b-4bit \
   --cases MereTool/0,MereTool/4 \
   --log-responses
 ```
@@ -179,7 +179,7 @@ mere.run model benchmark code \
 Without `--models`, the code benchmark selects the members of its comparison
 lane that this Mac supports: `text-agent-ornith-9b`, the
 `text-agent-ornith-35b-mlx` variants, `text-code-north-mini`, and
-`text-code-qwen3`. Run `--dry-run` to see the resolved list.
+`text-code-qwen3-coder-next-q4-k-m`. Run `--dry-run` to see the resolved list.
 
 `--sandbox auto`, the default, uses `sandbox-exec` on macOS and `bubblewrap`
 on Linux when available. You can also name `macos-sandbox-exec` or
@@ -414,12 +414,12 @@ benchmarks it from another:
 ```bash
 mere.run api serve \
   --engine text-chat-gemma4 \
-  --model text-chat-gemma4-turbo \
+  --model text-chat-gemma4-26b-a4b-nvfp4 \
   --port 11934
 
 mere.run model benchmark api-workload \
   --port 11934 \
-  --model text-chat-gemma4-turbo \
+  --model text-chat-gemma4-26b-a4b-nvfp4 \
   --json
 ```
 
@@ -512,7 +512,7 @@ For history and expert-kernel comparisons, see
 
 #### Quantized KV and compressed MLA
 
-Generic affine-8 KV and Psi/GLM compressed MLA are quality-sensitive
+Generic affine-8 KV and GLM-4.7-Flash compressed MLA are quality-sensitive
 controls, so their source-level structural and numerical checks run
 separately:
 

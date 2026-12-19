@@ -149,7 +149,7 @@ public struct MereRunModelManifest: Codable, Hashable, Sendable {
         case cosmos3Edge = "cosmos3-edge"
         /// Cosmos3-Super distilled text-to-image family.
         case cosmos3Super = "cosmos3-super"
-        /// Psi agent chat family.
+        /// GLM-4.7-Flash chat family.
         case psiChat = "psi-chat"
         /// DeepSeek V4 Flash family, served by the bundled `ds4-server` subprocess.
         case deepseekV4Flash = "deepseek-v4-flash"
@@ -584,18 +584,16 @@ public struct MereRunModelManifest: Codable, Hashable, Sendable {
         let data = try Data(contentsOf: url)
         let decoder = JSONDecoder()
         decoder.dateDecodingStrategy = .iso8601
-        return try decoder.decode(MereRunModelManifest.self, from: data)
+        var manifest = try decoder.decode(MereRunModelManifest.self, from: data)
+        manifest.id = ManagedModelID.canonicalID(manifest.id)
+        return manifest
     }
 
     public static func loadRequired(from modelRoot: URL, fileManager: FileManager = .default) throws -> MereRunModelManifest {
-        let url = url(in: modelRoot)
-        guard fileManager.fileExists(atPath: url.path) else {
+        guard let manifest = try loadIfPresent(from: modelRoot, fileManager: fileManager) else {
             throw ManifestError.missing(modelRoot)
         }
-        let data = try Data(contentsOf: url)
-        let decoder = JSONDecoder()
-        decoder.dateDecodingStrategy = .iso8601
-        return try decoder.decode(MereRunModelManifest.self, from: data)
+        return manifest
     }
 
     public func write(to modelRoot: URL) throws {

@@ -95,7 +95,7 @@ public enum SpeechTranscriptionResolver {
     ) throws -> SpeechTranscriptionRoute {
         let normalizedOverride = normalized(
             modelOverride ?? parakeetExecutionProvider.bundledModelURL?.path
-        )
+        ).map { existingPath(from: $0) == nil ? ManagedModelID.canonicalID($0) : $0 }
         if let normalizedOverride, SOVTranscribeResources.isDraft(normalizedOverride) {
             throw SpeechTranscriptionIssue("draft_requires_target", "SOV DFlash requires SOV-Transcribe-1; pass it with --draft-model.")
         }
@@ -221,9 +221,9 @@ public enum SpeechTranscriptionResolver {
         let fm = FileManager.default
         let base = MereRunModelPaths.resolveModelDir(Qwen3ASRResources.defaultModelId) { root in
             fm.fileExists(atPath: root.appendingPathComponent("config.json").path)
-                || fm.fileExists(atPath: root.appendingPathComponent("\(Qwen3ASRResources.defaultModelId)/config.json").path)
+                || hasConfig(MereRunModelPaths.modelDir(Qwen3ASRResources.defaultModelId, in: root))
         }
-        let nested = base.appendingPathComponent(Qwen3ASRResources.defaultModelId, isDirectory: true)
+        let nested = MereRunModelPaths.modelDir(Qwen3ASRResources.defaultModelId, in: base)
         if fm.fileExists(atPath: nested.appendingPathComponent("config.json").path) {
             return nested
         }
@@ -244,9 +244,9 @@ public enum SpeechTranscriptionResolver {
         let fm = FileManager.default
         let base = MereRunModelPaths.resolveModelDir(ParakeetResources.defaultModelId) { root in
             fm.fileExists(atPath: root.appendingPathComponent("config.json").path)
-                || fm.fileExists(atPath: root.appendingPathComponent("\(ParakeetResources.defaultModelId)/config.json").path)
+                || hasConfig(MereRunModelPaths.modelDir(ParakeetResources.defaultModelId, in: root))
         }
-        let nested = base.appendingPathComponent(ParakeetResources.defaultModelId, isDirectory: true)
+        let nested = MereRunModelPaths.modelDir(ParakeetResources.defaultModelId, in: base)
         if fm.fileExists(atPath: nested.appendingPathComponent("config.json").path) {
             return nested
         }

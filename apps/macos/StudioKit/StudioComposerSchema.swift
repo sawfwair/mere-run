@@ -628,7 +628,7 @@ package struct StudioModelScope: Equatable {
             .filter { runnableModels?.contains($0.id) ?? true }
             // Keep legacy commands replayable, but never offer 2.3 as an installed fallback for 2.5.
             .filter { row in
-                !defaultModelID.hasPrefix("video-ltx25-") || (row.id != "video-ltx-av" && !row.id.hasPrefix("video-ltx23-"))
+                !defaultModelID.hasPrefix("video-ltx25-") || (row.id != "video-ltx2-distilled-bf16" && !row.id.hasPrefix("video-ltx23-"))
             }
             .sorted { lhs, rhs in
                 if lhs.isInstalled != rhs.isInstalled { return lhs.isInstalled }
@@ -640,6 +640,7 @@ package struct StudioModelScope: Equatable {
     /// Explicit choices stay selected, including local paths and models awaiting download.
     package func selectingInstalledDefault(model: String, from inventory: [StudioModelInventoryRow]) -> String {
         let current = model.trimmingCharacters(in: .whitespacesAndNewlines)
+        if let saved = inventory.first(where: { $0.aliases.contains(current) }) { return saved.id }
         guard current.isEmpty || current == defaultModelID else { return model }
         let installed = choices(from: inventory).filter { $0.isInstalled && $0.supported != false }
         return installed.first(where: { $0.id == defaultModelID })?.id ?? installed.first?.id ?? model
@@ -703,7 +704,7 @@ package struct StudioModelScope: Equatable {
 
 extension MereRunCapabilityRouting {
     /// The managed models a picker offers for the command: every family's; the ones whose family
-    /// depends on the checkpoint installed (`identified_models`: `video-ltx-av` runs whichever
+    /// depends on the checkpoint installed (`identified_models`: `video-ltx2-distilled-bf16` runs whichever
     /// LTX 2.3 folder is there, so no family lists it); and the ones it runs by default; less the
     /// excluded.
     package var runnableModels: Set<String> {

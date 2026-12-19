@@ -91,10 +91,10 @@ public struct ModelLocationRegistry: Codable, Equatable, Sendable {
         url: URL,
         usageTermsAcknowledged: Bool
     ) {
-        let normalizedID = modelID.lowercased()
+        let normalizedID = ManagedModelID.canonicalID(modelID.lowercased())
         let path = Self.pathKey(url)
         bindings.removeAll {
-            $0.modelID.lowercased() == normalizedID
+            ManagedModelID.canonicalID($0.modelID.lowercased()) == normalizedID
                 && Self.pathKey(URL(fileURLWithPath: $0.path)) == path
         }
         bindings.append(
@@ -108,11 +108,11 @@ public struct ModelLocationRegistry: Codable, Equatable, Sendable {
 
     @discardableResult
     public mutating func removeBindings(modelID: String, url: URL? = nil) -> Int {
-        let normalizedID = modelID.lowercased()
+        let normalizedID = ManagedModelID.canonicalID(modelID.lowercased())
         let path = url.map(Self.pathKey)
         let oldCount = bindings.count
         bindings.removeAll { binding in
-            guard binding.modelID.lowercased() == normalizedID else { return false }
+            guard ManagedModelID.canonicalID(binding.modelID.lowercased()) == normalizedID else { return false }
             guard let path else { return true }
             return Self.pathKey(URL(fileURLWithPath: binding.path)) == path
         }
@@ -132,7 +132,7 @@ public struct ModelLocationRegistry: Codable, Equatable, Sendable {
         var normalizedBindings: [Binding] = []
         var seenBindings: Set<String> = []
         for binding in bindings {
-            let id = binding.modelID.lowercased()
+            let id = ManagedModelID.canonicalID(binding.modelID.lowercased())
             let path = Self.pathKey(URL(fileURLWithPath: binding.path))
             if seenBindings.insert("\(id)\u{0}\(path)").inserted {
                 normalizedBindings.append(
@@ -214,18 +214,22 @@ public struct ModelLocationSnapshot: Equatable, Sendable {
     }
 
     public func candidates(for modelID: String) -> [ModelLocationCandidate] {
-        let normalizedID = modelID.lowercased()
-        var candidates = [
-            ModelLocationCandidate(
-                modelID: normalizedID,
-                rootURL: primaryRoot.appendingPathComponent(modelID, isDirectory: true),
-                kind: .primaryStore,
-                catalogRootURL: primaryRoot
-            ),
-        ]
+        let normalizedID = ManagedModelID.canonicalID(modelID.lowercased())
+        let names = ManagedModelID.storageIDs(for: modelID)
+        func directories(in root: URL, kind: ModelLocationKind) -> [ModelLocationCandidate] {
+            names.map { name in
+                ModelLocationCandidate(
+                    modelID: normalizedID,
+                    rootURL: root.appendingPathComponent(name, isDirectory: true),
+                    kind: kind,
+                    catalogRootURL: root
+                )
+            }
+        }
 
+        var candidates = directories(in: primaryRoot, kind: .primaryStore)
         candidates += bindings
-            .filter { $0.modelID.lowercased() == normalizedID }
+            .filter { ManagedModelID.canonicalID($0.modelID.lowercased()) == normalizedID }
             .map {
                 ModelLocationCandidate(
                     modelID: normalizedID,
@@ -235,14 +239,7 @@ public struct ModelLocationSnapshot: Equatable, Sendable {
                 )
             }
 
-        candidates += searchRoots.map { root in
-            ModelLocationCandidate(
-                modelID: normalizedID,
-                rootURL: root.appendingPathComponent(modelID, isDirectory: true),
-                kind: .registeredSearchRoot,
-                catalogRootURL: root
-            )
-        }
+        candidates += searchRoots.flatMap { directories(in: $0, kind: .registeredSearchRoot) }
 
         var seen: Set<String> = []
         return candidates.filter { seen.insert($0.rootURL.standardizedFileURL.path).inserted }

@@ -86,7 +86,7 @@ private func report(_ commandLine: [String]) throws -> MereRunFamilyResolutionRe
         "vision-ocr-infinity-pro-int8 runs on Infinity-Parser2 native, not LightOnOCR; change the model or the selector flags."
     ])
     #expect(try report("vision", "ocr", "page.png", "-b", "infinity", "--infinity-model", "vision-ocr-lighton").violations == [
-        "vision-ocr-lighton runs on LightOnOCR, not Infinity-Parser2 native; change the model or the selector flags."
+        "vision-ocr-lighton-3-1b runs on LightOnOCR, not Infinity-Parser2 native; change the model or the selector flags."
     ])
     let glm = try report("vision", "ocr", "page.png", "--backend", "glm", "--temperature", "0.5", "--infinity-batch-size", "2")
     #expect(glm.violations.isEmpty && glm.warnings == [

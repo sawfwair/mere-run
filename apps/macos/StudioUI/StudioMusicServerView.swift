@@ -39,7 +39,7 @@ struct StudioMusicServerView: View {
                     labeledTextField("Host", placeholder: "127.0.0.1", text: $draft.host)
                     Stepper("Port \(String(draft.port))", value: $draft.port, in: 1...65_535)
                 }
-                labeledTextField("ACE-Step model", placeholder: "music-acestep", text: $draft.model)
+                labeledTextField("ACE-Step model", placeholder: "music-acestep-1.5-turbo", text: $draft.model)
                 checkpointControls
                 ContractFormPathRow(
                     label: "Adapters",
