@@ -79,7 +79,7 @@ public enum DialogDCNResources {
             validationKind: imperceptible ? .dialogDCN17BSmall : .dialogDCN17B,
             runtimeAutoDownloadAllowed: false,
             estimatedDownloadBytes: imperceptible ? 2_200_000_000 : 2_700_000_000,
-            defaultCLICommands: ["speech decide", "speech route"],
+            defaultCLICommands: ["speech decide"],
             apiAvailability: .cliOnly,
             manifestTemplate: .init(
                 engine: .dialogDCNCoreML,

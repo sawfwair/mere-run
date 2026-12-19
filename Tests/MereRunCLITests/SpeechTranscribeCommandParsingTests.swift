@@ -199,7 +199,7 @@ final class SpeechTranscribeCommandParsingTests: XCTestCase {
 
         let speechNames = Set(Speech.configuration.subcommands.map { $0.configuration.commandName })
         XCTAssertEqual(speechNames, Set([
-            "synthesize", "transcribe", "diarize", "diarize-live", "listen", "converse", "profile", "realtime", "route",
+            "synthesize", "transcribe", "diarize", "diarize-live", "listen", "converse", "profile", "realtime", "decide", "route",
         ]))
 
         let visionNames = Set(Vision.configuration.subcommands.map { $0.configuration.commandName })

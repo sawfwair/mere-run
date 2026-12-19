@@ -429,6 +429,7 @@ final class SpeechRouteCommandTests: XCTestCase {
             [
                 "--compact-endpoint", "--fallback-endpoint", "--compact-model", "--max-tokens",
                 "--timeout", "--release-transcription", "--verify-bystanders", "--attach-audio",
+                "--decision-model",
             ]
         )
         XCTAssertNil(CLIInferenceAdmissionClassifier.request(arguments: ["mere.run", "speech", "route", "conversation.json"]))
