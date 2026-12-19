@@ -304,8 +304,7 @@ Temperature and top-p default to 1 and min-p to 0.005. The CLI maps
 `--reasoning-effort` below 0.25 to low, 0.25 through values below 0.75 to
 high (default), and 0.75 through 1 to max. The API accepts `low`, `high`
 and `max`. Display controls only affect whether reasoning is shown.
-The CLI context defaults to 8,192 tokens. The configured ceiling of
-1,048,576 tokens is untested and requires additional memory.
+The CLI context defaults to 8,192 tokens.
 
 The native path uses the target decoder with FP32 recurrent state, BF16
 projections and attention caches, and packed MXFP4 experts. The expert up
@@ -322,6 +321,13 @@ full window it needs 11.25 GiB with MTP enabled, in addition to weights
 and working memory. After 2,048 tokens each sparse attention layer selects
 2,048 keys from the entire visible prefix. Scoring that prefix for every
 query makes very long prompts expensive to process.
+
+For follow-up questions, keep the server running and send the original
+document as an unchanged message before the new question. By default
+`api serve` reuses matching text prefixes of long prompts on Metal. Changing
+the start of a document, its tool definitions or the reasoning setting can
+require a full prefill. See [prefix reuse](../configuration.md#mererun-nemochonk-prefix-kv-cache)
+for retention and the switch to disable it.
 
 The first image request loads the vision encoder alongside the text decoder.
 Each image contributes one token per 28 × 28 pixel cell after resizing,

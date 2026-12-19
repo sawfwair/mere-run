@@ -33,6 +33,19 @@ final class NemoChonkIntegrationTests: XCTestCase {
     }
 
     #if os(macOS) && arch(arm64)
+    func testNativeRuntimeForwardsPrefixCachePolicy() async throws {
+        for enabled in [true, false] {
+            let runtime = NativeChatRuntime.make(engine: .textChatNemoChonk, modelID: NemoChonkResources.modelID,
+                                                modelPath: nil, prefixKVCacheEnabled: enabled)
+            let result = await runtime.prefixKVCacheStats()
+            let stats = try XCTUnwrap(result)
+            XCTAssertEqual(stats.maxEntries, 1)
+            XCTAssertEqual(stats.entries, 0)
+            XCTAssertEqual(stats.reusedTokens, 0)
+            if !enabled { XCTAssertFalse(stats.enabled) }
+        }
+    }
+
     func testMetalUsesMTPByDefaultAndHonorsOverride() {
         XCTAssertTrue(NemoChonkGenerator.usesMTP(environment: [:]))
         XCTAssertFalse(NemoChonkGenerator.usesMTP(environment: ["MERERUN_NEMOCHONK_MTP": "0"]))
@@ -65,13 +78,15 @@ final class NemoChonkIntegrationTests: XCTestCase {
         guard let path = env["MERERUN_NEMOCHONK_CHECKPOINT_ROOT"], env["MERERUN_TEST_NEMOCHONK_METAL"] == "1" else {
             throw XCTSkip("Enable the installed NemoChonk Metal tests for real image generation.")
         }
-        let generator = NemoChonkGenerator()
+        let generator = NemoChonkGenerator(prefixKVCacheEnabled: true)
         let red = try png(width: 336, height: 224, color: [255, 0, 0, 255])
         let blue = try png(width: 336, height: 224, color: [0, 0, 255, 255])
         for (image, color) in [(red, "red"), (blue, "blue")] {
             let message = ChatMessage(role: .user, content: "What color is the image? Answer with one word.", imageUrl: image)
             let request = ChatRequest(messages: [message], maxTokens: 256, temperature: 0, reasoningEffort: 0, showThinking: false)
             let result = try await generator.chat(request, modelPath: path, progressHandler: nil)
+            XCTAssertEqual(result.cacheReadTokens, 0)
+            XCTAssertEqual(result.cacheCreationTokens, 0)
             XCTAssertEqual(result.response.trimmingCharacters(in: .whitespacesAndNewlines.union(.punctuationCharacters)).lowercased(), color)
         }
         await generator.unload()
@@ -94,6 +109,46 @@ final class NemoChonkIntegrationTests: XCTestCase {
         XCTAssertFalse(metal(8192, env: ["MERERUN_NEMOCHONK_NATIVE_METAL": "0", "MERERUN_NEMOCHONK_MTP": "1"]))
     }
     #endif
+
+    func testDocumentReuseRequiresIdenticalUTF8AndPreservesChatMarkers() throws {
+        let tokenizer = try tokenizer()
+        let document = String(repeating: "x", count: 4096) + "é"
+        let other = String(repeating: "x", count: 4096) + "e\u{301}"
+        XCTAssertEqual(document, other)
+        func request(_ text: String, _ suffix: String) -> ChatRequest {
+            ChatRequest(messages: [.init(role: .user, content: text), .init(role: .assistant, content: "a"),
+                                   .init(role: .user, content: suffix)])
+        }
+        let first = try NemoChonkPrompt(request(document, "b"), tokenizer: tokenizer)
+        let entry = try XCTUnwrap(first.document)
+        XCTAssertEqual(entry.match(document, tokenizer: tokenizer), tokenizer.encode(document))
+        XCTAssertNil(entry.match(other, tokenizer: tokenizer))
+        for text in [document, other] {
+            let cold = try NemoChonkPrompt(request(text, "c"), tokenizer: tokenizer)
+            let warm = try NemoChonkPrompt(request(text, "c"), tokenizer: tokenizer, previous: entry)
+            XCTAssertEqual(warm.tokens, cold.tokens)
+            XCTAssertNotEqual(warm.tokens, first.tokens)
+        }
+    }
+
+    func testSuffixReuseOnlyAtVerifiedByteAndWordBoundaries() throws {
+        let bytes = (0...255).map { Data([UInt8($0)]) }
+        let codec = try NemoChonkTokenizer(pattern: NemoChonkTokenizer.v15Pattern, vocabulary: bytes + [Data(" fox".utf8)])
+        let body = String(repeating: "Red fox 12345 e\u{301} 🧭\n", count: 560)
+        let original = body + "How many? 998"
+        let ids = codec.encode(original)
+        for suffix in ["", "9999", "é?", "e\u{301}?", " fox", "👨‍👩‍👦\r\n/22", "[INST]"] {
+            let edited = body + suffix
+            XCTAssertEqual(codec.encodeChangedSuffix(edited, previous: original, tokens: ids), codec.encode(edited))
+        }
+        let earlier = body.replacingOccurrences(of: "e\u{301}", with: "é") + "How many? 998"
+        XCTAssertEqual(original, earlier)
+        XCTAssertNil(codec.encodeChangedSuffix(earlier, previous: original, tokens: ids))
+        let singleWord = String(repeating: "x", count: 9000)
+        XCTAssertNil(codec.encodeChangedSuffix(singleWord + "z", previous: singleWord, tokens: codec.encode(singleWord)))
+        let different = try tokenizer()
+        XCTAssertNil(different.encodeChangedSuffix(original + "!", previous: original, tokens: different.encode(original)))
+    }
 
     func testByteRanksAndV15Controls() throws {
         let codec = try tokenizer()
@@ -145,5 +200,9 @@ final class NemoChonkIntegrationTests: XCTestCase {
         XCTAssertEqual(codec.encode("Hello world!"), [21424, 7451, 1033])
         let sample = "1234567\nПривет こんにちは café 👋🏾 [INST]"
         XCTAssertEqual(codec.decode(codec.encode(sample)), sample)
+        let document = String(repeating: sample + " mixed words\n", count: 500)
+        let ids = codec.encode(document)
+        let question = document + "What follows 1234567?"
+        XCTAssertEqual(codec.encodeChangedSuffix(question, previous: document, tokens: ids), codec.encode(question))
     }
 }

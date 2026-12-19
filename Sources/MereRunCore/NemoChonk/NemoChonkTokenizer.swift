@@ -66,6 +66,32 @@ struct NemoChonkTokenizer {
         return tokens
     }
 
+    // A single-message client can replace just the last question. For
+    // Tekken v15 a space between two ASCII letters starts a new piece.
+    // Choose such a boundary near the previous end and verify every byte
+    // leading up to it. Other patterns or earlier edits use full encoding.
+    static let v15Pattern =
+        #"[^\r\n\p{L}\p{N}]?[\p{Lu}\p{Lt}\p{Lm}\p{Lo}\p{M}]*[\p{Ll}\p{Lm}\p{Lo}\p{M}]+"# +
+        #"|[^\r\n\p{L}\p{N}]?[\p{Lu}\p{Lt}\p{Lm}\p{Lo}\p{M}]+[\p{Ll}\p{Lm}\p{Lo}\p{M}]*"# +
+        #"|\p{N}{1,3}(?=(?:\p{N}{3})*(?!\p{N}))|\p{N}{1,2}| ?[^\s\p{L}\p{N}]+[\r\n/]*|\s*[\r\n]+|\s+(?!\S)|\s+"#
+
+    func encodeChangedSuffix(_ text: String, previous: String, tokens: [Int]) -> [Int]? {
+        let old = previous.utf8
+        guard pattern.pattern == Self.v15Pattern, old.count >= 8192,
+              text.utf8.count >= old.count - 4096 else { return nil }
+        let bytes = Array(old.suffix(4096))
+        func letter(_ v: UInt8) -> Bool { (97...122).contains(v | 32) }
+        guard let split = (1..<(bytes.count - 1)).first(where: {
+            bytes[$0] == 32 && letter(bytes[$0-1]) && letter(bytes[$0+1])
+        }) else { return nil }
+        let offset = old.count - bytes.count + split
+        guard text.utf8.prefix(offset + 2).elementsEqual(old.prefix(offset + 2)) else { return nil }
+        let replaced = encode(String(decoding: bytes[split...], as: UTF8.self))
+        guard tokens.suffix(replaced.count).elementsEqual(replaced) else { return nil }
+        let new = encode(String(decoding: text.utf8.dropFirst(offset), as: UTF8.self))
+        return Array(tokens.dropLast(replaced.count)) + new
+    }
+
     /// Keep the original byte offsets as a linked list. Each merge changes
     /// only its two adjacent candidates, even for long unbroken input.
     private func merge(_ piece: Data) -> [Int] {

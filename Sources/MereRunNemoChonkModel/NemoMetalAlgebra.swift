@@ -16,6 +16,19 @@ enum NemoMetalSource {
         float a = max(16.f * tanh(bf(x) / 16.f), 0.f);
         return bf(a*a);
     }
+    // Short rows use full words. For striped selection lay out the high
+    // halves first so the first two radix passes read half as many bytes.
+    inline void storeRank(device uint *rank, uint4 d, uint r, uint p, float score) {
+        uint bits=as_type<uint>(score==0.f?0.f:score);
+        uint key=bits^((bits>>31)?0xffffffffu:0x80000000u);
+        uint i=r*d.z+p;
+        if(!d.w) {
+            rank[i]=key;
+        } else {
+            ((device ushort*)rank)[i]=ushort(key>>16);
+            ((device ushort*)rank)[d.x*d.z+i]=ushort(key);
+        }
+    }
     inline float e2(uint q) {
         // Twice the eight E2M1 magnitudes in low-to-high nibble order.
         float v=float((0xc8643210u>>(4*(q&7u)))&15u)*.5f;

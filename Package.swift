@@ -1049,6 +1049,7 @@ targets.append(
       "MiniMaxH3Image/README.md",
       "MultimodalEmbeddings/README.md",
       "MuseGlimmer/README.md",
+      "NemoChonk/README.md",
       "NemotronBolt/README.md",
       "NemotronH/README.md",
       "NemotronImage/README.md",

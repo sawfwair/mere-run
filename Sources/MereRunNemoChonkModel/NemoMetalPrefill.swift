@@ -3,7 +3,9 @@ import Metal
 
 /// Metal 4 matrix kernels for wide prompt batches on Apple10 GPUs.
 enum NemoMetalPrefill {
-    static let rows = 512
+    static let rows = 4096
+    static let keysPerTile = 8
+    static let scoreThreads = 4*32
 
     static func library(device: MTLDevice) throws -> MTLLibrary? {
         guard #available(macOS 26.2, *), device.supportsFamily(.apple10) else { return nil }
@@ -52,17 +54,31 @@ enum NemoMetalPrefill {
         }
     }
 
-    // Stage only one K tile. The checkpoint's E2M1 magnitudes and power-of-two
-    // scales expand directly to BF16. Accumulate both projections in FP32.
-    kernel void expertPrompt(device const float *x, device const uint *packed,
+    // Reuse the 768-column down-projection grid. Gather the already
+    // BF16-rounded latent rows once, in the order both projections consume.
+    kernel void gatherPrompt(F x, device const ExpertJob *jobs, device bfloat *sorted,
+                             uint2 tile [[threadgroup_position_in_grid]], uint tid [[thread_index_in_threadgroup]]) {
+        device const ExpertJob &job=jobs[tile.y];
+        uint col=tile.x*64+(tid%16)*4;
+        for(uint r=tid/16;r<job.count;r+=8) {
+            uint row=job.slots[r]/10;
+            bfloat4 v=bfloat4(*((device float4*)(x+row*768+col)));
+            *((device bfloat4*)(sorted+(tile.y*32+r)*768+col))=v;
+        }
+    }
+
+    // Expand only one K tile of original E2M1 weights into threadgroup
+    // storage. Both projections accumulate in FP32. Keep the BF16 squared
+    // activation in job order until the down projection scatters its output.
+    kernel void expertPrompt(device bfloat *x, device const uint *packed,
                              device const uchar *scale, device const ExpertJob *jobs, device float *y,
                              constant uint4 &d [[buffer(29)]], uint2 tile [[threadgroup_position_in_grid]],
                              uint tid [[thread_index_in_threadgroup]]) {
         constexpr int M=32, N=64, K=64, stride=K+8;
-        threadgroup bfloat left[M*stride], right[N*stride];
+        threadgroup bfloat right[N*stride];
         uint col=tile.x*N;
         device const ExpertJob &job=jobs[tile.y];
-        tensor<threadgroup bfloat,dextents<int,2>,tensor_inline> a(left,dextents<int,2>{K,M},array<int,2>{1,stride});
+        auto a=tensor(x+tile.y*M*d.z,dextents<int,2>{int(d.z),M},array<int,2>{1,int(d.z)});
         tensor<threadgroup bfloat,dextents<int,2>,tensor_inline> b(right,dextents<int,2>{K,N},array<int,2>{1,stride});
         constexpr auto desc=matmul2d_descriptor(M,N,K,false,true,false,matmul2d_descriptor::mode::multiply_accumulate);
         matmul2d<desc,execution_simdgroups<4>> op;
@@ -72,12 +88,6 @@ enum NemoMetalPrefill {
         for(ushort i=0;i<acc.get_capacity();i++) acc[i]=0;
         for(uint i=0;i<d.z;i+=K) {
             threadgroup_barrier(mem_flags::mem_threadgroup);
-            for(uint u=tid*4;u<M*K;u+=128*4) {
-                uint r=u/K, c=u%K;
-                uint slot=job.slots[min(r,job.count-1)];
-                uint ix=(d.z==768 ? slot/10 : slot)*d.z+i+c;
-                *((threadgroup bfloat4*)(left+r*stride+c))=bfloat4(*((device const float4*)(x+ix)));
-            }
             for(uint u=tid*8;u<N*K;u+=128*8) {
                 uint r=u/K, c=u%K;
                 uint ix=((job.expert*d.w+col+r)*d.z+i+c);
@@ -89,14 +99,16 @@ enum NemoMetalPrefill {
                 }
             }
             threadgroup_barrier(mem_flags::mem_threadgroup);
-            op.run(av,bv,acc);
+            auto u=a.slice<K,M>(i,0);
+            op.run(u,bv,acc);
         }
         for(ushort i=0;i<acc.get_capacity();i++) {
             auto pos=acc.get_multidimensional_index(i);
-            if(uint(pos[1])<job.count) {
-                float v=d.z==768?activation(acc[i]):bf(acc[i]);
-                y[job.slots[pos[1]]*d.w+col+pos[0]]=v;
-            }
+            if(uint(pos[1])>=job.count) continue;
+            if(d.z==768) {
+                uint ix=(tile.y*M+pos[1])*d.w+col+pos[0];
+                ((device bfloat*)y)[ix]=bfloat(activation(acc[i]));
+            } else y[job.slots[pos[1]]*d.w+col+pos[0]]=bf(acc[i]);
         }
     }
     """
@@ -134,26 +146,34 @@ enum NemoMetalPrefill {
             if(p>d.y+r) continue;
             float score=0.f;
             for(uint h=0;h<4;h++) score+=weights[4*r+h]*max(float(hits[(4*(i/N)+h)*N+i%N]),0.f);
-            uint bits=as_type<uint>(score==0.f?0.f:score);
-            rank[r*d.z+p]=bits^((bits>>31)?0xffffffffu:0x80000000u);
+            storeRank(rank,d,r,p,score);
         }
     }
     """
 
-    // All 16 heads share the same selected keys. Reuse each key over eight
-    // dot products and each value over four independent softmax reductions.
+    // Each SIMD group reuses four queries across eight keys. Every lane
+    // accumulates the same eight features in the same order as decode.
     static let attention = """
     kernel void scorePrompt(F q,B keys,F scores,device const uint *selected,ARGS) {
-        uint i=gid/32, h=(i/d.z)*8, p=i%d.z;
-        uint row=h/16, key=d.y+row<2048?p:selected[row*2048+p];
-        float sum[8]={};
+        constexpr uint K=\(keysPerTile);
+        uint group=gid/32, blocks=(d.z+K-1)/K;
+        uint h=(group/blocks)*4, p=(group%blocks)*K;
+        uint row=h/16, last=d.y+row;
+        if(p>last) return;
+        uint ids[K];
+        for(uint i=0;i<K;i++) ids[i]=last<2048 ? min(p+i,last) : selected[row*2048+p+i];
+        float sum[4][K]={};
         for(uint j=lane;j<256;j+=32) {
-            float k=float(keys[key*256+j]);
-            for(uint t=0;t<8;t++) sum[t]+=q[(h+t)*256+j]*k;
+            float k[K];
+            for(uint i=0;i<K;i++) k[i]=float(keys[ids[i]*256+j]);
+            for(uint t=0;t<4;t++) {
+                float a=q[(h+t)*256+j];
+                for(uint i=0;i<K;i++) sum[t][i]+=a*k[i];
+            }
         }
-        for(uint t=0;t<8;t++) {
-            float v=simd_sum(sum[t]);
-            if(!lane) scores[(h+t)*2048+p]=p<=d.y+row?v/16.f:-INFINITY;
+        for(uint t=0;t<4;t++) for(uint i=0;i<K;i++) {
+            float v=simd_sum(sum[t][i]);
+            if(!lane) scores[(h+t)*2048+p+i]=p+i<=last?v/16.f:-INFINITY;
         }
     }
     kernel void attendPrompt(F scores,B values,F out,device const uint *selected,ARGS) {
@@ -181,12 +201,17 @@ enum NemoMetalPrefill {
         float4 inv=1.f/simd_sum(lane<8?sums[lane]:float4(0.f));
         for(uint i=tid;i<end;i+=256) buf[i]=bfloat4(a[i/256]*inv);
         threadgroup_barrier(mem_flags::mem_threadgroup);
-        float4 y(0.f);
+        // Share each address and probability across adjacent value columns.
+        // Keep all 256 threads for the original softmax reduction above.
+        if(tid>=128) return;
+        float4 y[2]={};
+        #pragma clang loop unroll_count(16)
         for(uint i=0;i<end;i++) {
             uint key=span<=2048?i:selected[row*2048+i];
-            y+=float4(buf[i])*float(values[key*256+tid]);
+            float4 weights=float4(buf[i]);
+            for(uint j=0;j<2;j++) y[j]+=weights*float(values[key*256+tid*2+j]);
         }
-        for(uint t=0;t<4;t++) out[(h+t)*256+tid]=bf(y[t]);
+        for(uint t=0;t<4;t++) for(uint j=0;j<2;j++) out[(h+t)*256+tid*2+j]=bf(y[j][t]);
     }
     """
 }

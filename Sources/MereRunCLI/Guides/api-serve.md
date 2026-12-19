@@ -194,6 +194,10 @@ download route.
   conversation prefix before the final message are retained; intermediate
   prefill chunks are not cloned. Checkpoints fork both attention KV and
   short-convolution state.
+- Native NemoChonk Metal reuses matching prefixes of the last text prompt
+  for requests of at least 4,096 tokens. Keep the document in an unchanged
+  message for follow-up questions. Set `MERERUN_NEMOCHONK_PREFIX_KV_CACHE=0`
+  to disable reuse. Image prompts bypass the cache.
 - Inkling 2 chat uses in-memory prefix KV reuse by default; set
   `MERERUN_INKLING2_PREFIX_KV_CACHE=0` for a baseline. Exact prompts and the
   stable conversation prefix before the final message are retained, with every

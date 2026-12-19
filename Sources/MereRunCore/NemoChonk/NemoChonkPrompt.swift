@@ -4,10 +4,25 @@ import MLX
 import MereRunNemoChonkModel
 
 struct NemoChonkPrompt {
+    // The longest text block is usually the document a user asks about
+    // across multiple turns. Tekken operates on bytes, so canonical Unicode
+    // equivalence is insufficient for a hit.
+    struct Document {
+        let text: String
+        let tokens: [Int]
+        let end: Int
+
+        func match(_ input: String, tokenizer: NemoChonkTokenizer) -> [Int]? {
+            if text.utf8.elementsEqual(input.utf8) { return tokens }
+            return tokenizer.encodeChangedSuffix(input, previous: text, tokens: tokens)
+        }
+    }
+
+    private(set) var document: Document?
     var tokens = [1]
     var images = [NemoChonkImagePlacement]()
 
-    init(_ request: ChatRequest, tokenizer: NemoChonkTokenizer) throws {
+    init(_ request: ChatRequest, tokenizer: NemoChonkTokenizer, previous: Document? = nil) throws {
         guard !request.requiresJSON, request.lora == nil, request.noRepeatNgramSize == nil,
               request.toolChoice == .auto else {
             throw ChatRequestIssue("request", "NemoChonk supports automatic tools, without constrained JSON, LoRA or n-gram blocking.")
@@ -44,7 +59,12 @@ struct NemoChonkPrompt {
             }
             for block in blocks {
                 switch block {
-                case .text(let text): tokens += tokenizer.encode(text)
+                case .text(let text):
+                    let encoded = previous?.match(text, tokenizer: tokenizer) ?? tokenizer.encode(text)
+                    if encoded.count >= 4096 && encoded.count > (document?.tokens.count ?? 0) {
+                        document = Document(text: text, tokens: encoded, end: tokens.count + encoded.count)
+                    }
+                    tokens += encoded
                 case .reasoning(let text, _) where message.role == .assistant:
                     tokens += [34] + tokenizer.encode(text) + [35]
                 case .image(let reference, _) where message.role == .user || message.role == .tool:

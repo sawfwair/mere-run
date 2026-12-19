@@ -44,7 +44,29 @@ public actor NemoChonkGenerator: ChatGenerator {
         #endif
     }
 
-    public init() {}
+    private let prefixKVCacheEnabled: Bool
+    private var document: NemoChonkPrompt.Document?
+    private var hits = 0
+    private var misses = 0
+    private var stores = 0
+    private var reused = 0
+
+    public init(prefixKVCacheEnabled: Bool = MereRunEnvironmentSwitch.isEnabled("MERERUN_NEMOCHONK_PREFIX_KV_CACHE", default: false)) {
+        self.prefixKVCacheEnabled = prefixKVCacheEnabled
+    }
+
+    func runtimePrefixKVCacheStats() async -> PrefixKVCacheStats? {
+        #if os(macOS) && arch(arm64)
+        let stored: Int
+        if case .metal(let decoder) = loaded?.backend { stored = decoder.cachedTokens }
+        else { stored = 0 }
+        return PrefixKVCacheStats(enabled: prefixKVCacheEnabled && (loaded?.metal ?? wantsMetal()),
+                                  entries: stored > 0 ? 1 : 0, maxEntries: 1, hits: hits, misses: misses,
+                                  storedPrefixes: stores, reusedTokens: reused, storedTokens: stored)
+        #else
+        return nil
+        #endif
+    }
 
     private func load(_ path: String?, _ progress: (@Sendable (ChatProgress) -> Void)?,
                       tokenizer: NemoChonkTokenizer? = nil, useMetal: Bool? = nil) throws {
@@ -77,6 +99,11 @@ public actor NemoChonkGenerator: ChatGenerator {
 
     public func unload() {
         loaded = nil
+        document = nil
+        hits = 0
+        misses = 0
+        stores = 0
+        reused = 0
         Memory.clearCache()
     }
 
@@ -90,7 +117,8 @@ public actor NemoChonkGenerator: ChatGenerator {
         let tokenizer: NemoChonkTokenizer
         if let loaded, loaded.root == root { tokenizer = loaded.tokenizer }
         else { tokenizer = try NemoChonkTokenizer(root: root) }
-        let prompt = try NemoChonkPrompt(request, tokenizer: tokenizer)
+        let previous = loaded?.root == root && request.prefixCachePolicy == nil ? document : nil
+        let prompt = try NemoChonkPrompt(request, tokenizer: tokenizer, previous: previous)
         return try ChatPreparedPrompt(tokens: prompt.tokens, contextLimit: context(request))
     }
 
@@ -108,7 +136,8 @@ public actor NemoChonkGenerator: ChatGenerator {
             if let loaded, loaded.root == root { tokenizer = loaded.tokenizer }
             else { tokenizer = try NemoChonkTokenizer(root: root) }
             if let seed = request.seed { MLXRandom.seed(seed) }
-            let prompt = try NemoChonkPrompt(request, tokenizer: tokenizer)
+            let previous = loaded?.root == root && request.prefixCachePolicy == nil ? document : nil
+            let prompt = try NemoChonkPrompt(request, tokenizer: tokenizer, previous: previous)
             let n = prompt.tokens.count
             let budget = min(request.maxTokens, context(request) - n)
             guard budget > 0 else { throw ChatRequestIssue("context-size", "Leave room for output after \(n) prompt tokens.") }
@@ -118,6 +147,8 @@ public actor NemoChonkGenerator: ChatGenerator {
             let loadTime = Date().timeIntervalSince(start)
             let prefill = Date()
             let cache = NemoChonkCache()
+            var readTokens = 0
+            var writtenTokens = 0
             var logits: MLXArray?
             switch backend {
             case .mlx(let model):
@@ -129,7 +160,18 @@ public actor NemoChonkGenerator: ChatGenerator {
                 }
             #if os(macOS) && arch(arm64)
             case .metal(let decoder):
-                logits = try decoder.prefill(prompt.tokens, images: prompt.images, limit: n + budget, speculate: mtp)
+                document = nil
+                logits = try decoder.prefill(prompt.tokens, images: prompt.images, limit: n + budget, speculate: mtp,
+                                             reusePrefix: prefixKVCacheEnabled && request.prefixCachePolicy == nil,
+                                             documentEnd: prompt.document?.end)
+                if decoder.cachedTokens > 0 {
+                    document = prompt.document
+                    readTokens = decoder.reusedTokens
+                    writtenTokens = decoder.cachedTokens - readTokens
+                    if readTokens > 0 { hits += 1 } else { misses += 1 }
+                    if writtenTokens > 0 { stores += 1 }
+                    reused += readTokens
+                }
             #endif
             }
             guard let logits else { throw ChatRequestIssue("messages", "Empty prompt.") }
@@ -165,14 +207,20 @@ public actor NemoChonkGenerator: ChatGenerator {
             for event in channels.append("", final: true) { progressHandler?(.init(stage: .generating, event: event)) }
             let trimmed = TextGenerationStopSequences.trimming(output, sequences: request.stopSequences)
             let calls = NemoChonkPrompt.toolCalls(result.generatedTokens, tokenizer: tokenizer, request: request)
-            return ChatResponse(
+            var response = ChatResponse(
                 generatedText: trimmed.text, tokensGenerated: result.generatedTokens.count, showThinking: request.showThinking,
                 timing: ChatTiming(loadSeconds: loadTime, prefillSeconds: prefillTime, decodeSeconds: result.decodeSeconds,
                                    firstTokenSeconds: result.firstTokenSeconds, kvCacheMode: .default,
-                                   prefillKVCache: "bf16", decodeKVCache: "bf16"),
+                                   prefillKVCache: "bf16", decodeKVCache: "bf16",
+                                   prefillTokensPerSecond: prefillTime > 0 ? Double(n - readTokens) / prefillTime : nil,
+                                   decodeTokensPerSecond: result.decodeSeconds > 0
+                                       ? Double(result.generatedTokens.count) / result.decodeSeconds : nil),
                 toolCalls: calls.isEmpty ? nil : calls, promptTokens: n,
                 finishReason: trimmed.matchedSequence != nil ? .stopSequence : (result.generatedTokens.count == budget ? .length : .stop),
                 logprobs: result.logprobs)
+            response.cacheReadTokens = readTokens
+            response.cacheCreationTokens = writtenTokens
+            return response
         }
     }
 }

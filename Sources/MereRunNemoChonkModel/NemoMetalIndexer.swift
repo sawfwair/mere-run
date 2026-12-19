@@ -29,20 +29,34 @@ extension NemoMetalSource {
         }
     }
     // One SIMD group scores a historical key against all four index heads.
-    // Map IEEE floats to unsigned keys in ascending numerical order.
-    kernel void indexScores(F q, B keys, F weights, device uint *rank, ARGS) {
-        uint i=gid/32, r=i/d.z, p=i%d.z;
-        if(p>d.y+r) return;
-        float4 key=float4(*((device const bfloat4*)(keys+p*128+lane*4)));
-        float score=0.f;
-        for(uint h=0;h<4;h++) {
-            uint head=r*4+h;
-            float4 query=*((device float4*)(q+head*128+lane*4));
-            float hit=bf(simd_sum(dot(query,key)));
-            score+=weights[head]*max(hit,0.f);
+    // Each SIMD group reuses a block of keys across several query rows.
+    // Preserve the same four-feature dot product and head order for decode.
+    template<uint Q, uint K>
+    inline void indexBlock(F q, B keys, F weights, device uint *rank, uint4 d, uint gid, uint lane) {
+        uint group=gid/32, blocks=d.z/K, row=group/blocks*Q, p=group%blocks*K;
+        if(p>=d.y+row+Q) return;
+        float4 key[K];
+        for(uint j=0;j<K;j++) key[j]=float4(*((device const bfloat4*)(keys+(p+j)*128+lane*4)));
+        for(uint r=row;r<min(row+Q,d.x);r++) {
+            float score[K]={};
+            for(uint h=0;h<4;h++) {
+                uint head=r*4+h;
+                float4 query=*((device float4*)(q+head*128+lane*4));
+                for(uint j=0;j<K;j++) {
+                    float hit=bf(simd_sum(dot(query,key[j])));
+                    score[j]+=weights[head]*max(hit,0.f);
+                }
+            }
+            if(!lane) for(uint j=0;j<K;j++) {
+                if(p+j<=d.y+r) storeRank(rank,d,r,p+j,score[j]);
+            }
         }
-        uint bits=as_type<uint>(score==0.f?0.f:score);
-        if(!lane) rank[i]=bits^((bits>>31)?0xffffffffu:0x80000000u);
+    }
+    kernel void indexScores(F q, B keys, F weights, device uint *rank, ARGS) {
+        indexBlock<1,1>(q,keys,weights,rank,d,gid,lane);
+    }
+    kernel void indexTile(F q, B keys, F weights, device uint *rank, ARGS) {
+        indexBlock<8,4>(q,keys,weights,rank,d,gid,lane);
     }
 
     // A single group per row finds the exact kth key by descending radix

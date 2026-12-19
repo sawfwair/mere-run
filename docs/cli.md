@@ -4729,6 +4729,10 @@ Security defaults:
   the stable conversation prefix before the final message instead of cloning
   every intermediate prefill chunk. Checkpoints fork both attention KV and
   short-convolution state.
+- Native NemoChonk Metal reuses matching prefixes of the last text prompt
+  for requests of at least 4,096 tokens. Keep the document in an unchanged
+  message for follow-up questions. Set `MERERUN_NEMOCHONK_PREFIX_KV_CACHE=0`
+  to disable reuse. Image prompts bypass the cache.
 - Inkling 2 chat uses in-memory prefix KV reuse by default in `api serve`; set
   `MERERUN_INKLING2_PREFIX_KV_CACHE=0` for a baseline. It retains exact prompts
   and the stable conversation prefix before the final message. Each checkpoint

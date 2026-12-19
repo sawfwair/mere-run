@@ -25,31 +25,33 @@ head by default. Set `MERERUN_NEMOCHONK_MTP=0` for target-only Metal.
 
 `NemoMetalPlan` binds the weights once per load. On Apple GPU family 10
 or later with macOS 26.2 or later, `NemoMetalPrefill` processes up to
-512 tokens per submission. Batches of 128 or more tokens use Metal 4
-matrix operations on BF16 inputs with FP32 accumulation. Dense projections
-reuse a packed input buffer. Routed expert projections expand only the
-current tile from the original MXFP4 weights in threadgroup memory.
-Attention reuses each selected key across eight heads and each value
-across four heads. The causal mask and the number of selected keys stay
-the same. Matrix operations change the summation order, so long prompts
-can produce different logits and continuations.
+4,096 tokens per batch. A wide batch passes through the model in smaller
+submissions so cancellation stays responsive. The Metal 4 kernels use matrix
+operations on BF16 inputs with FP32 accumulation. Dense projections reuse
+a packed input buffer. Each attention SIMD group scores eight keys against
+four heads. The value kernel uses the same softmax reduction as the direct
+path and accumulates two adjacent columns per thread.
 
-Older devices and small batches use up to 64 rows and a 4 × 4 SIMD tile.
-The final few tokens use four-, two- or one-row projections. No padding
-advances the recurrent state.
+Older devices and batches below 128 tokens use up to 64 rows and a 4 × 4
+SIMD tile. The final few tokens use four-, two- or one-row projections.
+The matrix and SIMD paths sum products in different orders, so a trailing
+64-row batch from the previous 512-token schedule stays on the SIMD path.
+No padding advances the recurrent state.
 
 `NemoMetalExperts` groups routes on the GPU. Up to 32 routes share each
-tile in the matrix kernels, or four in the SIMD kernels. Both projections
-scatter results back to the original slots, preserving the weighted
-reduction order. The GPU determines the number of threadgroups for each
-projection. Decode and verification use the direct expert kernel.
+matrix job. The first projection gathers BF16 latent inputs once per job
+and keeps the squared activations in job order. Both projections expand
+only the current tile from the original MXFP4 weights in threadgroup
+memory. The second scatters results back to the original slots so the
+weighted reduction runs in the original order. SIMD tiles handle four
+routes at a time. Decode and verification use the direct expert kernel.
 
 `NemoMetalAttention` holds three recurrent states per layer, a 68-slot
 convolution ring and BF16 KV. Each batch saves up to its last four samples.
-Absolute positions select the live prefix. Prefill resets position zero
-and ignores the previous request’s storage. The decoder rounds the sum of
-prompt tokens and output budget up to a multiple of 8,192 and replaces the
-per-layer caches when that allocation changes. Each sparse layer stores
+Absolute positions select the live prefix. A fresh prefill starts at zero.
+The decoder rounds the sum of prompt tokens and output budget up to a
+multiple of 8,192. If that allocation changes, it resizes one table at a
+time and copies only the matched rows. Each sparse layer stores
 256 keys, 256 values and 128 index features per token in BF16. Eight
 target layers and one MTP layer use 11.25 GiB at the full window.
 
@@ -60,20 +62,28 @@ top 2,048, breaking ties by earlier position. Attention gathers their KV
 in chronological order. Each row uses its own causal length, including
 prefill and verification batches that straddle the boundary.
 
-Ranking uses at most 64 MiB of scores. Query tiles shrink to 16 rows at
-the full context. Above 32,768 tokens, parallel groups build histograms
-over 4,096-key stripes and reduce them to one cutoff per query. Prefix
-counts give each stripe its chronological output slots. On Apple10 the
-wide prompt kernel scores 16 queries against 64 keys at a time using
-BF16 inputs and FP32 accumulation. Matrix summation order can affect
-near ties. Decode keeps the SIMD dot product.
+The indexer borrows the expert buffers between feed-forward steps. On
+Apple10 with Metal 4 matrix support, ranks reuse the 512 MiB attention
+score buffer. This fits 128 queries at the full context. The fallback uses
+64 MiB and fits 16 queries. Every query still sees its entire causal history.
+
+For short prompts and partial batches, a SIMD group can score eight queries
+against four keys. Above 32,768 tokens, groups rank 4,096-key stripes.
+The first two radix passes read the high halves of the sortable FP32 words.
+Each lane keeps its maximum over 16 positions. Only groups that can still
+reach the cutoff need another read. Bit masks identify higher scores and
+ties that require the low bits to decide. Prefix counts give each stripe
+its chronological output slots. On Apple10
+the wide prompt kernel scores 16 queries against 64 keys at a time using
+BF16 inputs and FP32 accumulation. Matrix summation order can affect near
+ties. Decode retains the SIMD dot product.
 
 MTP position i pairs the normalized target readout at i with the embedding
-at i+1. Each prompt block fills draft KV before reusing a 512-row hidden
+at i+1. Each prompt block fills draft KV before reusing a 4,096-row hidden
 ring. Wrapped rows are also written contiguously for the verification
-head. During decode, the
-bundled head proposes up to two tokens. The second proposal uses the
-first draft readout in place of the unavailable next target readout.
+head. During decode, the bundled head proposes up to two tokens. The
+second proposal uses the first draft readout in place of the unavailable
+next target readout.
 
 Only the draft scores a shortlist. From the last target pass it takes
 the highest-scoring ID in each of 8,192 strided vocabulary buckets,
@@ -86,6 +96,30 @@ without a GPU submission. A mismatch discards the remaining proposals.
 The three-state ring keeps every possible committed prefix. The next
 pass rewrites rejected target KV and refreshes draft KV from committed
 target states before predicting again. No draft logits enter sampling.
+
+## Reusing a document
+
+`mere.run api serve` enables native text prefix reuse by default. Set
+`MERERUN_NEMOCHONK_PREFIX_KV_CACHE=0` for an uncached baseline. A decoder
+retains one prompt of at least 4,096 tokens. Its ID, KV and index tables
+remain in place. The generator can also reuse the longest text block's
+tokenization after a byte-for-byte UTF-8 comparison. When a question
+changes at the end of that block, the v15 tokenizer can re-encode the
+suffix at a verified piece boundary. Earlier edits use full tokenization.
+
+`NemoMetalPrefix` saves the last delta state and three convolution samples
+per layer, 30.2 MiB per checkpoint. It keeps two checkpoints near the end
+and up to three earlier ones for edits. One stays near the end of the
+document as the conversation grows. Checkpoints fall on 512-token
+boundaries so replay preserves the matrix and SIMD reduction paths. At
+least one prompt token is always recomputed for the final target readout.
+The MTP head needs the first token after a checkpoint to match as well.
+The verifier, sampler and generated history start fresh every time.
+
+A request publishes its checkpoints only after a successful prefill.
+An interrupted prefill, a short prompt or an image request discards them.
+A separately scoped cache policy bypasses this reuse. Unloading the model
+releases the document and its state.
 
 ## Metal vision
 
@@ -113,14 +147,19 @@ controls. Set `MERERUN_TEST_NEMOCHONK_MLX=1` for the same prompts on MLX.
 Run `swift test --filter NemoMetalTests` with sufficient unified memory.
 `swift test --filter NemoMetalSparseTests` checks the sparse selector,
 causality and KV gather on a supported GPU without a checkpoint.
+`swift test --filter NemoMetalPrefixTests` checks checkpoint selection and
+ring restores. With the installed-model flags it compares all logits across
+edits, page changes and decode steps.
 `swift test --filter NemoMetalContextTests` checks the workspace limits,
-wrapped verifier rows, agreement with the single-group selector, and
-causal selection at the last position of a million-token window.
+wrapped verifier rows, ties resolved by low score bits across stripes,
+agreement with the single-group selector and causal selection at the last
+position of a million-token window.
 `swift test --filter NemoMetalPrefillTests` compares tiled and grouped
 projections with the direct kernels and exercises convolution wraparound
 and speculative rejection. On Apple10 it also compares both matrix
-projections on exactly representable inputs and checks attention head
-sharing across the dense-to-sparse transition. Run
+projections on exactly representable inputs, checks the job layout, and
+compares each visible attention score and output across the dense-to-sparse
+transition. Run
 `swift test --filter NemoMetalDraftTests` to check the shortlist, draft
 scores, rejection and recovery of each committed prefix.
 
@@ -280,7 +319,7 @@ and finish reasons matched across all 159 pairs. The variable-length
 timings include two MTP requests that overlapped other host activity.
 Each long-context measurement is a single request per mode.
 
-### Full-window retrieval
+### Full-window retrieval with 512-token batches
 
 The release API ran on a 128 GiB M5 Max with Metal and MTP enabled,
 a 1,048,576-token context, temperature 1, top-p 1, min-p 0.005, high
@@ -306,3 +345,27 @@ reasoning hash, output length and stop reason. Their median time to first
 output was 27.3 s (range 26.5–30.8 s), with median decode of 53.5 tok/s.
 A separate image check placed a printed number after 33,000 filler tokens.
 The 33,195-token request returned all five digits correctly.
+
+### Document reuse measurements
+
+An intermediate 4,096-row release on the M5 Max used a resident API server
+with Metal and MTP, temperature 1, top-p 1, min-p 0.005 and high reasoning
+effort. Each document placed three four-digit codes near 7%, 51% and 94%
+of the input. Fresh requests read zero cached tokens. Follow-ups sent the
+same document, its three-code answer and a question about one code. Times
+start at the HTTP request and end at the first streamed reasoning or text
+chunk. They exclude loading the checkpoint.
+
+| Input tokens | Fresh | Median of six follow-ups | Tokens reused per follow-up | Follow-ups answered correctly |
+| ---: | ---: | ---: | ---: | ---: |
+| 32,137 | 22.42 s | 0.53 s | 31,744 | 6/6 |
+| 130,636 | 93.11 s | 0.51 s | 130,560 | 6/6 |
+| 1,048,137 | 971.43 s | 0.55 s | 1,048,064 | 5/6 |
+
+All three fresh requests returned all three codes. A compiler overlapped
+part of the million-token fresh request. Its time is a single observation.
+One million-token follow-up, a separate reordered question at that length
+and a 130,636-token edit used all 320 output tokens on reasoning before
+answering. The measurements predate the final changes to index selection,
+edit checkpoints and suffix tokenization. They do not establish a speedup
+for those changes.
