@@ -201,6 +201,8 @@ Use `mere.run guide --model text-chat-gemma4-26b-a4b-bf16` for its text workflow
 | `vision-chat` | `vision-chat-medgemma-2-26b-a4b-4bit` |
 | `speech-asr` | `speech-asr-cohere-transcribe-2` |
 | `speech-asr` | `speech-asr-cohere-transcribe-2-nano` |
+| `audio` | `speech-dialog-dcn-1-7b-coreml` |
+| `audio` | `speech-dialog-dcn-1-7b-coreml-small` |
 | `audio` | `speech-fish-realtime1-mini-atd` |
 | `audio` | `speech-fish-realtime1-mini-thinker` |
 | `audio` | `speech-haru-4b` |
@@ -2264,6 +2266,8 @@ review the upstream repository's license before you use the weights.
 | `text-chat-laguna-s-2-1` | `poolside/Laguna-S-2.1-NVFP4-mlx` | 71.91 GB | Not required |
 | `text-chat-laguna-xs-2-1` | `poolside/Laguna-XS-2.1-NVFP4-mlx` | 21.57 GB | Not required |
 | `text-chat-inkling-small` | `Sawfwair/Inkling-Small-MLX-Mixed-2bit` | 84.56 GB | Not required |
+| `speech-dialog-dcn-1-7b-coreml` | `typealias/Dialog-DCN-1-1.7B-CoreML` | 2.70 GB | Not required |
+| `speech-dialog-dcn-1-7b-coreml-small` | `typealias/Dialog-DCN-1-1.7B-CoreML` | 2.20 GB | Not required |
 | `speech-fish-realtime1-mini-atd` | `fishaudio/realtime1-mini-atd` | 9.73 GB | Required |
 | `speech-fish-realtime1-mini-thinker` | `fishaudio/realtime1-mini-thinker` | 72.36 GB | Required |
 | `speech-haru-4b` | `higurashi-ai/Haru-4B` | 10.56 GB | — |

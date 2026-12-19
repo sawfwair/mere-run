@@ -2330,6 +2330,28 @@ speechConverse	videoOutputMode=video-only	speech converse --model 1 --input 1 --
 speechConverse	videoQuality=draft	speech converse --model 1 --input 1 --output 1 --reference-audio 1 --seed 1 1
 speechConverse	videoQuality=final	speech converse --model 1 --input 1 --output 1 --reference-audio 1 --seed 1 1
 speechConverse	voiceMode=clone	speech converse --model 1 --input 1 --output 1 --reference-audio 1 --seed 1 1
+speechDecide	default	speech decide '' --model speech-dialog-dcn-1-7b-coreml
+speechDecide	maximal	speech decide 1 --model 1 1
+speechDecide	maximal-booleans-off	speech decide 1 --model 1 1
+speechDecide	modelRoot=video-minimax-h3-ref2va	speech decide 1 --model 1 1
+speechDecide	modelRoot=video-wan22-ti2v-5b-mlx	speech decide 1 --model 1 1
+speechDecide	musicLMMode=disable	speech decide 1 --model 1 1
+speechDecide	musicLMMode=use	speech decide 1 --model 1 1
+speechDecide	musicMIDINoteOffset=-12	speech decide 1 --model 1 1
+speechDecide	musicTask=lego	speech decide 1 --model 1 1
+speechDecide	musicTask=repaint	speech decide 1 --model 1 1
+speechDecide	musicTrainingKind=lokr	speech decide 1 --model 1 1
+speechDecide	renderProfile=quality	speech decide 1 --model 1 1
+speechDecide	responseFormat=json_object	speech decide 1 --model 1 1
+speechDecide	responseFormat=text	speech decide 1 --model 1 1
+speechDecide	thinkingMode=automatic	speech decide 1 --model 1 1
+speechDecide	thinkingMode=hide	speech decide 1 --model 1 1
+speechDecide	thinkingMode=show	speech decide 1 --model 1 1
+speechDecide	videoOutputMode=audio-video	speech decide 1 --model 1 1
+speechDecide	videoOutputMode=video-only	speech decide 1 --model 1 1
+speechDecide	videoQuality=draft	speech decide 1 --model 1 1
+speechDecide	videoQuality=final	speech decide 1 --model 1 1
+speechDecide	voiceMode=clone	speech decide 1 --model 1 1
 speechDiarize	default	speech diarize '' --model speech-diarization-sortformer --format json --output ~/Documents/mere.run/Audio/diarize-speakers-<stamp>.json --threshold 0.5 --min-duration 0.25 --merge-gap 0.25 --quiet
 speechDiarize	maximal	speech diarize 1 --model 1 --format 1 --output 1 --threshold 1 --min-duration 0.75 --merge-gap 0.75 --latency 1 --quiet 1
 speechDiarize	maximal-booleans-off	speech diarize 1 --model 1 --format 1 --output 1 --threshold 1 --min-duration 0.75 --merge-gap 0.75 --latency 1 1

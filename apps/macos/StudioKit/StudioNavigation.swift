@@ -158,7 +158,7 @@ package enum StudioDomain: String, CaseIterable, Codable, Identifiable {
              .visionTrack, .visionTrackLive, .visionFaceDetect, .visionFaceEmbed, .visionFaceCompare,
              .visionFaceBatch, .visionPose, .visionFlow:
             self = .vision
-        case .speechTranscribe, .speechRoute, .speechDiarize, .speechDiarizeLive, .speechListen, .speechRealtime, .audioEnhance:
+        case .speechTranscribe, .speechDecide, .speechRoute, .speechDiarize, .speechDiarizeLive, .speechListen, .speechRealtime, .audioEnhance:
             self = .audio
         case .textEmbed, .textAnonymize, .textDecide, .textClassify, .textExtract:
             self = .text

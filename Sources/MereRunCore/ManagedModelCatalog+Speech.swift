@@ -2,6 +2,8 @@ import Foundation
 
 extension ManagedModelCatalog {
     static let speechSpecs: [ManagedModelSpec] = cohereTranscribeSpecs + [
+        DialogDCNResources.spec(imperceptible: false),
+        DialogDCNResources.spec(imperceptible: true),
         FishRealtimeResources.spec(atd: true),
         FishRealtimeResources.spec(atd: false),
         ManagedModelSpec(
