@@ -103,28 +103,42 @@ class GlimmerBenchmarkTests(unittest.TestCase):
             self.measure("mere", proposals=15, drafted=194)
 
     def test_task_history_keeps_records_out_of_the_question(self):
-        self.assertEqual(set(benchmark.BRIEFS), {name for name, _, _ in benchmark.TASKS})
-        self.assertTrue(set(benchmark.BRIEFS).isdisjoint(name for name, *_ in benchmark.SHORT_ANSWERS))
-        for i, (name, size, prompt) in enumerate(benchmark.TASKS):
-            natural = benchmark.task_messages(i, name, prompt, size, None)
+        tasks = list(benchmark.TASKS) + [(name, size, prompt) for name, size, _, prompt in benchmark.SHORT_ANSWERS]
+        for i, (_, size, prompt) in enumerate(tasks):
+            natural = benchmark.task_messages(i, prompt, size, None)
             self.assertEqual(natural, [{"role": "user", "content": prompt}])
-            brief = benchmark.task_messages(i, name, prompt, size, 512)
-            self.assertEqual([m["role"] for m in brief], ["user", "assistant", "user"])
-            self.assertEqual(brief[0]["content"], benchmark.BRIEFS[name])
-            long = benchmark.task_messages(i, name, prompt, size, 8192)
-            self.assertIn("Background data", long[0]["content"])
-            self.assertTrue(long[0]["content"].endswith(brief[0]["content"]))
-            self.assertEqual(long[-1], natural[-1])
+            for n in (256, 257, 512, 8192):
+                messages = benchmark.task_messages(i, prompt, size, n)
+                self.assertEqual(messages, benchmark.task_messages(i, prompt, size, n))
+                self.assertEqual([m["role"] for m in messages], ["user", "assistant", "user"])
+                self.assertEqual(messages[-1], natural[0])
+                extra = n - size - 36
+                self.assertEqual(messages[0]["content"].startswith("Please "), bool(extra % 2))
+                records = messages[1]["content"]
+                self.assertEqual(len(records.split()), 1 + extra // 2)
+                for line in records.splitlines():
+                    self.assertRegex(line, r"^[0-9]{3}(?: [0-9]{3}){0,3}$")
+        self.assertNotEqual(benchmark.task_messages(0, "test", 200, 512)[1],
+                            benchmark.task_messages(1, "test", 200, 512)[1])
 
     def test_rejects_transcribed_prompts_and_background_records(self):
         records = "".join(f"{i:03d} 110 120 130\n" for i in range(8))
         with self.assertRaisesRegex(ValueError, "background"):
             self.measure("mere", thinking=records)
+        with self.assertRaisesRegex(ValueError, "background"):
+            self.measure("meta", text=" ".join(records.split()[:12]))
+        benchmark.check_for_echo([], " ".join(records.split()[:11]))
         words = " ".join(f"word{i}" for i in range(120))
         messages = [{"role": "user", "content": words}]
         with self.assertRaisesRegex(ValueError, "copied"):
             benchmark.check_for_echo(messages, "Task " + words)
-        benchmark.check_for_echo(messages, words + " " + " ".join(f"answer{i}" for i in range(160)))
+        other = " ".join(f"answer{i}" for i in range(120))
+        self.assertIsNone(benchmark.check_for_echo(messages, "short"))
+        self.assertEqual(benchmark.check_for_echo(messages, words + " " + other), 0.5)
+        with self.assertRaisesRegex(ValueError, "copied"):
+            benchmark.check_for_echo(messages, words + " " + " ".join(other.split()[:72]))
+        row, _, _ = self.measure("mere", thinking=other)
+        self.assertEqual(row["prompt_match_fraction"], 0.0)
 
     def test_retrieval_has_one_target_in_the_earlier_part_of_the_archive(self):
         prompt, marker = benchmark.retrieval_prompt(65536)
@@ -133,8 +147,8 @@ class GlimmerBenchmarkTests(unittest.TestCase):
         self.assertEqual((prompt, marker), benchmark.retrieval_prompt(65536))
         self.assertNotEqual(marker, benchmark.retrieval_prompt(130560)[1])
 
-    def stream(self, final=True, answer_at=32, cap=None, model="test", cached=0):
-        deltas = [dict(reasoning_content="abcdefghij"), dict(reasoning="klmn"), dict(content="answer")]
+    def stream(self, final=True, answer_at=32, cap=None, model="test", cached=0, answer="answer"):
+        deltas = [dict(reasoning_content="abcdefghij"), dict(reasoning="klmn"), dict(content=answer)]
         events = [dict(model=model, choices=[dict(delta=delta)]) for delta in deltas]
         events.append(dict(model=model, choices=[dict(finish_reason="stop", delta={})]))
         usage = dict(prompt_tokens=245, completion_tokens=22, prompt_tokens_details=dict(cached_tokens=cached))
@@ -172,7 +186,8 @@ class GlimmerBenchmarkTests(unittest.TestCase):
         self.assertEqual(short["answer_tokens_30s"], 6)
 
     def test_stream_rejects_disconnects_cache_hits_and_wrong_models(self):
-        for options in [dict(final=False), dict(cached=24), dict(model="unexpected")]:
+        for options in [dict(final=False), dict(cached=24), dict(model="unexpected"),
+                        dict(answer=" ".join(f"{n:03d}" for n in range(12)))]:
             with self.subTest(options=options), self.assertRaises(ValueError):
                 self.stream(**options)
 

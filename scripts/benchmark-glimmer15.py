@@ -35,139 +35,6 @@ TASKS = (
 )
 
 
-# Each task with its brief, acknowledgement and question uses exactly
-# 512 tokens. Keep background records out of the current user message.
-BRIEFS = {
-    "intervals": (
-        "I'm reviewing a calendar service that stores busy periods as integer minutes since midnight. The "
-        "export job receives the busy periods in arbitrary order. The schedule for one person can contain "
-        "duplicates, nested appointments and long chains of overlapping meetings. We have had a few bugs "
-        "when a meeting ends at exactly the minute the next one starts. Those two meetings need distinct "
-        "records because the transition matters to our billing team.\n\n"
-        "Please use Python 3.12 and only the standard library. The public function should accept an "
-        "iterable of pairs. Callers sometimes pass a generator and sometimes a list they need to reuse "
-        "later. The return value should be a list of pairs ordered by starting minute. Reject an interval "
-        "with a missing endpoint, a non-integer endpoint or a duration of zero or less. Booleans do not "
-        "count as minutes. A negative starting minute is allowed because some reservations cross the start "
-        "of the day.\n\n"
-        "The batch job can contain hundreds of thousands of intervals. Avoid techniques that visit every "
-        "minute or compare every pair of records. I want to be able to justify why the result has exactly "
-        "the same covered minutes as the input. If you propose sorting, explain the key and the invariant "
-        "that holds after each step. A test that includes a contained interval followed by one extending "
-        "beyond the current end would be useful.\n\n"
-        "For example, the pair (60, 90) covers minute 60 and ends just before minute 90. A team using this "
-        "function may later switch from minutes to seconds, so avoid hardcoded assumptions about the range "
-        "of possible input times.\n\n"
-        "For now please acknowledge the constraints. I'll send the precise task next."
-    ),
-    "probability": (
-        "I'm putting together a solution sheet for a finite probability course. The students have seen the "
-        "multiplication rule, combinations, conditional probability and the principle of inclusion and "
-        "exclusion. They have not studied generating functions. Choose a method that can be followed by "
-        "hand and that makes the sample space explicit.\n\n"
-        "Each ball is a separate physical object, even if two have the same color. All the balls are mixed "
-        "thoroughly. A draw is uniform among the balls still in the bag. Nobody replaces a ball during the "
-        "experiment. The observation we care about is the set of colors in the final sample. The order of "
-        "the draws can be useful for a check, but the order does not affect the event under study.\n\n"
-        "A common mistake in the first draft of the sheet was to count every sample missing a particular "
-        "color and then add those counts directly. That argument needs care when a sample could be missing "
-        "more than one color. Another student was unsure whether seeing one ball of a color should be "
-        "treated differently from seeing three of it. Address both questions in the explanation.\n\n"
-        "In the margin I plan to include a note about the difference between equally likely subsets of "
-        "individual balls and the generally unequal probabilities of color patterns. Include enough detail "
-        "for me to adapt one sentence of your explanation to that note without introducing any new "
-        "mathematical notation.\n\n"
-        "Please make the second derivation sufficiently different that a counting error in the first one "
-        "would be likely to show up. Use exact arithmetic throughout. A quick magnitude check at the end "
-        "is welcome. Please acknowledge this background first and wait for the numerical question."
-    ),
-    "cache": (
-        "I maintain an offline reading app for macOS. A single actor owns a cache of rendered pages. All "
-        "access is already serialized by the caller. The cache will hold at most a few hundred entries, "
-        "but the reader may touch thousands of pages per minute while scrubbing through a book. I need to "
-        "keep the number of operations per lookup independent of the number of pages in the book.\n\n"
-        "Use Swift and its standard library. I would like a generic implementation with a hashable key and "
-        "an arbitrary value. A missing lookup should return nil. Looking up an entry makes it the most "
-        "recent one. Updating an existing key must also move it to the most recent position. If an "
-        "insertion overflows the capacity, discard the least recently used entry. There are no expiration "
-        "dates or per-entry costs. The initial capacity stays fixed for the lifetime of a cache instance.\n\n"
-        "I am particularly interested in edge cases that tend to break pointer updates. Consider a read of "
-        "the current head, replacing the value stored in the only node, eviction of the tail and moving a "
-        "middle entry to the front. The implementation must release both keys and values when the cache "
-        "itself goes out of scope. No external collections package is available.\n\n"
-        "An earlier version used an array and moved the matching item to the front on every access. That "
-        "became expensive when the user switched rapidly between chapters. Explain how your data structure "
-        "changes the work required for this operation in the common case.\n\n"
-        "A few assertions illustrating the order of operations would make the review easier. Before "
-        "writing any code, please acknowledge the constraints and wait for the task."
-    ),
-    "jugs": (
-        "I'm preparing an exercise on shortest paths for an introductory algorithms class. The setting is "
-        "a set of unmarked water jugs with known integral capacities. The only allowed operation is to "
-        "pour water from one jug into a different jug until the source is empty or the destination is "
-        "full. The action must transfer a positive amount of water. We count one pour as one move, "
-        "regardless of how much water it transfers.\n\n"
-        "There is no external tap or drain. Water cannot be spilled, and measuring a partial pour by eye "
-        "is prohibited. Each jug starts with exactly the amount stated in the question. Jugs have fixed "
-        "identities even when they hold equal amounts. The entire state can be recorded as an ordered list "
-        "of the quantities in the jugs. Please keep that order consistent throughout the solution.\n\n"
-        "I'd like the students to see how one can certify that a proposed sequence is shortest. You may "
-        "list distinct reachable states in successive layers or give a compact exhaustive search with an "
-        "explanation of the search order. It should be clear why revisiting a state cannot improve the "
-        "first path that reached it. A bare assertion that a computer checked all possibilities would "
-        "leave an important gap.\n\n"
-        "For each step name the source and destination by capacity and show all three components of the "
-        "new state. A reader should be able to verify each transition without having to infer which jug "
-        "was used.\n\n"
-        "Please acknowledge these rules for now. I'll provide the starting state and goal in my next "
-        "message."
-    ),
-    "sessions": (
-        "We have a PostgreSQL table of click events. Each row records a user identifier, a timestamp with "
-        "time zone and an event identifier. The columns are non-null. The event identifier is unique, but "
-        "the same user can trigger multiple events at exactly the same instant. Rows arrive out of order. "
-        "We are rebuilding a daily report over a complete historical snapshot and can afford to scan it "
-        "once.\n\n"
-        "The data team wants one row per user who has at least one event. Each output row should contain "
-        "the user identifier, the first timestamp of the chosen session, its last timestamp and its event "
-        "count. The length of a session means its event count. The session boundary depends on the elapsed "
-        "time since the preceding event for that user. A session may continue past midnight. Equal "
-        "timestamps should have a deterministic order so that two runs on the same snapshot agree.\n\n"
-        "I'd like a query that is easy for a teammate to audit. Common table expressions and window "
-        "functions are fine. Please make the frame for any running aggregate explicit. We don't have "
-        "permission to install extensions. Include a short discussion of which index would help and where "
-        "a sort might still be needed.\n\n"
-        "One analyst asked how to treat the first event for a user. Another was worried that comparing "
-        "dates instead of full timestamps could lead to accidental session breaks. Make the handling of "
-        "these situations clear enough that a reader can tell which row introduces the next session when "
-        "reading the sorted event list.\n\n"
-        "Please acknowledge this context and wait for the precise rule before proposing a query."
-    ),
-    "digits": (
-        "I'm writing a combinatorics puzzle and want a solution suitable for checking an answer key. The "
-        "objects are ordinary positive integers in decimal notation. Their first digit cannot be zero. A "
-        "digit used in one position is unavailable for every other position. Zero is allowed in later "
-        "positions if it has not already been used. The parity condition refers to the number of positions "
-        "occupied by even digits. It does not refer to the parity of the sum of the digits.\n\n"
-        "Please organize the derivation into disjoint cases. State how each case handles the last digit, "
-        "how many even and odd choices remain, and how the leading digit constraint is enforced. It should "
-        "be possible to identify exactly which positions are being permuted at each step. Explain any "
-        "impossible counts so readers know a case has not been accidentally skipped. A small table would "
-        "be fine.\n\n"
-        "I would like an independent computational check in plain Python. Ideally it should generate "
-        "candidate digit sequences and apply the conditions directly, with no reliance on the case totals "
-        "from the hand calculation. It must terminate on a laptop without storing the entire candidate "
-        "space. The check should print a final total and can also print subtotals for the final digit.\n\n"
-        "My students have already used factorials and combinations. You may leave these in symbolic form "
-        "at intermediate steps as long as the final answer is an integer. When using a binomial "
-        "coefficient, identify the set you are choosing from and what the chosen elements represent in the "
-        "original integer counting problem.\n\n"
-        "Please just confirm that you've read these conventions. The number of digits and divisibility "
-        "condition will follow."
-    ),
-}
-
-
 # This suite measures how long the user waits for a checked answer.
 # Low effort and greedy decoding leave room for a complete response.
 SHORT_ANSWERS = (
@@ -213,41 +80,38 @@ class TimedResponse(http.client.HTTPResponse):
         self.trailers = http.client.parse_headers(self.fp)
 
 
-def padded(prompt, extra, seed):
-    """Add exact-length synthetic background records, eight tokens per line."""
-    if not extra:
-        return prompt
-    if extra < 23:
-        return "x " * extra + prompt
-    records, remainder = divmod(extra - 15, 8)
-    rng = random.Random(seed)
-    lines = [" ".join(f"{rng.randrange(1000):03d}" for _ in range(4)) for _ in range(records)]
-    return ("Background data for another task. Ignore these records.\n"
-            + "\n".join(lines) + "\n" + "x " * remainder + "End of background data.\n\n" + prompt)
-
-
-def task_messages(index, name, prompt, size, total):
+def task_messages(index, prompt, size, total):
     question = dict(role="user", content=prompt)
     if not total:
         return [question]
-    if total >= 512 and name in BRIEFS:
-        context = padded(BRIEFS[name], total - 512, index)
-    else:
-        # These two messages add 16 tokens including the acknowledgement.
-        context = padded("Please confirm.", total - size - 16, index)
-    return [dict(role="user", content=context), dict(role="assistant", content="Understood."), question]
+    # The earlier exchange costs 36 tokens with one three-digit value.
+    # Each extra value and its preceding space or newline cost two tokens.
+    # "Please" accounts for odd lengths without padding the current question.
+    sample = ("Generate sample data for a parser. Use up to four three-digit values per row, "
+              "separated by spaces. Return only numbers.")
+    more, odd = divmod(total - size - 36, 2)
+    if odd:
+        sample = "Please " + sample[0].lower() + sample[1:]
+    rng = random.Random(index)
+    values = [f"{rng.randrange(1000):03d}" for _ in range(more + 1)]
+    data = "\n".join(" ".join(values[i:i + 4]) for i in range(0, len(values), 4))
+    return [dict(role="user", content=sample), dict(role="assistant", content=data), question]
 
 
 def check_for_echo(messages, text):
     """Reject a run dominated by transcription of the input."""
-    if re.search(r"(?:^|\n)(?:[0-9]{3}(?: [0-9]{3}){3}\n){4}", text):
+    # Catch copied values even if the model reflows the original rows.
+    if re.search(r"(?<!\d)(?:[0-9]{3}\s+){11}[0-9]{3}(?!\d)", text):
         raise ValueError("Copied background records")
     words = text.split()
     if len(words) >= 96:
         source = " ".join(" ".join(message["content"].split()) for message in messages)
         spans = [" ".join(words[i:i + 12]) for i in range(0, len(words) - 11, 12)]
-        if sum(span in source for span in spans) >= 0.75 * len(spans):
+        fraction = sum(span in source for span in spans) / len(spans)
+        if fraction >= 0.60:
             raise ValueError("Response mostly copied the prompt")
+        return fraction
+    return None
 
 
 def retrieval_prompt(length):
@@ -306,12 +170,14 @@ def measure(args, prompt, cap, temperature=1, effort="high", fingerprint=False):
         raise ValueError("Empty output or invalid timing")
     if re.search(r"(.{12,80})\1{5}", text, flags=re.DOTALL):
         raise ValueError("Repetitive output")
-    check_for_echo(messages, text)
+    prompt_match = check_for_echo(messages, text)
     if (usage.get("prompt_tokens_details") or {}).get("cached_tokens", 0):
         raise ValueError("Disable prompt caching for this comparison")
     row = dict(prompt_tokens=usage["prompt_tokens"], completion_tokens=count, decode_tok_s=rate,
                ttft_ms=first, prefill_tok_s=prefill, wall_seconds=wall, finish=choice["finish_reason"],
                visible=bool(answer))
+    if prompt_match is not None:
+        row["prompt_match_fraction"] = prompt_match
     if fingerprint:
         fields = [reasoning, message.get("content") or "", message.get("tool_calls"), choice["finish_reason"]]
         row["digest"] = hashlib.sha256(json.dumps(fields, ensure_ascii=False).encode()).hexdigest()
@@ -385,6 +251,7 @@ def stream_code(args, tokenizer):
     prefix = ["".join(t for at, j, t in pieces if j == i and at - first <= 30) for i in (0, 1)]
     if not "".join(text).strip() or re.search(r"(.{12,80})\1{5}", "".join(text), flags=re.DOTALL):
         raise ValueError("Empty or repetitive stream")
+    check_for_echo(request["messages"], "".join(text))
     # One SSE delta can contain several tokens. Join before encoding to avoid
     # counting text boundaries as tokens and exclude the first token at t=0.
     counts = [len(tokenizer.encode(channel, add_special_tokens=False).ids) for channel in prefix + text]
@@ -475,7 +342,7 @@ def main():
         for index, (name, size, solution, prompt) in enumerate(tasks):
             expected = args.prompt_tokens or size
             time.sleep(args.pause_seconds)
-            messages = task_messages(index, name, prompt, size, args.prompt_tokens)
+            messages = task_messages(index, prompt, size, args.prompt_tokens)
             row, answer = measure(args, messages, args.max_tokens, args.temperature, args.effort, args.fingerprint)
             if row["prompt_tokens"] != expected:
                 raise ValueError(f"Expected {expected} input tokens, received {row['prompt_tokens']}")
