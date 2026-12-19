@@ -324,6 +324,8 @@ struct ModelBenchmarkVLM: AsyncParsableCommand {
             throw ValidationError("External VLM datasets require an API-servable managed model; '\(modelID)' is not one.")
         }
         switch engine.canonical {
+        case .textChatNemoChonk:
+            return .textChatNemoChonk
         case .textChatInkling2:
             return .textChatInkling2
         case .textChatFlint:

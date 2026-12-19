@@ -345,6 +345,7 @@ final class ManagedModelCatalogTests: XCTestCase {
         let expected = Set([
             ModelResolver.ModelID.medGemma2E4B.rawValue,
             ModelResolver.ModelID.medGemma2A4B.rawValue,
+            NemoChonkResources.modelID,
             D1Catalog.modelID,
             D1Catalog.omniModelID,
             "speech-tts-breeze-2",
@@ -401,6 +402,10 @@ final class ManagedModelCatalogTests: XCTestCase {
             "image-3d-trellis2-4b",
             MiniMaxMusic3Resources.modelID,
             MagentaRT3Resources.modelID,
+            ModelResolver.ModelID.deformerSmall.rawValue,
+            ModelResolver.ModelID.deformerMedium.rawValue,
+            ModelResolver.ModelID.deformerPaper.rawValue,
+            ModelResolver.ModelID.deformerPaperAdv.rawValue,
             YuE2Resources.modelID,
             SheetSage2Resources.modelID,
             YuE2Resources.legacyVAEModelID,

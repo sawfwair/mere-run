@@ -39,6 +39,7 @@ extension MereRunCapabilityCatalog {
         case medGemma2A4B = "medgemma-2-26b-a4b"
         case diffusionGemma = "diffusion-gemma"
         case flint
+        case nemoChonk = "nemochonk"
         case inkling2
         case inkling2Mini = "inkling2-mini"
         case inkling2MiniBase = "inkling2-mini-base"
@@ -129,6 +130,7 @@ extension MereRunCapabilityCatalog {
             .init(TextChatFamily.inkling2, title: "Inkling 2 Small", models: ["vision-chat-inkling-2-small"]),
             .init(TextChatFamily.inkling2MiniBase, title: "Inkling 2 Mini Base", models: ["vision-chat-inkling-2-mini-base"]),
             .init(TextChatFamily.inkling2Mini, title: "Inkling 2 Mini", models: inkling2MiniModels),
+            .init(TextChatFamily.nemoChonk, title: "NemoChonk Nano Preview", models: ["vision-chat-nemochonk-nano-95b-a7b"]),
             .init(TextChatFamily.flint, title: "Recursive Flint", models: ["text-chat-flint-4bit", "text-chat-flint-bf16"]),
             .init(TextChatFamily.kolibri, title: "Kolibri 1", models: [], localCheckpointOnly: true),
             .init(TextChatFamily.laguna, title: "Laguna", models: ["text-chat-laguna-s-2-1", "text-chat-laguna-xs-2-1"]),

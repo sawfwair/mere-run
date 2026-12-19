@@ -50,4 +50,30 @@ final class MusicSeparateCommandTests: XCTestCase {
         XCTAssertNil(denoise.overlap)
         XCTAssertNoThrow(try denoise.validate())
     }
+
+    func testParsesPinnedDeFormerModelsAndBFloat16ComputeType() throws {
+        for modelID in [
+            ModelResolver.ModelID.deformerSmall,
+            .deformerMedium,
+            .deformerPaper,
+            .deformerPaperAdv,
+        ] {
+            let command = try MusicSeparate.parse([
+                "mix.wav",
+                "--model", modelID.rawValue,
+                "--dtype", "bfloat16",
+                "--overlap", "4",
+            ])
+            XCTAssertEqual(command.model, modelID.rawValue)
+            XCTAssertEqual(command.dtype, "bfloat16")
+            XCTAssertEqual(command.overlap, 4)
+            XCTAssertNoThrow(try command.validate())
+        }
+
+        XCTAssertThrowsError(try MusicSeparate.parse([
+            "mix.wav",
+            "--model", ModelResolver.ModelID.deformerSmall.rawValue,
+            "--overlap", "11",
+        ]))
+    }
 }

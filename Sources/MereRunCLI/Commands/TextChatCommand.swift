@@ -50,6 +50,7 @@ struct TextChat: AsyncParsableCommand {
           - text-chat-laguna-xs-2-1 (Poolside Laguna XS 2.1 33B-A3B NVFP4)
           - text-chat-nemotron-35-lightning (NVIDIA Nemotron 3.5 Lightning 30B-A3B NVFP4 with DSpark)
           - omni-chat-nemotron3-nano-30b-a3b-bf16 (NVIDIA Nemotron 3 Nano Omni BF16)
+          - vision-chat-nemochonk-nano-95b-a7b (text and image chat, explicit model pull)
           - vision-chat-inkling-2-mini-base (raw text and image completion, explicit model pull)
           - text-chat-inkling-small (Inkling-Small 276B-A12B mixed MLX: routed-expert q2, non-routed BF16)
           - text-chat-lfm25-1.2b-bf16 (LiquidAI LFM2.5 1.2B Instruct BF16 with DSpark)
@@ -105,12 +106,12 @@ struct TextChat: AsyncParsableCommand {
     @Option(name: [.customLong("top-k")], help: "Top-k sampling cutoff. Default: no cutoff, or the model's published value where one exists (Laguna/Bonsai/Ornith: 20).")
     var topK: Int?
 
-    @Option(name: [.customLong("min-p")], help: "Min-p cutoff relative to the most likely token. Default: 0 (disabled), or 0.02 for Laguna S 2.1.")
+    @Option(name: [.customLong("min-p")], help: "Min-p cutoff relative to the most likely token. Default: 0 (disabled), 0.005 for NemoChonk, or 0.02 for Laguna S 2.1.")
     var minP: Double?
 
     @Option(
         name: [.customLong("reasoning-effort")],
-        help: "Reasoning effort from 0 through 1 for Qwen3.8, Bonsai 2.5, and Muse Glimmer, or 0 through 0.99 for Inkling-Small."
+        help: "Reasoning effort from 0 through 1 for NemoChonk, Qwen3.8, Bonsai 2.5, and Muse Glimmer, or 0 through 0.99 for Inkling-Small."
     )
     var reasoningEffort: Double?
 
@@ -568,6 +569,7 @@ struct TextChat: AsyncParsableCommand {
     var normalizedModelIdentifier: String {
         let trimmed = model.trimmingCharacters(in: .whitespacesAndNewlines)
         let local = Inkling2Resources.localModelRoot(for: trimmed) != nil
+            || NemoChonkResources.localModelRoot(for: trimmed) != nil
             || FlintResources.localModelRoot(for: trimmed) != nil
             || KolibriResources.localModelRoot(for: trimmed) != nil
             || SOVOmniResources.localModelRoot(for: trimmed) != nil
@@ -589,6 +591,7 @@ struct TextChat: AsyncParsableCommand {
                 URL(fileURLWithPath: (modelID as NSString).expandingTildeInPath)
             ).path
         }
+        if let root = NemoChonkResources.localModelRoot(for: modelID) { return root }
         return Inkling2Resources.localModelRoot(for: modelID) ?? FlintResources.localModelRoot(for: modelID) ?? KolibriResources.localModelRoot(for: modelID) ?? ManagedModelResolver.resolveInstalledModel(id: modelID)?.path
     }
 
@@ -636,6 +639,7 @@ struct TextChat: AsyncParsableCommand {
     ) -> TextChatPreflightReport {
         var diagnostics = resourceDiagnostics
         let inkling2 = Inkling2Resources.localModelRoot(for: modelID) != nil
+        let nemoChonk = NemoChonkResources.localModelRoot(for: modelID) != nil
         let flint = FlintResources.localModelRoot(for: modelID) != nil
         let kolibri = KolibriResources.handles(modelSpec: modelID)
         let localLFM2 = ModelFamilyIdentifier.lfm2Family(folder: modelID) != nil && installedModelPath != nil
@@ -645,7 +649,7 @@ struct TextChat: AsyncParsableCommand {
                 title: "Kolibri checkpoint is required",
                 message: "Pass a converted native Kolibri directory through --model or --model-root."
             ))
-        } else if !inkling2, !kolibri, !flint, !localLFM2, modelID.isEmpty || ManagedModelCatalog.spec(for: modelID) == nil {
+        } else if !inkling2, !nemoChonk, !kolibri, !flint, !localLFM2, modelID.isEmpty || ManagedModelCatalog.spec(for: modelID) == nil {
             diagnostics.append(.init(
                 id: "text_chat_model_unknown",
                 severity: .blocker,

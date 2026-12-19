@@ -71,6 +71,7 @@ public enum QuantizedModelManifestWriter {
             case .ideogram4: return .ideogram
             case .gemma4: return .gemma
             case .lfm2: return .liquid
+            case .nemoChonk: return .nemoChonk
             case .flint: return .flint
             case .laguna: return .laguna
             case .qwen35HybridMoE: return .qwen
@@ -98,7 +99,7 @@ public enum QuantizedModelManifestWriter {
             case .qwen3Coder, .northMiniCode: return .code
             case .lightOnOCR, .unlimitedOCR: return .ocr
             case .unlimitedSVG: return .vectorization
-            case .aceStep, .miniMaxMusic3, .yue2, .magentaRT2, .magentaRT3, .muScriptor, .sheetSage2, .roFormer: return .music
+            case .aceStep, .miniMaxMusic3, .yue2, .magentaRT2, .magentaRT3, .muScriptor, .sheetSage2, .roFormer, .deformer: return .music
             case .apBWE, .univerSR, .auk, .haru, .fishRealtimeATD, .fishRealtimeThinker: return .audio
             case .woosh, .mmaudio: return .sfx
             case .ltxVideo, .wanVideo, .miniMaxH3, .cosmos3Edge: return .video
@@ -160,7 +161,7 @@ public enum QuantizedModelManifestWriter {
                     return [.chat, .codeGeneration]
                 case .gemma4:
                     return [.chat]
-                case .museGlimmer:
+                case .nemoChonk, .museGlimmer:
                     return [.chat, .codeGeneration, .visionChat]
                 case .nemotronH:
                     return [.chat, .codeGeneration]
@@ -238,7 +239,7 @@ public enum QuantizedModelManifestWriter {
                     return [.musicAccompaniment]
                 case .muScriptor, .sheetSage2:
                     return [.musicTranscription]
-                case .roFormer:
+                case .roFormer, .deformer:
                     return [.musicSeparation]
                 case .auk:
                     return []
@@ -340,7 +341,7 @@ public enum QuantizedModelManifestWriter {
                 manifest.defaults = MereRunModelManifest.Defaults(steps: 40, cfg: 4.0)
             case .ideogram4:
                 manifest.defaults = MereRunModelManifest.Defaults(steps: 20, cfg: 7.0)
-            case .flint, .gemma4:
+            case .nemoChonk, .flint, .gemma4:
                 break
             case .museGlimmer, .nemotronH, .nemotronOmni:
                 break
@@ -357,7 +358,7 @@ public enum QuantizedModelManifestWriter {
                 break
             case .laya, .clef, .clairic, .d1, .nemotronDecision, .gliner25Decide, .qwen3TTS, .breezeTTS, .drama3TTS, .phononTTS, .qwen3ASR, .parakeetASR, .whistleASR, .nemotronTranscribeASR, .sovTranscribeASR, .cohereTranscribeASR, .sortformer, .qwen3Embedding, .embeddingGemma2, .embeddingGemma2CoreML, .pplxEmbedV2, .openAIPrivacyFilter,
                  .qwen3Coder, .northMiniCode, .lightOnOCR, .unlimitedOCR, .unlimitedSVG, .woosh, .mmaudio, .psiChat, .deepseekV4Flash,
-                 .magentaRT3, .muScriptor, .sheetSage2, .roFormer, .apBWE, .univerSR, .auk, .inkling2, .inkling, .haru, .fishRealtimeATD, .fishRealtimeThinker:
+                 .magentaRT3, .muScriptor, .sheetSage2, .roFormer, .deformer, .apBWE, .univerSR, .auk, .inkling2, .inkling, .haru, .fishRealtimeATD, .fishRealtimeThinker:
                 break
             case .aceStep, .magentaRT2, .ltxVideo:
                 manifest.defaults = MereRunModelManifest.Defaults(steps: 8, cfg: 1.0)

@@ -209,6 +209,7 @@ mereRunCoreDependencies.append("MereRunDecode")
 mereRunCoreDependencies.append("MereRunQwenModel")
 mereRunCoreDependencies.append("MereRunKolibriModel")
 mereRunCoreDependencies.append("MereRunFlintModel")
+mereRunCoreDependencies.append("MereRunNemoChonkModel")
 mereRunCoreDependencies.append("MereRunInkling2Model")
 mereRunCoreDependencies.append("MereRunNemotronBoltModel")
 mereRunCoreDependencies.append("MereRunGemmaModel")
@@ -489,6 +490,24 @@ targets.append(
     linkerSettings: prebuiltMLXLinkerSettings
   )
 )
+targets.append(
+  .target(
+    name: "MereRunNemoChonkModel",
+    dependencies: ["MereRunTensor"] + mlxDependency("MLX") + mlxDependency("MLXFast") + mlxDependency("MLXNN"),
+    path: "Sources/MereRunNemoChonkModel",
+    exclude: ["README.md"],
+    swiftSettings: commonSwiftSettings
+  )
+)
+targets.append(
+  .testTarget(
+    name: "NemoChonkRuntimeTests",
+    dependencies: ["MereRunNemoChonkModel", "MereRunMLXTestSupport"] + mlxDependency("MLX") + mlxDependency("MLXNN"),
+    path: "Tests/NemoChonkRuntimeTests",
+    swiftSettings: commonSwiftSettings
+  )
+)
+
 targets.append(
   .target(
     name: "MereRunFlintModel",
@@ -1028,6 +1047,7 @@ targets.append(
       "QwenImageEdit/Model/VAE/README.md",
       "QwenImageEdit/README.md",
       "README.md",
+      "DeFormer/README.md",
       "RoFormer/README.md",
       "SenseNovaU15/README.md",
       "Support/README.md",
@@ -1129,6 +1149,7 @@ targets.append(
       "MagentaRT3/README.md",
       "MiniMaxMusic3/README.md",
       "MuScriptor/README.md",
+      "DeFormer/README.md",
       "RoFormer/README.md",
       "UniverSR/README.md",
       "Woosh/README.md",

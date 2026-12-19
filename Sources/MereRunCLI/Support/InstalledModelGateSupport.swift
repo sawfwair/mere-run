@@ -257,7 +257,7 @@ enum InstalledModelSmokePlans {
                 try await runner.installedTextCheck(model: spec.id)
             }
 
-        case .inkling2, .flint, .diffusionGemma, .laguna, .inkling, .nemotronH, .codegenGGUF:
+        case .inkling2, .nemoChonk, .flint, .diffusionGemma, .laguna, .inkling, .nemotronH, .codegenGGUF:
             return direct(spec, route: "text chat") { runner in
                 try await runner.installedTextCheck(model: spec.id)
             }
@@ -607,7 +607,7 @@ enum InstalledModelSmokePlans {
                 try await runner.installedMusicTranscriptionCheck(model: spec.id)
             }
 
-        case .roFormer:
+        case .roFormer, .deformer:
             return direct(spec, route: "music separate") { runner in
                 try await runner.installedMusicSeparationCheck(model: spec.id)
             }
@@ -1886,6 +1886,11 @@ extension GateRunner {
             ["noreverb"]
         case ModelResolver.ModelID.melRoFormerDenoise.rawValue:
             ["dry"]
+        case ModelResolver.ModelID.deformerSmall.rawValue,
+             ModelResolver.ModelID.deformerMedium.rawValue,
+             ModelResolver.ModelID.deformerPaper.rawValue,
+             ModelResolver.ModelID.deformerPaperAdv.rawValue:
+            DeFormerConfiguration.defaultSources
         default:
             throw GateError.invalidArtifact(
                 "unsupported music separation model in installed-model gate: \(model)"

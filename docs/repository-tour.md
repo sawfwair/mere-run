@@ -66,7 +66,7 @@ Many runtime targets are internal: they build as part of the package but
 aren't products. They include `MereRunCoreMLModel`,
 `MereRunD1Model`, `MereRunFlintModel`, `MereRunInkling2Model`,
 `MereRunGLiNERModel`, `MereRunKolibriModel`, `MereRunLayaModel`,
-`MereRunNemotronBoltModel`, `AudioBreezeTTSModel`, `AudioDrama3Model`, `AudioFishRealtimeModel`,
+`MereRunNemoChonkModel`, `MereRunNemotronBoltModel`, `AudioBreezeTTSModel`, `AudioDrama3Model`, `AudioFishRealtimeModel`,
 `AudioHaruModel`, `AudioNemotronTranscribeModel`, `AudioSOVTranscribeModel`,
 `AudioPhononModel`, and `AudioWhistleModel`. Platform adapters (`llama`,
 `magentart`, and `COnnxRuntimeCoreML`), the `MediaIOSmoke` executable, and the

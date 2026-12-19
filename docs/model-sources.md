@@ -134,6 +134,7 @@ Use `mere.run guide --model text-chat-gemma4-26b-a4b-bf16` for its text workflow
 | `image` | `image-ideogram4-sdnq-uint4` |
 | `image` | `image-ideogram4-6-dev` |
 | `image` | `image-ideogram4-6-dev-mlx-8bit` |
+| `vision-chat` | `vision-chat-nemochonk-nano-95b-a7b` |
 | `vision-chat` | `vision-chat-inkling-2-small` |
 | `vision-chat` | `vision-chat-inkling-2-mini` |
 | `vision-chat` | `vision-chat-inkling-2-mini-base` |
@@ -283,6 +284,10 @@ Use `mere.run guide --model text-chat-gemma4-26b-a4b-bf16` for its text workflow
 | `music` | `music-separate-bs-roformer-4stem` |
 | `music` | `music-separate-mel-roformer-dereverb` |
 | `music` | `music-separate-mel-roformer-denoise` |
+| `music` | `music-separate-deformer-s` |
+| `music` | `music-separate-deformer-m` |
+| `music` | `music-separate-deformer-paper` |
+| `music` | `music-separate-deformer-paper-adv` |
 | `audio` | `audio-auk-base` |
 | `audio` | `audio-auk-flash` |
 | `audio` | `audio-auk-thinker` |
@@ -384,6 +389,7 @@ validates all configured models before downloading any; both accept the same
 | `speech-tts-breeze-2` | BreezeBlue Research and Non-Commercial License; weights and self-hosted outputs are for research and non-commercial use |
 | `vision-chat-muse-glimmer-1.5-30b-int4` and its DFlash-2 assistant | Apache-2.0 plus Meta’s bundled usage policy for users aged 18 and older |
 | `vision-chat-muse-glimmer-30b` | Apache-2.0 plus Meta's bundled usage policy; upstream says the model is not intended for download or use by people under 18 |
+| `vision-chat-nemochonk-nano-95b-a7b` | Mistral 5 Ecosystem Open-Weight License. Review sections 2 and 3 for service provider and revenue restrictions and evaluation exceptions. |
 | `vision-chat-q38-flash-next-mixed`, `vision-chat-q38-flash-next-3bit`, `vision-chat-q38-flash-next-3bit-native-ple`, `vision-chat-q38-flash-next-4bit` | Qwen Community License 1.0; redistribution, attribution, and restricted-use terms |
 | `vision-segment-sam31` | Meta SAM License custom use, trade-control, attribution, and redistribution conditions |
 | `vision-face-buffalo-l` | InsightFace pretrained weights; non-commercial research use |
@@ -2353,6 +2359,17 @@ separately addressable for repair and inspection, appear in `model list` and
 | `text-chat-lfm25-2.6b-dspark` | `LiquidAI/LFM2.5-2.6B-DSpark` | `text-chat-lfm25-2.6b-bf16` |
 | `vision-chat-lfm25-3b-dspark` | `LiquidAI/LFM2.5-VL-3B-DSpark` | `vision-chat-lfm25-3b-bf16` |
 | `text-encoder-ltx-gemma3-12b-4bit` | `mlx-community/gemma-3-12b-it-4bit` | LTX 2.3 MLX video models |
+
+## Mistral NemoChonk Nano Preview
+
+| Managed ID | Upstream repository | Revision |
+| --- | --- | --- |
+| `vision-chat-nemochonk-nano-95b-a7b` | [mistralai/NemoChonk-Nano-95B-A7B-Preview](https://huggingface.co/mistralai/NemoChonk-Nano-95B-A7B-Preview) | `734979ee6f2e51b194a223139ce58b00f7a6dde2` |
+
+The original four consolidated shards, index, Tekken vocabulary and parameters
+use the Mistral 5 Ecosystem Open-Weight License. See the
+[native runtime notes](./runtime/text.md#nemochonk-nano-preview) for memory
+estimates and supported inputs.
 
 ## Inkling 2
 

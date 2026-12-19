@@ -36,6 +36,7 @@ validation results:
 | Guide | Model IDs | Use it for |
 | --- | --- | --- |
 | [Inkling 2 Mini and Small](./inkling2.md) | `vision-chat-inkling-2-mini`, `vision-chat-inkling-2-mini-base`, `vision-chat-inkling-2-small` | Native text and image chat. Mini Base continues raw prompts. Mini uses resident packed Metal experts. Small streams selected experts from disk. |
+| [NemoChonk Nano Preview](#nemochonk-nano-preview) | `vision-chat-nemochonk-nano-95b-a7b` | Native text and image chat with MXFP4 experts |
 | [Recursive Flint](./flint.md) | `text-chat-flint-4bit`, `text-chat-flint-bf16` | MoE chat and tools from the published INT4 export or original BF16 weights |
 | [Nemotron 3.5 Bolt](./nemotron-bolt.md) | `vision-chat-nemotron-35-bolt-24gb` | Text and image chat from NVIDIA's original mixed packed checkpoint |
 | [Native Kolibri-1](./kolibri.md) | Converted local checkpoint directories | MoE chat from mixed 2-bit, 8-bit, or BF16 conversions, with paired-logprob tooling |
@@ -279,6 +280,66 @@ tradeoff for the API anyway, pass
 `--kv-bits 4 --kv-quant-scheme turboquant --quantized-kv-start 0`.
 
 ## Chat model notes
+
+### NemoChonk Nano Preview
+
+Use the [original Mistral checkpoint](https://huggingface.co/mistralai/NemoChonk-Nano-95B-A7B-Preview/tree/734979ee6f2e51b194a223139ce58b00f7a6dde2)
+under the [Mistral 5 Ecosystem Open-Weight License](https://huggingface.co/mistralai/NemoChonk-Nano-95B-A7B-Preview/blob/734979ee6f2e51b194a223139ce58b00f7a6dde2/LICENSE.md).
+Review the terms before passing the acceptance flag. Allow about 63.4 GB of
+disk space. The model keeps all packed experts resident. The catalog
+estimates an 80 GB memory floor and recommends at least 96 GB.
+
+```bash
+mere.run model pull vision-chat-nemochonk-nano-95b-a7b --accept-model-license
+mere.run text chat --model vision-chat-nemochonk-nano-95b-a7b --prompt "Explain tides." --reasoning-effort 0
+mere.run text chat --model vision-chat-nemochonk-nano-95b-a7b --image photo.jpg --prompt "Describe the scene."
+mere.run api serve --engine text-chat-nemochonk
+```
+
+For a local snapshot, pass the directory with `params.json`, `tekken.json`,
+`consolidated.safetensors.index.json` and all four consolidated shards to
+`--model`. Inference runs locally in Swift with Metal or MLX. Pulling is explicit.
+
+Temperature and top-p default to 1 and min-p to 0.005. The CLI maps
+`--reasoning-effort` below 0.25 to low, 0.25 through values below 0.75 to
+high (default), and 0.75 through 1 to max. The API accepts `low`, `high`
+and `max`. Display controls only affect whether reasoning is shown.
+The CLI context defaults to 8,192 tokens. The configured ceiling of
+1,048,576 tokens is untested and requires additional memory.
+
+The native path uses the target decoder with FP32 recurrent state, BF16
+projections and attention caches, and packed MXFP4 experts. The expert up
+projection retains its original weights and scales. The clamped squared
+ReLU runs in FP32. Constrained JSON and LoRA are unsupported.
+
+#### Native Metal and speculative decoding
+
+Text requests on arm64 macOS with Apple GPU family 9 or newer use Metal
+by default for up to 32,768 tokens, including the output budget. Set
+`--context-size 32768` to use that full budget in the CLI. After 2,048
+tokens, each sparse attention layer selects 2,048 keys from the entire
+visible prefix. Processing long prompts can take several minutes.
+
+Metal enables speculative decoding by default. The built-in multi-token
+prediction (MTP) head proposes up to two tokens per pass from a shortlist.
+The target sampler checks each proposal against the full vocabulary.
+Speed depends on the prompt and sampling settings.
+
+Set `MERERUN_NEMOCHONK_MTP=0` to keep Metal and disable speculation.
+
+```bash
+MERERUN_NEMOCHONK_MTP=0 \
+  mere.run text chat --model vision-chat-nemochonk-nano-95b-a7b \
+  --prompt "Explain tides." --max-tokens 256 --stats
+```
+
+Set `MERERUN_NEMOCHONK_NATIVE_METAL=0` to force MLX. Images, larger
+budgets and older GPUs use MLX automatically. Switching backends reloads
+the weights. The loading message identifies the active backend.
+
+Output parity with Mistral’s
+[reference runtime](https://github.com/mistral/Mistral5-NemoChonk-Preview)
+and the minimum memory requirement remain unverified.
 
 ### Gemma 4
 

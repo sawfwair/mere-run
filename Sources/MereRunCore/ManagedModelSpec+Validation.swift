@@ -186,6 +186,8 @@ public extension ManagedModelSpec {
                 requiresSpeedDraft: id == Inkling2Resources.miniModelID,
                 fileManager: fileManager
             )
+        case .nemoChonk:
+            return NemoChonkResources.missingFiles(root: rootURL, fileManager: fileManager)
         case .flint:
             return FlintResources.missingFiles(root: rootURL, quantized: id == FlintResources.modelID, fileManager: fileManager)
         case .diffusionGemma:
@@ -413,6 +415,11 @@ public extension ManagedModelSpec {
                 return resources.validate(fileManager: fileManager)
             }
             return [rootURL]
+        case .deformer:
+            if let resources = try? DeFormerResources(rootURL: rootURL, modelID: id) {
+                return resources.validate(fileManager: fileManager)
+            }
+            return [rootURL]
         case .auk:
             let checkpoint = id == "audio-auk-flash" ? "auk_flash.safetensors" : "auk_base.safetensors"
             return [checkpoint, "vae.safetensors"].map { rootURL.appendingPathComponent($0) }
@@ -475,6 +482,11 @@ public extension ManagedModelSpec {
 
     func validationMessages(in rootURL: URL, fileManager: FileManager = .default) -> [String] {
         switch validationKind {
+        case .nemoChonk:
+            do {
+                try NemoChonkResources.validate(root: rootURL)
+                return []
+            } catch { return [error.localizedDescription] }
         case .embeddingGemma2CoreML:
             let missing = missingPaths(in: rootURL, fileManager: fileManager)
             guard missing.isEmpty else { return missing.map { "Missing required file: \($0.path)" } }
@@ -706,6 +718,14 @@ public extension ManagedModelSpec {
                 return resources.validationMessages(fileManager: fileManager)
             }
             return ["Unsupported managed RoFormer model id: \(id)"]
+        case .deformer:
+            if let resources = try? DeFormerResources(
+                rootURL: normalizedRootURL(rootURL, fileManager: fileManager),
+                modelID: id
+            ) {
+                return resources.validationMessages(fileManager: fileManager)
+            }
+            return ["Unsupported managed DeFormer model id: \(id)"]
         case .apBWE:
             return APBWEResources(
                 rootURL: normalizedRootURL(rootURL, fileManager: fileManager)

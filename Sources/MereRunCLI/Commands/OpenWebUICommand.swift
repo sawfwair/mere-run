@@ -939,6 +939,8 @@ private extension APIEngine {
             self = .textChatDiffusionGemma
         case .textChatInkling2:
             self = .textChatInkling2
+        case .textChatNemoChonk:
+            self = .textChatNemoChonk
         case .textChatFlint:
             self = .textChatFlint
         case .textChatKolibri:

@@ -34,6 +34,7 @@ extension MereRunCapabilityCatalog {
         case bsRoFormer4Stem = "bs-roformer-4stem"
         case melRoFormerDereverb = "mel-roformer-dereverb"
         case melRoFormerDenoise = "mel-roformer-denoise"
+        case deformer = "deformer"
     }
 
     enum MusicServeFamily: String, MereRunFamilyID {
@@ -84,7 +85,17 @@ extension MereRunCapabilityCatalog {
             .init(MusicSeparateFamily.melRoFormerDereverb, title: "MelBand RoFormer Dereverb",
                   models: ["music-separate-mel-roformer-dereverb"]),
             .init(MusicSeparateFamily.melRoFormerDenoise, title: "MelBand RoFormer Denoise",
-                  models: ["music-separate-mel-roformer-denoise"])
+                  models: ["music-separate-mel-roformer-denoise"]),
+            .init(
+                MusicSeparateFamily.deformer,
+                title: "DeFormer 12-stem",
+                models: [
+                    "music-separate-deformer-s",
+                    "music-separate-deformer-m",
+                    "music-separate-deformer-paper",
+                    "music-separate-deformer-paper-adv"
+                ]
+            )
         ]
     )
 

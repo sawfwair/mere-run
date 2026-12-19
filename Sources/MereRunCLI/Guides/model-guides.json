@@ -7,6 +7,13 @@
     "resourceName": "handbook-inkling2.md"
   },
   {
+    "topic": "handbook-nemochonk",
+    "title": "Mistral NemoChonk Nano 95B-A7B Preview",
+    "category": "Vision chat",
+    "models": ["vision-chat-nemochonk-nano-95b-a7b"],
+    "resourceName": "handbook-nemochonk.md"
+  },
+  {
     "topic": "handbook-flint",
     "title": "Recursive Flint",
     "category": "Text chat",
@@ -734,6 +741,18 @@
       "music-separate-mel-roformer-denoise"
     ],
     "resourceName": "handbook-roformer.md"
+  },
+  {
+    "topic": "handbook-deformer",
+    "title": "DeFormer 12-stem separation",
+    "category": "Music and audio",
+    "models": [
+      "music-separate-deformer-s",
+      "music-separate-deformer-m",
+      "music-separate-deformer-paper",
+      "music-separate-deformer-paper-adv"
+    ],
+    "resourceName": "handbook-deformer.md"
   },
   {
     "topic": "handbook-audio-enhance",
