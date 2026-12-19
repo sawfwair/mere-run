@@ -18,9 +18,15 @@ package struct StudioSeparationManifest: Decodable, Equatable {
         package var id: String { path }
         package var url: URL { URL(fileURLWithPath: path) }
 
-        /// "Vocals", "Drums", "Instrumental" — the CLI's lower-case stem names, capitalized.
+        /// Human-readable stem label — expands abbreviated DeFormer slot names and capitalizes others.
         package var title: String {
-            name.replacingOccurrences(of: "_", with: " ").capitalized
+            switch name.lowercased() {
+            case "ac_guitar": "Acoustic Guitar"
+            case "e_guitar": "Electric Guitar"
+            case "pitched_perc": "Pitched Percussion"
+            case "sfx": "SFX"
+            default: name.replacingOccurrences(of: "_", with: " ").capitalized
+            }
         }
     }
 

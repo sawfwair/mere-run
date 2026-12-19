@@ -66,7 +66,7 @@ extension CommandCatalog {
             id: .musicSeparate,
             category: .media,
             title: "Separate or restore",
-            subtitle: "RoFormer stems, dereverb, and denoise",
+            subtitle: "RoFormer and DeFormer stems, dereverb, and denoise",
             systemImage: "slider.horizontal.3",
             inputKind: .audio,
             outputKind: .directory,

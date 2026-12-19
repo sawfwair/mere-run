@@ -289,6 +289,17 @@ final class StudioAudioVoiceTests: XCTestCase {
         XCTAssertTrue(document.speechSegments.isEmpty)
     }
 
+    func testDeFormerStemTitlesExpandAbbreviatedSlotNames() {
+        let stems = [
+            "drums", "bass", "vocals", "piano", "ac_guitar", "e_guitar",
+            "wind", "pitched_perc", "keys", "sitar", "sfx", "strings",
+        ].map { StudioSeparationManifest.Stem(name: $0, path: "/tmp/\($0).wav") }
+        XCTAssertEqual(stems.map(\.title), [
+            "Drums", "Bass", "Vocals", "Piano", "Acoustic Guitar", "Electric Guitar",
+            "Wind", "Pitched Percussion", "Keys", "Sitar", "SFX", "Strings",
+        ])
+    }
+
     // MARK: - Live listen
 
     func testLiveListenLaunchTurnsOnTheStreamingSwitchesWithoutParkingThem() throws {
