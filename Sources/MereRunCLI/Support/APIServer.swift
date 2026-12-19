@@ -513,6 +513,7 @@ actor CodeGenServer {
             try APIAuthentication.validate(expected: apiKey, headers: request.headers)
             let response = try await pool.modelsResponse(installedModelIDs: ModelInventory.snapshot(mode: .fast).installedModelIDs,
                                                         serverContextSize: contextSize)
+            let id = ManagedModelID.canonicalID(id)
             guard let model = response.data.first(where: { $0.id == id }) else {
                 throw MessagesFailure(status: 404, type: "not_found_error", message: "Model '\(id)' is not installed or served.")
             }

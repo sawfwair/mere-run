@@ -27,6 +27,50 @@ that's safe to delete.
 | `mere.run status` | Show local server, loaded model, and installed model status. |
 | `mere.run setup` | Choose a guided, BYOA, or manual setup path. |
 
+## Model ID aliases
+
+Use the canonical ID in new commands. Existing commands can keep using their
+old IDs. For example, `image-klein-max` and `image-flux2-klein-4b-bf16` both
+select FLUX.2 Klein 4B BF16. Check `mere.run model capabilities --all --json`
+for each listed model's `id`, display `title`, and optional `aliases`.
+
+The catalog lists each model once. New installations use the canonical ID.
+If you already have a model, leave its directory and manifest in place.
+Within each model store, mere.run looks for the canonical directory first,
+then the old name. Registered locations and saved runtime settings work
+with either spelling.
+
+`text-chat-gemma4` remains the automatic selector. Use a specific checkpoint
+ID to pin a size and precision. `text-chat-glm-4.7-flash` still requires a
+locally supplied checkpoint.
+
+| Previous ID (still accepted) | Canonical ID |
+| --- | --- |
+| `image-klein-nano` | `image-flux2-klein-4b-4bit` |
+| `image-klein-max` | `image-flux2-klein-4b-bf16` |
+| `image-klein-9b` | `image-flux2-klein-9b-bf16` |
+| `image-klein-base` | `image-flux2-klein-base-4b` |
+| `image-klein-base-9b` | `image-flux2-klein-base-9b` |
+| `image-klein-shared` | `image-flux2-klein-shared` |
+| `image-zimage-nano` | `image-zimage-turbo-4bit` |
+| `image-zimage-max` | `image-zimage-turbo` |
+| `text-chat-psi-agent` | `text-chat-glm-4.7-flash` |
+| `text-chat-gemma4-nano` | `text-chat-gemma4-e4b-bf16` |
+| `text-chat-gemma4-max` | `text-chat-gemma4-31b-bf16` |
+| `text-chat-gemma4-turbo` | `text-chat-gemma4-26b-a4b-nvfp4` |
+| `text-chat-gemma4-turbo-acoustic-projector` | `text-chat-gemma4-26b-a4b-nvfp4-acoustic-projector` |
+| `text-chat-q36-nano` | `text-chat-qwen36-35b-a3b-optiq-4bit` |
+| `text-chat-q36-nano-gguf` | `text-chat-qwen36-35b-a3b-ud-q4-k-m-gguf` |
+| `speech-tts-qwen3-nano` | `speech-tts-qwen3-1.7b-voicedesign` |
+| `speech-tts-qwen3-customvoice` | `speech-tts-qwen3-1.7b-customvoice` |
+| `speech-asr-qwen3` | `speech-asr-qwen3-1.7b-8bit` |
+| `speech-asr-parakeet` | `speech-asr-parakeet-tdt-0.6b-v3` |
+| `speech-diarization-sortformer` | `speech-diarization-sortformer-4spk-v2.1` |
+| `text-code-qwen3` | `text-code-qwen3-coder-next-q4-k-m` |
+| `vision-ocr-lighton` | `vision-ocr-lighton-3-1b` |
+| `music-acestep` | `music-acestep-1.5-turbo` |
+| `video-ltx-av` | `video-ltx2-distilled-bf16` |
+
 ## Default model store
 
 By default:
@@ -108,14 +152,14 @@ The following list shows representative canonical IDs by modality. For the
 complete catalog, run `mere.run model list` or see
 [Canonical managed model IDs](../model-sources.md#canonical-managed-model-ids).
 
-- images: `image-flux1-dev`, `image-flux2-dev`, `image-klein-nano`, `image-bonsai-binary`, `image-bonsai-ternary`, `image-zimage-nano`, `image-klein-max`, `image-zimage-max`
-- text, chat, and embeddings: `text-chat-gemma4`, `text-chat-laguna-s-2-1`, `text-chat-laguna-xs-2-1`, `text-chat-nemotron-35-lightning`, `vision-chat-nemotron-35-bolt-24gb`, `omni-chat-nemotron3-nano-30b-a3b-bf16`, `text-chat-q36-nano`, `vision-chat-q38-27b`, `vision-chat-q38-27b-4bit`, `vision-chat-q38-flash-next-mixed`, `vision-chat-q38-flash-next-3bit`, `vision-chat-q38-flash-next-3bit-native-ple`, `vision-chat-q38-flash-next-4bit`, `text-chat-bonsai-27b-1bit`, `text-chat-bonsai-27b-2bit`, `text-chat-lfm25-1.2b-bf16`, `text-chat-lfm25-1.2b-qad-4bit`, `text-chat-lfm25-2.6b-4bit`, `text-chat-lfm25-2.6b-bf16`, `text-chat-lfm25-2.6b-qad-4bit`, `text-chat-lfm25-a1b-8bit`, `text-chat-lfm25-a1b-bf16`, `text-chat-lfm25-24b-a2b-bf16`, `vision-chat-lfm25-3b-8bit`, `vision-chat-lfm25-3b-bf16`, `text-agent-deepseek-v4-flash`, `text-agent-qwen35-9b`, `text-agent-ornith-9b`, `text-agent-ornith-35b-mlx-4bit`, `text-agent-ornith-35b-mlx-6bit`, `text-agent-ornith-35b-mlx-8bit`, `text-agent-ornith-35b-mlx`, `vision-chat-ornith-35b`, `text-agent-ornith-35b`, `text-code-north-mini`, `text-code-qwen3`, `text-embed-qwen3-0.6b`, `vision-embed-qwen3-vl-2b`
-- speech: `speech-tts-qwen3-nano`, `speech-tts-breeze-2`, `speech-tts-phonon-31m`, `speech-asr-parakeet`, `speech-asr-qwen3`, `speech-asr-nemotron-35-transcribe`, `speech-diarization-nemotron3`
-- vision: `vision-ocr-lighton`, `vision-segment-sam31`, `vision-geometry-moge2-small`, `vision-depth-vda-small`
-- music: `music-acestep`, `music-acestep-xl-turbo`, `music-acestep-xl-turbo-lm4b`, `music-acestep-xl-sft`, `music-acestep-xl-base`, `music-acestep-lm-1.7b`, `music-acestep-lm-4b`, `music-magenta-rt2-small`, `music-magenta-rt2-base`
+- images: `image-flux1-dev`, `image-flux2-dev`, `image-flux2-klein-4b-4bit`, `image-bonsai-binary`, `image-bonsai-ternary`, `image-zimage-turbo-4bit`, `image-flux2-klein-4b-bf16`, `image-zimage-turbo`
+- text, chat, and embeddings: `text-chat-gemma4`, `text-chat-laguna-s-2-1`, `text-chat-laguna-xs-2-1`, `text-chat-nemotron-35-lightning`, `vision-chat-nemotron-35-bolt-24gb`, `omni-chat-nemotron3-nano-30b-a3b-bf16`, `text-chat-qwen36-35b-a3b-optiq-4bit`, `vision-chat-q38-27b`, `vision-chat-q38-27b-4bit`, `vision-chat-q38-flash-next-mixed`, `vision-chat-q38-flash-next-3bit`, `vision-chat-q38-flash-next-3bit-native-ple`, `vision-chat-q38-flash-next-4bit`, `text-chat-bonsai-27b-1bit`, `text-chat-bonsai-27b-2bit`, `text-chat-lfm25-1.2b-bf16`, `text-chat-lfm25-1.2b-qad-4bit`, `text-chat-lfm25-2.6b-4bit`, `text-chat-lfm25-2.6b-bf16`, `text-chat-lfm25-2.6b-qad-4bit`, `text-chat-lfm25-a1b-8bit`, `text-chat-lfm25-a1b-bf16`, `text-chat-lfm25-24b-a2b-bf16`, `vision-chat-lfm25-3b-8bit`, `vision-chat-lfm25-3b-bf16`, `text-agent-deepseek-v4-flash`, `text-agent-qwen35-9b`, `text-agent-ornith-9b`, `text-agent-ornith-35b-mlx-4bit`, `text-agent-ornith-35b-mlx-6bit`, `text-agent-ornith-35b-mlx-8bit`, `text-agent-ornith-35b-mlx`, `vision-chat-ornith-35b`, `text-agent-ornith-35b`, `text-code-north-mini`, `text-code-qwen3-coder-next-q4-k-m`, `text-embed-qwen3-0.6b`, `vision-embed-qwen3-vl-2b`
+- speech: `speech-tts-qwen3-1.7b-voicedesign`, `speech-tts-breeze-2`, `speech-tts-phonon-31m`, `speech-asr-parakeet-tdt-0.6b-v3`, `speech-asr-qwen3-1.7b-8bit`, `speech-asr-nemotron-35-transcribe`, `speech-diarization-nemotron3`
+- vision: `vision-ocr-lighton-3-1b`, `vision-segment-sam31`, `vision-geometry-moge2-small`, `vision-depth-vda-small`
+- music: `music-acestep-1.5-turbo`, `music-acestep-xl-turbo`, `music-acestep-xl-turbo-lm4b`, `music-acestep-xl-sft`, `music-acestep-xl-base`, `music-acestep-lm-1.7b`, `music-acestep-lm-4b`, `music-magenta-rt2-small`, `music-magenta-rt2-base`
 - sfx: `sfx-woosh-dflow`, `sfx-woosh-flow`, `sfx-woosh-clap`, `sfx-woosh-synchformer`, `sfx-woosh-dvflow-8s`, `sfx-woosh-vflow-8s`, `sfx-mmaudio-large-44k-v2`
 - video: `video-minimax-h3-fl2va-mlx`, `video-minimax-h3-fl2va-bf16-mlx`,
-  `video-minimax-h3-ref2va-mlx`, `video-ltx-av`, `video-ltx23-av-mlx`,
+  `video-minimax-h3-ref2va-mlx`, `video-ltx2-distilled-bf16`, `video-ltx23-av-mlx`,
   `video-ltx23-full-mlx`, `video-ltx23-a2vid-mlx`,
   `video-ltx25-distilled-bf16`, `video-ltx25-full-bf16`,
   `video-wan22-ti2v-5b-mlx`, `video-scail2-14b-mlx`
@@ -395,13 +439,13 @@ base. To use a local PEFT weights file, keep `adapter_config.json` beside it.
 Guided onboarding for the shared model store and first local agent. The command
 offers a Pi-powered Mere agent, a BYOA prompt for Claude/Codex, or manual
 commands. The small local agent model is the tool-capable
-`text-agent-ornith-9b`; hardware-tier setup can select Gemma 4, Qwen3.6 nano on
+`text-agent-ornith-9b`; hardware-tier setup can select Gemma 4, Qwen3.6 35B-A3B GGUF on
 Linux, or DeepSeek V4 Flash. On 96 GB+
 Apple Silicon Macs, `text-agent-deepseek-v4-flash` is the preferred managed
 setup-agent tier; smaller tool-capable native agents are alternatives, not
 upgrades.
 `text-code-north-mini` can be pulled, inspected, and run through the native
-GGUF code runtime for direct coding comparisons against `text-code-qwen3`.
+GGUF code runtime for direct coding comparisons against `text-code-qwen3-coder-next-q4-k-m`.
 The `text-code` API lane rejects tool calls, so these models are not Pi setup
 agents.
 `text-agent-ornith-9b` can be pulled, inspected, and run through the native

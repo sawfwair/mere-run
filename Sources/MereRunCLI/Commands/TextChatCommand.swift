@@ -22,18 +22,18 @@ struct TextChat: AsyncParsableCommand {
         abstract: "Run local chat with text chat models.",
         discussion: """
         Auto-downloads models that allow it on first use. For text, the default is
-        text-chat-gemma4-12b-4bit on Apple Silicon (MLX) and text-chat-q36-nano-gguf on
+        text-chat-gemma4-12b-4bit on Apple Silicon (MLX) and text-chat-qwen36-35b-a3b-ud-q4-k-m-gguf on
         Linux CUDA (llama.cpp). For --audio, Apple Silicon Macs with at least 64 GiB
         default to omni-chat-sov-omni-1-mini-mixed, which requires an explicit model pull.
         Known model IDs:
           - text-chat-gemma4-12b-4bit (Gemma 4 12B MLX 4-bit, default on Apple Silicon)
-          - text-chat-q36-nano (Qwen3.6-35B-A3B OptiQ 4-bit)
+          - text-chat-qwen36-35b-a3b-optiq-4bit (Qwen3.6-35B-A3B OptiQ 4-bit)
           - text-chat-bonsai-27b-1bit (Bonsai 27B packed 1-bit Qwen3.6 vision/reasoning model)
           - text-chat-bonsai-2-{2b,4b,9b}-2bit (Bonsai 2 Small Hadamard 2-bit Qwen3.5 vision models)
           - text-chat-bonsai-2-27b-2bit (Bonsai 2 27B Hadamard 2-bit Qwen3.8 vision/reasoning model)
           - text-chat-bonsai-2-5-27b-2bit (Bonsai 2.5 27B Hadamard 2-bit vision and tool-calling model)
           - text-chat-bonsai-27b-2bit (Ternary Bonsai 27B packed 2-bit Qwen3.6 vision/reasoning model)
-          - text-chat-q36-nano-gguf (Qwen3.6-35B-A3B GGUF, default on Linux CUDA)
+          - text-chat-qwen36-35b-a3b-ud-q4-k-m-gguf (Qwen3.6-35B-A3B GGUF, default on Linux CUDA)
           - text-agent-ornith-9b (Ornith 1.0 9B OptiQ, experimental coding-agent target)
           - text-agent-ornith-35b-mlx-4bit (Ornith 1.5 35B-A3B MLX speed tier)
           - text-agent-ornith-35b-mlx-6bit (Ornith 1.5 35B-A3B MLX balanced tier)
@@ -41,10 +41,10 @@ struct TextChat: AsyncParsableCommand {
           - text-agent-ornith-35b-mlx (Ornith 1.5 35B-A3B BF16 MLX coding-agent target)
           - text-chat-gemma4-12b (Gemma 4 12B dense native Swift runtime)
           - text-chat-gemma4-12b-4bit (Gemma 4 12B MLX 4-bit native Swift runtime)
-          - text-chat-gemma4-turbo (Gemma 4 26B-A4B NVFP4 native Swift runtime)
+          - text-chat-gemma4-26b-a4b-nvfp4 (Gemma 4 26B-A4B NVFP4 native Swift runtime)
           - text-chat-gemma4 (Gemma 4 31B; large/slow, kept for compatibility)
-          - text-chat-gemma4-max (Gemma 4 31B native Swift runtime)
-          - text-chat-gemma4-nano (Gemma 4 4B native Swift runtime)
+          - text-chat-gemma4-31b-bf16 (Gemma 4 31B native Swift runtime)
+          - text-chat-gemma4-e4b-bf16 (Gemma 4 4B native Swift runtime)
           - text-chat-diffusiongemma-26b-optiq-4bit (DiffusionGemma 26B-A4B OptiQ native Swift runtime)
           - text-chat-laguna-s-2-1 (Poolside Laguna S 2.1 118B-A8B NVFP4 with DFlash)
           - text-chat-laguna-xs-2-1 (Poolside Laguna XS 2.1 33B-A3B NVFP4)
@@ -63,7 +63,7 @@ struct TextChat: AsyncParsableCommand {
           - text-chat-lfm25-a1b-8bit (LiquidAI LFM2.5 8B-A1B MLX 8-bit native Swift runtime)
           - vision-chat-lfm25-3b-8bit (LiquidAI LFM2.5-VL 3B MLX 8-bit native vision-language runtime)
           - vision-chat-lfm25-3b-bf16 (LiquidAI LFM2.5-VL 3B BF16 native vision-language runtime with DSpark)
-          - text-chat-psi-agent
+          - text-chat-glm-4.7-flash
         Models are cached under ~/Library/Application Support/MereRun/models/<model-id>.
         Thinking visibility follows the selected model; use --thinking to include it.
         Bonsai and R1-style lanes (text-agent-ornith-*) generate with thinking enabled even
@@ -574,7 +574,7 @@ struct TextChat: AsyncParsableCommand {
             || KolibriResources.localModelRoot(for: trimmed) != nil
             || SOVOmniResources.localModelRoot(for: trimmed) != nil
             || ModelFamilyIdentifier.lfm2Family(folder: trimmed) != nil
-        return local ? trimmed : trimmed.lowercased()
+        return local ? trimmed : ManagedModelID.canonicalID(trimmed.lowercased())
     }
 
     private func resolvedInstalledModelPath(modelID: String) -> String? {

@@ -431,16 +431,16 @@ enum InstalledModelSmokePlans {
             }
 
         case .sovTranscribeDFlash:
-            guard installedIDs.contains("speech-tts-qwen3-nano") else { return nil }
+            guard installedIDs.contains("speech-tts-qwen3-1.7b-voicedesign") else { return nil }
             return companion(spec, installedIDs: installedIDs, candidates: [SOVTranscribeResources.modelID],
                              route: "SOV DFlash companion") { runner, primary in
-                try await runner.installedASRCheck(model: primary, fixtureModel: "speech-tts-qwen3-nano", draftModel: spec.id)
+                try await runner.installedASRCheck(model: primary, fixtureModel: "speech-tts-qwen3-1.7b-voicedesign", draftModel: spec.id)
             }
         case .qwen3ASR, .parakeet, .whistle, .nemotronTranscribe, .sovTranscribe, .cohereTranscribe:
             return companion(
                 spec,
                 installedIDs: installedIDs,
-                candidates: ["speech-tts-qwen3-nano"],
+                candidates: ["speech-tts-qwen3-1.7b-voicedesign"],
                 route: "speech transcribe of generated speech"
             ) { runner, fixtureModel in
                 try await runner.installedASRCheck(

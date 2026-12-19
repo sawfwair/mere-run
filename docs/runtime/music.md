@@ -113,7 +113,7 @@ resumes interrupted jobs on request.
 
 ## Model families
 
-- `music-acestep`
+- `music-acestep-1.5-turbo`
 - `music-acestep-xl-turbo`
 - `music-acestep-xl-turbo-lm4b`
 - `music-acestep-xl-sft`
@@ -173,7 +173,7 @@ Music guidance follows the command/cookbook shape used by the rest of
 `mere.run`: choose the command first, and then focus the guide with a model ID.
 
 ```bash
-mere.run guide music generate --model music-acestep
+mere.run guide music generate --model music-acestep-1.5-turbo
 mere.run guide music generate --model music-acestep-xl-turbo
 mere.run guide music analyze --model music-acestep-xl-turbo-lm4b
 mere.run guide music generate --model music-minimax-music3

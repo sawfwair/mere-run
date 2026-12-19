@@ -68,7 +68,7 @@ extension APIServerContract {
         }
         let options = try videoGenerationOptions(request.options ?? [])
         var recipe = try APIVideoGeneration.parseOptions(options)
-        recipe.model = normalizedOptional(request.model) ?? ""
+        recipe.model = normalizedModelID(request.model, defaultID: "")
         recipe.quality = quality
         return VideoGenerationPlan(
             modelID: recipe.resolvedRequestedModel,

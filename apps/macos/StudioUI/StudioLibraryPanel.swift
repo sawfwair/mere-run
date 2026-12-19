@@ -346,7 +346,7 @@ struct StudioLibraryPanel: View {
         .accessibilityValue(filterSummary)
     }
 
-    /// What the filter is set to, for VoiceOver: "Images, Generate, Z-Image Nano, favorites only".
+    /// What the filter is set to, for VoiceOver: "Images, Generate, Z-Image Turbo 4-bit, favorites only".
     private var filterSummary: String {
         var parts = [kind.title]
         if let task = taskFilter.wrappedValue { parts.append(task.title) }

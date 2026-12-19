@@ -57,7 +57,7 @@ file-preparation checklists. Reading a guide doesn't start inference.
 To read this guide in a terminal, run the following command:
 
 ```bash
-mere.run guide --model vision-ocr-lighton
+mere.run guide --model vision-ocr-lighton-3-1b
 ```
 
 To inspect the available command options, run the following command:
@@ -71,7 +71,7 @@ save the prompt or input, model ID, parameters, and output together.
 
 ## Covered models
 
-This guide covers `vision-ocr-lighton` (3-1B), `vision-ocr-lighton-3-0.8b`,
+This guide covers `vision-ocr-lighton-3-1b` (3-1B), `vision-ocr-lighton-3-0.8b`,
 and `vision-ocr-lighton-3-4b`. The 1B model uses Pixtral; the other sizes use
 native Qwen3.5. Use `--lighton-mode plain` for Markdown transcription, or
 `--lighton-mode grounding` for labeled document regions, image descriptions,

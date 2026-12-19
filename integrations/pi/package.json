@@ -36,13 +36,13 @@
       "protobufjs"
     ],
     "overrides": {
-      "@smithy/core": "3.32.0",
-      "@smithy/node-http-handler": "4.7.3"
+      "@earendil-works/pi-coding-agent@1.10.0>minimatch": "11.0.13",
+      "@earendil-works/pi-coding-agent@1.10.0>semver": "7.8.6"
     }
   },
   "devDependencies": {
-    "@earendil-works/pi-ai": "0.84.2",
-    "@earendil-works/pi-coding-agent": "0.84.2",
+    "@earendil-works/pi-ai": "1.10.0",
+    "@earendil-works/pi-coding-agent": "1.10.0",
     "@types/node": "26.2.0",
     "tsx": "4.23.12",
     "typescript": "7.0.2"

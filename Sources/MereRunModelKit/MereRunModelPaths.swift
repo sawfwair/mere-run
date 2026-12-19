@@ -113,7 +113,19 @@ public enum MereRunModelPaths {
     }
 
     public static func modelDir(_ id: String) -> URL {
-        modelsDir.appendingPathComponent(id, isDirectory: true)
+        modelDir(id, in: modelsDir)
+    }
+
+    /// Keep existing installs in place. A new install always uses the canonical directory.
+    public static func modelDir(_ id: String, in root: URL, fileManager: FileManager = .default) -> URL {
+        let names = ManagedModelID.storageIDs(for: id)
+        let canonical = root.appendingPathComponent(names[0], isDirectory: true)
+        guard names.count > 1, !fileManager.fileExists(atPath: canonical.path) else { return canonical }
+        for name in names.dropFirst() {
+            let legacy = root.appendingPathComponent(name, isDirectory: true)
+            if fileManager.fileExists(atPath: legacy.path) { return legacy }
+        }
+        return canonical
     }
 
     public static func modelStoreResolution(
@@ -179,8 +191,14 @@ public enum MereRunModelPaths {
     /// Resolves a file under `models/` by relative path (e.g. `"qwen3.gguf"` or `"foo/bar.bin"`).
     /// Returns the primary path when none of the lookup candidates validate.
     public static func resolveModelFile(relativePath: String, validator: (URL) -> Bool) -> URL {
-        let candidates = candidateModelRootsForLookup().map {
-            $0.appendingPathComponent(relativePath, isDirectory: false)
+        let names: [String]
+        if relativePath.hasSuffix(".gguf") {
+            names = ManagedModelID.storageIDs(for: String(relativePath.dropLast(5))).map { $0 + ".gguf" }
+        } else {
+            names = [relativePath]
+        }
+        let candidates = candidateModelRootsForLookup().flatMap { root in
+            names.map { root.appendingPathComponent($0, isDirectory: false) }
         }
 
         for candidate in candidates {

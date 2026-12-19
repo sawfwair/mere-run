@@ -9,12 +9,12 @@ rename, or rebrand it unless a deliberate packaging and license review says so.
 ## Required Models
 
 - Chat: any installed API-capable `text-chat-*` model, such as
-  `text-chat-gemma4-12b`, `text-chat-gemma4`, or `text-chat-q36-nano`.
+  `text-chat-gemma4-12b`, `text-chat-gemma4`, or `text-chat-qwen36-35b-a3b-optiq-4bit`.
 - Vision chat: `vision-chat-gemma4-12b`.
 - RAG embeddings: `text-embed-qwen3-0.6b`.
-- Image generation: `image-zimage-nano`.
-- Text-to-speech: `speech-tts-qwen3-nano`.
-- Speech-to-text: `speech-asr-parakeet`.
+- Image generation: `image-zimage-turbo-4bit`.
+- Text-to-speech: `speech-tts-qwen3-1.7b-voicedesign`.
+- Speech-to-text: `speech-asr-parakeet-tdt-0.6b-v3`.
 
 ## Quickstart Command
 
@@ -67,9 +67,9 @@ Pull the models you want Open WebUI to see:
 mere.run model pull text-chat-gemma4-12b
 mere.run model pull vision-chat-gemma4-12b
 mere.run model pull text-embed-qwen3-0.6b
-mere.run model pull image-zimage-nano
-mere.run model pull speech-tts-qwen3-nano
-mere.run model pull speech-asr-parakeet
+mere.run model pull image-zimage-turbo-4bit
+mere.run model pull speech-tts-qwen3-1.7b-voicedesign
+mere.run model pull speech-asr-parakeet-tdt-0.6b-v3
 mere.run model list
 ```
 
@@ -144,7 +144,7 @@ docker run -d \
   -e ENABLE_IMAGE_GENERATION=True \
   -e ENABLE_IMAGE_EDIT=False \
   -e IMAGE_GENERATION_ENGINE=openai \
-  -e IMAGE_GENERATION_MODEL=image-zimage-nano \
+  -e IMAGE_GENERATION_MODEL=image-zimage-turbo-4bit \
   -e IMAGE_SIZE=1024x1024 \
   -e IMAGE_EDIT_ENGINE=openai \
   -e IMAGE_EDIT_MODEL=qwen-image-edit \
@@ -154,13 +154,13 @@ docker run -d \
   -e IMAGES_EDIT_OPENAI_API_BASE_URL=http://host.docker.internal:8080/v1 \
   -e IMAGES_EDIT_OPENAI_API_KEY="$MERERUN_API_KEY" \
   -e AUDIO_TTS_ENGINE=openai \
-  -e AUDIO_TTS_MODEL=speech-tts-qwen3-nano \
+  -e AUDIO_TTS_MODEL=speech-tts-qwen3-1.7b-voicedesign \
   -e AUDIO_TTS_VOICE=nova \
   -e AUDIO_TTS_OPENAI_API_BASE_URL=http://host.docker.internal:8080/v1 \
   -e AUDIO_TTS_OPENAI_API_KEY="$MERERUN_API_KEY" \
   -e AUDIO_TTS_OPENAI_PARAMS='{"response_format":"wav"}' \
   -e AUDIO_STT_ENGINE=openai \
-  -e AUDIO_STT_MODEL=speech-asr-parakeet \
+  -e AUDIO_STT_MODEL=speech-asr-parakeet-tdt-0.6b-v3 \
   -e AUDIO_STT_OPENAI_API_BASE_URL=http://host.docker.internal:8080/v1 \
   -e AUDIO_STT_OPENAI_API_KEY="$MERERUN_API_KEY" \
   -e ENABLE_PERSISTENT_CONFIG=False \
@@ -182,11 +182,11 @@ You can also set the same values in the admin UI:
 - Chat model: select an installed `text-chat-*` model from `/v1/models`
 - Vision model: select `vision-chat-gemma4-12b`
 - Embedding model for RAG/knowledge: `text-embed-qwen3-0.6b`
-- Image generation engine/model: `openai` / `image-zimage-nano`
+- Image generation engine/model: `openai` / `image-zimage-turbo-4bit`
 - Image editing: disabled for the live smoke path with `ENABLE_IMAGE_EDIT=False`
 - Image edit engine/model when enabled: `openai` / `qwen-image-edit`
-- TTS engine/model: `openai` / `speech-tts-qwen3-nano`
-- STT engine/model: `openai` / `speech-asr-parakeet`
+- TTS engine/model: `openai` / `speech-tts-qwen3-1.7b-voicedesign`
+- STT engine/model: `openai` / `speech-asr-parakeet-tdt-0.6b-v3`
 - Function calling: set model params to native mode with
   `{"function_calling":"native"}`
 
@@ -274,7 +274,7 @@ services:
       ENABLE_IMAGE_GENERATION: "True"
       ENABLE_IMAGE_EDIT: "False"
       IMAGE_GENERATION_ENGINE: openai
-      IMAGE_GENERATION_MODEL: image-zimage-nano
+      IMAGE_GENERATION_MODEL: image-zimage-turbo-4bit
       IMAGE_SIZE: 1024x1024
       IMAGE_EDIT_ENGINE: openai
       IMAGE_EDIT_MODEL: qwen-image-edit
@@ -284,13 +284,13 @@ services:
       IMAGES_EDIT_OPENAI_API_BASE_URL: ${MERERUN_OPENWEBUI_API_URL:-http://host.docker.internal:8080/v1}
       IMAGES_EDIT_OPENAI_API_KEY: ${MERERUN_API_KEY}
       AUDIO_TTS_ENGINE: openai
-      AUDIO_TTS_MODEL: speech-tts-qwen3-nano
+      AUDIO_TTS_MODEL: speech-tts-qwen3-1.7b-voicedesign
       AUDIO_TTS_VOICE: nova
       AUDIO_TTS_OPENAI_API_BASE_URL: ${MERERUN_OPENWEBUI_API_URL:-http://host.docker.internal:8080/v1}
       AUDIO_TTS_OPENAI_API_KEY: ${MERERUN_API_KEY}
       AUDIO_TTS_OPENAI_PARAMS: '{"response_format":"wav"}'
       AUDIO_STT_ENGINE: openai
-      AUDIO_STT_MODEL: speech-asr-parakeet
+      AUDIO_STT_MODEL: speech-asr-parakeet-tdt-0.6b-v3
       AUDIO_STT_OPENAI_API_BASE_URL: ${MERERUN_OPENWEBUI_API_URL:-http://host.docker.internal:8080/v1}
       AUDIO_STT_OPENAI_API_KEY: ${MERERUN_API_KEY}
     volumes:
@@ -351,7 +351,7 @@ RAG_EMBEDDING_MODEL=text-embed-qwen3-0.6b \
 ENABLE_IMAGE_GENERATION=True \
 ENABLE_IMAGE_EDIT=False \
 IMAGE_GENERATION_ENGINE=openai \
-IMAGE_GENERATION_MODEL=image-zimage-nano \
+IMAGE_GENERATION_MODEL=image-zimage-turbo-4bit \
 IMAGE_SIZE=1024x1024 \
 IMAGE_EDIT_ENGINE=openai \
 IMAGE_EDIT_MODEL=qwen-image-edit \
@@ -361,13 +361,13 @@ IMAGES_OPENAI_API_KEY="$MERERUN_API_KEY" \
 IMAGES_EDIT_OPENAI_API_BASE_URL=http://127.0.0.1:8080/v1 \
 IMAGES_EDIT_OPENAI_API_KEY="$MERERUN_API_KEY" \
 AUDIO_TTS_ENGINE=openai \
-AUDIO_TTS_MODEL=speech-tts-qwen3-nano \
+AUDIO_TTS_MODEL=speech-tts-qwen3-1.7b-voicedesign \
 AUDIO_TTS_VOICE=nova \
 AUDIO_TTS_OPENAI_API_BASE_URL=http://127.0.0.1:8080/v1 \
 AUDIO_TTS_OPENAI_API_KEY="$MERERUN_API_KEY" \
 AUDIO_TTS_OPENAI_PARAMS='{"response_format":"wav"}' \
 AUDIO_STT_ENGINE=openai \
-AUDIO_STT_MODEL=speech-asr-parakeet \
+AUDIO_STT_MODEL=speech-asr-parakeet-tdt-0.6b-v3 \
 AUDIO_STT_OPENAI_API_BASE_URL=http://127.0.0.1:8080/v1 \
 AUDIO_STT_OPENAI_API_KEY="$MERERUN_API_KEY" \
 ENABLE_PERSISTENT_CONFIG=False \
@@ -384,11 +384,11 @@ them in the admin UI:
 - Chat model: select an installed `text-chat-*` model from `/v1/models`
 - Vision model: select `vision-chat-gemma4-12b`
 - Embedding model for RAG/knowledge: `text-embed-qwen3-0.6b`
-- Image generation engine/model: `openai` / `image-zimage-nano`
+- Image generation engine/model: `openai` / `image-zimage-turbo-4bit`
 - Image editing: disabled for the live smoke path with `ENABLE_IMAGE_EDIT=False`
 - Image edit engine/model when enabled: `openai` / `qwen-image-edit`
-- TTS engine/model: `openai` / `speech-tts-qwen3-nano`
-- STT engine/model: `openai` / `speech-asr-parakeet`
+- TTS engine/model: `openai` / `speech-tts-qwen3-1.7b-voicedesign`
+- STT engine/model: `openai` / `speech-asr-parakeet-tdt-0.6b-v3`
 - Function calling: set model params to native mode with
   `{"function_calling":"native"}`
 
@@ -437,18 +437,18 @@ RAG_EMBEDDING_MODEL=text-embed-qwen3-0.6b \
 ENABLE_IMAGE_GENERATION=True \
 ENABLE_IMAGE_EDIT=False \
 IMAGE_GENERATION_ENGINE=openai \
-IMAGE_GENERATION_MODEL=image-zimage-nano \
+IMAGE_GENERATION_MODEL=image-zimage-turbo-4bit \
 IMAGE_SIZE=1024x1024 \
 IMAGES_OPENAI_API_BASE_URL=http://127.0.0.1:8080/v1 \
 IMAGES_OPENAI_API_KEY="$MERERUN_API_KEY" \
 AUDIO_TTS_ENGINE=openai \
-AUDIO_TTS_MODEL=speech-tts-qwen3-nano \
+AUDIO_TTS_MODEL=speech-tts-qwen3-1.7b-voicedesign \
 AUDIO_TTS_VOICE=nova \
 AUDIO_TTS_OPENAI_API_BASE_URL=http://127.0.0.1:8080/v1 \
 AUDIO_TTS_OPENAI_API_KEY="$MERERUN_API_KEY" \
 AUDIO_TTS_OPENAI_PARAMS='{"response_format":"wav"}' \
 AUDIO_STT_ENGINE=openai \
-AUDIO_STT_MODEL=speech-asr-parakeet \
+AUDIO_STT_MODEL=speech-asr-parakeet-tdt-0.6b-v3 \
 AUDIO_STT_OPENAI_API_BASE_URL=http://127.0.0.1:8080/v1 \
 AUDIO_STT_OPENAI_API_KEY="$MERERUN_API_KEY" \
 ENABLE_PERSISTENT_CONFIG=False \
@@ -539,7 +539,7 @@ curl http://127.0.0.1:8080/v1/images/generations \
   -H "Authorization: Bearer $MERERUN_API_KEY" \
   -H "Content-Type: application/json" \
   --data '{
-    "model": "image-zimage-nano",
+    "model": "image-zimage-turbo-4bit",
     "prompt": "a compact local AI workstation in morning light",
     "size": "1024x1024",
     "response_format": "b64_json"
@@ -554,7 +554,7 @@ curl http://127.0.0.1:8080/v1/audio/speech \
   -H "Content-Type: application/json" \
   --output speech.wav \
   --data '{
-    "model": "speech-tts-qwen3-nano",
+    "model": "speech-tts-qwen3-1.7b-voicedesign",
     "input": "Open WebUI is speaking through mere.run.",
     "voice": "nova",
     "response_format": "wav"
@@ -566,7 +566,7 @@ Speech-to-text:
 ```bash
 curl http://127.0.0.1:8080/v1/audio/transcriptions \
   -H "Authorization: Bearer $MERERUN_API_KEY" \
-  -F model=speech-asr-parakeet \
+  -F model=speech-asr-parakeet-tdt-0.6b-v3 \
   -F response_format=json \
   -F file=@speech.wav
 ```
@@ -637,7 +637,7 @@ Then smoke Open WebUI itself:
   `AUDIO_TTS_OPENAI_PARAMS='{"response_format":"wav"}'` so Open WebUI asks for
   native Qwen3-TTS WAV output. For MP3/Opus/AAC/FLAC, install `ffmpeg`.
 - STT upload fails: set `AUDIO_STT_ENGINE=openai`,
-  `AUDIO_STT_MODEL=speech-asr-parakeet`, and upload an audio file as multipart
+  `AUDIO_STT_MODEL=speech-asr-parakeet-tdt-0.6b-v3`, and upload an audio file as multipart
   form data.
 - Vision uploads fail: use `vision-chat-gemma4-12b`; the local runtime accepts
   one image content part per message as a file path, `file://` URL, or base64

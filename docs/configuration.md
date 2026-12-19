@@ -71,7 +71,7 @@ single pull's payload elsewhere, pass `model pull --cache-dir PATH` instead.
 
 ```bash
 export MERERUN_HUB_CACHE=/Volumes/Models/huggingface
-swift run mere.run model pull image-zimage-nano
+swift run mere.run model pull image-zimage-turbo-4bit
 ```
 
 Managed pulls use cataloged Hugging Face repositories only.
@@ -547,7 +547,7 @@ Useful for locating whether decode is CPU-, schedule-, or GPU-bound.
 
 ### `MERERUN_Q35_MTP_SPECULATION`
 
-Controls the Qwen-family MTP path used by `text-chat-q36-nano` and
+Controls the Qwen-family MTP path used by `text-chat-qwen36-35b-a3b-optiq-4bit` and
 the `vision-chat-q38-27b` BF16 and 4-bit lanes, plus both managed
 Qwen3.8-Flash-Next profiles. Set this to
 `1`, `true`, `yes`, or `on` to force consideration when the effective context
@@ -836,7 +836,7 @@ Qwen linear-attention state and LFM2 convolution state remain native. The cache
 supports prefix forks and compatible same-offset batching, but dequantizes for
 attention; use it as an explicit long-context memory control relative to a
 full-precision KV cache, not an assumed speed win. In particular,
-`text-chat-gemma4-turbo` already defaults to a smaller 4-bit TurboQuant cache,
+`text-chat-gemma4-26b-a4b-nvfp4` already defaults to a smaller 4-bit TurboQuant cache,
 so forcing `affine8` can increase its KV residency. `default` restores the
 engine/model/server default, which is not necessarily full precision. `polar2`
 and `auto` remain Gemma4-only modes.
@@ -880,7 +880,7 @@ remains enabled by default.
 
 ### `MERERUN_PSI_COMPRESSED_MLA`
 
-Opt-in compressed latent-attention cache for the native Psi/GLM runtime. Set
+Opt-in compressed latent-attention cache for the native GLM-4.7-Flash runtime. Set
 `1`, `true`, `yes`, or `on` to force it. Set `auto` to engage only at the
 threshold selected by `MERERUN_PSI_COMPRESSED_MLA_MIN_PROMPT_TOKENS` (default
 `2048`). Unset and false-like values keep expanded per-head K/V. Even `auto` is
@@ -889,7 +889,7 @@ so the runtime does not promote this path without checkpoint quality evidence.
 
 ### `MERERUN_PSI_FUSED_MOE`
 
-Set to `1`, `true`, `yes`, or `on` to stack Psi/GLM gate and up expert weights
+Set to `1`, `true`, `yes`, or `on` to stack GLM-4.7-Flash gate and up expert weights
 and issue one quantized gather matmul instead of two. Long prefill routes are
 sorted by expert regardless of this flag. Fusion retains a second resident copy
 of gate/up weights and is therefore off by default pending real-checkpoint

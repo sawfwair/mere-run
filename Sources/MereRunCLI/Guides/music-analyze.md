@@ -11,7 +11,7 @@ tokens, runs the LM understanding phase, and returns JSON on stdout.
 
 Managed ids:
 
-- `music-acestep`: ACE-Step turbo, VAE, and 5 Hz LM.
+- `music-acestep-1.5-turbo`: ACE-Step turbo, VAE, and 5 Hz LM.
 - `music-acestep-xl-turbo-lm4b`: ACE-Step XL turbo plus the optional 4B 5 Hz
   LM.
 - `music-acestep-lm-1.7b`: independently pullable upstream-default planner.
@@ -20,7 +20,7 @@ Managed ids:
 ## Install And Check
 
 ```bash
-mere.run model pull music-acestep
+mere.run model pull music-acestep-1.5-turbo
 mere.run model pull music-acestep-xl-turbo-lm4b
 mere.run model pull music-acestep-lm-1.7b
 mere.run music analyze --help
@@ -64,7 +64,7 @@ Important fields:
 Use this guide as the command topic for ACE-Step audio understanding:
 
 ```bash
-mere.run guide music analyze --model music-acestep
+mere.run guide music analyze --model music-acestep-1.5-turbo
 mere.run guide music analyze --model music-acestep-xl-turbo-lm4b
 ```
 

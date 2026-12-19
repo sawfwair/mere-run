@@ -11,8 +11,8 @@ and caption dataset and want an adapter that can be loaded with
 - Train on `image-krea2-raw`.
 - Preview and run the adapter on `image-krea2-turbo`.
 - For FLUX.2 Klein LoRAs, train on a Klein base model such as
-  `image-klein-base-9b`, then run the adapter on distilled Klein models such as
-  `image-klein-9b` for practical inference. If distilled output looks weak,
+  `image-flux2-klein-base-9b`, then run the adapter on distilled Klein models such as
+  `image-flux2-klein-9b-bf16` for practical inference. If distilled output looks weak,
   compare with base/checkpoint previews and the exact sampling recipe before
   judging the training run.
 
@@ -21,7 +21,7 @@ and caption dataset and want an adapter that can be loaded with
 ```bash
 mere.run model pull image-krea2-raw --accept-model-license
 mere.run model pull image-krea2-turbo --accept-model-license
-mere.run model pull image-klein-base-9b --accept-model-license
+mere.run model pull image-flux2-klein-base-9b --accept-model-license
 mere.run image train-lora --help
 ```
 
@@ -79,7 +79,7 @@ the adapter to learn.
   768x416, rank `32`, alpha `32`, and compiled-step disablement. Override
   `--width`/`--height` when your source set is not widescreen.
 - `--recipe klein-fast-style`: apply the local fast Klein style recipe:
-  `image-klein-base-9b`, 1000 steps, LR `0.00005`, max side `512`,
+  `image-flux2-klein-base-9b`, 1000 steps, LR `0.00005`, max side `512`,
   `--lora-target-preset fal-klein-fast`, `--low-ram`, `--no-compile`, and
   250-step checkpoints. Explicit `--model`, `--steps`, `--learning-rate`,
   `--max-resolution`, and `--checkpoint-interval` values override the recipe.
@@ -88,7 +88,7 @@ the adapter to learn.
 - `--sample-interval`, `--sample-prompt`, `--sample-model`, `--sample-steps`,
   `--sample-cfg`, `--sample-lora-scale`, `--sample-seed`: for FLUX.2 Klein,
   generate checkpoint previews during training. The default preview model is
-  `image-klein-9b`.
+  `image-flux2-klein-9b-bf16`.
 - `--lora-rank-preset flux2-style-128`: expand FLUX.2 transformer targets to
   rank `128` with alpha `64`.
 - `--lora-target-preset fal-klein-fast`: use a FAL-like fast Klein target
@@ -223,7 +223,7 @@ sigma shifting based on each resolution bucket:
 
 ```bash
 mere.run image train-lora \
-  --model image-klein-base-9b \
+  --model image-flux2-klein-base-9b \
   --data ./dataset \
   --output ./my-klein-style.safetensors \
   --training-steps 1500 \
@@ -243,7 +243,7 @@ mere.run image train-lora \
 ```
 
 For the canonical fast local Klein style recipe, keep a trigger token in every
-caption, train on the base 9B model, then render on `image-klein-9b` with the
+caption, train on the base 9B model, then render on `image-flux2-klein-9b-bf16` with the
 same trigger. This recipe is meant for small style datasets of roughly a few
 dozen image/caption pairs and is practical on a single Apple Silicon machine:
 
@@ -274,7 +274,7 @@ stronger scale such as `2.0` or `3.0`:
 
 ```bash
 mere.run image generate \
-  --model image-klein-9b \
+  --model image-flux2-klein-9b-bf16 \
   --prompt "TRIGGER_TOKEN a quiet rural bus stop in the rain, wide shot" \
   --lora ./my-klein-fast-style.safetensors \
   --lora-scale 2.0 \
@@ -314,7 +314,7 @@ mere.run image generate \
 - Missing Raw model: run `mere.run model pull image-krea2-raw --accept-model-license`.
 - LoRA has no visible effect: confirm you are generating with the exact `--lora`
   path and that the prompt includes the trained trigger token. For Klein LoRAs,
-  train on `image-klein-base-9b` and run on distilled `image-klein-9b`, but
+  train on `image-flux2-klein-base-9b` and run on distilled `image-flux2-klein-9b-bf16`, but
   compare base/checkpoint previews when diagnosing a weak adapter.
 - Klein LoRA loses structure: preserve the source aspect ratio, avoid `--lite`
   unless memory requires it, use `--max-resolution` or exact source dimensions,

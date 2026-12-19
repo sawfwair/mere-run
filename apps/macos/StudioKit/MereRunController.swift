@@ -1365,7 +1365,7 @@ package final class MereRunController: ObservableObject {
                 return
             }
             setReadiness(ModelReadinessParser.state(
-                for: modelID,
+                for: modelCapabilitiesByID[modelID]?.modelID ?? modelID,
                 modelListOutput: result.standardOutput ?? "",
                 titles: modelStore.titles
             ), for: task)

@@ -9,6 +9,7 @@ extension ModelFamilyIdentifier {
     /// sibling does. Anything no runtime claims falls through to the Qwen family, as it always has.
     public static func textChatFamily(matching model: String) -> MereRunCapabilityCatalog.TextChatFamily {
         if let local = lfm2Family(folder: model) { return local }
+        let model = ManagedModelID.canonicalID(model)
         if model == Psi3ChatResources.defaultModelId {
             return .psi
         }

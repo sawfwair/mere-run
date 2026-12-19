@@ -9,7 +9,8 @@ The format is based on Keep a Changelog.
 - **Swift SDK migration.** `ManagedModelID` (also `ModelResolver.ModelID`) is
   now a struct. [Add a `default` branch](docs/repository-tour.md#matching-managed-model-ids-in-swift)
   to exhaustive switches once so future model additions keep compiling.
-  Existing names, raw values, and `allCases` order are unchanged.
+  Swift constant names and `allCases` order are unchanged. The `rawValue`
+  property returns the current catalog ID.
 - Separate stereo music into 12 instrument-family stems (`drums`, `bass`,
   `vocals`, `piano`, `ac_guitar`, `e_guitar`, `wind`, `pitched_perc`, `keys`,
   `sitar`, `sfx`, `strings`) locally with Meta FAIR’s
@@ -23,6 +24,10 @@ The format is based on Keep a Changelog.
   Swift runtime reads NVIDIA’s mixed NVFP4 and FP8 checkpoint. Each question
   has an independent read by default. You can also share the state across
   questions in a request.
+- The model catalog now names checkpoints by family, size, variant, and
+  precision where available. [Previous IDs](docs/runtime/model-management.md#model-id-aliases)
+  still work in commands and existing model stores. The JSON output of
+  `model capabilities` lists them under `aliases`.
 
 ## 0.86.0 - 2026-12-16
 

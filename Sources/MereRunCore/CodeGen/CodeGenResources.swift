@@ -2,7 +2,7 @@ import Foundation
 
 /// Resource paths and validation for CodeGen (Qwen3-Coder) models.
 public struct CodeGenResources: Sendable, Hashable {
-    public static let defaultModelId = "text-code-qwen3"
+    public static let defaultModelId = ManagedModelID.qwen3Code.rawValue
     public static let defaultRepoId = "Qwen/Qwen3-Coder-Next-GGUF"
     public static let defaultRevision = "main"
     public static let managedRelativePath = "\(defaultModelId).gguf"

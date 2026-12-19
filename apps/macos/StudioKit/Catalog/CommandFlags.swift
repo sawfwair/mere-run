@@ -610,7 +610,7 @@ extension CommandFlags {
             "--unlimited-model": "vision-ocr-unlimited-2",
             "--unlimited-no-repeat-ngram-size": "35",
             "--unlimited-crop": "auto",
-            "--model": "vision-ocr-lighton",
+            "--model": "vision-ocr-lighton-3-1b",
             "--lighton-mode": "plain",
             "--glmocr-cli": "glmocr",
             "--infinity-runtime": "native",
@@ -1068,7 +1068,7 @@ extension CommandFlags {
             "--fade-in-ms": "5.0",
             "--fade-out-ms": "20.0",
             "--adapter-kind": "auto",
-            "--model": "music-acestep",
+            "--model": "music-acestep-1.5-turbo",
             "--decoder-subdirectory": "acestep-v15-turbo",
             "--vae-subdirectory": "vae",
             "--audio-cover-strength": "1.0",
@@ -2727,7 +2727,7 @@ extension CommandFlags {
     package enum SpeechSynthesize: CommandFlagNamespace {
         package static let command = ["speech", "synthesize"]
         package static let defaultValues = [
-            "--model": "speech-tts-qwen3-nano",
+            "--model": "speech-tts-qwen3-1.7b-voicedesign",
             "--voice": "A calm female voice with clear pronunciation",
             "--mode": "style",
             "--language": "auto"

@@ -217,7 +217,7 @@ enum CLIQwenASRLoader {
         let value = normalized?.isEmpty == false ? normalized : nil
         let explicitPath = value.map { URL(fileURLWithPath: $0).standardizedFileURL }
             .flatMap { FileManager.default.fileExists(atPath: $0.path) ? $0 : nil }
-        let modelId = explicitPath == nil ? (value ?? Qwen3ASRResources.defaultModelId) : Qwen3ASRResources.defaultModelId
+        let modelId = explicitPath == nil ? (value.map(ManagedModelID.canonicalID) ?? Qwen3ASRResources.defaultModelId) : Qwen3ASRResources.defaultModelId
         let generator = Qwen3ASRGenerator(modelId: modelId)
         if let explicitPath {
             try await generator.prepare(modelPath: explicitPath.path, progressHandler: progressHandler)
@@ -234,11 +234,11 @@ enum CLIQwenASRLoader {
         let base = MereRunModelPaths.resolveModelDir(Qwen3ASRResources.defaultModelId) { root in
             fileManager.fileExists(atPath: root.appendingPathComponent("config.json").path)
                 || fileManager.fileExists(
-                    atPath: root.appendingPathComponent(Qwen3ASRResources.defaultModelId)
+                    atPath: MereRunModelPaths.modelDir(Qwen3ASRResources.defaultModelId, in: root)
                         .appendingPathComponent("config.json").path
                 )
         }
-        let nested = base.appendingPathComponent(Qwen3ASRResources.defaultModelId, isDirectory: true)
+        let nested = MereRunModelPaths.modelDir(Qwen3ASRResources.defaultModelId, in: base)
         if fileManager.fileExists(atPath: nested.appendingPathComponent("config.json").path) { return nested }
         if fileManager.fileExists(atPath: base.appendingPathComponent("config.json").path) { return base }
         return nil
@@ -254,7 +254,7 @@ enum CLIParakeetASRLoader {
         let value = normalized?.isEmpty == false ? normalized : nil
         let explicitPath = value.map { URL(fileURLWithPath: $0).standardizedFileURL }
             .flatMap { FileManager.default.fileExists(atPath: $0.path) ? $0 : nil }
-        let modelId = explicitPath == nil ? (value ?? ParakeetResources.defaultModelId) : ParakeetResources.defaultModelId
+        let modelId = explicitPath == nil ? (value.map(ManagedModelID.canonicalID) ?? ParakeetResources.defaultModelId) : ParakeetResources.defaultModelId
         let generator = ParakeetGenerator(modelId: modelId)
         try await generator.prepare(
             modelPath: explicitPath?.path,

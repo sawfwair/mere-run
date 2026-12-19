@@ -8,9 +8,9 @@ public struct ManagedModelID: RawRepresentable, CaseIterable, Hashable, Sendable
     public var rawValue: String { id.rawValue }
     public var description: String { String(describing: id) }
 
-    /// Accepts only exact canonical IDs. Paths and repository aliases are resolved separately.
+    /// Accepts exact current and former IDs. Paths and repository names are resolved separately.
     public init?(rawValue: String) {
-        guard let id = KnownModelID(rawValue: rawValue) else { return nil }
+        guard let id = KnownModelID(rawValue: Self.canonicalID(rawValue)) else { return nil }
         self.init(id)
     }
 
@@ -271,18 +271,18 @@ private enum KnownModelID: String, CaseIterable, Sendable {
     case nemotronImage = "image-nemotron-labs-30b-a3b"
     case miniMaxH3Image = "image-minimax-h3"
     case flux3Klein = "image-flux3-klein"
-    case kleinNano = "image-klein-nano"
-    case kleinMax = "image-klein-max"
-    case klein9B = "image-klein-9b"
-    case kleinBase9B = "image-klein-base-9b"
-    case kleinBase = "image-klein-base"
-    case kleinShared = "image-klein-shared"
+    case kleinNano = "image-flux2-klein-4b-4bit"
+    case kleinMax = "image-flux2-klein-4b-bf16"
+    case klein9B = "image-flux2-klein-9b-bf16"
+    case kleinBase9B = "image-flux2-klein-base-9b"
+    case kleinBase = "image-flux2-klein-base-4b"
+    case kleinShared = "image-flux2-klein-shared"
     case flux2Dev = "image-flux2-dev"
     case flux1Dev = "image-flux1-dev"
     case bonsaiBinary = "image-bonsai-binary"
     case bonsaiTernary = "image-bonsai-ternary"
-    case zetaNano = "image-zimage-nano"
-    case zetaMax = "image-zimage-max"
+    case zetaNano = "image-zimage-turbo-4bit"
+    case zetaMax = "image-zimage-turbo"
     case zetaBase = "image-zimage-base"
     case hidreamO1 = "image-hidream-o1"
     case hidreamO1Dev = "image-hidream-o1-dev"
@@ -297,11 +297,11 @@ private enum KnownModelID: String, CaseIterable, Sendable {
     case ideogram46Dev = "image-ideogram4-6-dev"
     case ideogram46DevMLX8Bit = "image-ideogram4-6-dev-mlx-8bit"
     case mebot = "text-chat-mebot"
-    case psiAgent = "text-chat-psi-agent"
+    case psiAgent = "text-chat-glm-4.7-flash"
     case gemma4 = "text-chat-gemma4"
-    case gemma4Nano = "text-chat-gemma4-nano"
-    case gemma4Max = "text-chat-gemma4-max"
-    case gemma4Turbo = "text-chat-gemma4-turbo"
+    case gemma4Nano = "text-chat-gemma4-e4b-bf16"
+    case gemma4Max = "text-chat-gemma4-31b-bf16"
+    case gemma4Turbo = "text-chat-gemma4-26b-a4b-nvfp4"
     case gemma4A4BBF16 = "text-chat-gemma4-26b-a4b-bf16"
     case nemoChonkNano = "vision-chat-nemochonk-nano-95b-a7b"
     case flint4Bit = "text-chat-flint-4bit"
@@ -313,7 +313,7 @@ private enum KnownModelID: String, CaseIterable, Sendable {
     case medGemma2E4B = "vision-chat-medgemma-2-e4b-4bit"
     case medGemma2A4B = "vision-chat-medgemma-2-26b-a4b-4bit"
     case gemma4TwelveBMTP = "text-chat-gemma4-12b-mtp"
-    case gemma4TurboAcousticProjector = "text-chat-gemma4-turbo-acoustic-projector"
+    case gemma4TurboAcousticProjector = "text-chat-gemma4-26b-a4b-nvfp4-acoustic-projector"
     case lagunaS21 = "text-chat-laguna-s-2-1"
     case lagunaXS21 = "text-chat-laguna-xs-2-1"
     case lagunaS21DFlash = "text-chat-laguna-s-2-1-dflash"
@@ -335,7 +335,7 @@ private enum KnownModelID: String, CaseIterable, Sendable {
     case sovOmniMini = "omni-chat-sov-omni-1-mini"
     case sovOmniMiniMixed = "omni-chat-sov-omni-1-mini-mixed"
     case ltxGemma3TwelveB4Bit = "text-encoder-ltx-gemma3-12b-4bit"
-    case q36Nano = "text-chat-q36-nano"
+    case q36Nano = "text-chat-qwen36-35b-a3b-optiq-4bit"
     case q38TwentySevenB = "vision-chat-q38-27b"
     case q38TwentySevenB4Bit = "vision-chat-q38-27b-4bit"
     case q38FlashNextMixed = "vision-chat-q38-flash-next-mixed"
@@ -374,10 +374,10 @@ private enum KnownModelID: String, CaseIterable, Sendable {
     case ornith35BVision = "vision-chat-ornith-35b"
     case ornith35BMTP = "text-agent-ornith-35b-mtp"
     case northMiniCode = "text-code-north-mini"
-    case q36NanoGGUF = "text-chat-q36-nano-gguf"
+    case q36NanoGGUF = "text-chat-qwen36-35b-a3b-ud-q4-k-m-gguf"
     case deepseekV4Flash = "text-agent-deepseek-v4-flash"
-    case qwen3TTSNano = "speech-tts-qwen3-nano"
-    case qwen3TTSCustomVoice = "speech-tts-qwen3-customvoice"
+    case qwen3TTSNano = "speech-tts-qwen3-1.7b-voicedesign"
+    case qwen3TTSCustomVoice = "speech-tts-qwen3-1.7b-customvoice"
     case phonon31m = "speech-tts-phonon-31m"
     case breezeTTS2 = "speech-tts-breeze-2"
     case fishRealtimeATD = "speech-fish-realtime1-mini-atd"
@@ -386,8 +386,8 @@ private enum KnownModelID: String, CaseIterable, Sendable {
     case dialogDCN17BSmall = "speech-dialog-dcn-1-7b-coreml-small"
     case haru4B = "speech-haru-4b"
     case drama3TTS = "speech-tts-drama-3"
-    case qwen3ASR = "speech-asr-qwen3"
-    case parakeetASR = "speech-asr-parakeet"
+    case qwen3ASR = "speech-asr-qwen3-1.7b-8bit"
+    case parakeetASR = "speech-asr-parakeet-tdt-0.6b-v3"
     case cohereTranscribe2 = "speech-asr-cohere-transcribe-2"
     case cohereTranscribe2Nano = "speech-asr-cohere-transcribe-2-nano"
     case sovTranscribeASR = "speech-asr-sov-transcribe-1"
@@ -395,9 +395,9 @@ private enum KnownModelID: String, CaseIterable, Sendable {
     case nemotronTranscribeASR = "speech-asr-nemotron-35-transcribe"
     case nemotronTranscribeBF16ASR = "speech-asr-nemotron-35-transcribe-bf16"
     case whistleASR = "speech-asr-whistle"
-    case sortformerDiarization = "speech-diarization-sortformer"
+    case sortformerDiarization = "speech-diarization-sortformer-4spk-v2.1"
     case nemotron3Diarization = "speech-diarization-nemotron3"
-    case qwen3Code = "text-code-qwen3"
+    case qwen3Code = "text-code-qwen3-coder-next-q4-k-m"
     case qwen3Embedding = "text-embed-qwen3-0.6b"
     case pplxEmbedV2LateSmall = "text-embed-pplx-v2-late-0.6b"
     case pplxEmbedV2LateLarge = "text-embed-pplx-v2-late-9b"
@@ -421,7 +421,7 @@ private enum KnownModelID: String, CaseIterable, Sendable {
     case clairicBF16 = "text-extract-clairic-bf16"
     case clairicFlashBF16 = "text-extract-clairic-flash-bf16"
     case gliner25Decide = "text-classify-gliner25-decide"
-    case lightOnOCR = "vision-ocr-lighton"
+    case lightOnOCR = "vision-ocr-lighton-3-1b"
     case unlimitedOCR2 = "vision-ocr-unlimited-2"
     case unlimitedSVG = "vision-vectorize-unlimited-svg"
     case lightOnOCR3Small = "vision-ocr-lighton-3-0.8b"
@@ -451,7 +451,7 @@ private enum KnownModelID: String, CaseIterable, Sendable {
     case image3DTripoSR = "image-3d-triposr"
     case image3DInstantMeshBase = "image-3d-instantmesh-base"
     case image3DTrellis2 = "image-3d-trellis2-4b"
-    case aceStep = "music-acestep"
+    case aceStep = "music-acestep-1.5-turbo"
     case aceStepXLBase = "music-acestep-xl-base"
     case aceStepXLSFT = "music-acestep-xl-sft"
     case aceStepXLTurbo = "music-acestep-xl-turbo"
@@ -488,7 +488,7 @@ private enum KnownModelID: String, CaseIterable, Sendable {
     case wooshVFlow8s = "sfx-woosh-vflow-8s"
     case wooshDVFlow8s = "sfx-woosh-dvflow-8s"
     case mmaudioLarge44kV2 = "sfx-mmaudio-large-44k-v2"
-    case ltxVideoAV = "video-ltx-av"
+    case ltxVideoAV = "video-ltx2-distilled-bf16"
     case ltxVideo23AVMLX = "video-ltx23-av-mlx"
     case ltxVideo23FullMLX = "video-ltx23-full-mlx"
     case ltxVideo23A2VMLX = "video-ltx23-a2vid-mlx"
@@ -504,4 +504,52 @@ private enum KnownModelID: String, CaseIterable, Sendable {
     case cosmos3EdgeMLX = "video-cosmos3-edge-mlx"
     case scail2Video14BMLX = "video-scail2-14b-mlx"
     case dreamXWorld5BARMLX = "video-dreamx-world-5b-ar-mlx"
+}
+
+extension ManagedModelID {
+    /// Old spellings select the same model. They never add entries to allCases.
+    public static let legacyAliases: [String: ManagedModelID] = [
+        "image-klein-nano": .kleinNano,
+        "image-klein-max": .kleinMax,
+        "image-klein-9b": .klein9B,
+        "image-klein-base": .kleinBase,
+        "image-klein-base-9b": .kleinBase9B,
+        "image-klein-shared": .kleinShared,
+        "image-zimage-nano": .zetaNano,
+        "image-zimage-max": .zetaMax,
+        "text-chat-psi-agent": .psiAgent,
+        "text-chat-gemma4-nano": .gemma4Nano,
+        "text-chat-gemma4-max": .gemma4Max,
+        "text-chat-gemma4-turbo": .gemma4Turbo,
+        "text-chat-gemma4-turbo-acoustic-projector": .gemma4TurboAcousticProjector,
+        "text-chat-q36-nano": .q36Nano,
+        "text-chat-q36-nano-gguf": .q36NanoGGUF,
+        "speech-tts-qwen3-nano": .qwen3TTSNano,
+        "speech-tts-qwen3-customvoice": .qwen3TTSCustomVoice,
+        "speech-asr-qwen3": .qwen3ASR,
+        "speech-asr-parakeet": .parakeetASR,
+        "speech-diarization-sortformer": .sortformerDiarization,
+        "text-code-qwen3": .qwen3Code,
+        "vision-ocr-lighton": .lightOnOCR,
+        "music-acestep": .aceStep,
+        "video-ltx-av": .ltxVideoAV,
+    ]
+
+    private static let aliasesByID = Dictionary(grouping: legacyAliases, by: { $0.value.rawValue })
+        .mapValues { $0.map(\.key).sorted() }
+
+    /// Rewrites only a complete former ID. Preserve unknown selectors, paths and repository IDs.
+    public static func canonicalID(_ id: String) -> String {
+        legacyAliases[id]?.rawValue ?? id
+    }
+
+    public var aliases: [String] {
+        Self.aliasesByID[rawValue] ?? []
+    }
+
+    /// Search the current spelling first within each store, before moving to a lower-priority store.
+    public static func storageIDs(for id: String) -> [String] {
+        let canonical = canonicalID(id)
+        return [canonical] + (aliasesByID[canonical] ?? [])
+    }
 }

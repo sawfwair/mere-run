@@ -61,7 +61,7 @@ file-preparation checklists. Reading a guide doesn't start inference.
 To read this guide in a terminal, run the following command:
 
 ```bash
-mere.run guide --model speech-tts-qwen3-nano
+mere.run guide --model speech-tts-qwen3-1.7b-voicedesign
 ```
 
 To inspect the available command options, run the following command:
@@ -77,8 +77,8 @@ save the prompt or input, model ID, parameters, and output together.
 
 This guide covers the following managed model IDs:
 
-- `speech-tts-qwen3-nano`
-- `speech-tts-qwen3-customvoice`
+- `speech-tts-qwen3-1.7b-voicedesign`
+- `speech-tts-qwen3-1.7b-customvoice`
 
 ## Sources and validation
 

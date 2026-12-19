@@ -64,7 +64,7 @@ struct SpeechTranscribe: AsyncParsableCommand {
           mere.run speech transcribe audio.wav --backend parakeet
           mere.run speech transcribe audio.wav --backend parakeet --provider coreml --coreml-encoder /path/to/parakeet-coreml
           mere.run speech transcribe audio.wav --task translate --backend auto
-          mere.run speech transcribe audio.wav --backend qwen --model speech-asr-qwen3
+          mere.run speech transcribe audio.wav --backend qwen --model speech-asr-qwen3-1.7b-8bit
         """
     )
 

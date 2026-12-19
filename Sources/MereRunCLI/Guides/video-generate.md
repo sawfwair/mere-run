@@ -14,7 +14,7 @@ Managed ids:
   distilled-LoRA, HQ/Res2s, DFR, DiffVAE, duration prediction, Retake,
   A2Vid, HDR/EXR, IC-LoRA, Dub-It, and text-to-audio workflows.
 - Existing LTX 2.3 installations remain available with an explicit model ID.
-- `video-ltx-av`: legacy merged LTX root. Superseded by LTX 2.3; only still required by
+- `video-ltx2-distilled-bf16`: legacy merged LTX root. Superseded by LTX 2.3; only still required by
   `video export-latents`. Not recommended for `video generate`.
 
 You can also pass a local LTX model root with `--model-root`.
@@ -113,8 +113,8 @@ command line against the selected family before it loads or resolves the model:
   `video animate`, or `world serve`.
 
 `--model-root` wins over `--model`, and a local folder's family comes from its
-files. `video-ltx-av`, `video-ltx23-full-mlx`, and `video-ltx23-a2vid-mlx` are
-checked as the folder they resolve to: with audio-video output `video-ltx-av`
+files. `video-ltx2-distilled-bf16`, `video-ltx23-full-mlx`, and `video-ltx23-a2vid-mlx` are
+checked as the folder they resolve to: with audio-video output `video-ltx2-distilled-bf16`
 runs an installed LTX 2.3 Full folder, and the LTX 2.3 Full and A2Vid ids fall
 back to each other's installs. To see which family a command line runs and what the check reports,
 without running it:

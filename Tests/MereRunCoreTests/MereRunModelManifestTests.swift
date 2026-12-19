@@ -114,7 +114,7 @@ final class MereRunModelManifestTests: MereRunCoreTestCase {
         let loaded = try MereRunModelManifest.loadIfPresent(from: temp)
         XCTAssertNotNil(loaded)
         guard let loaded else { return }
-        XCTAssertEqual(loaded.id, "image-klein-nano")
+        XCTAssertEqual(loaded.id, "image-flux2-klein-4b-4bit")
         XCTAssertEqual(loaded.engine, .flux2Klein)
         XCTAssertEqual(loaded.family, .klein)
         XCTAssertEqual(loaded.tier, .nano)
@@ -176,19 +176,19 @@ final class MereRunModelManifestTests: MereRunCoreTestCase {
         let written = try MereRunModelManifest.writeTemplateIfKnown(modelId: "image-zimage-max", to: temp, createdAt: Date(timeIntervalSince1970: 0))
         XCTAssertNotNil(written)
         guard let written else { return }
-        XCTAssertEqual(written.id, "image-zimage-max")
+        XCTAssertEqual(written.id, "image-zimage-turbo")
 
         let loaded = try MereRunModelManifest.loadIfPresent(from: temp)
         XCTAssertNotNil(loaded)
         guard let loaded else { return }
-        XCTAssertEqual(loaded.id, "image-zimage-max")
+        XCTAssertEqual(loaded.id, "image-zimage-turbo")
         XCTAssertEqual(loaded.engine, .zimageTurbo)
     }
 
     func testZImageNanoTemplateUsesMFluxUpstream() throws {
         let manifest = MereRunModelManifest.template(for: .zetaNano, createdAt: Date(timeIntervalSince1970: 0))
 
-        XCTAssertEqual(manifest.id, "image-zimage-nano")
+        XCTAssertEqual(manifest.id, "image-zimage-turbo-4bit")
         XCTAssertEqual(manifest.engine, .zimageTurbo)
         XCTAssertEqual(manifest.precision, .int4)
         XCTAssertEqual(manifest.quantization?.bits, 4)

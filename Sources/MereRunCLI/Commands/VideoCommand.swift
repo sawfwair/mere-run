@@ -74,7 +74,7 @@ struct VideoExportLatents: AsyncParsableCommand {
 
         Example:
           mere.run video export-latents \\
-            --model video-ltx-av \\
+            --model video-ltx2-distilled-bf16 \\
             -o out.safetensors \\
             "a cinematic drone flyover at sunrise"
         """
@@ -121,7 +121,7 @@ struct VideoExportLatents: AsyncParsableCommand {
             throw ValidationError(
                 """
                 LTX 2.3 split MLX model roots are recognized, but `video export-latents` still requires the older \
-                `video-ltx-av` merged LTX layout.
+                `video-ltx2-distilled-bf16` merged LTX layout.
                 """
             )
         }

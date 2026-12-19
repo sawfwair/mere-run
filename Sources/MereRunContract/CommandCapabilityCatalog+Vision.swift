@@ -144,7 +144,7 @@ extension MereRunCapabilityCatalog {
                 ).scoped(F.usedBy([.unlimited])),
                 .init(
                     flag: "--model", aliases: ["-m"], label: "LightOn model", kind: .string,
-                    defaultValue: "vision-ocr-lighton", group: Group.modelAndAdapters, tier: .standard
+                    defaultValue: "vision-ocr-lighton-3-1b", group: Group.modelAndAdapters, tier: .standard
                 ).scoped(lightOn),
                 .init(
                     flag: "--lighton-mode", label: "LightOn mode", kind: .choice,

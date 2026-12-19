@@ -31,7 +31,7 @@ mere.run guide --list-models
 To read a model guide in a terminal, pass a model ID:
 
 ```bash
-mere.run guide --model image-klein-9b
+mere.run guide --model image-flux2-klein-9b-bf16
 ```
 
 The guide text, examples, and index are bundled with the CLI and macOS app.
@@ -140,10 +140,10 @@ Nemotron 3 diarization and TerraMind guides.
 ## Read a command guide for a model
 
 Some command cookbooks include model-specific advice. To read the image
-cookbook for Z-Image nano, run:
+cookbook for Z-Image Turbo 4-bit, run:
 
 ```bash
-mere.run guide image generate --model image-zimage-nano
+mere.run guide image generate --model image-zimage-turbo-4bit
 ```
 
 The CLI checks whether the guide covers the requested model. If the model
@@ -155,8 +155,8 @@ This procedure is for developers who configure agent instructions. Retrieve
 only the guide needed for the task to limit the prompt context:
 
 1. To find model guides and their exact IDs, run `mere.run guide --list-models --json`.
-2. To retrieve a guide, run `mere.run guide --model image-klein-9b --json`.
-   Replace `image-klein-9b` with an ID from the index.
+2. To retrieve a guide, run `mere.run guide --model image-flux2-klein-9b-bf16 --json`.
+   Replace `image-flux2-klein-9b-bf16` with an ID from the index.
 
 The `--json` option returns topic metadata and Markdown content. For a command
 cookbook, use the command path, such as `mere.run guide image generate --json`.

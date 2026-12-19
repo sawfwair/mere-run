@@ -10,14 +10,14 @@ this when another tool, editor, UI, or agent needs to call mere.run over HTTP.
 
 Supported engines:
 
-- `text-code`: GGUF code models such as `text-code-qwen3`,
+- `text-code`: GGUF code models such as `text-code-qwen3-coder-next-q4-k-m`,
   `text-code-north-mini`, and `text-agent-ornith-35b`.
 - `text-chat-gemma4`: Gemma text chat models, including `text-chat-gemma4-12b`.
 - `text-chat-laguna`: managed Laguna S 2.1 target with automatic DFlash or
   the released Laguna XS 2.1 target without DFlash; defaults to
   `text-chat-laguna-s-2-1`.
 - `vision-chat-gemma4-12b`: Gemma 4 12B vision chat over the Gemma4 API serving engine.
-- `text-chat-q36`: Qwen-family serving engine; defaults to `text-chat-q36-nano`
+- `text-chat-q36`: Qwen-family serving engine; defaults to `text-chat-qwen36-35b-a3b-optiq-4bit`
   and also serves `text-chat-bonsai-27b-1bit`, `text-chat-bonsai-27b-2bit`,
   plus Qwen-family agent experiments such as `text-agent-ornith-9b` and the
   Ornith 1.5 Q4/Q6/Q8/BF16 `text-agent-ornith-35b-mlx*` family.
@@ -28,10 +28,10 @@ Supported engines:
 - `text-embed-qwen3-0.6b`: native Qwen3 embedding model served through
   `/v1/embeddings` for RAG and semantic search.
 - Image generation: any installed `image-*` generation model, such as
-  `image-zimage-nano`.
+  `image-zimage-turbo-4bit`.
 - Image-to-3D: `image-3d-triposr` through a native uploaded-image mesh route.
-- Text-to-speech: `speech-tts-qwen3-nano`.
-- Speech-to-text: `speech-asr-parakeet`, `speech-asr-qwen3`,
+- Text-to-speech: `speech-tts-qwen3-1.7b-voicedesign`.
+- Speech-to-text: `speech-asr-parakeet-tdt-0.6b-v3`, `speech-asr-qwen3-1.7b-8bit`,
   `speech-asr-nemotron-35-transcribe` (or its `-bf16` variant), or
   `speech-asr-whistle`.
 
@@ -40,9 +40,9 @@ Supported engines:
 ```bash
 mere.run model capabilities
 mere.run model pull text-agent-deepseek-v4-flash
-mere.run model pull image-zimage-nano
-mere.run model pull speech-tts-qwen3-nano
-mere.run model pull speech-asr-parakeet
+mere.run model pull image-zimage-turbo-4bit
+mere.run model pull speech-tts-qwen3-1.7b-voicedesign
+mere.run model pull speech-asr-parakeet-tdt-0.6b-v3
 mere.run model runtime get text-chat-gemma4
 mere.run api serve --help
 mere.run status
@@ -71,7 +71,7 @@ mere.run status
   MLX's default cache budget.
 - `--context-size`: context limit used for request validation and native prompt truncation.
 - `--kv-bits`, `--kv-quant-scheme`, `--kv-group-size`, `--quantized-kv-start`:
-  Gemma4 KV cache controls. Serving `text-chat-gemma4-turbo` defaults to the
+  Gemma4 KV cache controls. Serving `text-chat-gemma4-26b-a4b-nvfp4` defaults to the
   existing 4-bit affine TurboQuant KV cache from token 0; explicit flags
   override that. `--kv-quant-scheme polar --kv-bits 2` enables the experimental
   packed PolarKV path for memory-pressure and long-context synthetic decode
@@ -128,14 +128,14 @@ download route.
   every idle unpinned model. Active requests are never evicted.
 - Test `/v1/chat/completions` after status shows the expected served model.
 - Test `/v1/embeddings` with `text-embed-qwen3-0.6b` when wiring a RAG client.
-- Test `/v1/images/generations` with `image-zimage-nano` when wiring an image client.
+- Test `/v1/images/generations` with `image-zimage-turbo-4bit` when wiring an image client.
 - Test `/v1/images/edits` with multipart `image` uploads when wiring image editing.
 - Test `/v1/vision/image-to-3d` with a multipart `image` upload when wiring
   single-image object reconstruction.
 - Test `/v1/vision/image-to-3d-multiview` with exactly four or six multipart
   `image[]` uploads when wiring InstantMesh reconstruction.
-- Test `/v1/audio/speech` with `speech-tts-qwen3-nano` when wiring TTS.
-- Test `/v1/audio/transcriptions` with `speech-asr-parakeet` when wiring STT.
+- Test `/v1/audio/speech` with `speech-tts-qwen3-1.7b-voicedesign` when wiring TTS.
+- Test `/v1/audio/transcriptions` with `speech-asr-parakeet-tdt-0.6b-v3` when wiring STT.
 - Request `model` resolves by runtime alias, then curated catalog id, then the
   startup default from `--engine`/`--model`.
 - `/v1/models` returns installed API-capable chat catalog ids, aliases, and
@@ -274,7 +274,7 @@ download route.
   at most 32 KiB of UTF-8 text.
 - `/v1/audio/transcriptions` accepts multipart `file`, `model`, `language`,
   `task`, and `response_format`. OpenAI model names such as `whisper-1` map to
-  `speech-asr-parakeet`; response formats are `json`, `text`, `verbose_json`,
+  `speech-asr-parakeet-tdt-0.6b-v3`; response formats are `json`, `text`, `verbose_json`,
   `srt`, and `vtt`; `max_tokens` is limited to 1 through 4,096. Each model keeps
   its CLI limits: Nemotron Transcribe returns no timestamps, and Whistle
   transcribes but doesn't translate.
@@ -330,7 +330,7 @@ mere.run api serve --engine text-chat-q36 --model text-agent-ornith-9b --port 11
 curl http://localhost:11434/v1/chat/completions \
   -H "Content-Type: application/json" \
   --data '{
-    "model": "text-chat-q36-nano",
+    "model": "text-chat-qwen36-35b-a3b-optiq-4bit",
     "messages": [{"role": "user", "content": "Return an object with a name and an array of tags."}],
     "response_format": {"type": "json_object"}
   }'
@@ -360,7 +360,7 @@ curl http://localhost:8080/v1/images/generations \
   -H "Authorization: Bearer $MERERUN_API_KEY" \
   -H "Content-Type: application/json" \
   --data '{
-    "model": "image-zimage-nano",
+    "model": "image-zimage-turbo-4bit",
     "prompt": "a compact local AI workstation in morning light",
     "size": "1024x1024",
     "response_format": "b64_json"
@@ -370,7 +370,7 @@ curl http://localhost:8080/v1/images/generations \
 ```bash
 curl http://localhost:8080/v1/images/edits \
   -H "Authorization: Bearer $MERERUN_API_KEY" \
-  -F model=image-zimage-nano \
+  -F model=image-zimage-turbo-4bit \
   -F prompt="make the desk dusk-lit while preserving the layout" \
   -F size=1024x1024 \
   -F response_format=b64_json \
@@ -402,7 +402,7 @@ curl http://localhost:8080/v1/audio/speech \
   -H "Content-Type: application/json" \
   --output speech.wav \
   --data '{
-    "model": "speech-tts-qwen3-nano",
+    "model": "speech-tts-qwen3-1.7b-voicedesign",
     "input": "mere.run is serving native speech.",
     "voice": "nova",
     "response_format": "wav"
@@ -412,7 +412,7 @@ curl http://localhost:8080/v1/audio/speech \
 ```bash
 curl http://localhost:8080/v1/audio/transcriptions \
   -H "Authorization: Bearer $MERERUN_API_KEY" \
-  -F model=speech-asr-parakeet \
+  -F model=speech-asr-parakeet-tdt-0.6b-v3 \
   -F response_format=json \
   -F file=@speech.wav
 ```

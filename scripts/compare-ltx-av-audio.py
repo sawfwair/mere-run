@@ -85,7 +85,7 @@ def parse_args() -> argparse.Namespace:
     )
     parser.add_argument(
         "--model-root",
-        help="Optional local video-ltx-av model root to scan for audio/vocoder config hints.",
+        help="Optional local video-ltx2-distilled-bf16 model root to scan for audio/vocoder config hints.",
     )
     parser.add_argument("--json-out", help="Optional path for a full JSON report.")
     parser.add_argument("--fail-on-warning", action="store_true", help="Exit 2 when drift warnings are detected.")

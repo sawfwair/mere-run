@@ -472,8 +472,8 @@ final class StudioTaskSchemaTests: XCTestCase {
         var draft = StudioTaskDraft(templateID: .imageTrainLoRA)
         draft.model = ""
         draft.form["--recipe"] = .text("klein-fast-style")
-        XCTAssertEqual(StudioTaskSchema.modelID(for: draft, source: .contract), "image-klein-base-9b")
-        XCTAssertEqual(StudioTaskSchema.requiredModelID(for: draft, source: .contract), "image-klein-base-9b")
+        XCTAssertEqual(StudioTaskSchema.modelID(for: draft, source: .contract), "image-flux2-klein-base-9b")
+        XCTAssertEqual(StudioTaskSchema.requiredModelID(for: draft, source: .contract), "image-flux2-klein-base-9b")
         draft.form["--recipe"] = .text("krea-cinematic-style")
         XCTAssertEqual(StudioTaskSchema.modelID(for: draft, source: .contract), "image-krea2-raw")
         draft.model = "image-klein-base-9b-8bit"

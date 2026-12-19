@@ -32,7 +32,7 @@ supports, install the models, and install the plugin, run:
 mere.run model capabilities
 mere.run model pull text-anonymize-privacy-filter
 mere.run model pull vision-embed-qwen3-vl-2b
-mere.run model pull vision-ocr-lighton
+mere.run model pull vision-ocr-lighton-3-1b
 mere.run plugin install mere-archive-tools --yes
 mere.run plugin doctor mere-archive-tools
 ```

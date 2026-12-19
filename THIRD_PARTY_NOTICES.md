@@ -274,6 +274,16 @@ code; those source-derived implementations are noted below as well.
 When any vendored artifact changes, update this file in the same pull request
 with the new upstream source, version or commit when known, and license data.
 
+## JavaScript development dependencies
+
+The [docs build](./pnpm-lock.yaml) uses Vite 6.4.6 and Vue 3.5.47
+(MIT) and source-map-js 1.3.0 (BSD-3-Clause).
+
+The [Pi integration tests](./integrations/pi/pnpm-lock.yaml) use
+`@earendil-works/pi-ai` and `@earendil-works/pi-coding-agent` 1.10.0
+(MIT). The coding agent's dependency overrides select minimatch 11.0.13
+(BlueOak-1.0.0) and semver 7.8.6 (ISC).
+
 ## SwiftPM networking dependencies
 
 The following resolved packages are used by the CLI and relay server. Each is

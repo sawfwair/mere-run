@@ -56,7 +56,7 @@ file-preparation checklists. Reading a guide doesn't start inference.
 To read this guide in a terminal, run the following command:
 
 ```bash
-mere.run guide --model image-zimage-nano
+mere.run guide --model image-zimage-turbo-4bit
 ```
 
 To inspect the available command options, run the following command:
@@ -72,8 +72,8 @@ save the prompt or input, model ID, parameters, and output together.
 
 This guide covers the following managed model IDs:
 
-- `image-zimage-nano`
-- `image-zimage-max`
+- `image-zimage-turbo-4bit`
+- `image-zimage-turbo`
 - `image-zimage-base`
 
 ## Sources and validation

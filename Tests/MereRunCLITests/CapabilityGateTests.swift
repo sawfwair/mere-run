@@ -374,7 +374,7 @@ private func expect(
         try CLICapabilityGate.check(arguments: ["mere.run", "--models-root=/tmp/models"] + excluded)
     }
     let alias = try #require(CLICapabilityGate.evaluate(commandLine: ["speech", "listen", "-m", "Speech-ASR-Qwen3"]))
-    #expect(alias.report.family == "qwen3-asr" && alias.report.model == "speech-asr-qwen3")
+    #expect(alias.report.family == "qwen3-asr" && alias.report.model == "speech-asr-qwen3-1.7b-8bit")
     let local = try #require(CLICapabilityGate.evaluate(commandLine: ["vision", "segment", "a.png", "--model", "/tmp/sam"]))
     #expect(local.report.source == .unidentified && local.report.violations.isEmpty)
 }

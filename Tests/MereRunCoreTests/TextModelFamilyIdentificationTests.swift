@@ -55,7 +55,7 @@ private func routing(_ capability: MereRunCommandCapability) throws -> MereRunCa
         return ModelFamilyIdentifier.identify(capabilityID: "text.chat", model: model, invocation: invocation)
     }
     let cases: [(String, MereRunModelIdentification?)] = [
-        ("TEXT-CHAT-GEMMA4-NANO", .managedModel("text-chat-gemma4-nano")),
+        ("TEXT-CHAT-GEMMA4-NANO", .managedModel("text-chat-gemma4-e4b-bf16")),
         // A Gemma 4 id the contract does not list may be the unified vision checkpoint.
         ("google/gemma-4-custom", .family("gemma4-unified")),
         ("acme/Inkling-Small-SFT", .family("inkling")),

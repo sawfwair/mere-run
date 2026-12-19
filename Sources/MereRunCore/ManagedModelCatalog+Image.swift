@@ -53,20 +53,20 @@ extension ManagedModelCatalog {
                 components: .init(transformer: .local(path: "transformer"), vae: .local(path: "vae"))
             ),
             capability: .init(
-                "Image, Kandinsky ImageSR 2.0",
+                "Kandinsky ImageSR 2.0",
                 "Enhances at native resolution or upscales by 2× or 4× using the baked BF16 checkpoint. Memory estimates are unqualified.",
                 minimum: 16, recommended: 24
             )
         ),
         MingDesignLayerResources.spec,
         nemotronPack(.nemotronImageQ6, .mixed, bytes: 30_751_843_293, capability: .init(
-            "Image, Nemotron Labs Image 30B-A3B Q6",
+            "Nemotron Labs Image 30B-A3B Q6",
             "Recommended Nemotron Image checkpoint with 6-bit routed experts and 8-bit dense projections. The 36 GB fit is estimated.",
             minimum: 36,
             recommended: 36
         )),
         nemotronPack(.nemotronImageQ8, .q8, bytes: 40_317_799_235, capability: .init(
-            "Image, Nemotron Labs Image 30B-A3B Q8",
+            "Nemotron Labs Image 30B-A3B Q8",
             "Native raster generation with 8-bit routed experts. Memory requirements are estimates.",
             minimum: 48,
             recommended: 64
@@ -85,7 +85,7 @@ extension ManagedModelCatalog {
                 precision: .bf16, decoderPath: NemotronImageResources.decoderDirectory
             ),
             capability: .init(
-                "Image, Nemotron Labs Image 30B-A3B",
+                "Nemotron Labs Image 30B-A3B",
                 "Samples raster images as visual tokens with native BF16 inference. Memory requirements are estimates.",
                 minimum: 80,
                 recommended: 96
@@ -113,7 +113,7 @@ extension ManagedModelCatalog {
                 components: .init(tokenizer: .local(path: "tokenizer"), textEncoder: .local(path: "text_encoder"), transformer: .local(path: "transformer"), vae: .local(path: "vae"))
             ),
             capability: .init(
-                "Image, MiniMax-H3-Image",
+                "MiniMax-H3-Image",
                 "Runs native BF16 six-step generation and up to 16 reference images; checkpoint quality and peak memory remain unqualified.",
                 minimum: 96,
                 recommended: 128
@@ -175,14 +175,14 @@ extension ManagedModelCatalog {
                 components: .init(tokenizer: .local(path: "text_encoder"), textEncoder: .local(path: "text_encoder"), transformer: .local(path: "."), vae: .local(path: "."))
             ),
             capability: .init(
-                "Image, FLUX 3 Klein",
+                "FLUX 3 Klein",
                 "Installs experimental native BF16 FLUX 3 Klein generation and reference editing; released-checkpoint quality and memory remain unqualified.",
                 minimum: 32,
                 recommended: 48
             )
         ),
         ManagedModelSpec(
-            id: "image-klein-nano",
+            id: ManagedModelID.kleinNano.rawValue,
             category: .image,
             installShape: .directoryRoot,
             hubFallback: HubFallbackConfig(
@@ -206,7 +206,7 @@ extension ManagedModelCatalog {
                 components: .diffusers
             ),
             capability: .init(
-                "Image, fast artistic",
+                "FLUX.2 Klein 4B 4-bit",
                 "Creates fast FLUX.2 Klein images for prompts, drafts, and lightweight image workflows.",
                 minimum: 8,
                 recommended: 16,
@@ -214,7 +214,7 @@ extension ManagedModelCatalog {
             )
         ),
         ManagedModelSpec(
-            id: "image-klein-max",
+            id: ManagedModelID.kleinMax.rawValue,
             category: .image,
             installShape: .directoryRoot,
             hubFallback: HubFallbackConfig(
@@ -237,7 +237,7 @@ extension ManagedModelCatalog {
                 components: .kleinHybrid
             ),
             capability: .init(
-                "Image, artistic quality",
+                "FLUX.2 Klein 4B BF16",
                 "Creates higher-fidelity FLUX.2 Klein images when the machine has enough memory for the larger stack.",
                 minimum: 24,
                 recommended: 32
@@ -249,7 +249,7 @@ extension ManagedModelCatalog {
             // klein-max). Pulled from the mlx-community mirror, which is UNGATED (gated:false) —
             // no HF token required — unlike black-forest-labs/FLUX.2-klein-9B which is gated.
             // diffusersImageSnapshotPatterns skips the redundant single-file root checkpoint.
-            id: "image-klein-9b",
+            id: ManagedModelID.klein9B.rawValue,
             category: .image,
             installShape: .directoryRoot,
             hubFallback: HubFallbackConfig(
@@ -279,14 +279,14 @@ extension ManagedModelCatalog {
                 upstream: .explicit("black-forest-labs/FLUX.2-klein-9B")
             ),
             capability: .init(
-                "Image, large artistic quality",
+                "FLUX.2 Klein 9B BF16",
                 "Installs the license-restricted FLUX.2 Klein 9B image model for higher-capacity prompt and reference-image workflows.",
                 minimum: 48,
                 recommended: 64
             )
         ),
         ManagedModelSpec(
-            id: "image-klein-base",
+            id: ManagedModelID.kleinBase.rawValue,
             category: .image,
             installShape: .directoryRoot,
             hubFallback: HubFallbackConfig(
@@ -309,7 +309,7 @@ extension ManagedModelCatalog {
                 components: .kleinHybrid
             ),
             capability: .init(
-                "Image training base",
+                "FLUX.2 Klein Base 4B",
                 "Installs the FLUX.2 Klein base layout used by image-training and compatibility workflows.",
                 minimum: 24,
                 recommended: 32
@@ -321,7 +321,7 @@ extension ManagedModelCatalog {
             // components in common training recipes, so mount the shared components from the
             // ungated mlx-community mirror while keeping the gated Base 9B transformer source
             // explicit.
-            id: "image-klein-base-9b",
+            id: ManagedModelID.kleinBase9B.rawValue,
             category: .image,
             installShape: .directoryRoot,
             hubFallback: HubFallbackConfig(
@@ -396,14 +396,14 @@ extension ManagedModelCatalog {
                 upstream: .spec
             ),
             capability: .init(
-                "Image LoRA training base",
+                "FLUX.2 Klein Base 9B",
                 "Installs the undistilled FLUX.2 Klein Base 9B checkpoint for higher-capacity LoRA training and research workflows.",
                 minimum: 64,
                 recommended: 96
             )
         ),
         ManagedModelSpec(
-            id: "image-klein-shared",
+            id: ManagedModelID.kleinShared.rawValue,
             category: .image,
             installShape: .directoryRoot,
             validationKind: .flux2Klein,
@@ -416,7 +416,7 @@ extension ManagedModelCatalog {
                 components: .kleinShared
             ),
             capability: .init(
-                "Shared Klein components",
+                "FLUX.2 Klein shared components",
                 "Represents shared FLUX.2 Klein components resolved from another installed Klein image model.",
                 minimum: 8,
                 recommended: 16
@@ -469,7 +469,7 @@ extension ManagedModelCatalog {
                 upstream: .spec
             ),
             capability: .init(
-                "Image, FLUX.2-dev LoRA",
+                "FLUX.2-dev",
                 "Installs gated FLUX.2-dev with a compatible 4-bit Mistral conditioner for high-quality generation and existing Dev LoRAs.",
                 minimum: 96,
                 recommended: 128
@@ -502,7 +502,7 @@ extension ManagedModelCatalog {
                 components: .diffusers
             ),
             capability: .init(
-                "Image, FLUX.1-dev LoRA",
+                "FLUX.1-dev",
                 "Installs gated FLUX.1-dev for native text-to-image generation and existing FLUX.1 adapters.",
                 minimum: 48,
                 recommended: 64
@@ -542,7 +542,7 @@ extension ManagedModelCatalog {
                 components: .bonsaiImage
             ),
             capability: .init(
-                "Image, binary Klein",
+                "Bonsai Image Binary 4B 1-bit",
                 "Runs the Bonsai Image binary FLUX.2 Klein deployment through the native Swift MLX image runtime.",
                 minimum: 16,
                 recommended: 24
@@ -582,14 +582,14 @@ extension ManagedModelCatalog {
                 components: .bonsaiImage
             ),
             capability: .init(
-                "Image, compact Klein",
+                "Bonsai Image Ternary 4B 2-bit",
                 "Runs the Bonsai Image ternary FLUX.2 Klein deployment through the native Swift MLX image runtime.",
                 minimum: 12,
                 recommended: 16
             )
         ),
         ManagedModelSpec(
-            id: "image-zimage-nano",
+            id: ManagedModelID.zetaNano.rawValue,
             category: .image,
             installShape: .directoryRoot,
             hubFallback: HubFallbackConfig(
@@ -615,7 +615,7 @@ extension ManagedModelCatalog {
                 components: .diffusers
             ),
             capability: .init(
-                "Image Nano",
+                "Z-Image Turbo 4-bit",
                 "Creates fast 4-bit Z-Image Turbo outputs for photorealistic and general image generation.",
                 minimum: 12,
                 recommended: 16,
@@ -623,7 +623,7 @@ extension ManagedModelCatalog {
             )
         ),
         ManagedModelSpec(
-            id: "image-zimage-max",
+            id: ManagedModelID.zetaMax.rawValue,
             category: .image,
             installShape: .directoryRoot,
             hubFallback: HubFallbackConfig(
@@ -649,7 +649,7 @@ extension ManagedModelCatalog {
                 upstream: .spec
             ),
             capability: .init(
-                "Image, realistic quality",
+                "Z-Image Turbo",
                 "Creates higher-fidelity Z-Image outputs from the larger Z-Image Turbo model.",
                 minimum: 48,
                 recommended: 64
@@ -680,7 +680,7 @@ extension ManagedModelCatalog {
                 components: .zetaBaseHybrid
             ),
             capability: .init(
-                "Image realistic base",
+                "Z-Image",
                 "Installs the larger Z-Image base layout for advanced image workflows.",
                 minimum: 48,
                 recommended: 64
@@ -726,7 +726,7 @@ extension ManagedModelCatalog {
                 upstream: .spec
             ),
             capability: .init(
-                "Image, HiDream full",
+                "HiDream-O1-Image",
                 "Runs the full HiDream O1 image model for high-quality text, reference editing, and personalization workflows.",
                 minimum: 96,
                 recommended: 128
@@ -772,7 +772,7 @@ extension ManagedModelCatalog {
                 upstream: .spec
             ),
             capability: .init(
-                "Image, HiDream dev",
+                "HiDream-O1-Image-Dev",
                 "Runs the distilled HiDream O1 image model for text, reference editing, and subject personalization.",
                 minimum: 48,
                 recommended: 64
@@ -818,7 +818,7 @@ extension ManagedModelCatalog {
                 upstream: .explicit("OpenSenseNova/SenseNova-U1")
             ),
             capability: .init(
-                "Image, SenseNova U1.5",
+                "SenseNova U1.5 8B MoT",
                 "Runs the native raw-pixel SenseNova U1.5 model for text-to-image and multi-image editing.",
                 minimum: 64,
                 recommended: 96
@@ -854,7 +854,7 @@ extension ManagedModelCatalog {
                 components: .diffusers
             ),
             capability: .init(
-                "Image training, Krea 2 Raw",
+                "Krea 2 Raw",
                 "Installs the Krea 2 Raw base checkpoint for LoRA training and post-training workflows.",
                 minimum: 96,
                 recommended: 128
@@ -890,7 +890,7 @@ extension ManagedModelCatalog {
                 components: .diffusers
             ),
             capability: .init(
-                "Image, Krea 2 Turbo",
+                "Krea 2 Turbo",
                 "Runs the Krea 2 Turbo 8-step text-to-image model and Raw-trained LoRAs through the native Swift MLX image runtime.",
                 minimum: 96,
                 recommended: 128
@@ -921,7 +921,7 @@ extension ManagedModelCatalog {
                 components: .init(tokenizer: .local(path: "processor"), textEncoder: .local(path: "text_encoder"), transformer: .local(path: "transformer"), vae: .local(path: "vae"), scheduler: .local(path: "scheduler"))
             ),
             capability: .init(
-                "Image, Qwen 2.1 RGBA",
+                "Qwen-Image 2.1",
                 "Experimental native generation and editing with ten references and RGBA output. Bounded qualification used an M4 Max with 128 GiB; memory estimates for smaller hosts remain provisional.",
                 minimum: 48,
                 recommended: 96
@@ -952,7 +952,7 @@ extension ManagedModelCatalog {
                 components: .init(tokenizer: .local(path: "processor"), textEncoder: .local(path: "text_encoder"), transformer: .local(path: "transformer"), vae: .local(path: "vae"), scheduler: .local(path: "scheduler"))
             ),
             capability: .init(
-                "Image, Qwen 2.1 Turbo RGBA",
+                "Qwen-Image 2.1 Turbo",
                 "Experimental native eight-step generation and editing with original BF16 safetensors and the checkpoint's saved schedule. Trained Turbo checkpoint inference and smaller-host memory remain unqualified.",
                 minimum: 48,
                 recommended: 96
@@ -980,7 +980,7 @@ extension ManagedModelCatalog {
                 components: .diffusers
             ),
             capability: .init(
-                "Image edit, Qwen 2511 quality",
+                "Qwen-Image-Edit 2511",
                 "Runs the pinned BF16 Qwen Image Edit 2511 stack for one-to-three-image editing with the 40-step guided recipe.",
                 minimum: 96,
                 recommended: 128
@@ -1014,7 +1014,7 @@ extension ManagedModelCatalog {
                 components: .diffusers
             ),
             capability: .init(
-                "Image edit, Qwen 2511 Lightning",
+                "Qwen-Image-Edit 2511 Lightning",
                 "Runs the pinned BF16 Qwen Image Edit 2511 stack with its exact four-step Lightning adapter.",
                 minimum: 96,
                 recommended: 128
@@ -1054,7 +1054,7 @@ extension ManagedModelCatalog {
                 components: .ideogram4
             ),
             capability: .init(
-                "Image, Ideogram 4 typography",
+                "Ideogram 4 SDNQ UInt4",
                 "Installs the SDNQ uint4 Ideogram 4 text-to-image stack with dedicated positive and unconditional transformers.",
                 minimum: 48,
                 recommended: 64
@@ -1093,7 +1093,7 @@ extension ManagedModelCatalog {
                 components: .diffusers
             ),
             capability: .init(
-                "Image generation and editing, Ideogram 4.6 Dev",
+                "Ideogram 4.6 Dev",
                 "Runs the gated BF16 image generation and multi-reference editing checkpoint.",
                 minimum: 64,
                 recommended: 128
@@ -1134,7 +1134,7 @@ extension ManagedModelCatalog {
                 )
             ),
             capability: .init(
-                "Image generation and editing, Ideogram 4.6 Dev MLX 8-bit",
+                "Ideogram 4.6 Dev MLX 8-bit",
                 "Runs a smaller affine 8-bit transformer with a BF16 text encoder and VAE.",
                 minimum: 48, recommended: 64
             )

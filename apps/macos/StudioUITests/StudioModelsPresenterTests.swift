@@ -154,7 +154,7 @@ final class StudioModelsPresenterTests: XCTestCase {
     // MARK: Defaults
 
     func testDefaultTitlesNameThePromptDomainsWhoseTemplateDefaultsToTheModel() {
-        XCTAssertEqual(StudioModelsPresenter.defaultTitles(for: "image-zimage-nano", preferred: [:]), ["Default for Image"])
+        XCTAssertEqual(StudioModelsPresenter.defaultTitles(for: "image-zimage-turbo-4bit", preferred: [:]), ["Default for Image"])
         XCTAssertEqual(StudioModelsPresenter.defaultTitles(for: StudioChatDefaults.fallbackModelID, preferred: [:]), ["Default for Chat"])
         XCTAssertTrue(StudioModelsPresenter.defaultTitles(for: "no-such-model", preferred: [:]).isEmpty)
     }

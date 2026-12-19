@@ -6,12 +6,12 @@ Manage reusable voice clone profiles for speech synthesis. Profiles store refere
 
 ## Required Models
 
-Profile creation may transcribe reference audio with ASR. Clone synthesis uses `speech-tts-qwen3-customvoice`.
+Profile creation may transcribe reference audio with ASR. Clone synthesis uses `speech-tts-qwen3-1.7b-customvoice`.
 
 ## Install And Check
 
 ```bash
-mere.run model pull speech-tts-qwen3-customvoice
+mere.run model pull speech-tts-qwen3-1.7b-customvoice
 mere.run speech profile --help
 mere.run speech profile list
 ```
@@ -54,7 +54,7 @@ mere.run speech synthesize \
   "A short profile test." \
   --mode clone \
   --profile narrator \
-  --model speech-tts-qwen3-customvoice \
+  --model speech-tts-qwen3-1.7b-customvoice \
   --output ./profile-test.wav
 ```
 

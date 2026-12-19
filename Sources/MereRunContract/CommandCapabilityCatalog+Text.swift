@@ -84,7 +84,7 @@ extension MereRunCapabilityCatalog {
                 .rule(.q35, values: ["4", "8"]), .rule(.q35VL, values: ["4", "8"]),
                 .rule(.q38, values: ["4", "8"]), .rule(.qwen4, values: ["4", "8"]), .rule(.bonsai25, values: ["4", "8"])
             ),
-            // Gemma 4 Turbo quantizes its KV cache by default, so the scheme, group size, and start
+            // Gemma 4 26B-A4B NVFP4 quantizes its KV cache by default, so the scheme, group size, and start
             // apply there without --kv-bits. Inkling and LFM2.5 only ever use the affine scheme.
             .init(
                 flag: "--kv-quant-scheme",
@@ -171,7 +171,7 @@ extension MereRunCapabilityCatalog {
                 tier: .standard,
                 dependsOn: "--stream"
             ),
-            // The GGUF and Psi runtimes never see tool definitions, so no tool call comes back.
+            // The GGUF and GLM-4.7-Flash runtimes never see tool definitions, so no tool call comes back.
             .init(flag: "--tools", label: "Tools", kind: .string, group: Group.run, tier: .expert)
                 .scoped(Chat.except(.inkling2MiniBase, ignoredBy: [.gguf, .psi])),
             .init(flag: "--tool-loop", label: "Tool loop", kind: .boolean, group: Group.run, tier: .expert, dependsOn: "--tools")

@@ -23,7 +23,7 @@ final class ModelLocationRegistryTests: XCTestCase {
         XCTAssertEqual(loaded.searchRoots, [secondRoot.path, firstRoot.path])
         XCTAssertEqual(loaded.bindings, [
             .init(
-                modelID: "image-zimage-nano",
+                modelID: "image-zimage-turbo-4bit",
                 path: binding.path,
                 usageTermsAcknowledged: true
             ),

@@ -37,11 +37,11 @@
     "title": "FLUX.2 Klein (Black Forest Labs)",
     "category": "Image",
     "models": [
-      "image-klein-nano",
-      "image-klein-max",
-      "image-klein-9b",
-      "image-klein-base",
-      "image-klein-base-9b"
+      "image-flux2-klein-4b-4bit",
+      "image-flux2-klein-4b-bf16",
+      "image-flux2-klein-9b-bf16",
+      "image-flux2-klein-base-4b",
+      "image-flux2-klein-base-9b"
     ],
     "resourceName": "handbook-flux2-klein.md"
   },
@@ -68,7 +68,7 @@
     "title": "Klein shared components",
     "category": "Image",
     "models": [
-      "image-klein-shared"
+      "image-flux2-klein-shared"
     ],
     "resourceName": "handbook-klein-components.md"
   },
@@ -87,8 +87,8 @@
     "title": "Z-Image (Tongyi-MAI)",
     "category": "Image",
     "models": [
-      "image-zimage-nano",
-      "image-zimage-max",
+      "image-zimage-turbo-4bit",
+      "image-zimage-turbo",
       "image-zimage-base"
     ],
     "resourceName": "handbook-z-image.md"
@@ -198,11 +198,11 @@
   },
   {
     "topic": "handbook-mebot-psi",
-    "title": "MeBot and Psi",
+    "title": "MeBot and GLM-4.7-Flash",
     "category": "Text and multimodal",
     "models": [
       "text-chat-mebot",
-      "text-chat-psi-agent"
+      "text-chat-glm-4.7-flash"
     ],
     "resourceName": "handbook-mebot-psi.md"
   },
@@ -212,13 +212,13 @@
     "category": "Text and multimodal",
     "models": [
       "text-chat-gemma4",
-      "text-chat-gemma4-turbo",
+      "text-chat-gemma4-26b-a4b-nvfp4",
       "text-chat-gemma4-26b-a4b-bf16",
       "text-chat-gemma4-12b",
       "text-chat-gemma4-12b-4bit",
       "vision-chat-gemma4-12b",
-      "text-chat-gemma4-nano",
-      "text-chat-gemma4-max",
+      "text-chat-gemma4-e4b-bf16",
+      "text-chat-gemma4-31b-bf16",
       "vision-chat-medgemma-2-e4b-4bit",
       "vision-chat-medgemma-2-26b-a4b-4bit"
     ],
@@ -304,7 +304,7 @@
     "title": "Qwen 3.5, 3.6, 3.8, and 4 (Qwen)",
     "category": "Text and multimodal",
     "models": [
-      "text-chat-q36-nano",
+      "text-chat-qwen36-35b-a3b-optiq-4bit",
       "vision-chat-q38-27b",
       "vision-chat-q38-27b-4bit",
       "vision-chat-qwen4-35b-4bit",
@@ -313,7 +313,7 @@
       "vision-chat-q38-flash-next-3bit-native-ple",
       "vision-chat-q38-flash-next-4bit",
       "text-agent-qwen35-9b",
-      "text-chat-q36-nano-gguf"
+      "text-chat-qwen36-35b-a3b-ud-q4-k-m-gguf"
     ],
     "resourceName": "handbook-qwen-chat.md"
   },
@@ -404,7 +404,7 @@
     "title": "Qwen3 code (Qwen)",
     "category": "Text and multimodal",
     "models": [
-      "text-code-qwen3"
+      "text-code-qwen3-coder-next-q4-k-m"
     ],
     "resourceName": "handbook-qwen3-code.md"
   },
@@ -501,8 +501,8 @@
     "title": "Qwen3 TTS (Qwen)",
     "category": "Speech",
     "models": [
-      "speech-tts-qwen3-nano",
-      "speech-tts-qwen3-customvoice"
+      "speech-tts-qwen3-1.7b-voicedesign",
+      "speech-tts-qwen3-1.7b-customvoice"
     ],
     "resourceName": "handbook-qwen3-tts.md"
   },
@@ -539,7 +539,7 @@
     "title": "Qwen3 ASR (Qwen)",
     "category": "Speech",
     "models": [
-      "speech-asr-qwen3"
+      "speech-asr-qwen3-1.7b-8bit"
     ],
     "resourceName": "handbook-qwen3-asr.md"
   },
@@ -548,8 +548,8 @@
     "title": "Parakeet and Sortformer (NVIDIA)",
     "category": "Speech",
     "models": [
-      "speech-asr-parakeet",
-      "speech-diarization-sortformer"
+      "speech-asr-parakeet-tdt-0.6b-v3",
+      "speech-diarization-sortformer-4spk-v2.1"
     ],
     "resourceName": "handbook-parakeet-sortformer.md"
   },
@@ -591,7 +591,7 @@
     "title": "LightOnOCR 3 (LightOn)",
     "category": "Vision and reconstruction",
     "models": [
-      "vision-ocr-lighton",
+      "vision-ocr-lighton-3-1b",
       "vision-ocr-lighton-3-0.8b",
       "vision-ocr-lighton-3-4b"
     ],
@@ -680,7 +680,7 @@
     "title": "ACE-Step 1.5 (ACE-Step)",
     "category": "Music and audio",
     "models": [
-      "music-acestep",
+      "music-acestep-1.5-turbo",
       "music-acestep-xl-base",
       "music-acestep-xl-sft",
       "music-acestep-xl-turbo",
@@ -810,7 +810,7 @@
     "title": "LTX 2, 2.3, and 2.5 (Lightricks)",
     "category": "Video",
     "models": [
-      "video-ltx-av",
+      "video-ltx2-distilled-bf16",
       "video-ltx23-av-mlx",
       "video-ltx23-full-mlx",
       "video-ltx23-a2vid-mlx",

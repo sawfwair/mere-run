@@ -137,7 +137,7 @@ final class MessagesContractTests: XCTestCase {
         XCTAssertFalse(singlePreset.strict_tools); XCTAssertFalse(singlePreset.json_schema)
         XCTAssertEqual(singlePreset.effort, ["high"])
         XCTAssertEqual(singlePreset.thinking_display, ["summarized"])
-        for model in ["text-agent-ornith-35b-mlx-4bit", "text-chat-gemma4-turbo"] {
+        for model in ["text-agent-ornith-35b-mlx-4bit", Gemma4Resources.turboModelId] {
             let profile = try XCTUnwrap(ManagedModelCatalog.apiProfile(for: model))
             let engine = try XCTUnwrap(profile.servingEngine)
             let capabilities = MessagesCapabilities.adapter(engine, profile: profile)

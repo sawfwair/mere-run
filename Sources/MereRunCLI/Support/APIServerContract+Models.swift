@@ -173,6 +173,7 @@ extension APIServerContract {
         installedModelIDs: Set<String>? = nil,
         includeLoopbackArtifactModels: Bool = true
     ) -> [String] {
+        let installedModelIDs = installedModelIDs.map { Set($0.map(ManagedModelID.canonicalID)) }
         let categories: Set<ManagedModelCategory> = [
             .image, .image3D, .speechTTS, .speechASR, .textEmbed, .textDecide, .textClassify,
             .visionGeometry, .visionDepth,

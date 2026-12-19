@@ -97,15 +97,15 @@ extension MereRunCapabilityCatalog {
         defaultModels: [
             .init(
                 whenAny: [.init(flag: "--audio")],
-                models: ["omni-chat-sov-omni-1-mini-mixed", "text-chat-gemma4-12b-4bit", "text-chat-gemma4-nano"],
+                models: ["omni-chat-sov-omni-1-mini-mixed", "text-chat-gemma4-12b-4bit", "text-chat-gemma4-e4b-bf16"],
                 platforms: ["macos"]
             ),
             // The CLI picks by unified memory: Gemma 4 12B 4-bit where it fits, else Nano.
-            .init(models: ["text-chat-gemma4-12b-4bit", "text-chat-gemma4-nano"], platforms: ["macos"]),
+            .init(models: ["text-chat-gemma4-12b-4bit", "text-chat-gemma4-e4b-bf16"], platforms: ["macos"]),
             // Linux tries Qwen3.6 A3B first (GGUF on CUDA, MLX otherwise), then the same Gemma 4 steps.
             .init(
                 models: [
-                    "text-chat-q36-nano-gguf", "text-chat-q36-nano", "text-chat-gemma4-12b-4bit", "text-chat-gemma4-nano"
+                    "text-chat-qwen36-35b-a3b-ud-q4-k-m-gguf", "text-chat-qwen36-35b-a3b-optiq-4bit", "text-chat-gemma4-12b-4bit", "text-chat-gemma4-e4b-bf16"
                 ],
                 platforms: ["linux"]
             )
@@ -115,8 +115,8 @@ extension MereRunCapabilityCatalog {
                 TextChatFamily.gemma4,
                 title: "Gemma 4",
                 models: [
-                    "text-chat-gemma4", "text-chat-gemma4-turbo", "text-chat-gemma4-12b", "text-chat-gemma4-12b-4bit",
-                    "text-chat-gemma4-nano", "text-chat-gemma4-max", "text-chat-gemma4-26b-a4b-bf16"
+                    "text-chat-gemma4", "text-chat-gemma4-26b-a4b-nvfp4", "text-chat-gemma4-12b", "text-chat-gemma4-12b-4bit",
+                    "text-chat-gemma4-e4b-bf16", "text-chat-gemma4-31b-bf16", "text-chat-gemma4-26b-a4b-bf16"
                 ]
             ),
             .init(TextChatFamily.gemma4Unified, title: "Gemma 4 12B vision", models: ["vision-chat-gemma4-12b"]),
@@ -157,7 +157,7 @@ extension MereRunCapabilityCatalog {
                 TextChatFamily.q35,
                 title: "Qwen3.6 text",
                 models: [
-                    "text-chat-q36-nano", "text-agent-ornith-9b", "text-agent-ornith-35b-mlx-6bit",
+                    "text-chat-qwen36-35b-a3b-optiq-4bit", "text-agent-ornith-9b", "text-agent-ornith-35b-mlx-6bit",
                     "text-agent-ornith-35b-mlx-8bit", "text-agent-ornith-35b-mlx"
                 ]
             ),
@@ -182,8 +182,8 @@ extension MereRunCapabilityCatalog {
             ),
             .init(TextChatFamily.qwen4, title: "Qwen4", models: ["vision-chat-qwen4-35b-4bit"]),
             .init(TextChatFamily.bonsai25, title: "Bonsai 2.5", models: ["text-chat-bonsai-2-5-27b-2bit"]),
-            .init(TextChatFamily.gguf, title: "llama.cpp GGUF", models: ["text-chat-q36-nano-gguf"]),
-            .init(TextChatFamily.psi, title: "Psi", models: ["text-chat-psi-agent"])
+            .init(TextChatFamily.gguf, title: "llama.cpp GGUF", models: ["text-chat-qwen36-35b-a3b-ud-q4-k-m-gguf"]),
+            .init(TextChatFamily.psi, title: "GLM-4.7-Flash", models: ["text-chat-glm-4.7-flash"])
         ],
         excludedModels: .models(
             ["text-agent-deepseek-v4-flash"],
@@ -228,8 +228,8 @@ extension MereRunCapabilityCatalog {
                 TextTrainLoRAFamily.gemma4,
                 title: "Gemma 4",
                 models: [
-                    "text-chat-gemma4", "text-chat-gemma4-turbo", "text-chat-gemma4-12b", "text-chat-gemma4-12b-4bit",
-                    "text-chat-gemma4-nano", "text-chat-gemma4-max", "text-chat-gemma4-26b-a4b-bf16"
+                    "text-chat-gemma4", "text-chat-gemma4-26b-a4b-nvfp4", "text-chat-gemma4-12b", "text-chat-gemma4-12b-4bit",
+                    "text-chat-gemma4-e4b-bf16", "text-chat-gemma4-31b-bf16", "text-chat-gemma4-26b-a4b-bf16"
                 ]
             ),
             .init(TextTrainLoRAFamily.gemma4VLM, title: "Gemma 4 12B vision", models: ["vision-chat-gemma4-12b"]),
@@ -250,12 +250,12 @@ extension MereRunCapabilityCatalog {
 
     static let textCodeRouting = MereRunCapabilityRouting(
         modelFlags: ["--model"],
-        defaultModels: [.always("text-code-qwen3")],
+        defaultModels: [.always("text-code-qwen3-coder-next-q4-k-m")],
         families: [
             .init(
                 TextCodeFamily.llamaGGUF,
                 title: "llama.cpp GGUF",
-                models: ["text-code-qwen3", "text-code-north-mini", "text-agent-ornith-35b", "text-agent-qwen35-9b"]
+                models: ["text-code-qwen3-coder-next-q4-k-m", "text-code-north-mini", "text-agent-ornith-35b", "text-agent-qwen35-9b"]
             )
         ]
     )

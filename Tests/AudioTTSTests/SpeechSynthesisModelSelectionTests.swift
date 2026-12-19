@@ -4,10 +4,14 @@ import XCTest
 
 final class SpeechSynthesisModelSelectionTests: XCTestCase {
     func testManagedDefaultsAndSupportedModelsResolveWithoutLoading() throws {
-        XCTAssertEqual(try SpeechSynthesisModelSelection.resolve("  ").modelID, "speech-tts-qwen3-nano")
-        for id in ["speech-tts-qwen3-nano", "speech-tts-qwen3-customvoice"] {
+        XCTAssertEqual(try SpeechSynthesisModelSelection.resolve("  ").modelID, "speech-tts-qwen3-1.7b-voicedesign")
+        let previous = [
+            "speech-tts-qwen3-nano": "speech-tts-qwen3-1.7b-voicedesign",
+            "speech-tts-qwen3-customvoice": "speech-tts-qwen3-1.7b-customvoice"
+        ]
+        for (id, current) in previous {
             let selected = try SpeechSynthesisModelSelection.resolve("  \(id)  ")
-            XCTAssertEqual(selected.modelID, id)
+            XCTAssertEqual(selected.modelID, current)
             XCTAssertNil(selected.modelPath)
         }
     }
@@ -42,7 +46,7 @@ final class SpeechSynthesisModelSelectionTests: XCTestCase {
         defer { try? FileManager.default.removeItem(at: directory) }
         try Data(#"{"tts_model_type":"base"}"#.utf8).write(to: directory.appendingPathComponent("config.json"))
         let selected = try SpeechSynthesisModelSelection.resolve(directory.path + "/./")
-        XCTAssertEqual(selected.modelID, "speech-tts-qwen3-nano")
+        XCTAssertEqual(selected.modelID, "speech-tts-qwen3-1.7b-voicedesign")
         XCTAssertEqual(selected.modelPath, directory.standardizedFileURL.path)
         XCTAssertEqual(try FileManager.default.contentsOfDirectory(atPath: directory.path), ["config.json"])
     }

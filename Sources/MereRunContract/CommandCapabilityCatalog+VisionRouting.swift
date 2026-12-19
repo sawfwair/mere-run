@@ -179,7 +179,7 @@ extension MereRunCapabilityCatalog {
         static let externalInfinityRuns: [Self] = [.infinityExternal, .compareInfinityExternal]
     }
 
-    private static let lightOnOCRModel = "vision-ocr-lighton"
+    private static let lightOnOCRModel = "vision-ocr-lighton-3-1b"
     private static let lightOnOCRModels = [lightOnOCRModel, "vision-ocr-lighton-3-0.8b", "vision-ocr-lighton-3-4b"]
     private static let infinityOCRModels = ["vision-ocr-infinity-pro-int8", "vision-ocr-infinity-pro"]
 

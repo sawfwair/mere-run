@@ -109,18 +109,18 @@ Use `mere.run guide --model text-chat-gemma4-26b-a4b-bf16` for its text workflow
 | `image` | `image-minimax-h3` |
 | `image` | `image-cosmos3-super-t2i-4step` |
 | `image` | `image-flux3-klein` |
-| `image` | `image-klein-nano` |
-| `image` | `image-klein-max` |
-| `image` | `image-klein-9b` |
-| `image` | `image-klein-base` |
-| `image` | `image-klein-base-9b` |
-| `image` | `image-klein-shared` |
+| `image` | `image-flux2-klein-4b-4bit` |
+| `image` | `image-flux2-klein-4b-bf16` |
+| `image` | `image-flux2-klein-9b-bf16` |
+| `image` | `image-flux2-klein-base-4b` |
+| `image` | `image-flux2-klein-base-9b` |
+| `image` | `image-flux2-klein-shared` |
 | `image` | `image-flux2-dev` |
 | `image` | `image-flux1-dev` |
 | `image` | `image-bonsai-binary` |
 | `image` | `image-bonsai-ternary` |
-| `image` | `image-zimage-nano` |
-| `image` | `image-zimage-max` |
+| `image` | `image-zimage-turbo-4bit` |
+| `image` | `image-zimage-turbo` |
 | `image` | `image-zimage-base` |
 | `image` | `image-hidream-o1` |
 | `image` | `image-hidream-o1-dev` |
@@ -143,16 +143,16 @@ Use `mere.run guide --model text-chat-gemma4-26b-a4b-bf16` for its text workflow
 | `text-chat` | `text-chat-flint-4bit` |
 | `text-chat` | `text-chat-flint-bf16` |
 | `text-chat` | `text-chat-mebot` |
-| `text-chat` | `text-chat-psi-agent` |
+| `text-chat` | `text-chat-glm-4.7-flash` |
 | `text-chat` | `text-chat-gemma4` |
 | `text-chat` | `text-chat-diffusiongemma-26b-optiq-4bit` |
-| `text-chat` | `text-chat-gemma4-turbo` |
+| `text-chat` | `text-chat-gemma4-26b-a4b-nvfp4` |
 | `text-chat` | `text-chat-gemma4-26b-a4b-bf16` |
 | `text-chat` | `text-chat-gemma4-12b` |
 | `text-chat` | `text-chat-gemma4-12b-4bit` |
 | `vision-chat` | `vision-chat-gemma4-12b` |
-| `text-chat` | `text-chat-gemma4-nano` |
-| `text-chat` | `text-chat-gemma4-max` |
+| `text-chat` | `text-chat-gemma4-e4b-bf16` |
+| `text-chat` | `text-chat-gemma4-31b-bf16` |
 | `text-chat` | `text-chat-laguna-s-2-1` |
 | `text-chat` | `text-chat-laguna-xs-2-1` |
 | `text-chat` | `text-chat-inkling-small` |
@@ -163,7 +163,7 @@ Use `mere.run guide --model text-chat-gemma4-26b-a4b-bf16` for its text workflow
 | `omni-chat` | `omni-chat-nemotron3-nano-30b-a3b-bf16` |
 | `omni-chat` | `omni-chat-sov-omni-1-mini` |
 | `omni-chat` | `omni-chat-sov-omni-1-mini-mixed` |
-| `text-chat` | `text-chat-q36-nano` |
+| `text-chat` | `text-chat-qwen36-35b-a3b-optiq-4bit` |
 | `vision-chat` | `vision-chat-q38-27b` |
 | `vision-chat` | `vision-chat-q38-27b-4bit` |
 | `vision-chat` | `vision-chat-qwen4-35b-4bit` |
@@ -187,7 +187,7 @@ Use `mere.run guide --model text-chat-gemma4-26b-a4b-bf16` for its text workflow
 | `text-code` | `text-agent-qwen35-9b` |
 | `text-code` | `text-code-north-mini` |
 | `text-code` | `text-agent-ornith-35b` |
-| `text-chat` | `text-chat-q36-nano-gguf` |
+| `text-chat` | `text-chat-qwen36-35b-a3b-ud-q4-k-m-gguf` |
 | `text-chat` | `text-agent-deepseek-v4-flash` |
 | `text-chat` | `text-chat-lfm25-a1b-8bit` |
 | `text-chat` | `text-chat-lfm25-a1b-bf16` |
@@ -215,15 +215,15 @@ Use `mere.run guide --model text-chat-gemma4-26b-a4b-bf16` for its text workflow
 | `speech-tts` | `speech-tts-phonon-31m` |
 | `speech-asr` | `speech-asr-whistle` |
 | `speech-tts` | `speech-tts-breeze-2` |
-| `speech-tts` | `speech-tts-qwen3-nano` |
-| `speech-tts` | `speech-tts-qwen3-customvoice` |
-| `speech-asr` | `speech-asr-qwen3` |
-| `speech-asr` | `speech-asr-parakeet` |
-| `speech-diarization` | `speech-diarization-sortformer` |
+| `speech-tts` | `speech-tts-qwen3-1.7b-voicedesign` |
+| `speech-tts` | `speech-tts-qwen3-1.7b-customvoice` |
+| `speech-asr` | `speech-asr-qwen3-1.7b-8bit` |
+| `speech-asr` | `speech-asr-parakeet-tdt-0.6b-v3` |
+| `speech-diarization` | `speech-diarization-sortformer-4spk-v2.1` |
 | `speech-diarization` | `speech-diarization-nemotron3` |
 | `text-embed` | `text-embed-embeddinggemma2` |
 | `text-embed` | `text-embed-embeddinggemma2-coreml` |
-| `text-code` | `text-code-qwen3` |
+| `text-code` | `text-code-qwen3-coder-next-q4-k-m` |
 | `text-embed` | `text-embed-qwen3-0.6b` |
 | `vision-embed` | `vision-embed-qwen3-vl-2b` |
 | `text-anonymize` | `text-anonymize-privacy-filter` |
@@ -250,7 +250,7 @@ Use `mere.run guide --model text-chat-gemma4-26b-a4b-bf16` for its text workflow
 | `vision-ocr` | `vision-ocr-unlimited-2` |
 | `vision-ocr` | `vision-ocr-infinity-pro` |
 | `vision-ocr` | `vision-ocr-infinity-pro-int8` |
-| `vision-ocr` | `vision-ocr-lighton` |
+| `vision-ocr` | `vision-ocr-lighton-3-1b` |
 | `vision-ocr` | `vision-ocr-lighton-3-0.8b` |
 | `vision-ocr` | `vision-ocr-lighton-3-4b` |
 | `vision-segment` | `vision-segment-sam31` |
@@ -268,7 +268,7 @@ Use `mere.run guide --model text-chat-gemma4-26b-a4b-bf16` for its text workflow
 | `music` | `music-yue2-vae-legacy` |
 | `music` | `music-sheetsage2` |
 | `music` | `music-yue2` |
-| `music` | `music-acestep` |
+| `music` | `music-acestep-1.5-turbo` |
 | `music` | `music-acestep-xl-base` |
 | `music` | `music-acestep-xl-sft` |
 | `music` | `music-acestep-xl-turbo` |
@@ -302,7 +302,7 @@ Use `mere.run guide --model text-chat-gemma4-26b-a4b-bf16` for its text workflow
 | `sfx` | `sfx-woosh-vflow-8s` |
 | `sfx` | `sfx-woosh-dvflow-8s` |
 | `sfx` | `sfx-mmaudio-large-44k-v2` |
-| `video` | `video-ltx-av` |
+| `video` | `video-ltx2-distilled-bf16` |
 | `video` | `video-ltx23-av-mlx` |
 | `video` | `video-ltx23-full-mlx` |
 | `video` | `video-ltx23-a2vid-mlx` |
@@ -375,7 +375,7 @@ validates all configured models before downloading any; both accept the same
 | `image-flux3-klein` | FLUX Kommunity License v1.0; use restrictions, a Qualifying User commercial-output exception, and filtering or output-review conditions |
 | `image-flux1-dev` | FLUX.1 dev Non-Commercial License v1.1.1; non-commercial, non-production use |
 | `image-flux2-dev` | FLUX Non-Commercial License and BFL Acceptable Use Policy; non-commercial, non-production use |
-| `image-klein-9b`, `image-klein-base-9b` | FLUX Non-Commercial License v2.1; non-commercial, non-production use |
+| `image-flux2-klein-9b-bf16`, `image-flux2-klein-base-9b` | FLUX Non-Commercial License v2.1; non-commercial, non-production use |
 | `image-krea2-raw`, `image-krea2-turbo` | Krea 2 Community License; commercial use is limited to entities below USD 1M trailing annual revenue, plus use/distribution conditions |
 | `image-qwen-21`, `image-qwen-21-turbo` | Qwen Research License Agreement; non-commercial research and evaluation only |
 | `image-ideogram4-sdnq-uint4` | Ideogram Non-Commercial Model Agreement |
@@ -405,7 +405,7 @@ validates all configured models before downloading any; both accept the same
 | `music-muscriptor-{small,medium,large}` | CC BY-NC 4.0 model weights |
 | `sfx-woosh-*` | CC BY-NC 4.0 Woosh or MMAudio Synchformer weights |
 | `sfx-mmaudio-large-44k-v2` | CC BY-NC 4.0 MMAudio checkpoints plus Apple's research-only DFN5B encoder terms |
-| `video-ltx-av`, `video-ltx23-av-mlx`, `video-ltx23-full-mlx`, `video-ltx23-a2vid-mlx`, `video-ltx25-distilled-bf16`, `video-ltx25-full-bf16` | LTX-2 Community License; entities at or above USD 10M annual revenue need a paid commercial license, plus acceptable-use conditions. The 2.3 MLX paths also install a hidden Gemma 3 text encoder under Google's Gemma Terms and Prohibited Use Policy. The 2.5 checkpoints include Gemma 4 weights under Apache License 2.0. |
+| `video-ltx2-distilled-bf16`, `video-ltx23-av-mlx`, `video-ltx23-full-mlx`, `video-ltx23-a2vid-mlx`, `video-ltx25-distilled-bf16`, `video-ltx25-full-bf16` | LTX-2 Community License; entities at or above USD 10M annual revenue need a paid commercial license, plus acceptable-use conditions. The 2.3 MLX paths also install a hidden Gemma 3 text encoder under Google's Gemma Terms and Prohibited Use Policy. The 2.5 checkpoints include Gemma 4 weights under Apache License 2.0. |
 
 The catalog pins every restricted download source to an immutable commit. New
 managed installs write those repository revisions, every applicable
@@ -449,12 +449,12 @@ downloaded official `woongzip1/universr-audio` checkpoint is CC BY 4.0. The
 managed install verifies the checkpoint, source configuration, and model card
 by frozen revision, byte count, and SHA-256 before loading.
 
-`image-zimage-nano` also does not require separate acceptance. Its canonical
+`image-zimage-turbo-4bit` also does not require separate acceptance. Its canonical
 `Tongyi-MAI/Z-Image-Turbo` base is Apache-2.0; the pinned mflux conversion's
 model-card license label is inconsistent with that canonical source and is not
 treated as a new restriction on the converted weights.
 
-`speech-diarization-sortformer` installs the fp16 conversion from
+`speech-diarization-sortformer-4spk-v2.1` installs the fp16 conversion from
 `mlx-community/diar_streaming_sortformer_4spk-v2.1-fp16` at immutable revision
 `e23e6404bd9859e93edbf94a740eb1c7fc58f12e`. Its source checkpoint is NVIDIA's
 `diar_streaming_sortformer_4spk-v2.1`, referenced at immutable revision
@@ -477,11 +477,11 @@ Install most catalog IDs from managed Hugging Face sources with `mere.run model
 pull`. A small number of legacy and local catalog IDs remain so
 existing installs and explicit local paths keep working:
 
-- `image-klein-shared`
+- `image-flux2-klein-shared`
 - `text-chat-mebot`
-- `text-chat-psi-agent`
+- `text-chat-glm-4.7-flash`
 
-`image-klein-shared` is an internal shared-component install shape. The other
+`image-flux2-klein-shared` is an internal shared-component install shape. The other
 two IDs resolve only from a local path.
 
 `text-agent-qwen35-9b` is a low-memory GGUF coding model. It uses the public
@@ -566,7 +566,7 @@ Smaller Qwen setup agents are lower-memory alternatives, not upgrades from
 DeepSeek V4 Flash. Avoid repeatedly unloading and reloading this tier under
 memory pressure.
 
-`text-chat-q36-nano` uses the public `mlx-community/Qwen3.6-35B-A3B-OptiQ-4bit`
+`text-chat-qwen36-35b-a3b-optiq-4bit` uses the public `mlx-community/Qwen3.6-35B-A3B-OptiQ-4bit`
 snapshot. That Hugging Face repo includes an MTP head (`mtp.safetensors`) for
 OptiQ serving; mere.run loads that draft head when present, but only uses it for
 adaptive speculative decode when the effective prompt and context window are
@@ -699,9 +699,9 @@ low-bit linear and embedding kernels, and the published thinking and sampling
 defaults. Both models are Apache-2.0 licensed; managed pulls retain upstream
 license and notice files.
 
-`text-chat-q36-nano-gguf` installs the Unsloth
+`text-chat-qwen36-35b-a3b-ud-q4-k-m-gguf` installs the Unsloth
 `Qwen3.6-35B-A3B-UD-Q4_K_M.gguf` quant. It is the llama.cpp/GGUF companion to
-the Apple Silicon MLX `text-chat-q36-nano` path and is the default chat model
+the Apple Silicon MLX `text-chat-qwen36-35b-a3b-optiq-4bit` path and is the default chat model
 for Linux CUDA hosts.
 
 `vision-chat-muse-glimmer-1.5-30b-int4` pins
@@ -803,7 +803,7 @@ speculation after text, image, or audio prefill has produced target hidden state
 and shared KV; raw local model paths and sampled generations fall back to
 baseline decode. `text-chat-gemma4` is the dense bf16 Gemma 4 31B alias and is
 gated for larger machines. On 32 GB Apple Silicon Macs, use
-`text-chat-gemma4-turbo`, which installs the MLX NVFP4 Gemma 4 26B-A4B-it MoE
+`text-chat-gemma4-26b-a4b-nvfp4`, which installs the MLX NVFP4 Gemma 4 26B-A4B-it MoE
 snapshot and runs through the native Swift Gemma runtime. On smaller supported
 machines, `text-chat-gemma4-12b-4bit` installs the
 checksum-pinned `Sawfwair/gemma-4-12B-it-MLX-4bit` snapshot as the compact
@@ -916,9 +916,9 @@ quantized targets was outside that release's scope. See the
 [LFM2.5-VL-DSpark release](https://www.liquid.ai/blog/lfm2-5-vl-dspark)
 for upstream measurements. They are not mere.run results.
 
-`image-klein-9b` installs the ungated `mlx-community/FLUX.2-klein-9B` mirror for
+`image-flux2-klein-9b-bf16` installs the ungated `mlx-community/FLUX.2-klein-9B` mirror for
 larger distilled Klein generation and reference-image workflows. It is distinct
-from `image-klein-base-9b`, which pulls the undistilled Base 9B transformer plus
+from `image-flux2-klein-base-9b`, which pulls the undistilled Base 9B transformer plus
 shared 9B components for higher-capacity LoRA training and research workflows.
 
 `image-flux1-dev` installs the gated Diffusers layout from
@@ -1226,7 +1226,7 @@ before conversion. The converted weights remain licensed under CC BY 4.0.
 The schema-v3 artifact contains compiled Core ML encoder and decoder models, a
 decoder embedding table, a compact 13-tensor MLX fallback checkpoint, generated
 runtime configuration and vocabulary, and the pinned upstream tokenizer. It
-replaces `speech-asr-parakeet` for this provider path. Pass its directory
+replaces `speech-asr-parakeet-tdt-0.6b-v3` for this provider path. Pass its directory
 explicitly with `speech transcribe --backend parakeet --provider coreml
 --coreml-encoder PATH`. Schema-v2 packages use the compact MLX decoder. Legacy
 schema-v1 encoder-only artifacts use a separate MLX checkpoint.
@@ -1238,7 +1238,7 @@ when you want large models on an external disk:
 
 ```bash
 export MERERUN_HUB_CACHE=/Volumes/Models/huggingface
-swift run mere.run model pull image-zimage-nano
+swift run mere.run model pull image-zimage-turbo-4bit
 ```
 
 Model pulls are resumable at the file level through the Hugging Face snapshot
@@ -1274,16 +1274,16 @@ Examples:
 
 ```bash
 # Pull into the default model store
-swift run mere.run model pull image-zimage-nano
+swift run mere.run model pull image-zimage-turbo-4bit
 
 # Pull into a custom SSD-backed store
-MERERUN_MODELS_DIR=/Volumes/Models swift run mere.run model pull text-chat-q36-nano
+MERERUN_MODELS_DIR=/Volumes/Models swift run mere.run model pull text-chat-qwen36-35b-a3b-optiq-4bit
 MERERUN_MODELS_DIR=/Volumes/Models swift run mere.run model pull text-chat-lfm25-a1b-8bit --accept-model-license
 
 # Inspect installed models
 swift run mere.run status
 swift run mere.run model list
-swift run mere.run model info image-klein-max
+swift run mere.run model info image-flux2-klein-4b-bf16
 ```
 
 ## Music, SFX, and video layouts
@@ -1295,7 +1295,7 @@ Some retained surfaces have more structure than a flat model root.
 The top-level model roots are:
 
 ```text
-.../models/music-acestep
+.../models/music-acestep-1.5-turbo
 .../models/music-acestep-xl-turbo
 .../models/music-acestep-xl-turbo-lm4b
 .../models/music-acestep-xl-sft
@@ -1336,7 +1336,7 @@ component is downloaded at the immutable revision listed in
 
 `mere.run music generate`, `music analyze`, and `music serve` first look for a
 planner in the selected checkpoint root, then reuse an installed standalone or
-`music-acestep` 1.7B planner, and finally pull `music-acestep-lm-1.7b` when LM
+`music-acestep-1.5-turbo` 1.7B planner, and finally pull `music-acestep-lm-1.7b` when LM
 planning is required. Override that resolution with `--lm-model` or the legacy
 same-root `--lm-subdirectory`.
 
@@ -1601,15 +1601,15 @@ BigVGAN-v2 source and model are MIT-licensed. The managed install retains the
 exact Apple and NVIDIA license files beside those components. Review all model
 terms before downloading or using generated output.
 
-### `video-ltx-av`
+### `video-ltx2-distilled-bf16`
 
 The unified AV model root is:
 
 ```text
-.../models/video-ltx-av
+.../models/video-ltx2-distilled-bf16
 ```
 
-`mere.run video generate --quality draft --model video-ltx-av` is the faster
+`mere.run video generate --quality draft --model video-ltx2-distilled-bf16` is the faster
 video-only draft path. The legacy `--variant` selector remains available for
 older scripts using this root.
 `MERERUN_VIDEO_LTX_MODEL_ROOT` can still point at this layout explicitly.
@@ -2271,13 +2271,13 @@ review the upstream repository's license before you use the weights.
 
 | Model ID | Upstream repository | Approximate download | License acceptance |
 | --- | --- | --- | --- |
-| `image-klein-nano` | `stereovoid/flux2-klein-4b-4bit` | 4.63 GB | Not required |
-| `image-zimage-max` | `Tongyi-MAI/Z-Image-Turbo` | 32.85 GB | Not required |
+| `image-flux2-klein-4b-4bit` | `stereovoid/flux2-klein-4b-4bit` | 4.63 GB | Not required |
+| `image-zimage-turbo` | `Tongyi-MAI/Z-Image-Turbo` | 32.85 GB | Not required |
 | `image-zimage-base` | `Tongyi-MAI/Z-Image` | 5.91 GB | Not required |
 | `text-chat-flint-4bit` | `RecursiveSI/flint-int4` | 22.58 GB | Not required |
 | `text-chat-flint-bf16` | `RecursiveSI/flint` | 79.59 GB | Not required |
-| `text-chat-gemma4-nano` | `google/gemma-4-E4B-it` | 16.02 GB | Not required |
-| `text-chat-gemma4-max` | `google/gemma-4-31B-it` | 62.58 GB | Not required |
+| `text-chat-gemma4-e4b-bf16` | `google/gemma-4-E4B-it` | 16.02 GB | Not required |
+| `text-chat-gemma4-31b-bf16` | `google/gemma-4-31B-it` | 62.58 GB | Not required |
 | `text-chat-laguna-s-2-1` | `poolside/Laguna-S-2.1-NVFP4-mlx` | 71.91 GB | Not required |
 | `text-chat-laguna-xs-2-1` | `poolside/Laguna-XS-2.1-NVFP4-mlx` | 21.57 GB | Not required |
 | `text-chat-inkling-small` | `Sawfwair/Inkling-Small-MLX-Mixed-2bit` | 84.56 GB | Not required |
@@ -2292,12 +2292,12 @@ review the upstream repository's license before you use the weights.
 | `speech-asr-cohere-transcribe-2-nano` | `CohereLabs/cohere-transcribe-2.0-nano` | 916 MB | Not required |
 | `speech-asr-whistle` | `Cactus-Compute/whistle` | 17 MB | Not required |
 | `speech-tts-breeze-2` | `BreezeBlue/Breeze-TTS-2` | 7.65 GB | Required |
-| `speech-tts-qwen3-nano` | `Qwen/Qwen3-TTS-12Hz-1.7B-VoiceDesign` | 4.52 GB | Not required |
-| `speech-tts-qwen3-customvoice` | `Qwen/Qwen3-TTS-12Hz-1.7B-CustomVoice` | 4.52 GB | Not required |
-| `speech-asr-qwen3` | `mlx-community/Qwen3-ASR-1.7B-8bit` | 2.47 GB | Not required |
+| `speech-tts-qwen3-1.7b-voicedesign` | `Qwen/Qwen3-TTS-12Hz-1.7B-VoiceDesign` | 4.52 GB | Not required |
+| `speech-tts-qwen3-1.7b-customvoice` | `Qwen/Qwen3-TTS-12Hz-1.7B-CustomVoice` | 4.52 GB | Not required |
+| `speech-asr-qwen3-1.7b-8bit` | `mlx-community/Qwen3-ASR-1.7B-8bit` | 2.47 GB | Not required |
 | `text-embed-embeddinggemma2` | `google/embeddinggemma-2` | 1.49 GB | Not required |
 | `text-embed-embeddinggemma2-coreml` | `FluidInference/embeddinggemma-2-coreml` | 1.48 GB | Not required |
-| `text-code-qwen3` | `Qwen/Qwen3-Coder-Next-GGUF` | 48.41 GB | Not required |
+| `text-code-qwen3-coder-next-q4-k-m` | `Qwen/Qwen3-Coder-Next-GGUF` | 48.41 GB | Not required |
 | `text-embed-qwen3-0.6b` | `Qwen/Qwen3-Embedding-0.6B` | 2.15 GB | Not required |
 | `vision-embed-qwen3-vl-2b` | `Qwen/Qwen3-VL-Embedding-2B` | 4.27 GB | Not required |
 | `text-anonymize-privacy-filter` | `openai/privacy-filter` | 2.83 GB | Not required |
@@ -2320,7 +2320,7 @@ review the upstream repository's license before you use the weights.
 | `vision-ocr-unlimited-2` | `baidu/Unlimited-OCR-2` | 6.70 GB | Not required |
 | `vision-ocr-infinity-pro` | `infly/Infinity-Parser2-Pro` | 140.66 GB | Not required |
 | `vision-ocr-infinity-pro-int8` | `Sawfwair/Infinity-Parser2-Pro-Int8` | 40.80 GB | Not required |
-| `vision-ocr-lighton` | `lightonai/LightOnOCR-3-1B` | 2.02 GB | Not required |
+| `vision-ocr-lighton-3-1b` | `lightonai/LightOnOCR-3-1B` | 2.02 GB | Not required |
 | `vision-ocr-lighton-3-0.8b` | `lightonai/LightOnOCR-3-0.8B` | 1.71 GB | Not required |
 | `vision-ocr-lighton-3-4b` | `lightonai/LightOnOCR-3-4B` | 9.11 GB | Not required |
 | `vision-ground-falcon-perception` | `tiiuae/Falcon-Perception` | 2.53 GB | Not required |
