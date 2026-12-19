@@ -12,6 +12,7 @@ struct NemoMetalOperation {
     let output: Int
     let mode: Mode
     var sparseOnly = false
+    var indexer: NemoMetalIndex?
     var prefillExpert: (pipeline: MTLComputePipelineState, jobs: MTLBuffer, dispatch: MTLBuffer)?
     var promptPipeline: (state: MTLComputePipelineState, threads: Int)?
     var promptMatrix: (pack: MTLComputePipelineState, project: MTLComputePipelineState, packed: MTLBuffer, square: Bool)?
@@ -20,6 +21,10 @@ struct NemoMetalOperation {
     func encode(_ encoder: MTLComputeCommandEncoder, position: Int, rows: Int) {
         let span = position + rows
         if sparseOnly && span <= 2048 { return }
+        if let indexer {
+            indexer.encode(encoder, op: self, position: position, rows: rows)
+            return
+        }
         let wide = rows >= 128 && rows.isMultiple(of: 64)
         if wide, let matrix = promptMatrix {
             encoder.setComputePipelineState(matrix.pack)
@@ -46,7 +51,7 @@ struct NemoMetalOperation {
         let prompt = wide ? promptPipeline : nil
         encoder.setComputePipelineState(prompt?.state ?? expert?.pipeline ?? pipelines[index])
         for (i, buffer) in buffers.enumerated() {
-            let offset = mode == .head && i == 0 ? position * 3072 * 4 : 0
+            let offset = mode == .head && i == 0 ? (position % NemoMetalDecoder.hiddenRows) * 3072 * 4 : 0
             let binding = i == 3 ? (expert?.jobs ?? buffer) : buffer
             encoder.setBuffer(binding, offset: offset, index: i)
         }
@@ -54,7 +59,7 @@ struct NemoMetalOperation {
         switch mode {
         case .scores: width = min(2048, span)
         case .ranks, .selection: width = span
-        case .hidden: width = position
+        case .hidden: width = position % NemoMetalDecoder.hiddenRows
         default: width = input
         }
         var shape = SIMD4<UInt32>(UInt32(rows), UInt32(position), UInt32(width), UInt32(output))
@@ -86,6 +91,7 @@ final class NemoMetalPlan {
     var buffers = [String: MTLBuffer]()
     var ops = [NemoMetalOperation]()
     var layer = ""
+    var contextRows = 0
 
     static func loadWeights(device: MTLDevice, root: URL, draft: Bool, vision: Bool) throws -> [String: MTLBuffer] {
         var weights = [String: MTLBuffer]()
@@ -119,9 +125,10 @@ final class NemoMetalPlan {
         // 512 experts can add at most one partial job to a full batch.
         let jobs = max(NemoMetalDecoder.prefillRows*10*6, (512 + rows*10/32)*34)
         for (name, count) in [
-            "ids": capacity + 1, "hidden": capacity*3072, "streams": rows*9216, "logits": 3*262144,
+            "ids": capacity + 1, "hidden": (NemoMetalDecoder.hiddenRows+rows)*3072, "streams": rows*9216, "logits": 3*262144,
             "indexK": rows*128, "indexQ": rows*512, "indexNorm": rows*3072, "indexWeights": rows*4,
-            "ranks": rows*capacity, "selected": rows*2048,
+            "ranks": NemoMetalIndex.rankCount, "selected": rows*2048,
+            "histogram": NemoMetalIndex.histogramCount, "threshold": rows*2,
             "q": rows*4096, "k": rows*9216, "v": rows*4608, "cq": rows*3072, "ck": rows*9216, "cv": rows*4608,
             "dt": rows*24, "beta": rows*72, "gate": rows*1536, "factors": rows*96, "scores": rows*16*2048,
             "attended": rows*4096, "gated": rows*1536, "update": rows*3072, "norm": rows*3072,
@@ -212,11 +219,11 @@ final class NemoMetalPlan {
     func appendKV() throws {
         for key in ["k", "v"] {
             matrix("norm", "attention.w" + key, key, 3072, 256)
-            try allocate(layer + key, NemoMetalDecoder.capacity*256/2)
+            try allocate(layer + key, contextRows*256/2)
         }
         op("appendKV", ["k", "v", layer + "k", layer + "v"], 256)
         let index = layer + "attention.indexer."
-        try allocate(layer + "indexKeys", NemoMetalDecoder.capacity*128/2)
+        try allocate(layer + "indexKeys", contextRows*128/2)
         matrix("norm", "attention.indexer.wk", "indexK", 3072, 128)
         op("indexKey", ["indexK", index + "k_norm.weight", index + "k_norm.bias", layer + "indexKeys"], 32)
     }
@@ -227,8 +234,10 @@ final class NemoMetalPlan {
         op("indexNorm", ["norm", norm + "weight", norm + "bias", "indexNorm"], 256)
         matrix("indexNorm", "attention.indexer.wq_b", "indexQ", 3072, 512)
         matrix("norm", "attention.indexer.weights_proj", "indexWeights", 3072, 4)
-        op("indexScores", ["indexQ", layer + "indexKeys", "indexWeights", "ranks"], 32, mode: .ranks)
-        op("selectKeys", ["ranks", "selected"], 256, mode: .selection)
+        op("indexScores", ["indexQ", layer + "indexKeys", "indexWeights", "ranks",
+                           "selected", "histogram", "threshold"], 32, mode: .ranks)
+        if let packed = buffers["packedRows"] { ops[ops.count-1].buffers.append(packed) }
+        ops[ops.count-1].indexer = NemoMetalIndex(pipelines)
         for i in start..<ops.count { ops[i].sparseOnly = true }
         matrix("norm", "attention.wq", "q", 3072, 4096)
         op("score", ["q", layer + "k", "scores", "selected"], 16*32, mode: .scores)

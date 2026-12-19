@@ -199,7 +199,9 @@ final class NemoMetalPrefillTests: XCTestCase {
 
     func testPrefillCoversPromptWithoutPaddingOrHistoryOverlap() {
         for maximum in [NemoMetalDecoder.prefillRows, NemoMetalPrefill.rows] {
-            for remaining in 1...NemoMetalDecoder.capacity {
+            // Beyond two batches only the final partial batch changes.
+            let full = NemoMetalDecoder.capacity
+            for remaining in Array(1...2*maximum) + Array((full-maximum)...full) {
                 let block = NemoMetalDecoder.block(remaining, maximum: maximum)
                 XCTAssertTrue((1...min(remaining, maximum)).contains(block))
                 XCTAssertTrue(block <= 2 || block.isMultiple(of: block <= 64 ? 4 : 64))

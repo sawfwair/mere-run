@@ -13,7 +13,7 @@ enum NemoMetalPrefill {
     }
 
     static let source = [
-        headers, NemoMetalSource.common, NemoMetalSource.grouping("groupPrompt", rows: rows, span: 32), matrices, attention
+        headers, NemoMetalSource.common, NemoMetalSource.grouping("groupPrompt", rows: rows, span: 32), matrices, index, attention
     ].joined(separator: "\n")
     static let headers = """
     #include <metal_tensor>
@@ -97,6 +97,45 @@ enum NemoMetalPrefill {
                 float v=d.z==768?activation(acc[i]):bf(acc[i]);
                 y[job.slots[pos[1]]*d.w+col+pos[0]]=v;
             }
+        }
+    }
+    """
+
+    // Four BF16 heads per query. Round each FP32 dot product to BF16
+    // before ReLU and retain the signed FP32 weighted sum for ranking.
+    static let index = """
+    kernel void indexPrompt(device bfloat *q, device bfloat *keys, F weights, device uint *rank,
+                            constant uint4 &d [[buffer(29)]], uint2 tile [[threadgroup_position_in_grid]],
+                            uint tid [[thread_index_in_threadgroup]]) {
+        constexpr int M=64, N=64, K=64;
+        uint col=tile.x*N, head=tile.y*M;
+        // KV allocations are aligned to 8192 positions. Mask the last
+        // partial tile and each query's future positions on output.
+        auto a=tensor(q+head*128,dextents<int,2>{128,M},array<int,2>{1,128});
+        auto b=tensor(keys+col*128,dextents<int,2>{128,N},array<int,2>{1,128});
+        constexpr auto desc=matmul2d_descriptor(M,N,K,false,true,false,matmul2d_descriptor::mode::multiply_accumulate);
+        matmul2d<desc,execution_simdgroups<4>> op;
+        auto av=a.slice<K,M>(0,0);
+        auto bv=b.slice<K,N>(0,0);
+        auto acc=op.get_destination_cooperative_tensor<decltype(av),decltype(bv),float>();
+        for(ushort i=0;i<acc.get_capacity();i++) acc[i]=0;
+        op.run(av,bv,acc);
+        auto u=a.slice<K,M>(K,0);
+        auto v=b.slice<K,N>(K,0);
+        op.run(u,v,acc);
+        threadgroup bfloat hits[M*N];
+        for(ushort i=0;i<acc.get_capacity();i++) {
+            auto pos=acc.get_multidimensional_index(i);
+            hits[pos[1]*N+pos[0]]=bfloat(acc[i]);
+        }
+        threadgroup_barrier(mem_flags::mem_threadgroup);
+        for(uint i=tid;i<M*N/4;i+=128) {
+            uint r=head/4+i/N, p=col+i%N;
+            if(p>d.y+r) continue;
+            float score=0.f;
+            for(uint h=0;h<4;h++) score+=weights[4*r+h]*max(float(hits[(4*(i/N)+h)*N+i%N]),0.f);
+            uint bits=as_type<uint>(score==0.f?0.f:score);
+            rank[r*d.z+p]=bits^((bits>>31)?0xffffffffu:0x80000000u);
         }
     }
     """

@@ -6,7 +6,7 @@ import XCTest
 final class NemoMetalSparseTests: XCTestCase {
     func testExactRadixSelectionAndCausality() throws {
         let gpu = try NemoMetalTestGPU()
-        for (position, rows) in [(2047, 2), (2046, 4), (4095, 1), (8190, 2), (NemoMetalDecoder.capacity - 4, 4)] {
+        for (position, rows) in [(2047, 2), (2046, 4), (4095, 1), (8190, 2), (32_768 - 4, 4)] {
             let span = position + rows
             var ranks = [UInt32](repeating: 0, count: rows*span)
             for i in ranks.indices {

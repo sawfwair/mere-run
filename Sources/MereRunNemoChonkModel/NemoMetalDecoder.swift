@@ -83,7 +83,14 @@ extension NemoMetalPlan {
 /// target sampler. The head only guesses which next row to evaluate early.
 package final class NemoMetalDecoder {
     package static var supported: Bool { MTLCreateSystemDefaultDevice()?.supportsFamily(.apple9) == true }
-    package static let capacity = 32_768
+    package static let capacity = 1_048_576
+    static let hiddenRows = NemoMetalPrefill.rows
+
+    static func cacheRows(for limit: Int) -> Int {
+        let page = 8192
+        return (limit + page - 1) / page * page
+    }
+
     static let prefillRows = 64
     private let batchRows: Int
     private let root: URL
@@ -92,15 +99,18 @@ package final class NemoMetalDecoder {
     private var vision: NemoMetalVision?
     private let ids: MTLBuffer
     private let output: MTLBuffer
-    private let target: [NemoMetalOperation]
+    private let plan: NemoMetalPlan
+    private var target = [NemoMetalOperation]()
     private let readout: [NemoMetalOperation]
-    private let draft: NemoMetalDraft?
+    private var draft: NemoMetalDraft?
+    private var allocated = 0
     private var position = 0
     private var verification = NemoVerification()
     private var limit = 0
+    private var speculating = false
     package private(set) var drafted = 0
     package private(set) var accepted = 0
-    package var hasDraft: Bool { draft != nil }
+    package let hasDraft: Bool
 
     package init(root: URL, draft: Bool) throws {
         guard let device = MTLCreateSystemDefaultDevice(), device.supportsFamily(.apple9),
@@ -112,11 +122,28 @@ package final class NemoMetalDecoder {
         embeddingTable = plan.buffers["tok_embeddings.weight"]!
         ids = plan.buffers["ids"]!
         output = plan.buffers["logits"]!
-        target = try plan.target()
-        plan.ops = []
+        self.plan = plan
+        hasDraft = draft
         plan.op("linear", ["hidden", "output.weight", "logits"], 262144*32, 3072, 262144, mode: .head)
         readout = plan.ops
-        self.draft = draft ? try plan.draft() : nil
+        plan.ops = []
+    }
+
+    private func reserve(_ limit: Int) throws {
+        let capacity = Self.cacheRows(for: limit)
+        guard allocated != capacity else { return }
+        // Release the last request's state before allocating the next one.
+        // Only the bound operations retain per-layer caches after planning.
+        allocated = 0
+        target = []
+        draft = nil
+        let shared = plan.buffers
+        defer { plan.ops = []; plan.buffers = shared }
+        plan.contextRows = capacity
+        let next = try plan.target()
+        draft = hasDraft ? try plan.draft() : nil
+        target = next
+        allocated = capacity
     }
 
     private func encode(_ ops: [NemoMetalOperation], _ encoder: MTLComputeCommandEncoder, _ p: Int, _ n: Int) {
@@ -144,10 +171,12 @@ package final class NemoMetalDecoder {
             throw NemoChonkError("Invalid Metal context or missing MTP weights.")
         }
         position = 0
+        try reserve(limit)
         verification = NemoVerification()
         accepted = 0
         drafted = 0
-        self.limit = speculate ? limit : 0
+        self.limit = limit
+        speculating = speculate
         for (i, token) in prompt.enumerated() { tokens[i] = UInt32(token) }
         let inputs: NemoMetalPrompt?
         if images.isEmpty {
@@ -158,29 +187,32 @@ package final class NemoMetalDecoder {
             inputs = try tower.prompt(ids: ids, table: embeddingTable, count: prompt.count, images: images)
         }
         let promptTarget = inputs?.binding(target) ?? target
-        // Cover the prompt exactly without padding any causal or recurrent state.
+        let prefix = speculate ? draft.map { inputs?.binding($0.prefix) ?? $0.prefix } : nil
+        // Pair each target block with the following token while the hidden
+        // rows are live. Only the final prompt token has no successor yet.
         while position < prompt.count {
             let n = Self.block(prompt.count - position, maximum: batchRows)
-            try queue.nemoSubmit {
-                encode(promptTarget, $0, position, n)
-                if position + n == prompt.count { encode(readout, $0, prompt.count - 1, 1) }
+            let end = position + n
+            try queue.nemoSubmit { encoder in
+                encode(promptTarget, encoder, position, n)
+                if end == prompt.count { encode(readout, encoder, end - 1, 1) }
+                if let prefix {
+                    var i = position
+                    let paired = min(end, prompt.count - 1)
+                    while i < paired {
+                        let count = Self.block(paired - i, maximum: batchRows)
+                        encode(prefix, encoder, i, count)
+                        i += count
+                    }
+                }
             }
-            position += n
-        }
-        if speculate, let draft {
-            let prefix = inputs?.binding(draft.prefix) ?? draft.prefix
-            var i = 0
-            while i < position - 1 {
-                let n = Self.block(position - 1 - i, maximum: batchRows)
-                try queue.nemoSubmit { encode(prefix, $0, i, n) }
-                i += n
-            }
+            position = end
         }
         return logits(0)
     }
 
     package func step(_ token: Int) throws -> MLXArray {
-        guard position > 0, position < Self.capacity, (0..<262144).contains(token) else {
+        guard position > 0, position < limit, (0..<262144).contains(token) else {
             throw NemoChonkError("Invalid Metal decode position or token.")
         }
         if verification.accept(token, expected: Int(tokens[position])) {
@@ -189,7 +221,7 @@ package final class NemoMetalDecoder {
             return logits(verification.row)
         }
         tokens[position] = UInt32(token)
-        let proposals = NemoVerification.proposalCount(remaining: limit - position)
+        let proposals = speculating ? NemoVerification.proposalCount(remaining: limit - position) : 0
         let rows = 1 + proposals
         try queue.nemoSubmit { encoder in
             if proposals > 0, let draft {

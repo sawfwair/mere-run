@@ -18,8 +18,8 @@ vLLM's optional requantization of those tensors and activations for FP8 GEMMs.
 
 On arm64 macOS with Apple GPU family 9 or later, text and image requests
 use direct Metal by default. Set `MERERUN_NEMOCHONK_NATIVE_METAL=0` for
-MLX. Requests exceeding 32,768 tokens including image grids and the
-output budget always use MLX. Changing backends releases the resident
+MLX. The 1,048,576-token limit includes image grids and the output
+budget. Changing backends releases the resident
 weights before loading the other representation. Metal uses the bundled MTP
 head by default. Set `MERERUN_NEMOCHONK_MTP=0` for target-only Metal.
 
@@ -47,7 +47,11 @@ projection. Decode and verification use the direct expert kernel.
 `NemoMetalAttention` holds three recurrent states per layer, a 68-slot
 convolution ring and BF16 KV. Each batch saves up to its last four samples.
 Absolute positions select the live prefix. Prefill resets position zero
-and ignores the previous request’s storage.
+and ignores the previous request’s storage. The decoder rounds the sum of
+prompt tokens and output budget up to a multiple of 8,192 and replaces the
+per-layer caches when that allocation changes. Each sparse layer stores
+256 keys, 256 values and 128 index features per token in BF16. Eight
+target layers and one MTP layer use 11.25 GiB at the full window.
 
 The first 2,048 positions use dense causal attention. Each sparse mixer
 stores BF16 index keys from position zero. Beyond the dense prefix, four
@@ -56,8 +60,18 @@ top 2,048, breaking ties by earlier position. Attention gathers their KV
 in chronological order. Each row uses its own causal length, including
 prefill and verification batches that straddle the boundary.
 
+Ranking uses at most 64 MiB of scores. Query tiles shrink to 16 rows at
+the full context. Above 32,768 tokens, parallel groups build histograms
+over 4,096-key stripes and reduce them to one cutoff per query. Prefix
+counts give each stripe its chronological output slots. On Apple10 the
+wide prompt kernel scores 16 queries against 64 keys at a time using
+BF16 inputs and FP32 accumulation. Matrix summation order can affect
+near ties. Decode keeps the SIMD dot product.
+
 MTP position i pairs the normalized target readout at i with the embedding
-at i+1. Prefill runs only the draft KV projections. During decode, the
+at i+1. Each prompt block fills draft KV before reusing a 512-row hidden
+ring. Wrapped rows are also written contiguously for the verification
+head. During decode, the
 bundled head proposes up to two tokens. The second proposal uses the
 first draft readout in place of the unavailable next target readout.
 
@@ -99,6 +113,9 @@ controls. Set `MERERUN_TEST_NEMOCHONK_MLX=1` for the same prompts on MLX.
 Run `swift test --filter NemoMetalTests` with sufficient unified memory.
 `swift test --filter NemoMetalSparseTests` checks the sparse selector,
 causality and KV gather on a supported GPU without a checkpoint.
+`swift test --filter NemoMetalContextTests` checks the workspace limits,
+wrapped verifier rows, agreement with the single-group selector, and
+causal selection at the last position of a million-token window.
 `swift test --filter NemoMetalPrefillTests` compares tiled and grouped
 projections with the direct kernels and exercises convolution wraparound
 and speculative rejection. On Apple10 it also compares both matrix
@@ -262,3 +279,30 @@ and both document identifiers. Answers, reasoning hashes, token counts
 and finish reasons matched across all 159 pairs. The variable-length
 timings include two MTP requests that overlapped other host activity.
 Each long-context measurement is a single request per mode.
+
+### Full-window retrieval
+
+The release API ran on a 128 GiB M5 Max with Metal and MTP enabled,
+a 1,048,576-token context, temperature 1, top-p 1, min-p 0.005, high
+reasoning effort, seed 42 and no prompt caching. Each request reserved
+156 output tokens. A different six-digit code appeared one third of the
+way through repeated filler. All four answers contained exactly the code.
+
+| Input tokens | Generated tokens | Time to first output | Decode (tok/s) | Peak system memory |
+| ---: | ---: | ---: | ---: | ---: |
+| 130,916 | 71 | 114.9 s | 48.9 | 106.9 GiB |
+| 261,988 | 98 | 241.7 s | 41.2 | 110.4 GiB |
+| 524,132 | 106 | 480.5 s | 40.9 | 117.4 GiB |
+| 1,048,420 | 120 | 1,166.9 s | 39.4 | 117.2 GiB |
+
+The same process then repeated a 29-token prompt with the same answer,
+reasoning hash and output length as before the long requests. These are
+single-request smoke tests. Other host work overlapped the longer runs.
+System memory includes other applications. The results establish retrieval
+on these prompts and leave general long-document quality unmeasured.
+
+Three 32,612-token controls matched the earlier sampled run on answer,
+reasoning hash, output length and stop reason. Their median time to first
+output was 27.3 s (range 26.5–30.8 s), with median decode of 53.5 tok/s.
+A separate image check placed a printed number after 33,000 filler tokens.
+The 33,195-token request returned all five digits correctly.

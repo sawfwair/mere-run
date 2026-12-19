@@ -1,6 +1,6 @@
 #if os(macOS) && arch(arm64)
 enum NemoMetalSource {
-    static let library = [algebra, experts, attention, indexer, draft].joined(separator: "\n")
+    static let library = [algebra, experts, attention, indexer, radix, draft].joined(separator: "\n")
     static let common = """
     #include <metal_stdlib>
     using namespace metal;
@@ -9,6 +9,7 @@ enum NemoMetalSource {
       uint tid [[thread_index_in_threadgroup]], uint lane [[thread_index_in_simdgroup]]
     #define F device float *
     #define B device const bfloat *
+    constant uint hiddenRows = \(NemoMetalDecoder.hiddenRows);
     inline float bf(float x) { return float(bfloat(x)); }
     inline float sig(float x) { return 1.f / (1.f + exp(-x)); }
     inline float activation(float x) {
@@ -46,7 +47,11 @@ enum NemoMetalSource {
         float inv=rsqrt(sum256(total,tid,sums)/3072.f + 1e-5f);
         for(uint j=0;j<12;j++) {
             uint i=tid+j*256;
-            out[(r+d.z)*3072+i]=bf(x[j]*inv*float(norm[i]));
+            // Keep the verifier's rows contiguous across a ring wrap.
+            uint row=r+d.z;
+            float value=bf(x[j]*inv*float(norm[i]));
+            out[row*3072+i]=value;
+            if(row>=hiddenRows) out[(row-hiddenRows)*3072+i]=value;
         }
     }
     kernel void writeWide(F streams, B retention, B weight, F a, F b, ARGS) {

@@ -55,7 +55,7 @@ final class NemoChonkIntegrationTests: XCTestCase {
         let start = try XCTUnwrap(prompt.images.first?.start)
         XCTAssertEqual(prompt.images.map(\.start), [start, start+4])
         XCTAssertEqual(Array(prompt.tokens[start...]), [10, 10, 13, 1120, 10, 12, 10, 13, 4])
-        let budget = 32_768 - prompt.tokens.count
+        let budget = NemoChonkResources.maximumContextLength - prompt.tokens.count
         XCTAssertTrue(NemoChonkGenerator.usesMetal(supported: true, totalTokens: prompt.tokens.count+budget, environment: [:]))
         XCTAssertFalse(NemoChonkGenerator.usesMetal(supported: true, totalTokens: prompt.tokens.count+budget+1, environment: [:]))
     }
@@ -85,9 +85,11 @@ final class NemoChonkIntegrationTests: XCTestCase {
         XCTAssertTrue(metal(2048))
         XCTAssertTrue(metal(2049))
         XCTAssertTrue(metal(32_768))
-        XCTAssertFalse(metal(32_769))
-        XCTAssertTrue(metal(32_768, env: enabled))
-        XCTAssertFalse(metal(32_769, env: enabled))
+        XCTAssertTrue(metal(32_769))
+        XCTAssertTrue(metal(1_048_576))
+        XCTAssertFalse(metal(1_048_577))
+        XCTAssertTrue(metal(1_048_576, env: enabled))
+        XCTAssertFalse(metal(1_048_577, env: enabled))
         XCTAssertFalse(metal(8192, supported: false, env: enabled))
         XCTAssertFalse(metal(8192, env: ["MERERUN_NEMOCHONK_NATIVE_METAL": "0", "MERERUN_NEMOCHONK_MTP": "1"]))
     }
