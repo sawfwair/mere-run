@@ -413,7 +413,7 @@ final class ImageTrainLoRACommandParsingTests: XCTestCase {
         XCTAssertEqual(cmd.recipe, "klein-fast-style")
 
         let options = try cmd.resolvedTrainingOptions()
-        XCTAssertEqual(options.model, "image-klein-base-9b")
+        XCTAssertEqual(options.model, "image-flux2-klein-base-9b")
         XCTAssertEqual(options.width, 1024)
         XCTAssertEqual(options.height, 1024)
         XCTAssertEqual(options.trainingSteps, 1000)

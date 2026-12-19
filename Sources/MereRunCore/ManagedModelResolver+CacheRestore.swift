@@ -16,10 +16,18 @@ extension ManagedModelResolver {
         let resolver = ModelResolver(fileManager: fileManager, locations: locations)
         var restored: [String] = []
         for spec in specs {
-            let modelDir = locations.primaryRoot.appending(path: spec.id, directoryHint: .isDirectory)
-            guard !fileManager.fileExists(atPath: modelDir.path),
-                  !fileManager.fileExists(atPath: cacheRestoreExclusion(for: modelDir).path),
-                  spec.usageRestriction == nil, let source = spec.hubFallback else { continue }
+            let roots = ManagedModelID.storageIDs(for: spec.id).map {
+                locations.primaryRoot.appending(path: $0, directoryHint: .isDirectory)
+            }
+            func mayRestore() -> Bool {
+                roots.allSatisfy { root in
+                    !fileManager.fileExists(atPath: root.path)
+                        && !fileManager.fileExists(atPath: cacheRestoreExclusion(for: root).path)
+                        && (try? fileManager.destinationOfSymbolicLink(atPath: root.path)) == nil
+                }
+            }
+            guard spec.usageRestriction == nil, let source = spec.hubFallback, mayRestore() else { continue }
+            let modelDir = roots[0]
             let options = snapshotOptions(for: source, cache: cache)
             guard let snapshot = try? HubSnapshot.cachedMaterializedSnapshotURL(
                 options: options, fileManager: fileManager
@@ -28,9 +36,7 @@ extension ManagedModelResolver {
             do {
                 let lock = try ModelStorageFileLock.acquire(hubDirectory: cache, fileManager: fileManager)
                 defer { lock.unlock() }
-                guard !fileManager.fileExists(atPath: modelDir.path),
-                      (try? fileManager.destinationOfSymbolicLink(atPath: modelDir.path)) == nil,
-                      !fileManager.fileExists(atPath: cacheRestoreExclusion(for: modelDir).path),
+                guard mayRestore(),
                       isCompleteCachedSnapshot(snapshot, options: options) else { continue }
 
                 let mounted = spec.mountedHubFallbacks.compactMap { component -> (MountedHubFallbackConfig, URL)? in

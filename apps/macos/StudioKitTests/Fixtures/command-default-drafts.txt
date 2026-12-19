@@ -45,7 +45,7 @@ imageDatasetDiscover	json	true
 imageDecompose	model	image-ming-design-layer
 imageDecompose	outputPath	~/Documents/mere.run/Image/decompose-into-layers-<stamp>
 imageGenerate	maxSequenceLength	512
-imageGenerate	model	image-zimage-nano
+imageGenerate	model	image-zimage-turbo-4bit
 imageGenerate	outputPath	~/Pictures/mere.run/Image/generate-or-edit-<stamp>.png
 imageGenerate	prompt	a ceramic coffee mug in soft morning light
 imageReconstruct3D	model	image-3d-triposr
@@ -72,7 +72,7 @@ imageValidate	backend	all
 imageValidate	outputPath	~/Documents/mere.run/Image/validate-image-stack-<stamp>
 imageVisualizeRun	port	8787
 modelBenchmark	contextSize	16384
-modelBenchmark	model	text-chat-q36-nano
+modelBenchmark	model	text-chat-qwen36-35b-a3b-optiq-4bit
 modelBenchmark	temperature	0.0
 modelBenchmarkAPIWorkload	json	true
 modelBenchmarkChat	json	true
@@ -97,12 +97,12 @@ modelBenchmarkVLM	benchmarkDataset	synthetic-vqa-v1
 modelBenchmarkVLM	json	true
 modelBenchmarkVLM	outputPath	~/Documents/mere.run/Models/vision-language-benchmark-<stamp>
 modelGarbageCollect	json	true
-modelInfo	model	image-zimage-nano
+modelInfo	model	image-zimage-turbo-4bit
 modelLocationList	json	true
 modelOptimize	json	true
 modelOptimize	model	video-minimax-h3-fl2va-mlx
-modelPull	model	image-zimage-nano
-modelRemove	model	image-zimage-nano
+modelPull	model	image-zimage-turbo-4bit
+modelRemove	model	image-zimage-turbo-4bit
 modelRepairManifests	force	true
 modelRepairManifests	json	true
 modelRuntimeGet	json	true
@@ -114,8 +114,8 @@ musicACE	outputPath	~/Music/mere.run/Music/ace-music-<stamp>.wav
 musicACEServe	outputPath	~/Documents/mere.run/Server/ace-music-server-<stamp>
 musicAccompany	model	music-magenta-rt3-base
 musicAccompany	outputPath	~/Music/mere.run/Music/accompany-music-<stamp>.wav
-musicAnalyze	model	music-acestep
-musicGenerate	model	music-acestep
+musicAnalyze	model	music-acestep-1.5-turbo
+musicGenerate	model	music-acestep-1.5-turbo
 musicGenerate	outputPath	~/Music/mere.run/Music/generate-music-<stamp>.wav
 musicGenerate	prompt	upbeat electronic groove
 musicGenerate	steps	8
@@ -126,10 +126,10 @@ musicRealtime	prompt	warm ambient pads with a slow build
 musicSeparate	audioDType	Optional("float16")
 musicSeparate	model	music-separate-bs-roformer-viperx-1297
 musicSeparate	outputPath	~/Documents/mere.run/Music/separate-or-restore-<stamp>
-musicServe	model	music-acestep
+musicServe	model	music-acestep-1.5-turbo
 musicServe	port	8081
 musicTrainAdapter	alpha	16.0
-musicTrainAdapter	model	music-acestep
+musicTrainAdapter	model	music-acestep-1.5-turbo
 musicTrainAdapter	outputPath	~/Documents/mere.run/Music/train-music-adapter-<stamp>.safetensors
 musicTrainAdapter	rank	8
 musicTrainAdapter	seed	42
@@ -189,7 +189,7 @@ sfxVideo	prompt	footsteps on gravel
 speechConverse	model	speech-haru-4b
 speechConverse	outputPath	~/Music/mere.run/Chat/haru-conversation-<stamp>.wav
 speechDecide	model	speech-dialog-dcn-1-7b-coreml
-speechDiarize	model	speech-diarization-sortformer
+speechDiarize	model	speech-diarization-sortformer-4spk-v2.1
 speechDiarize	outputPath	~/Documents/mere.run/Audio/diarize-speakers-<stamp>.json
 speechDiarize	quiet	true
 speechDiarize	speechDiarizationFormat	Optional("json")
@@ -199,7 +199,7 @@ speechDiarize	speechDiarizationThreshold	Optional(0.5)
 speechDiarizeLive	model	speech-diarization-nemotron3
 speechProfileCreate	prompt	Narration profile
 speechRealtime	model	speech-fish-realtime1-mini-atd
-speechSynthesize	model	speech-tts-qwen3-nano
+speechSynthesize	model	speech-tts-qwen3-1.7b-voicedesign
 speechSynthesize	outputPath	~/Music/mere.run/Voice/synthesize-<stamp>.wav
 speechSynthesize	prompt	Hello from mere.run.
 speechSynthesize	secondaryText	A calm female voice with clear pronunciation
@@ -258,7 +258,7 @@ videoDubIt	prompt	the speaker performs on a rain-lit street
 videoDubIt	seed	42
 videoDubIt	width	768
 videoExportLatents	height	512
-videoExportLatents	model	video-ltx-av
+videoExportLatents	model	video-ltx2-distilled-bf16
 videoExportLatents	outputPath	~/Documents/mere.run/Video/export-video-latents-<stamp>.safetensors
 videoExportLatents	prompt	a cinematic drone flythrough over snowy mountains
 videoExportLatents	seed	42
@@ -315,7 +315,7 @@ visionImageTo3DIdol	steps	50
 visionInspect	prompt	Describe this image.
 visionOCR	backend	lighton
 visionOCR	maxTokens	4096
-visionOCR	model	vision-ocr-lighton
+visionOCR	model	vision-ocr-lighton-3-1b
 visionOCR	outputPath	~/Documents/mere.run/Vision/ocr-<stamp>
 visionOCR	temperature	0.2
 visionSegment	model	vision-segment-sam31

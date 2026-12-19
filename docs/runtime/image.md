@@ -9,7 +9,7 @@ photos. Every model runs locally in native Swift and MLX on Apple Silicon.
 To generate your first image with the default model, run:
 
 ```bash
-mere.run model pull image-zimage-nano
+mere.run model pull image-zimage-turbo-4bit
 mere.run image generate --prompt "A ceramic mug in soft morning light" \
   --output ./mug.png
 ```
@@ -123,7 +123,7 @@ In macOS Studio, choose **Upscale image** in the Command Console.
 
 ## Choose a model
 
-`image generate` uses `image-zimage-nano` when you omit `--model`. The
+`image generate` uses `image-zimage-turbo-4bit` when you omit `--model`. The
 following table lists every managed generation model with its defaults, its
 download size, and the unified memory the capability catalog requires and
 recommends. Pass `--steps` or `--cfg` to override a default.
@@ -135,14 +135,14 @@ models. Choose **Use model default** to clear it. For example, Qwen Image Edit
 
 | Model ID | Use it for | Default steps, CFG | Download | Memory (min / rec) |
 | --- | --- | --- | --- | --- |
-| `image-zimage-nano` | Fast general and photorealistic text-to-image (4-bit Z-Image Turbo) | 4, 1 | 20.5 GB | 12 / 16 GB |
-| `image-zimage-max` | Higher-fidelity Z-Image Turbo | 4, 1 | 32.8 GB | 48 / 64 GB |
+| `image-zimage-turbo-4bit` | Fast general and photorealistic text-to-image (4-bit Z-Image Turbo) | 4, 1 | 20.5 GB | 12 / 16 GB |
+| `image-zimage-turbo` | Higher-fidelity Z-Image Turbo | 4, 1 | 32.8 GB | 48 / 64 GB |
 | `image-zimage-base` | Z-Image base layout for advanced workflows | 4, 1 | 5.9 GB | 48 / 64 GB |
-| `image-klein-nano` | Fast FLUX.2 Klein 4B drafts (4-bit) | 4, 1 | 4.6 GB | 8 / 16 GB |
-| `image-klein-max` | Higher-fidelity FLUX.2 Klein 4B | 4, 1 | 16.0 GB | 24 / 32 GB |
-| `image-klein-9b` | Gated FLUX.2 Klein 9B generation, references, and Klein LoRAs | 4, 1 | 34.7 GB | 48 / 64 GB |
-| `image-klein-base` | FLUX.2 Klein 4B base for training and compatibility | 50, 1 | 16.0 GB | 24 / 32 GB |
-| `image-klein-base-9b` | Undistilled FLUX.2 Klein 9B base for LoRA training | 50, 1 | 51.5 GB | 64 / 96 GB |
+| `image-flux2-klein-4b-4bit` | Fast FLUX.2 Klein 4B drafts (4-bit) | 4, 1 | 4.6 GB | 8 / 16 GB |
+| `image-flux2-klein-4b-bf16` | Higher-fidelity FLUX.2 Klein 4B | 4, 1 | 16.0 GB | 24 / 32 GB |
+| `image-flux2-klein-9b-bf16` | Gated FLUX.2 Klein 9B generation, references, and Klein LoRAs | 4, 1 | 34.7 GB | 48 / 64 GB |
+| `image-flux2-klein-base-4b` | FLUX.2 Klein 4B base for training and compatibility | 50, 1 | 16.0 GB | 24 / 32 GB |
+| `image-flux2-klein-base-9b` | Undistilled FLUX.2 Klein 9B base for LoRA training | 50, 1 | 51.5 GB | 64 / 96 GB |
 | `image-bonsai-binary` | Smallest Klein deployment (1-bit) | 4, 1 | 3.4 GB | 16 / 24 GB |
 | `image-bonsai-ternary` | Compact Klein deployment (2-bit) | 4, 1 | 3.9 GB | 12 / 16 GB |
 | `image-nemotron-labs-30b-a3b-q6` | Recommended Nemotron Image | 6-bit experts, 8-bit dense | 30.75 GB | 36 GB (estimated) |
@@ -229,7 +229,7 @@ you pass `--width` and `--height`. Pass `--seed` to make a run repeatable.
 
 ```bash
 mere.run image generate \
-  --model image-zimage-nano \
+  --model image-zimage-turbo-4bit \
   --prompt "A ceramic mug in soft morning light" \
   --width 1024 --height 768 --seed 42 \
   --output ./mug.png
@@ -247,7 +247,7 @@ doesn't prepare an edit canvas, load weights, or download models.
 
 ```bash
 mere.run image generate \
-  --model image-zimage-nano \
+  --model image-zimage-turbo-4bit \
   --prompt "A ceramic mug in soft morning light" \
   --output ./mug.png \
   --preflight --json
@@ -353,7 +353,7 @@ To keep the settings, inputs, and result of an image operation, pass a new
 `--run-dir` path:
 
 ```bash
-mere.run image generate --model image-zimage-nano \
+mere.run image generate --model image-zimage-turbo-4bit \
   --prompt "A brass camera on a wooden desk" \
   --output ./camera.png --run-dir ./runs/camera
 mere.run run inspect ./runs/camera --json
@@ -615,8 +615,8 @@ BFL Acceptable Use Policy.
 ### FLUX.2 Klein
 
 Klein models run through the native Swift FLUX.2 Klein runtime. The distilled
-models (`image-klein-nano`, `image-klein-max`, `image-klein-9b`) default to four
-steps. The base models (`image-klein-base`, `image-klein-base-9b`) default to
+models (`image-flux2-klein-4b-4bit`, `image-flux2-klein-4b-bf16`, `image-flux2-klein-9b-bf16`) default to four
+steps. The base models (`image-flux2-klein-base-4b`, `image-flux2-klein-base-9b`) default to
 50 steps and are the targets for [LoRA training](#train-a-lora).
 
 For Klein, `--input` is a single reference and uses the same pipeline as
@@ -625,7 +625,7 @@ reference conditioning; `--strength` defaults to 0.0 for Klein references.
 
 ```bash
 mere.run image generate \
-  --model image-klein-base \
+  --model image-flux2-klein-base-4b \
   --prompt "A vertical trading card with the same sticker anatomy" \
   --ref-image ./card-reference.png \
   --output ./card.png
@@ -639,7 +639,7 @@ and action, visible anatomy, and style:
 
 ```bash
 mere.run image generate \
-  --model image-klein-9b \
+  --model image-flux2-klein-9b-bf16 \
   --ref-image ./reference-pose.png \
   --strength 0.55 \
   --prompt "TRIGGER_TOKEN two dancers in a rainy city street, full body pose, natural human anatomy, no extra limbs, clean cinematic film still, crisp faces, reflective pavement" \
@@ -852,9 +852,9 @@ other mere.run inference is active.
 
 ### Z-Image
 
-`image-zimage-nano` is the default model. `image-zimage-base` can reuse the
-tokenizer, text encoder, and VAE from an installed `image-zimage-nano` or
-`image-zimage-max`.
+`image-zimage-turbo-4bit` is the default model. `image-zimage-base` can reuse the
+tokenizer, text encoder, and VAE from an installed `image-zimage-turbo-4bit` or
+`image-zimage-turbo`.
 
 Z-Image automatically uses dynamic sparse attention for sequences of at least
 12,000 tokens. The first two transformer layers, the leading 20% of denoising,
@@ -874,7 +874,7 @@ available:
 
 | Trainer | Train on | Run the adapter on | Recipes |
 | --- | --- | --- | --- |
-| FLUX.2 Klein | `image-klein-base-9b` or another Klein base | Distilled Klein models such as `image-klein-9b` | `klein-fast-style` |
+| FLUX.2 Klein | `image-flux2-klein-base-9b` or another Klein base | Distilled Klein models such as `image-flux2-klein-9b-bf16` | `klein-fast-style` |
 | Krea 2 | `image-krea2-raw` (the default `--model`) | `image-krea2-turbo` | `krea-fast-style`, `krea-cinematic-style` |
 
 Without a recipe, training uses 1,000 steps, learning rate `1e-4`, rank 16,
@@ -907,7 +907,7 @@ Use one of the returned candidate paths as `--data`. Add
 
 ### Train a Klein adapter
 
-`--recipe klein-fast-style` trains `image-klein-base-9b` for 1,000 steps at
+`--recipe klein-fast-style` trains `image-flux2-klein-base-9b` for 1,000 steps at
 learning rate `0.00005` and max side 512, with disk-backed latent caching
 (`--low-ram`), `--no-compile`, 250-step checkpoints, and the `fal-klein-fast`
 target preset at rank 16. To train every transformer `Linear` and
@@ -915,8 +915,8 @@ target preset at rank 16. To train every transformer `Linear` and
 `--lora-target-mode transformer-linear-walk`.
 
 ```bash
-mere.run model pull image-klein-base-9b --accept-model-license
-mere.run model pull image-klein-9b --accept-model-license
+mere.run model pull image-flux2-klein-base-9b --accept-model-license
+mere.run model pull image-flux2-klein-9b-bf16 --accept-model-license
 mere.run image train-lora \
   --data ./style-dataset \
   --output ./style-klein.safetensors \
@@ -924,7 +924,7 @@ mere.run image train-lora \
   --visualize \
   --quiet
 mere.run image generate \
-  --model image-klein-9b \
+  --model image-flux2-klein-9b-bf16 \
   --prompt "TRIGGER_TOKEN a ceramic mug in the trained style" \
   --lora ./style-klein.safetensors \
   --lora-scale 2.0 \
@@ -934,7 +934,7 @@ mere.run image generate \
 The loader accepts mflux-format Klein transformer shards. To continue a Klein
 run, pass a saved checkpoint to `--resume-from`; the trainer restores it before
 the next optimizer step. Klein can also render preview samples during training
-with `--sample-interval` (the default preview model is `image-klein-9b`).
+with `--sample-interval` (the default preview model is `image-flux2-klein-9b-bf16`).
 
 ### Train a Krea 2 adapter
 

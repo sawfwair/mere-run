@@ -6,12 +6,12 @@ Run native distilled LTX denoising and export final stage latents as safetensors
 
 ## Required Models
 
-Managed id: `video-ltx-av`, or a local distilled LTX model root with the expected tokenizer, text encoder, distilled weights, and spatial upscaler.
+Managed id: `video-ltx2-distilled-bf16`, or a local distilled LTX model root with the expected tokenizer, text encoder, distilled weights, and spatial upscaler.
 
 ## Install And Check
 
 ```bash
-mere.run model pull video-ltx-av --accept-model-license
+mere.run model pull video-ltx2-distilled-bf16 --accept-model-license
 mere.run video export-latents --help
 ```
 
@@ -37,7 +37,7 @@ mere.run video export-latents --help
 ```bash
 mere.run video export-latents \
   "a cinematic drone flyover at sunrise" \
-  --model video-ltx-av \
+  --model video-ltx2-distilled-bf16 \
   --width 768 --height 512 \
   --num-frames 65 \
   --seed 42 \
@@ -46,7 +46,7 @@ mere.run video export-latents \
 
 ## Iteration Tips
 
-- Confirm model layout with `mere.run model info video-ltx-av --components`.
+- Confirm model layout with `mere.run model info video-ltx2-distilled-bf16 --components`.
 - Keep exported artifacts out of git.
 - Pair latent exports with the exact command and commit hash when debugging.
 

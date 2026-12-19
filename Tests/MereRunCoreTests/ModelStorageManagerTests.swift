@@ -24,6 +24,23 @@ final class ModelStorageManagerTests: XCTestCase {
         }
     }
 
+    func testPreviousDirectoryCountsOnceAndKeepsCacheOwnership() throws {
+        let previous = "image-klein-nano"
+        let id = ManagedModelID.kleinNano.rawValue
+        let unit = legacyUnit(repository: "klein")
+        let payload = try writePayload(at: unit.appendingPathComponent("model.bin"), bytes: 128)
+        try linkModel(previous, to: payload)
+        let manager = try makeManager()
+        let report = try manager.report(modelIDs: [previous, id])
+        XCTAssertEqual(report.models.map(\.id), [id])
+        let usage = try XCTUnwrap(report.models.first)
+        XCTAssertEqual(usage.installPath, models.appendingPathComponent(previous).path)
+        XCTAssertEqual(usage.referencedBytes, 128)
+        XCTAssertEqual(usage.reclaimableBytes, 128)
+        XCTAssertEqual(try manager.cacheUnitsReferenced(by: previous), try manager.cacheUnitsReferenced(by: id))
+        XCTAssertTrue(try manager.garbageCollectionPlan().items.isEmpty)
+    }
+
     func testExclusiveLegacyPayloadIsReclaimableAfterRemovingInstallLink() throws {
         let unit = legacyUnit(repository: "exclusive")
         let payload = try writePayload(at: unit.appendingPathComponent("model.bin"), bytes: 128)

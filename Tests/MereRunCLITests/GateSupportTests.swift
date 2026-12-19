@@ -313,7 +313,7 @@ final class GateSupportTests: XCTestCase {
         XCTAssertTrue(checks.contains { $0.id == "stt-live-stream" })
         XCTAssertEqual(
             checks.first { $0.id == "stt-live-stream" }?.requiredModels,
-            ["speech-tts-qwen3-nano", "speech-asr-parakeet"]
+            ["speech-tts-qwen3-1.7b-voicedesign", "speech-asr-parakeet-tdt-0.6b-v3"]
         )
     }
 

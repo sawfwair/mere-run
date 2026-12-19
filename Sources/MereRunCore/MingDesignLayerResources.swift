@@ -38,7 +38,7 @@ package enum MingDesignLayerResources {
             ), upstream: .specPinned
         ),
         capability: .init(
-            "Image, Ming Image 0.2 Design Layer Q4",
+            "Ming Image 0.2 Design Layer Q4",
             "Decomposes designs and character illustrations into editable transparent layers.",
             minimum: 32, recommended: 48
         )

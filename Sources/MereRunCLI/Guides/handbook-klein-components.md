@@ -20,7 +20,7 @@ result.
 To prepare a Klein generation model in Studio, follow these steps:
 
 1. In **Image**, select **Generate**.
-2. In **Model**, select **`image-klein-max`**.
+2. In **Model**, select **`image-flux2-klein-4b-bf16`**.
 3. Confirm that the required model files are available locally.
 4. Read the FLUX.2 Klein guide.
 5. Generate an image with the example prompt.
@@ -34,7 +34,7 @@ prompt can't repair an incomplete component installation.
 ## Iterate and review
 
 If a load reports missing encoders or decoders, inspect the generation model's
-manifest and installation. Don't select `image-klein-shared` as a standalone
+manifest and installation. Don't select `image-flux2-klein-shared` as a standalone
 generator or mix components from unrelated revisions.
 
 ## Read this guide offline
@@ -57,7 +57,7 @@ file-preparation checklists. Reading a guide doesn't start inference.
 To read this guide in a terminal, run the following command:
 
 ```bash
-mere.run guide --model image-klein-shared
+mere.run guide --model image-flux2-klein-shared
 ```
 
 To inspect the available command options, run the following command:
@@ -71,7 +71,7 @@ save the prompt or input, model ID, parameters, and output together.
 
 ## Covered models
 
-This guide covers the `image-klein-shared` model.
+This guide covers the `image-flux2-klein-shared` model.
 
 ## Sources and validation
 

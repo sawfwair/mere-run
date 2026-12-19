@@ -868,7 +868,7 @@ the CLI can place, its last answer for the same model and routing flags. A
 folder with no answer yet shows every option, and a run started before the
 answer is refused with "Run it again in a moment". Pickers list the models the
 command runs: its families' models, the ones whose family depends on the
-checkpoint installed (`video-ltx-av`), and its defaults. A model the command
+checkpoint installed (`video-ltx2-distilled-bf16`), and its defaults. A model the command
 excludes is never listed, and one named anyway blocks the run with the CLI
 gate's reason. A Library row replayed with Run again or Vary is scoped the same
 way, and a note says what it left out. `StudioModelScopeGoldenTests` checks

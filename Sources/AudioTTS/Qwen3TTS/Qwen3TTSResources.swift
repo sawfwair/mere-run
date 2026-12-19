@@ -4,8 +4,8 @@ import AudioCore
 import MereRunCore
 
 public struct Qwen3TTSResources: Sendable, Hashable {
-    public static let defaultModelId = "speech-tts-qwen3-nano"
-    public static let customVoiceModelId = "speech-tts-qwen3-customvoice"
+    public static let defaultModelId = ManagedModelID.qwen3TTSNano.rawValue
+    public static let customVoiceModelId = ManagedModelID.qwen3TTSCustomVoice.rawValue
     public static let sampleRate = 24000
     public static let voiceDesignRepoId = "Qwen/Qwen3-TTS-12Hz-1.7B-VoiceDesign"
     public static let customVoiceRepoId = "Qwen/Qwen3-TTS-12Hz-1.7B-CustomVoice"
@@ -48,7 +48,7 @@ public struct Qwen3TTSResources: Sendable, Hashable {
     }
 
     public static func hubFallbackConfig(for modelId: String) -> HubFallbackConfig? {
-        switch modelId {
+        switch ManagedModelID.canonicalID(modelId) {
         case customVoiceModelId:
             return HubFallbackConfig(
                 repoId: customVoiceRepoId,

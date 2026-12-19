@@ -166,7 +166,7 @@ final class ConversationTranscriptTests: XCTestCase {
         let inventory = [
             StudioModelInventoryRow(
                 id: "text-chat-qwen3.6-4b", category: "text-chat", status: "installed", size: "2.4 GB",
-                usageTerms: nil, contextWindow: 40_960
+                usageTerms: nil, aliases: ["previous-id"], contextWindow: 40_960
             ),
             StudioModelInventoryRow(
                 id: "text-chat-unknown", category: "text-chat", status: "installed", size: "1 GB", usageTerms: nil
@@ -180,6 +180,10 @@ final class ConversationTranscriptTests: XCTestCase {
         )
         XCTAssertEqual(
             ConversationTranscript.contextTokens(requestedContextSize: 0, model: "text-chat-qwen3.6-4b", inventory: inventory),
+            40_960
+        )
+        XCTAssertEqual(
+            ConversationTranscript.contextTokens(requestedContextSize: 0, model: "previous-id", inventory: inventory),
             40_960
         )
         XCTAssertNil(

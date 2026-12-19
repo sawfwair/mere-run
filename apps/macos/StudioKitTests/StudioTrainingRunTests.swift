@@ -37,7 +37,7 @@ final class StudioTrainingRunTests: XCTestCase {
         try Data().write(to: checkpoint)
         var draft = StudioTaskDraft(templateID: .imageTrainLoRA)
         // Resuming is the Klein trainer's; Krea 2, the default, starts every run fresh.
-        draft.model = "image-klein-base-9b"
+        draft.model = "image-flux2-klein-base-9b"
         XCTAssertTrue(image[0].accepts(photos))
         XCTAssertFalse(image[0].accepts(checkpoint), "the dataset slot takes a folder only")
         image[0].attach([photos], to: &draft)
@@ -50,7 +50,7 @@ final class StudioTrainingRunTests: XCTestCase {
 
     func testThePagesEditorsAreTheContractsOverrides() throws {
         var klein = StudioTaskDraft(templateID: .imageTrainLoRA)
-        klein.model = "image-klein-base-9b"
+        klein.model = "image-flux2-klein-base-9b"
         let image = StudioTaskSchema.fields(for: .imageTrain, draft: klein, source: .contract)
         let ranks = try XCTUnwrap(image.first { $0.flag == "--lora-target-ranks" })
         XCTAssertEqual(ranks.overrideID, .targetRanks)
@@ -220,7 +220,7 @@ final class StudioTrainingRunTests: XCTestCase {
         XCTAssertEqual(StudioTrainingRun.launchDraft(chosen, source: .contract).text("--checkpoint-interval"), "100", "a chosen cadence is kept")
 
         var base = StudioTrainingRun.baseline(for: .imageTrainLoRA)
-        base.model = "image-klein-base-9b"
+        base.model = "image-flux2-klein-base-9b"
         XCTAssertTrue(StudioTrainingRun.trainsKlein(base, source: .contract))
         XCTAssertEqual(StudioTrainingRun.launchDraft(base, source: .contract).text("--sample-interval"), "250")
 
@@ -318,10 +318,10 @@ final class StudioTrainingRunTests: XCTestCase {
     func testTheModelPickerOffersTrainableBasesOnly() {
         XCTAssertTrue(StudioTrainingRun.isTrainableBase("image-krea2-raw", for: .imageTrainLoRA))
         XCTAssertFalse(StudioTrainingRun.isTrainableBase("image-krea2-turbo", for: .imageTrainLoRA), "distilled; the CLI refuses it")
-        XCTAssertTrue(StudioTrainingRun.isTrainableBase("image-klein-base-9b", for: .imageTrainLoRA))
-        XCTAssertTrue(StudioTrainingRun.isTrainableBase("image-klein-base", for: .imageTrainLoRA))
-        XCTAssertFalse(StudioTrainingRun.isTrainableBase("image-klein-9b", for: .imageTrainLoRA), "the distilled Klein is not a training base")
-        XCTAssertFalse(StudioTrainingRun.isTrainableBase("image-zimage-nano", for: .imageTrainLoRA))
+        XCTAssertTrue(StudioTrainingRun.isTrainableBase("image-flux2-klein-base-9b", for: .imageTrainLoRA))
+        XCTAssertTrue(StudioTrainingRun.isTrainableBase("image-flux2-klein-base-4b", for: .imageTrainLoRA))
+        XCTAssertFalse(StudioTrainingRun.isTrainableBase("image-flux2-klein-9b-bf16", for: .imageTrainLoRA), "the distilled Klein is not a training base")
+        XCTAssertFalse(StudioTrainingRun.isTrainableBase("image-zimage-turbo-4bit", for: .imageTrainLoRA))
         XCTAssertTrue(StudioTrainingRun.isTrainableBase("music-acestep-xl-sft", for: .musicTrainAdapter))
         XCTAssertFalse(StudioTrainingRun.isTrainableBase("music-magenta-rt2-medium", for: .musicTrainAdapter))
         XCTAssertTrue(StudioTrainingRun.isTrainableBase("text-chat-inkling-small", for: .textTrainLoRA))

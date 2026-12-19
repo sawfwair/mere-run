@@ -59,7 +59,7 @@ file-preparation checklists. Reading a guide doesn't start inference.
 To read this guide in a terminal, run the following command:
 
 ```bash
-mere.run guide --model speech-asr-parakeet
+mere.run guide --model speech-asr-parakeet-tdt-0.6b-v3
 ```
 
 To inspect the available command options, run the following command:
@@ -75,8 +75,8 @@ save the prompt or input, model ID, parameters, and output together.
 
 This guide covers the following managed model IDs:
 
-- `speech-asr-parakeet`
-- `speech-diarization-sortformer`
+- `speech-asr-parakeet-tdt-0.6b-v3`
+- `speech-diarization-sortformer-4spk-v2.1`
 
 ## Sources and validation
 

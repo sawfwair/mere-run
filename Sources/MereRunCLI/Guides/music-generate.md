@@ -11,7 +11,7 @@ Silicon offline and realtime prompt-to-music generation.
 
 Managed ids:
 
-- `music-acestep`: ACE-Step turbo, VAE, Qwen3 text encoder, and optionally the
+- `music-acestep-1.5-turbo`: ACE-Step turbo, VAE, Qwen3 text encoder, and optionally the
   5 Hz LM subdirectory.
 - `music-acestep-xl-turbo`: ACE-Step 1.5 XL turbo DiT, VAE, and Qwen3 text
   encoder.
@@ -35,7 +35,7 @@ Managed ids:
 ## Install And Check
 
 ```bash
-mere.run model pull music-acestep
+mere.run model pull music-acestep-1.5-turbo
 mere.run model pull music-acestep-xl-turbo
 mere.run model pull music-acestep-xl-turbo-lm4b
 mere.run model pull music-acestep-lm-1.7b
@@ -43,7 +43,7 @@ mere.run model pull music-minimax-music3 --accept-model-license
 mere.run model pull music-magenta-rt2-small
 mere.run music generate --help
 mere.run music analyze --help
-mere.run guide music generate --model music-acestep
+mere.run guide music generate --model music-acestep-1.5-turbo
 mere.run guide music generate --model music-acestep-xl-turbo
 mere.run guide music generate --model music-minimax-music3
 mere.run guide music generate --model music-magenta-rt2-small
@@ -237,7 +237,7 @@ events arrive before loading Magenta RT2.
 Use this guide as a command topic, then focus it with `--model` when needed:
 
 ```bash
-mere.run guide music generate --model music-acestep
+mere.run guide music generate --model music-acestep-1.5-turbo
 mere.run guide music generate --model music-acestep-xl-turbo
 mere.run guide music generate --model music-minimax-music3
 mere.run guide music generate --model music-magenta-rt2-small

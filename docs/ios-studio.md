@@ -31,7 +31,7 @@ The app offers these on-device models, filtered by device memory:
 
 | Mode | Model ID | Minimum device memory |
 | --- | --- | --- |
-| Image | `image-klein-nano` | None |
+| Image | `image-flux2-klein-4b-4bit` | None |
 | Image | `image-bonsai-binary` | None |
 | Image | `image-bonsai-ternary` | None |
 | Chat | `text-chat-lfm25-1.2b-qad-4bit` | 4 GB |

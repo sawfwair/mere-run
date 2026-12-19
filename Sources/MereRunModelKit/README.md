@@ -7,8 +7,11 @@ ArgumentParser, or runtime families.
 
 When adding a model, declare its canonical string in the private `KnownModelID`
 enum and expose the matching `ManagedModelID` static constant. The enum supplies
-exact lookup and `allCases` order. The public struct keeps client switches open
-to later additions.
+canonical lookup and `allCases` order. When renaming an ID, keep its Swift
+constant, register the previous spelling in `ManagedModelID.legacyAliases`, and
+update the [alias table](../../docs/runtime/model-management.md#model-id-aliases).
+`rawValue` always returns the canonical ID. The public struct keeps client
+switches open to later additions.
 
 `InstalledModelResolver` owns candidate ordering, manifest identity checks,
 usage-term acknowledgement, and explicit fallback selection. Callers supply an

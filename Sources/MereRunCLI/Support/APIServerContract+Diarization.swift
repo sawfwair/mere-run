@@ -48,8 +48,7 @@ extension APIServerContract {
               let file = form.file(named: "file"), !file.body.isEmpty else {
             throw APIRequestValidationError.invalidField("file", "one nonempty audio file is required")
         }
-        let modelID = normalizedOptional(form.field("model"))
-            ?? ModelResolver.ModelID.nemotron3Diarization.rawValue
+        let modelID = normalizedModelID(form.field("model"), defaultID: ModelResolver.ModelID.nemotron3Diarization.rawValue)
         guard modelID == ModelResolver.ModelID.nemotron3Diarization.rawValue
                 || modelID == ModelResolver.ModelID.sortformerDiarization.rawValue else {
             throw APIRequestValidationError.invalidField("model", "expected a managed diarization model ID")

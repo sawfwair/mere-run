@@ -5,7 +5,7 @@ import SwiftUI
 /// lanes. Probe jobs never appear — a readiness check is not work the user started.
 struct StudioActivityRow: Identifiable, Equatable {
     let id: JobID
-    /// "Image · Generate", "Models · Download image-zimage-nano": the job's domain and its task.
+    /// "Image · Generate", "Models · Download image-zimage-turbo-4bit": the job's domain and its task.
     let title: String
     let isRunning: Bool
     /// The first job waiting for a lane slot, which reads "Queued · next".

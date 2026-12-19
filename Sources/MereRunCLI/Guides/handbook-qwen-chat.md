@@ -62,7 +62,7 @@ file-preparation checklists. Reading a guide doesn't start inference.
 To read this guide in a terminal, run the following command:
 
 ```bash
-mere.run guide --model text-chat-q36-nano
+mere.run guide --model text-chat-qwen36-35b-a3b-optiq-4bit
 ```
 
 To inspect the available command options, run the following command:
@@ -78,7 +78,7 @@ save the prompt or input, model ID, parameters, and output together.
 
 This guide covers the following managed model IDs:
 
-- `text-chat-q36-nano`
+- `text-chat-qwen36-35b-a3b-optiq-4bit`
 - `vision-chat-q38-27b`
 - `vision-chat-q38-27b-4bit`
 - `vision-chat-qwen4-35b-4bit`
@@ -87,7 +87,7 @@ This guide covers the following managed model IDs:
 - `vision-chat-q38-flash-next-3bit-native-ple`
 - `vision-chat-q38-flash-next-4bit`
 - `text-agent-qwen35-9b`
-- `text-chat-q36-nano-gguf`
+- `text-chat-qwen36-35b-a3b-ud-q4-k-m-gguf`
 
 ## Sources and validation
 

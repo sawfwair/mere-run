@@ -261,7 +261,7 @@ When testing locally, inspect the machine state with:
 ```bash
 swift run mere.run status
 swift run mere.run model list
-swift run mere.run model info image-klein-max
+swift run mere.run model info image-flux2-klein-4b-bf16
 ```
 
 ## Editing guidance

@@ -145,7 +145,7 @@ final class StudioFeedCardTests: XCTestCase {
         draft.model = "image-zimage-nano"
         var item = row(id: UUID(), prompt: "p", status: .completed, createdAt: Date())
         item.commandDraft = draft
-        XCTAssertEqual(StudioFeedChips.chips(for: item, titles: .none, source: .contract), ["1024×1024", "4 steps", "seed 8812", "Zimage Nano"])
+        XCTAssertEqual(StudioFeedChips.chips(for: item, titles: .none, source: .contract), ["1024×1024", "4 steps", "seed 8812", "Z-Image Nano"])
 
         draft.seed = ""
         item.commandDraft = draft
@@ -164,7 +164,10 @@ final class StudioFeedCardTests: XCTestCase {
         var failed = row(id: UUID(), prompt: "p", status: .failed, createdAt: Date())
         failed.commandDraft = draft
         func inventory(_ status: String) -> [StudioModelInventoryRow] {
-            [StudioModelInventoryRow(id: "image-zimage-turbo", category: "image", status: status, size: "—", usageTerms: nil)]
+            [StudioModelInventoryRow(
+                id: "image-zimage-turbo", category: "image", status: status, size: "—",
+                usageTerms: nil, aliases: ["image-zimage-max"]
+            )]
         }
         let aboutTheModel = "Image-zimage-turbo is not installed. Run `mere.run model pull image-zimage-turbo`."
         let unrelated = "Out of memory"
@@ -173,6 +176,15 @@ final class StudioFeedCardTests: XCTestCase {
             StudioFailureSummary.missingModel(for: failed, in: inventory("missing"), failureLine: aboutTheModel)?.id,
             "image-zimage-turbo"
         )
+        var olderRun = failed
+        draft.model = "image-zimage-max"
+        olderRun.commandDraft = draft
+        for line in [aboutTheModel, "image-zimage-max is missing"] {
+            XCTAssertEqual(
+                StudioFailureSummary.missingModel(for: olderRun, in: inventory("missing"), failureLine: line)?.id,
+                "image-zimage-turbo"
+            )
+        }
         for status in ["invalid", "offline", "conversion-required", "installed"] {
             XCTAssertNil(StudioFailureSummary.missingModel(for: failed, in: inventory(status), failureLine: aboutTheModel), status)
         }

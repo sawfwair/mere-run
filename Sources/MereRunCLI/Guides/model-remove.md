@@ -12,7 +12,7 @@ The target model must be installed.
 
 ```bash
 mere.run model list
-mere.run model remove image-zimage-nano
+mere.run model remove image-zimage-turbo-4bit
 mere.run status
 ```
 
@@ -32,11 +32,11 @@ mere.run status
 ## Examples
 
 ```bash
-mere.run model remove image-zimage-nano
+mere.run model remove image-zimage-turbo-4bit
 ```
 
 ```bash
-mere.run model remove text-chat-gemma4-nano --force
+mere.run model remove text-chat-gemma4-e4b-bf16 --force
 ```
 
 ## Iteration Tips

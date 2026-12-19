@@ -3,6 +3,24 @@ import MereRunCore
 @testable import MereRunCLI
 
 final class ModelInventoryTests: XCTestCase {
+    func testPreviousInstallDirectoryReportsInvalidManifestUnderCurrentID() throws {
+        let root = FileManager.default.temporaryDirectory
+            .appendingPathComponent("mere-run-legacy-inventory-\(UUID().uuidString)", isDirectory: true)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let oldID = "image-klein-nano"
+        let modelRoot = root.appendingPathComponent(oldID, isDirectory: true)
+        try FileManager.default.createDirectory(at: modelRoot, withIntermediateDirectories: true)
+        try Data("{}".utf8).write(to: modelRoot.appendingPathComponent(MereRunModelManifest.filename))
+
+        for mode in [ModelInventoryMode.fast, .verified, .measured] {
+            let snapshot = ModelInventory.snapshot(mode: mode, locations: ModelLocationSnapshot(primaryRoot: root))
+            let row = try XCTUnwrap(snapshot.rows.first { $0.id == "image-flux2-klein-4b-4bit" })
+            XCTAssertEqual(row.status, "invalid", mode.rawValue)
+            XCTAssertTrue(row.manifestPresent, mode.rawValue)
+            XCTAssertFalse(snapshot.rows.contains { $0.id == oldID })
+        }
+    }
+
     func testFastInventoryIncludesInstalledCompanion() throws {
         let root = FileManager.default.temporaryDirectory
             .appendingPathComponent("mere-run-companion-inventory-\(UUID().uuidString)", isDirectory: true)

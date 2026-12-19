@@ -114,7 +114,7 @@ extension ManagedModelCatalog {
             )
         ),
         ManagedModelSpec(
-            id: "music-acestep",
+            id: ManagedModelID.aceStep.rawValue,
             category: .music,
             installShape: .structuredRoot,
             hubFallback: HubFallbackConfig(
@@ -145,7 +145,7 @@ extension ManagedModelCatalog {
                 upstream: .spec
             ),
             capability: .init(
-                "Music generation",
+                "ACE-Step 1.5 Turbo",
                 "Generates music from text prompts with the ACE-Step model stack.",
                 minimum: 24,
                 recommended: 32

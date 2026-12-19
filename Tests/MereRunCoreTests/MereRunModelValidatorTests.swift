@@ -663,7 +663,7 @@ final class MereRunModelValidatorTests: MereRunCoreTestCase {
 
         let report = MereRunModelValidator.validate(modelRoot: root, expectedModelID: "image-klein-max")
         XCTAssertFalse(report.isValid)
-        XCTAssertTrue(report.errors.contains("Manifest id mismatch: expected=image-klein-max found=image-klein-nano"))
+        XCTAssertTrue(report.errors.contains("Manifest id mismatch: expected=image-flux2-klein-4b-bf16 found=image-flux2-klein-4b-4bit"))
     }
 
     func testQ36NanoChatOnlyRootLayoutPassesValidation() throws {

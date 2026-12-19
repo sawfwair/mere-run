@@ -456,7 +456,7 @@ struct SetupAgentRuntime {
     }
 
     static func recommendation(forManagedModelID modelID: String) -> MereRunAgentModelRecommendation? {
-        let normalized = modelID.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+        let normalized = ManagedModelID.canonicalID(modelID.trimmingCharacters(in: .whitespacesAndNewlines).lowercased())
         return MereRunAgentModelCatalog.allTierRecommendations(
             on: MereRunMachineProfile(
                 physicalMemoryBytes: 512 * 1_073_741_824,

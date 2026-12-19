@@ -224,7 +224,7 @@ run, and then pull one:
 
 ```bash
 swift run mere.run model capabilities
-swift run mere.run model pull image-zimage-nano
+swift run mere.run model pull image-zimage-turbo-4bit
 # Optional compact FLUX.2 Klein path:
 swift run mere.run model pull image-bonsai-binary
 ```
@@ -336,7 +336,7 @@ are also available through `--backend`; for details, see the
 [speech guide](./runtime/speech.md).
 
 ```bash
-swift run mere.run model pull speech-asr-parakeet
+swift run mere.run model pull speech-asr-parakeet-tdt-0.6b-v3
 swift run mere.run speech transcribe ./hello.wav
 ```
 

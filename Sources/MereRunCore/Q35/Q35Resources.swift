@@ -28,7 +28,7 @@ public struct Q35Resources: Sendable, Hashable {
         }
     }
 
-    public static let q36NanoModelId = "text-chat-q36-nano"
+    public static let q36NanoModelId = ManagedModelID.q36Nano.rawValue
     public static let q38TwentySevenBModelId = "vision-chat-q38-27b"
     public static let q38TwentySevenB4BitModelId = "vision-chat-q38-27b-4bit"
     public static let q38FlashNextMixedModelId = "vision-chat-q38-flash-next-mixed"
@@ -493,7 +493,7 @@ public struct Q35Resources: Sendable, Hashable {
 
     public static func profile(for modelId: String) -> Profile? {
         let normalized = modelId.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
-        return profilesByModelId[normalized]
+        return profilesByModelId[ManagedModelID.canonicalID(normalized)]
     }
 
     public static let defaultContextLength = 16_384

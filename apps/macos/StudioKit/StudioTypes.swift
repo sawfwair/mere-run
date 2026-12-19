@@ -1103,7 +1103,7 @@ package enum StudioCommandAdapter {
         }
 
         if mode == .listen {
-            return "speech-asr-parakeet"
+            return "speech-asr-parakeet-tdt-0.6b-v3"
         }
 
         return nil
@@ -1570,6 +1570,7 @@ package enum ModelCapabilitiesParser {
             }
             package struct Model: Decodable {
                 package let id: String
+                package let aliases: [String]?
                 package let supported: Bool
                 package let blockedOnlyByMemory: Bool?
                 package let minimumUnifiedMemoryGB: Int?
@@ -1584,7 +1585,7 @@ package enum ModelCapabilitiesParser {
         }
 
         guard let payload = try? JSONDecoder().decode(Payload.self, from: data) else { return nil }
-        let capabilities = Dictionary(uniqueKeysWithValues: payload.models.map { model in
+        var capabilities = Dictionary(uniqueKeysWithValues: payload.models.map { model in
             (
                 model.id,
                 StudioModelCapability(
@@ -1598,6 +1599,13 @@ package enum ModelCapabilitiesParser {
                 )
             )
         })
+        // Saved drafts can name an older ID. Keep one inventory row and index
+        // readiness and hardware restrictions by every spelling the CLI accepts.
+        for model in payload.models {
+            for alias in model.aliases ?? [] where capabilities[alias] == nil {
+                capabilities[alias] = capabilities[model.id]
+            }
+        }
         return StudioModelCapabilityReport(
             capabilitiesByID: capabilities,
             recommendedChatModelID: payload.recommendedChatModel?.modelID,
@@ -1696,7 +1704,7 @@ package struct StudioRunProgress: Equatable {
 }
 
 /// Parses the progress lines `mere.run` writes to stderr — model download/extraction
-/// (`[image-zimage-nano] 45%  1.2 GB / 3.4 GB`) and per-step generation, in both the
+/// (`[image-zimage-turbo-4bit] 45%  1.2 GB / 3.4 GB`) and per-step generation, in both the
 /// human `Generating (2/4)` form and the `--progress-json` NDJSON event stream — into a
 /// single determinate-or-indeterminate value the canvas can render.
 package enum StudioProgressParser {

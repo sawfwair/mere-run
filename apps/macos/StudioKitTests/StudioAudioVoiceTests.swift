@@ -113,7 +113,7 @@ final class StudioAudioVoiceTests: XCTestCase {
         var draft = template.defaultDraft()
         draft.inputPath = "/tmp/standup.wav"
         draft.speechDiarizationLatency = "1.04"
-        for model in ["speech-diarization-sortformer", ""] {
+        for model in ["speech-diarization-sortformer-4spk-v2.1", ""] {
             draft.model = model
             XCTAssertNil(template.validationMessage(for: draft, source: .contract), model)
             XCTAssertFalse(template.arguments(from: draft, source: .contract).contains("--latency"), model)

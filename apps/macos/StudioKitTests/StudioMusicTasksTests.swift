@@ -141,9 +141,9 @@ final class StudioMusicTasksTests: XCTestCase {
         XCTAssertEqual(StudioTaskSchema.modelScope(for: StudioTaskDraft(templateID: .musicAnalyze), source: .contract).categories, ["music"])
         // The page forced these models only when the template's default was blank; it never is,
         // so a fresh task draft carries the same `--model` the page sent.
-        XCTAssertEqual(StudioTaskDraft(templateID: .musicAnalyze).text("--model"), "music-acestep")
+        XCTAssertEqual(StudioTaskDraft(templateID: .musicAnalyze).text("--model"), "music-acestep-1.5-turbo")
         XCTAssertEqual(StudioTaskDraft(templateID: .musicTranscribe).text("--model"), "music-muscriptor-medium")
-        XCTAssertEqual(StudioTaskSchema.modelID(for: StudioTaskDraft(templateID: .musicAnalyze), source: .contract), "music-acestep")
+        XCTAssertEqual(StudioTaskSchema.modelID(for: StudioTaskDraft(templateID: .musicAnalyze), source: .contract), "music-acestep-1.5-turbo")
         XCTAssertEqual(StudioTaskSchema.modelID(for: StudioTaskDraft(templateID: .musicTranscribe), source: .contract), "music-muscriptor-medium")
     }
 

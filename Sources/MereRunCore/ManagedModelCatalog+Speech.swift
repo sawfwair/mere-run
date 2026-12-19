@@ -274,7 +274,7 @@ extension ManagedModelCatalog {
             )
         ),
         ManagedModelSpec(
-            id: "speech-tts-qwen3-nano",
+            id: ManagedModelID.qwen3TTSNano.rawValue,
             category: .speechTTS,
             installShape: .directoryRoot,
             hubFallback: HubFallbackConfig(
@@ -308,7 +308,7 @@ extension ManagedModelCatalog {
                 upstream: .spec
             ),
             capability: .init(
-                "Text to speech",
+                "Qwen3-TTS 12Hz 1.7B VoiceDesign",
                 "Synthesizes speech with Qwen3 TTS, including style prompts and voice-design workflows.",
                 minimum: 8,
                 recommended: 16,
@@ -316,7 +316,7 @@ extension ManagedModelCatalog {
             )
         ),
         ManagedModelSpec(
-            id: "speech-tts-qwen3-customvoice",
+            id: ManagedModelID.qwen3TTSCustomVoice.rawValue,
             category: .speechTTS,
             installShape: .directoryRoot,
             hubFallback: HubFallbackConfig(
@@ -348,14 +348,14 @@ extension ManagedModelCatalog {
                 upstream: .spec
             ),
             capability: .init(
-                "Custom voice TTS",
+                "Qwen3-TTS 12Hz 1.7B CustomVoice",
                 "Synthesizes speech as one of nine named speakers with Qwen3-TTS CustomVoice.",
                 minimum: 12,
                 recommended: 16
             )
         ),
         ManagedModelSpec(
-            id: "speech-asr-qwen3",
+            id: ManagedModelID.qwen3ASR.rawValue,
             category: .speechASR,
             installShape: .directoryRoot,
             hubFallback: HubFallbackConfig(
@@ -392,14 +392,14 @@ extension ManagedModelCatalog {
                 upstream: .spec
             ),
             capability: .init(
-                "Speech recognition, multilingual",
+                "Qwen3-ASR 1.7B 8-bit",
                 "Transcribes and translates speech with Qwen3 ASR.",
                 minimum: 12,
                 recommended: 16
             )
         ),
         ManagedModelSpec(
-            id: "speech-asr-parakeet",
+            id: ManagedModelID.parakeetASR.rawValue,
             category: .speechASR,
             installShape: .directoryRoot,
             hubFallback: HubFallbackConfig(
@@ -432,7 +432,7 @@ extension ManagedModelCatalog {
                 upstream: .spec
             ),
             capability: .init(
-                "Speech recognition, fast",
+                "Parakeet TDT 0.6B v3",
                 "Transcribes speech quickly with the Parakeet ASR runtime.",
                 minimum: 8,
                 recommended: 16,
@@ -468,7 +468,7 @@ extension ManagedModelCatalog {
                 upstream: .spec
             ),
             capability: .init(
-                "Speaker diarization",
+                "Streaming Sortformer 4-Speaker v2.1 FP16",
                 "Identifies up to four speakers and their active time ranges with native MLX Sortformer.",
                 minimum: 8,
                 recommended: 16
@@ -506,7 +506,7 @@ extension ManagedModelCatalog {
                 upstream: .spec
             ),
             capability: .init(
-                "Speaker diarization, eight speakers",
+                "Nemotron 3 Diarization (8 speakers)",
                 "Identifies up to eight speakers with native MLX Nemotron 3 Diarization.",
                 minimum: 8,
                 recommended: 16

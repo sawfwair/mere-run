@@ -129,7 +129,7 @@ temporary Swift package. The same tests run in the iOS unit test target.
 Local chat choices are attributed by physical-memory band. The 1.2B QAD MLX
 model is available from 4 GB and is the default below 6 GB; the standard 2.6B
 MLX model remains the faster default from 6 GB; the 2.6B QAD quality-recovery
-variant appears from 8 GB. Bonsai Chat remains a 12 GB-and-up option.
+variant appears from 8 GB. Bonsai 27B 1-bit vision chat requires at least 12 GB.
 
 ## Distribution boundary
 

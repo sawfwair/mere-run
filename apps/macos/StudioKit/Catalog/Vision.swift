@@ -47,7 +47,7 @@ extension CommandCatalog {
             systemImage: "doc.text.viewfinder",
             inputKind: .image,
             outputKind: .directory,
-            defaultModel: "vision-ocr-lighton"
+            defaultModel: "vision-ocr-lighton-3-1b"
         ),
         CommandTemplate(
             id: .visionVectorize,

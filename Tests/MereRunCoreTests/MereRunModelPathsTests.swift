@@ -22,6 +22,21 @@ final class MereRunModelPathsTests: XCTestCase {
         super.tearDown()
     }
 
+    func testFlatGGUFFilePrefersCanonicalNameAndFindsOldInstalls() throws {
+        let store = try makeTemporaryDirectory(named: "model-aliases")
+        defer { try? FileManager.default.removeItem(at: store) }
+        MereRunModelPaths.setProcessModelsDirOverride(store)
+        let old = store.appendingPathComponent("text-code-qwen3.gguf")
+        let current = store.appendingPathComponent(CodeGenResources.managedRelativePath)
+        func resolve(_ name: String) -> URL {
+            MereRunModelPaths.resolveModelFile(relativePath: name) { FileManager.default.fileExists(atPath: $0.path) }
+        }
+        try Data("legacy".utf8).write(to: old)
+        XCTAssertEqual(resolve(current.lastPathComponent).path, old.path)
+        try Data("current".utf8).write(to: current)
+        XCTAssertEqual(resolve(old.lastPathComponent).path, current.path)
+    }
+
     func testResolveModelDirReturnsPrimaryWhenPrimaryValid() throws {
         let fm = FileManager.default
         let modelId = "mererun-test-primary-\(UUID().uuidString)"

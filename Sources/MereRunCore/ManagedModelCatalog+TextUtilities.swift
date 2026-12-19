@@ -87,7 +87,7 @@ extension ManagedModelCatalog {
             )
         ),
         ManagedModelSpec(
-            id: "text-code-qwen3",
+            id: ManagedModelID.qwen3Code.rawValue,
             category: .textCode,
             installShape: .singleFile(relativePath: CodeGenResources.managedRelativePath),
             hubFallback: CodeGenResources.hubFallbackConfig,
@@ -108,7 +108,7 @@ extension ManagedModelCatalog {
                 upstream: .spec
             ),
             capability: .init(
-                "Qwen3-Coder Next",
+                "Qwen3-Coder-Next Q4_K_M GGUF",
                 "Runs the GGUF Qwen3-Coder Next model through llama.cpp for local coding and agent sessions.",
                 minimum: 64,
                 recommended: 96
@@ -150,7 +150,7 @@ extension ManagedModelCatalog {
                 upstream: .spec
             ),
             capability: .init(
-                "Text embeddings",
+                "Qwen3-Embedding 0.6B",
                 "Creates Qwen3 embedding vectors for local search and retrieval workflows.",
                 minimum: 8,
                 recommended: 16,
@@ -178,7 +178,7 @@ extension ManagedModelCatalog {
                 upstream: .spec
             ),
             capability: .init(
-                "Multimodal embeddings",
+                "Qwen3-VL-Embedding 2B",
                 "Creates shared Qwen3-VL text and image vectors for local retrieval and ranking.",
                 minimum: 16,
                 recommended: 24
@@ -205,7 +205,7 @@ extension ManagedModelCatalog {
                 upstream: .spec
             ),
             capability: .init(
-                "Text anonymization",
+                "OpenAI Privacy Filter",
                 "Detects and replaces private text spans before prompts or logs leave a local workflow.",
                 minimum: 8,
                 recommended: 16,

@@ -25,7 +25,7 @@ extension MereRunCapabilityCatalog {
 
     /// Managed models `video generate` runs, which no other video command accepts.
     private static let videoGenerationModels = [
-        "video-ltx-av", "video-ltx23-av-mlx", "video-ltx23-full-mlx", "video-ltx23-a2vid-mlx",
+        "video-ltx2-distilled-bf16", "video-ltx23-av-mlx", "video-ltx23-full-mlx", "video-ltx23-a2vid-mlx",
         "video-ltx25-distilled-bf16", "video-ltx25-full-bf16", "video-wan22-ti2v-5b-mlx",
         "video-minimax-h3-fl2va-mlx", "video-minimax-h3-fl2va-bf16-mlx", "video-minimax-h3-fl2va-8bit-mlx",
         "video-minimax-h3-fasth3-vsa-datafree-mlx", "video-minimax-h3-ref2va-mlx"
@@ -77,12 +77,12 @@ extension MereRunCapabilityCatalog {
 
     static let videoExportLatentsRouting = MereRunCapabilityRouting(
         modelFlags: ["--model-root", "--model"],
-        defaultModels: [.always("video-ltx-av")],
-        families: [.init(ExportLatentsFamily.ltxMerged, title: "LTX (merged)", models: ["video-ltx-av"])],
+        defaultModels: [.always("video-ltx2-distilled-bf16")],
+        families: [.init(ExportLatentsFamily.ltxMerged, title: "LTX (merged)", models: ["video-ltx2-distilled-bf16"])],
         excludedModels: .models(
             ["video-ltx23-av-mlx", "video-ltx23-full-mlx", "video-ltx23-a2vid-mlx",
              "video-ltx25-distilled-bf16", "video-ltx25-full-bf16"],
-            reason: "`video export-latents` requires the merged `video-ltx-av` layout."
+            reason: "`video export-latents` requires the merged `video-ltx2-distilled-bf16` layout."
         )
     )
 }
@@ -192,10 +192,10 @@ extension MereRunCapabilityCatalog {
 
     private static let fastH3Model = "video-minimax-h3-fasth3-vsa-datafree-mlx"
 
-    /// The ids whose checkpoint depends on what is installed: `video-ltx-av` can run a suggested
+    /// The ids whose checkpoint depends on what is installed: `video-ltx2-distilled-bf16` can run a suggested
     /// LTX 2.3 folder (`VideoGenerationModelResolver.location`), and the LTX 2.3 Full and A2Vid
     /// ids fall back to each other's installs. The CLI identifies the folder each will run.
-    private static let ltx23InstallDependentModels = ["video-ltx-av", "video-ltx23-full-mlx", "video-ltx23-a2vid-mlx"]
+    private static let ltx23InstallDependentModels = ["video-ltx2-distilled-bf16", "video-ltx23-full-mlx", "video-ltx23-a2vid-mlx"]
 
     /// The managed LTX-2.5 Distilled checkpoint installs only the convolutional decoder, but its
     /// installed folder runs the diffusion decoder once it holds one. The id is listed and also
@@ -206,7 +206,7 @@ extension MereRunCapabilityCatalog {
 
     /// Retake runs any official LTX-2.5 folder, on the full lane when the full checkpoint
     /// validates. Every other checkpoint fails after resolution (`VideoRetakeCommand.run`).
-    /// `video-ltx-av` resolves to a suggested folder, which `MERERUN_VIDEO_LTX_MODEL_ROOT` can
+    /// `video-ltx2-distilled-bf16` resolves to a suggested folder, which `MERERUN_VIDEO_LTX_MODEL_ROOT` can
     /// point at an LTX-2.5 install, so the CLI identifies it, as it does the LTX-2.5 Distilled id;
     /// the LTX 2.3 ids only ever land on LTX 2.3 folders.
     static let videoRetakeRouting = MereRunCapabilityRouting(
@@ -218,10 +218,10 @@ extension MereRunCapabilityCatalog {
             .init(VideoRetakeFamily.ltx25Full, title: "LTX-2.5 Full", models: ["video-ltx25-full-bf16"])
         ],
         excludedModels: .models(
-            videoGenerationModels.filter { !$0.hasPrefix("video-ltx25-") && $0 != "video-ltx-av" },
+            videoGenerationModels.filter { !$0.hasPrefix("video-ltx25-") && $0 != "video-ltx2-distilled-bf16" },
             reason: "`video retake` needs an official LTX-2.5 checkpoint."
         ).and(otherVideoModels, reason: otherVideoModelsReason),
-        identifiedModels: ["video-ltx-av", ltx25DistilledModel]
+        identifiedModels: ["video-ltx2-distilled-bf16", ltx25DistilledModel]
     )
 
     /// The session keeps the split or full LTX-2.3 runtime, or either LTX-2.5 runtime, resident

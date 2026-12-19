@@ -14,8 +14,8 @@ The target must be either an installed managed id or an existing local model pat
 ```bash
 mere.run status
 mere.run model list
-mere.run model info image-zimage-nano
-mere.run model info image-zimage-nano --components
+mere.run model info image-zimage-turbo-4bit
+mere.run model info image-zimage-turbo-4bit --components
 ```
 
 ## Parameters
@@ -37,7 +37,7 @@ mere.run model info image-zimage-nano --components
 ## Examples
 
 ```bash
-mere.run model info music-acestep --components
+mere.run model info music-acestep-1.5-turbo --components
 mere.run model info music-magenta-rt2-small --components
 ```
 

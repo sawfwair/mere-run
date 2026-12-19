@@ -88,7 +88,7 @@ changing file protection. A green gate does not establish desktop task success.
 | --- | --- | --- | --- | --- | --- |
 | Glimmer | Covered | Native count, cache warm/reuse, stream, typed tool and tool-error replay observed | Earlier fixture and two larger coding trials passed; independently verified | Integer Calculator and both MDN search tasks passed twice; extended decimal repeat timed out | Optimized probe and app rounds below |
 | Qwen | Text, counting, streams and typed tools | Ornith 35B text/count/stream/tool and signed replay probes passed | Fixture passed twice after encoding guidance; independently verified | AX-only Calculator and MDN search passed twice | Debug probe below |
-| Gemma | Text, counting, streams and typed tools | Gemma Turbo text/count/stream/tool and signed replay probes passed | Fixture passed twice after effort omission; independently verified | AX first cases passed; fresh repeat failed | Observations below |
+| Gemma | Text, counting, streams and typed tools | Gemma 4 26B-A4B NVFP4 text/count/stream/tool and signed replay probes passed | Fixture passed twice after effort omission; independently verified | AX first cases passed; fresh repeat failed | Observations below |
 | Other text backends | Buffered route boundary only | Flint 4-bit text probe passed; count rejected explicitly | Unsupported adapter capabilities | Not qualified | Debug probe below |
 
 The local Cua reference configuration was later located beside the llama.cpp
@@ -134,7 +134,7 @@ confirmed exactly one resident model for every generation below.
 | Model | Load plus count | Prepared tokens | Generation wall time | Observed result |
 | --- | --- | --- | --- | --- |
 | `text-agent-ornith-35b-mlx-4bit` | 20.383 s | 17 | 10.442 s | `READY.`, 2 output tokens |
-| `text-chat-gemma4-turbo` | 2.334 s | 18 | 18.897 s | `READY.`, 2 output tokens |
+| `text-chat-gemma4-26b-a4b-nvfp4` | 2.334 s | 18 | 18.897 s | `READY.`, 2 output tokens |
 | `text-chat-flint-4bit` | Count rejected explicitly | Generation reported 7 input tokens | 39.263 s including load | `READY`, 23 output tokens |
 
 Qwen and Gemma generation usage matched their independent count responses.
@@ -149,7 +149,7 @@ After integrating typed native streaming, sequential SDK probes observed:
 | Model | Load plus count | Text stream | Typed tool stream | Signed tool-error replay |
 | --- | --- | --- | --- | --- |
 | Ornith 35B | 19.766 s, 17 tokens | 9.548 s, `READY.` | 3.018 s, 56 output tokens | 2.160 s, retry call |
-| Gemma Turbo | 3.577 s, 18 tokens | 19.599 s, `READY.` | 4.220 s, 97 output tokens | 1.937 s, retry call |
+| Gemma 4 26B-A4B NVFP4 | 3.577 s, 18 tokens | 19.599 s, `READY.` | 4.220 s, 97 output tokens | 1.937 s, retry call |
 
 Both streams returned separate thinking and tool blocks with numeric `a: 6`,
 `b: 7` arguments. Their text-stream input usage matched independent counts.
@@ -302,7 +302,7 @@ against the actual catalog. No client tool was executed by the server.
 | --- | --- | --- | --- | --- | --- |
 | Glimmer | Regex | 560 + 902 | 1,462 including cache reads/writes | 316 | 68.820 s |
 | Ornith 35B | BM25 | 538 + 687 | 1,225 | 140 | 5.728 s |
-| Gemma Turbo | BM25 | 221 + 436 | 657 | 213 | 10.329 s |
+| Gemma 4 26B-A4B NVFP4 | BM25 | 221 + 436 | 657 | 213 | 10.329 s |
 
 Each case discovered `artifact_lookup`, returned its typed `key: "alpha"` call,
 streamed separate signed thinking, and accepted replay with a PDF tool-error
@@ -574,7 +574,7 @@ inherited effort environment value. These are client protocol checks, separate
 from native model task qualification. Connection tests cover conflicting caps,
 repeat application, and switching back to an effort-capable model.
 
-Native Gemma Turbo retained its empty effort capability list. Four explicit
+Native Gemma 4 26B-A4B NVFP4 retained its empty effort capability list. Four explicit
 high-effort requests, covering generation and counting under both API versions,
 returned capability errors with HTTP 400 and request IDs. Generation counters
 were unchanged. Native loading took 1.144 seconds separately.

@@ -114,7 +114,7 @@ extension ManagedModelCatalog {
             )
         ),
         ManagedModelSpec(
-            id: "vision-ocr-lighton",
+            id: ManagedModelID.lightOnOCR.rawValue,
             category: .visionOCR,
             installShape: .structuredRoot,
             hubFallback: HubFallbackConfig(
@@ -147,7 +147,7 @@ extension ManagedModelCatalog {
                 components: .init(tokenizer: .anyOf([.local(path: "tokenizer"), .local(path: ".")]), textEncoder: .local(path: "."))
             ),
             capability: .init(
-                "OCR",
+                "LightOnOCR 3 1B",
                 "Reads text from images and documents with the LightOn OCR runtime.",
                 minimum: 8,
                 recommended: 16,
@@ -214,7 +214,7 @@ extension ManagedModelCatalog {
                 upstream: .explicit("facebook/sam3.1")
             ),
             capability: .init(
-                "Vision segmentation",
+                "SAM 3.1 BF16",
                 "Segments and tracks objects in images or video frames with SAM 3.1.",
                 minimum: 16,
                 recommended: 24
@@ -255,7 +255,7 @@ extension ManagedModelCatalog {
                 upstream: .spec
             ),
             capability: .init(
-                "Vision grounding",
+                "Falcon Perception",
                 "Finds and labels objects in images with Falcon Perception grounding.",
                 minimum: 16,
                 recommended: 24
@@ -291,7 +291,7 @@ extension ManagedModelCatalog {
                 supports: [.floodSegmentation]
             ),
             capability: .init(
-                "Geospatial flood segmentation",
+                "TerraMind Base Flood",
                 "Runs four-timestep Sentinel-2, Sentinel-1, and DEM flood segmentation with native Swift MLX.",
                 minimum: 16,
                 recommended: 24
@@ -339,7 +339,7 @@ extension ManagedModelCatalog {
                 supports: [.faceDetection, .faceLandmarks, .faceEmbedding, .faceVerification]
             ),
             capability: .init(
-                "Face analysis",
+                "InsightFace buffalo_l",
                 "Detects faces and landmarks, creates identity embeddings, and compares people locally.",
                 minimum: 8,
                 recommended: 16
@@ -368,7 +368,7 @@ extension ManagedModelCatalog {
                 supports: [.metricDepth, .surfaceNormals, .pointMap, .cameraIntrinsics, .pointCloud]
             ),
             capability: .init(
-                "Metric image geometry",
+                "MoGe-2 ViT-S Normal ONNX",
                 "Predicts metric depth, point maps, normals, masks, and camera intrinsics with MoGe-2 Small.",
                 minimum: 8,
                 recommended: 16
@@ -398,7 +398,7 @@ extension ManagedModelCatalog {
                 supports: [.relativeDepth, .temporalDepth]
             ),
             capability: .init(
-                "Temporal relative depth",
+                "Video Depth Anything Small",
                 "Predicts temporally consistent affine-relative video depth with Video Depth Anything Small.",
                 minimum: 16,
                 recommended: 32
@@ -428,7 +428,7 @@ extension ManagedModelCatalog {
                 supports: [.metricDepth, .temporalDepth]
             ),
             capability: .init(
-                "Temporal metric depth",
+                "Metric Video Depth Anything Small",
                 "Predicts temporally consistent metric video depth with Video Depth Anything Small.",
                 minimum: 16,
                 recommended: 32
@@ -457,7 +457,7 @@ extension ManagedModelCatalog {
                 supports: [.relativeDepth, .cameraIntrinsics, .cameraExtrinsics, .pointCloud]
             ),
             capability: .init(
-                "Multi-view scene geometry",
+                "Depth Anything 3 Small",
                 "Predicts relative depth, confidence, intrinsics, and extrinsics across multiple views with DA3 Small.",
                 minimum: 12,
                 recommended: 24
@@ -488,7 +488,7 @@ extension ManagedModelCatalog {
                 upstream: .explicit("huawei-bayerlab/marigold-v2-0@6fd6d1ca246c9d2d99a4d8ac375a4eccc87178ad")
             ),
             capability: .init(
-                "Single-image relative depth",
+                "Marigold v2.0",
                 "Estimates relative depth with Marigold V2. Loads the BF16 base before 4-bit quantization.",
                 minimum: 64,
                 recommended: 96
@@ -518,7 +518,7 @@ extension ManagedModelCatalog {
                 supports: [.imageTo3D, .meshGeneration]
             ),
             capability: .init(
-                "Single-image object mesh",
+                "TripoSR",
                 "Reconstructs a normalized object mesh and vertex colors from one image with TripoSR.",
                 minimum: 16,
                 recommended: 32
@@ -551,7 +551,7 @@ extension ManagedModelCatalog {
                 supports: [.multiViewReconstruction, .meshGeneration]
             ),
             capability: .init(
-                "Multi-view object mesh",
+                "InstantMesh Base",
                 "Reconstructs a FlexiCubes object mesh from licensed user-supplied views with InstantMesh Base.",
                 minimum: 24,
                 recommended: 48
@@ -589,7 +589,7 @@ extension ManagedModelCatalog {
                 supports: [.imageTo3D, .meshGeneration]
             ),
             capability: .init(
-                "PBR O-Voxel object mesh",
+                "TRELLIS.2 4B",
                 "Reconstructs a 512-resolution PBR O-Voxel mesh with the native Swift MLX TRELLIS.2 runtime.",
                 minimum: 64,
                 recommended: 128
@@ -628,7 +628,7 @@ extension ManagedModelCatalog {
                 supports: [.fireSegmentation]
             ),
             capability: .init(
-                "Geospatial fire segmentation",
+                "TerraMind Base Fire",
                 "Runs four-timestep Sentinel-2, Sentinel-1, and DEM fire segmentation with native Swift MLX.",
                 minimum: 16,
                 recommended: 24

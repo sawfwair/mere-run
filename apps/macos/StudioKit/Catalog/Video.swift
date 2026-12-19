@@ -87,7 +87,7 @@ extension CommandCatalog {
             promptLabel: "Prompt",
             outputKind: .file("safetensors"),
             defaultPrompt: "a cinematic drone flythrough over snowy mountains",
-            defaultModel: "video-ltx-av"
+            defaultModel: "video-ltx2-distilled-bf16"
         ),
         CommandTemplate(
             id: .videoSession,
@@ -423,7 +423,7 @@ extension StudioOptionScope {
     /// `video generate`'s scope from the fields that pick its family, which the builder needs
     /// before the rest of the command line exists: `--model-root` over `--model`, for a blank
     /// model the source audio and quality that select the default checkpoint, and the output
-    /// mode, which decides the folder `video-ltx-av` runs. The CLI answers for a local folder or
+    /// mode, which decides the folder `video-ltx2-distilled-bf16` runs. The CLI answers for a local folder or
     /// an install-dependent id through `source`; until it does, every option is offered.
     package static func videoGenerate(_ draft: CommandDraft, source: StudioScopeSource) -> StudioOptionScope {
         typealias F = CommandFlags.VideoGenerate

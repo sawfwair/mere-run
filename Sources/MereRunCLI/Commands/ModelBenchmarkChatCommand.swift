@@ -164,7 +164,7 @@ struct ModelBenchmarkChat: AsyncParsableCommand {
 
     func selectedModelIDs() throws -> [String] {
         let rawModels = models?.split(separator: ",").map {
-            $0.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+            ManagedModelID.canonicalID($0.trimmingCharacters(in: .whitespacesAndNewlines).lowercased())
         } ?? (lagunaPath == nil && lagunaDflashPath == nil
             ? Self.defaultModelIDs
             : [LagunaResources.modelID])

@@ -472,7 +472,7 @@ public enum MereRunModelValidator {
         warnings: inout [String],
         errors: inout [String]
     ) {
-        if let expectedModelID, manifest.id != expectedModelID {
+        if let expectedModelID = expectedModelID.map(ManagedModelID.canonicalID), manifest.id != expectedModelID {
             if manifestIDIsCompatible(expected: expectedModelID, actual: manifest.id) {
                 warnings.append("Resolved compatible manifest id: requested=\(expectedModelID) installed=\(manifest.id)")
             } else {
@@ -699,7 +699,7 @@ public enum MereRunModelValidator {
 
     private static func inferFamily(from modelId: String) -> MereRunModelManifest.Family? {
         if modelId.hasPrefix("image-flux1-") { return .flux1 }
-        if modelId.hasPrefix("image-klein-") { return .klein }
+        if modelId.hasPrefix("image-flux2-klein-") || modelId.hasPrefix("image-klein-") { return .klein }
         if modelId.hasPrefix("image-flux2-") { return .klein }
         if modelId.hasPrefix("image-zimage-") { return .zimage }
         if modelId.hasPrefix("image-hidream-") { return .hidream }
@@ -728,7 +728,7 @@ public enum MereRunModelValidator {
         if modelId.hasPrefix("music-") { return .music }
         if modelId.hasPrefix("sfx-") { return .sfx }
         if modelId.hasPrefix("video-") { return .video }
-        if modelId.hasPrefix("text-chat-psi-") { return .psi }
+        if modelId == ManagedModelID.psiAgent.rawValue || modelId.hasPrefix("text-chat-psi-") { return .psi }
         if modelId == ModelResolver.ModelID.gemma4.rawValue
             || modelId == ModelResolver.ModelID.gemma4Nano.rawValue
             || modelId == ModelResolver.ModelID.gemma4Max.rawValue

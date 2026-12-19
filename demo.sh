@@ -11,7 +11,7 @@ ts() { date "+%H:%M:%S"; }
 log() { echo "[$(ts)] $*"; }
 step() { echo ""; log "━━━ $* ━━━"; }
 
-ACESTEP_ROOT="$HOME/Library/Application Support/MereRun/models/music-acestep"
+ACESTEP_ROOT="$HOME/Library/Application Support/MereRun/models/music-acestep-1.5-turbo"
 
 # ═══════════════════════════════════════════════════════════════════════════════
 step "1/9  TEXT — Creative writing"
@@ -31,7 +31,7 @@ step "2/9  CODE — Elegant solution"
 # ═══════════════════════════════════════════════════════════════════════════════
 
 # Try dedicated code model first; fall back to chat model
-if mere.run model pull text-code-qwen3 2>/dev/null; then
+if mere.run model pull text-code-qwen3-coder-next-q4-k-m 2>/dev/null; then
   mere.run text code \
     -p "Write a beautiful, well-documented Swift function that generates the Mandelbrot set as a 2D array of iteration counts. Include a companion function that renders it to a Unicode art string using a gradient of characters. Make it elegant and idiomatic Swift." \
     --stream \
@@ -50,9 +50,9 @@ log "Saved: $OUT/code_mandelbrot.txt"
 step "3/9  IMAGE — Hero artwork"
 # ═══════════════════════════════════════════════════════════════════════════════
 
-mere.run model pull image-klein-nano 2>/dev/null
+mere.run model pull image-flux2-klein-4b-4bit 2>/dev/null
 mere.run image generate \
-  -m image-klein-nano \
+  -m image-flux2-klein-4b-4bit \
   -p "photograph of a 1950s American roadside diner just before midnight, heavy rain streaking the large plate-glass windows, warm amber tungsten light spilling onto a wet asphalt parking lot, long polished chrome counter and red vinyl stools, a waitress in a mint-green uniform with a white apron pouring coffee from a glass pot for a single customer hunched over the counter in a wool overcoat, glowing red neon EAT sign reflected in the puddles outside, black-and-white checkerboard tile floor, a Wurlitzer jukebox glowing in the corner, faint cigarette smoke curling through the light, shot on Kodak Portra 400 film, anamorphic lens, shallow depth of field, cinematic Edward Hopper composition, ultra realistic, 8k" \
   -n "painting, illustration, cartoon, anime, 3d render, cgi, blurry, low quality, distorted, text, watermark, oversaturated, modern smartphones, modern cars, modern clothing, anachronistic" \
   -W 1280 -H 720 \
@@ -93,7 +93,7 @@ fi
 step "5/9  SPEECH — Expressive narration"
 # ═══════════════════════════════════════════════════════════════════════════════
 
-mere.run model pull speech-tts-qwen3-nano 2>/dev/null
+mere.run model pull speech-tts-qwen3-1.7b-voicedesign 2>/dev/null
 
 # Read back the creative text as narration
 NARRATION=$(cat "$OUT/text_creative.txt" 2>/dev/null || echo "Rain drummed against the diner windows like a slow brushed snare. Inside, the jukebox glowed amber, the chrome counter caught the neon, and the coffee pot hissed quietly against the late hour.")
@@ -108,7 +108,7 @@ log "Saved: $OUT/speech_narration.wav"
 step "6/9  SPEECH — Round-trip (TTS → ASR)"
 # ═══════════════════════════════════════════════════════════════════════════════
 
-mere.run model pull speech-asr-parakeet 2>/dev/null
+mere.run model pull speech-asr-parakeet-tdt-0.6b-v3 2>/dev/null
 log "Transcribing narration back..."
 mere.run speech transcribe "$OUT/speech_narration.wav" \
   --timestamps \

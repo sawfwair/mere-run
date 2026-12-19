@@ -4,6 +4,15 @@ import MereRunContract
 @testable import MereRunCore
 
 final class GuideCommandTests: XCTestCase {
+    func testModelHandbookAcceptsPreviousIDAndListsTheCanonicalID() throws {
+        let old = try ModelGuideRegistry.guide(for: "text-chat-psi-agent")
+        let current = try ModelGuideRegistry.guide(for: "text-chat-glm-4.7-flash")
+        XCTAssertEqual(old, current)
+        XCTAssertEqual(current.title, "MeBot and GLM-4.7-Flash")
+        XCTAssertFalse(current.models.contains("text-chat-psi-agent"))
+        XCTAssertTrue(current.models.contains("text-chat-glm-4.7-flash"))
+    }
+
     func testGuideListParses() throws {
         let command = try GuideCommand.parse(["--list"])
 
@@ -216,7 +225,7 @@ final class GuideCommandTests: XCTestCase {
         XCTAssertEqual(
             payload.models,
             [
-                "music-acestep",
+                "music-acestep-1.5-turbo",
                 ModelResolver.ModelID.aceStepXLBase.rawValue,
                 ModelResolver.ModelID.aceStepXLSFT.rawValue,
                 ModelResolver.ModelID.aceStepXLTurbo.rawValue,

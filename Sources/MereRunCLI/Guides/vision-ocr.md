@@ -7,7 +7,7 @@ native Unlimited-OCR-2, or external comparison CLIs, with optional backend compa
 
 ## Required Models
 
-Default managed LightOn id: `vision-ocr-lighton` (LightOnOCR 3-1B).
+Default managed LightOn id: `vision-ocr-lighton-3-1b` (LightOnOCR 3-1B).
 
 For Unlimited-OCR-2, run `mere.run model pull vision-ocr-unlimited-2`, then
 `mere.run vision ocr page-01.png page-02.png --backend unlimited --temperature 0 --max-tokens 16384`.
@@ -24,7 +24,7 @@ to disable it, or `--unlimited-ngram-window` to override the window.
 LightOnOCR 3 uses `--lighton-mode plain` by default. Use
 `--lighton-mode grounding` for labeled boxes in 0–1000 page coordinates,
 image descriptions, and extracted chart tables. Select the 1B default with
-`--model vision-ocr-lighton`, or choose `vision-ocr-lighton-3-0.8b` or
+`--model vision-ocr-lighton-3-1b`, or choose `vision-ocr-lighton-3-0.8b` or
 `vision-ocr-lighton-3-4b`. Existing 1B installations stay installed until you
 intentionally replace them; see the LightOn model handbook for upgrade steps.
 
@@ -42,7 +42,7 @@ checks against an upstream Transformers/vLLM run.
 ## Install And Check
 
 ```bash
-mere.run model pull vision-ocr-lighton
+mere.run model pull vision-ocr-lighton-3-1b
 mere.run model pull vision-ocr-infinity-pro-int8
 mere.run vision ocr --help
 ```
@@ -146,7 +146,7 @@ mere.run vision ocr ./page.png \
   `mere.run model pull vision-ocr-infinity-pro-int8`.
 - External Infinity fails: confirm `parser` is installed and the selected vLLM
   server or CUDA backend is reachable.
-- LightOn model missing: run `mere.run model pull vision-ocr-lighton`.
+- LightOn model missing: run `mere.run model pull vision-ocr-lighton-3-1b`.
 - Text is scrambled: crop/deskew the source image.
 
 ## Sources

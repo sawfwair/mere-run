@@ -60,20 +60,20 @@ To generate your first image:
 1. Review the model download plan:
 
    ```bash
-   mere.run model pull image-zimage-nano --preflight --json
+   mere.run model pull image-zimage-turbo-4bit --preflight --json
    ```
 
 2. Download the model:
 
    ```bash
-   mere.run model pull image-zimage-nano
+   mere.run model pull image-zimage-turbo-4bit
    ```
 
 3. Generate `mug.png` in your working directory:
 
    ```bash
    mere.run image generate \
-     --model image-zimage-nano \
+     --model image-zimage-turbo-4bit \
      --prompt "a ceramic mug in soft morning light" \
      --output ./mug.png
    ```
@@ -373,6 +373,8 @@ uses them. Its `--keep-cache` option retains those files.
 Model pulls use a separate Hugging Face snapshot cache. To choose its location,
 set `MERERUN_HUB_CACHE` or pass `--cache-dir` to `model pull`. Keep an external
 cache volume connected while using models that link to its files.
+Existing [model IDs](./docs/runtime/model-management.md#model-id-aliases)
+continue to work as aliases. You can leave installed models in place.
 For resolution order and cache details, see
 [model management](./docs/runtime/model-management.md) and
 [configuration](./docs/configuration.md).
