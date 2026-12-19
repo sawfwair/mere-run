@@ -34,8 +34,9 @@ tokens, each sparse attention layer selects 2,048 keys from the entire
 visible prefix. Processing long prompts can take several minutes.
 
 To enable speculative decoding with the built-in multi-token prediction
-(MTP) head, set `MERERUN_NEMOCHONK_MTP=1`. The target sampler verifies
-each proposal. Speed depends on the prompt and sampling settings.
+(MTP) head, set `MERERUN_NEMOCHONK_MTP=1`. The head proposes up to two
+tokens per pass from a shortlist. The target scores the full vocabulary
+and verifies each proposal. Speed depends on the prompt and sampling settings.
 
 ```bash
 MERERUN_NEMOCHONK_MTP=1 \

@@ -15,7 +15,7 @@ struct NemoMetalOperation {
     var prefillExpert: (pipeline: MTLComputePipelineState, jobs: MTLBuffer, dispatch: MTLBuffer)?
     var promptPipeline: (state: MTLComputePipelineState, threads: Int)?
     var promptMatrix: (pack: MTLComputePipelineState, project: MTLComputePipelineState, packed: MTLBuffer, square: Bool)?
-    enum Mode { case routes, rows, matrix, recurrence, scores, ranks, selection, hidden, head }
+    enum Mode { case routes, rows, matrix, once, scores, ranks, selection, hidden, head }
 
     func encode(_ encoder: MTLComputeCommandEncoder, position: Int, rows: Int) {
         let span = position + rows
@@ -41,8 +41,8 @@ struct NemoMetalOperation {
         if mode == .routes && rows <= 4 { return }
         let expert = rows > 4 ? prefillExpert : nil
         let tiled = mode == .matrix && rows > 4
-        // Matrix variants cover one, two, four and tiled multiples of four.
-        let index = tiled ? 3 : (batch ? rows.trailingZeroBitCount : 0)
+        // One through four rows have direct kernels. Larger batches use the tile.
+        let index = tiled ? 4 : (batch ? rows - 1 : 0)
         let prompt = wide ? promptPipeline : nil
         encoder.setComputePipelineState(prompt?.state ?? expert?.pipeline ?? pipelines[index])
         for (i, buffer) in buffers.enumerated() {
@@ -70,7 +70,7 @@ struct NemoMetalOperation {
         let n: Int
         switch mode {
         case .matrix: n = tiled ? (threads / 4) * (rows / 4) : threads
-        case .head, .recurrence, .routes: n = threads
+        case .head, .once, .routes: n = threads
         case .scores, .ranks: n = threads * rows * width
         default: n = threads * rows
         }
@@ -115,7 +115,7 @@ final class NemoMetalPlan {
         // 512 experts can add at most one partial job to a full batch.
         let jobs = max(NemoMetalDecoder.prefillRows*10*6, (512 + rows*10/32)*34)
         for (name, count) in [
-            "ids": capacity + 1, "hidden": capacity*3072, "streams": rows*9216, "logits": 2*262144,
+            "ids": capacity + 1, "hidden": capacity*3072, "streams": rows*9216, "logits": 3*262144,
             "indexK": rows*128, "indexQ": rows*512, "indexNorm": rows*3072, "indexWeights": rows*4,
             "ranks": rows*capacity, "selected": rows*2048,
             "q": rows*4096, "k": rows*9216, "v": rows*4608, "cq": rows*3072, "ck": rows*9216, "cv": rows*4608,
@@ -137,7 +137,7 @@ final class NemoMetalPlan {
 
     func op(_ kernel: String, _ args: [String], _ threads: Int, _ input: Int = 0,
             _ output: Int = 0, mode: NemoMetalOperation.Mode = .rows) {
-        var names = mode == .matrix || mode == .head ? [1, 2, 4].map { kernel + String($0) } : [kernel]
+        var names = mode == .matrix || mode == .head ? [1, 2, 3, 4].map { kernel + String($0) } : [kernel]
         if mode == .matrix { names.append(kernel + "Tile") }
         ops.append(.init(pipelines: names.map { pipelines[$0]! }, buffers: args.map { buffers[$0]! },
                          threads: threads, input: input, output: output, mode: mode))
@@ -199,7 +199,7 @@ final class NemoMetalPlan {
         matrix("norm", "attention.w_beta", "beta", 3072, 72)
         op("gates", ["dt", "beta", a + "decay.dt_bias", a + "decay.A_log", "factors"], 24)
         try allocate(a + "state", 3*24*128*64)
-        op("delta", ["cq", "ck", "cv", "factors", a + "state", "attended"], 24*64*32, mode: .recurrence)
+        op("delta", ["cq", "ck", "cv", "factors", a + "state", "attended"], 24*64*32, mode: .once)
         matrix("norm", "attention.wo_gate", "gate", 3072, 1536)
         op("gateNorm", ["attended", "gate", a + "o_norm.weight", "gated"], 768)
         matrix("gated", "attention.wo", "update", 1536, 3072)

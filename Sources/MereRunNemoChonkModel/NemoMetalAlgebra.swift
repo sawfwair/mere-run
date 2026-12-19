@@ -75,12 +75,15 @@ enum NemoMetalSource {
     #define LINEAR(N,R,M) kernel void N(F x,B w,F y,ARGS) { project<R,M>(x,w,y,d,gid,lane); }
     LINEAR(linear1,1,0)
     LINEAR(linear2,2,0)
+    LINEAR(linear3,3,0)
     LINEAR(linear4,4,0)
     LINEAR(square1,1,1)
     LINEAR(square2,2,1)
+    LINEAR(square3,3,1)
     LINEAR(square4,4,1)
     LINEAR(router1,1,2)
     LINEAR(router2,2,2)
+    LINEAR(router3,3,2)
     LINEAR(router4,4,2)
 
     // Interleave row tiles within a stripe of 128 output features. Neighbouring
@@ -144,7 +147,11 @@ enum NemoMetalSource {
             uint bits=packed[(row*d.z+i)/8];
             float s=as_type<float>(uint(scale[(row*d.z+i)/32])<<23);
             float sum=0;
-            for(uint j=0;j<8;j++) { sum+=e2(bits)*x[start+i+j]; bits>>=4; }
+            // Contiguous vector loads avoid eight strided activation reads.
+            float4 lo=*((device float4*)(x+start+i));
+            float4 hi=*((device float4*)(x+start+i+4));
+            for(uint j=0;j<4;j++) { sum+=e2(bits)*lo[j]; bits>>=4; }
+            for(uint j=0;j<4;j++) { sum+=e2(bits)*hi[j]; bits>>=4; }
             acc+=s*sum;
         }
         acc=simd_sum(acc);

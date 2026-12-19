@@ -2,7 +2,7 @@
 extension NemoMetalSource {
     static let attention = """
     // The convolution ring retains three committed samples even after a
-    // rejected verification row. All prefill rows can run in parallel.
+    // rejected verification batch. All prefill rows can run in parallel.
     constant uint historyRows = \(NemoMetalPlan.historyRows);
     kernel void conv(F x,B w,F history,F out,ARGS) {
         uint r=gid/d.z, i=gid%d.z, p=d.y+r;
@@ -48,8 +48,8 @@ extension NemoMetalSource {
             float4 query=*((device float4*)(q+head*128+lane*4));
             float y=simd_sum(dot(query,memory))*rsqrt(128.f);
             if(!lane) out[head*64+col]=y;
-            // Only the last two rows are eligible for commit.
-            if(r+2>=d.x) *((device float4*)(state+((d.y+r)%3)*stride+off))=memory;
+            // A three-row verification can commit any nonempty prefix.
+            if(r+3>=d.x) *((device float4*)(state+((d.y+r)%3)*stride+off))=memory;
         }
     }
     kernel void gateNorm(F x,F gate,B norm,F out,ARGS) {

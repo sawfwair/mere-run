@@ -20,7 +20,7 @@ On arm64 macOS with Apple GPU family 9 or later, eligible text requests
 use direct Metal by default. Set `MERERUN_NEMOCHONK_NATIVE_METAL=0` for
 MLX. Images and requests whose prompt plus permitted generation exceeds
 32,768 tokens always use MLX. Changing backends releases the resident
-weights before loading the other representation. One-token proposals
+weights before loading the other representation. Speculative proposals
 from the bundled head require `MERERUN_NEMOCHONK_MTP=1` and a Metal request.
 
 `NemoMetalPlan` binds the weights once per load. On Apple GPU family 10
@@ -42,10 +42,10 @@ advances the recurrent state.
 tile in the matrix kernels, or four in the SIMD kernels. Both projections
 scatter results back to the original slots, preserving the weighted
 reduction order. The GPU determines the number of threadgroups for each
-projection. Decode and two-row verification use the direct expert kernel.
+projection. Decode and verification use the direct expert kernel.
 
 `NemoMetalAttention` holds three recurrent states per layer, a 68-slot
-convolution ring and BF16 KV. Each batch saves just its last four samples.
+convolution ring and BF16 KV. Each batch saves up to its last four samples.
 Absolute positions select the live prefix. Prefill resets position zero
 and ignores the previous request’s storage.
 
@@ -57,12 +57,21 @@ in chronological order. Each row uses its own causal length, including
 prefill and verification batches that straddle the boundary.
 
 MTP position i pairs the normalized target readout at i with the embedding
-at i+1. During prefill only the draft KV projections run. For decoding the
-head predicts one ID, then the backbone evaluates two causal rows in one
-submission. The shared sampler consumes the first row. If the resulting ID
-matches the proposal, the next step can return the second row directly.
-Otherwise it overwrites the speculative state, KV and index keys at that
-position. No draft logits enter sampling, penalties or logprob reporting.
+at i+1. Prefill runs only the draft KV projections. During decode, the
+bundled head proposes up to two tokens. The second proposal uses the
+first draft readout in place of the unavailable next target readout.
+
+Only the draft scores a shortlist. From the last target pass it takes
+the highest-scoring ID in each of 8,192 strided vocabulary buckets,
+plus the first 8,192 IDs and up to 1,024 recent tokens. The target
+scores all 262,144 IDs for each of up to three causal rows in one pass.
+The shared sampler, including penalties and logprob handling, decides
+every token. A matching token makes the next target row available
+without a GPU submission. A mismatch discards the remaining proposals.
+
+The three-state ring keeps every possible committed prefix. The next
+pass rewrites rejected target KV and refreshes draft KV from committed
+target states before predicting again. No draft logits enter sampling.
 
 ## Validation
 
@@ -77,7 +86,9 @@ causality and KV gather on a supported GPU without a checkpoint.
 projections with the direct kernels and exercises convolution wraparound
 and speculative rejection. On Apple10 it also compares both matrix
 projections on exactly representable inputs and checks attention head
-sharing across the dense-to-sparse transition.
+sharing across the dense-to-sparse transition. Run
+`swift test --filter NemoMetalDraftTests` to check the shortlist, draft
+scores, rejection and recovery of each committed prefix.
 
 See [Mistral's implementation](https://github.com/mistral/Mistral5-NemoChonk-Preview/tree/16916ca8d880553d3fa46e40715654c1b6d2f2c3/vllm/models/mistral/mistral_large5/nvidia).
 Core owns Tekken v15, chat formatting, image decoding and generation.
@@ -89,6 +100,9 @@ checkpoint via the streaming chat API. Requests used temperature 0, seed
 42, low reasoning effort and no prompt cache. The 128 questions allowed
 1,920 output tokens each. They cover arithmetic, logic, code reading and
 formatting in equal proportions. Unfinished answers fail both grades.
+
+The following tables compare the prefill implementations through commit
+`58f51750`. They use the original one-proposal MTP implementation.
 
 | Backend | Content | Strict | Fixed-probe decode |
 | --- | ---: | ---: | ---: |
@@ -143,3 +157,31 @@ generated tokens.
 These figures check for decode regressions. The matrix kernels run only
 during prefill. Changes in desktop load and the generated sequence can
 affect throughput, especially with speculation.
+
+### Two-proposal decode qualification
+
+On the same M5 Max, the previous one-proposal binary and the new
+two-proposal binary used the same warm streaming API and greedy settings.
+Each run used seven rounds of three 256-token requests covering Python
+code, an MoE explanation and a profiling guide. Aggregate rate divides
+total decode steps by elapsed time after the first streamed chunk.
+The two controls ran before and after the first two candidate runs.
+A third candidate run checked repeatability.
+
+| Implementation | Aggregate by run (tok/s) | All requests pooled | Median request |
+| --- | ---: | ---: | ---: |
+| One proposal, 42 requests | 47.6, 48.7 | 48.1 | 48.0 |
+| Two proposals, 63 requests | 57.6, 60.7, 61.5 | 59.9 | 57.8 |
+
+Throughput depends on the prompt. Pooled rates for the new verifier
+were 70.3 tok/s on code, 57.0 on the explanation and 54.7 on the guide.
+Two continuations after 31,541 input tokens ran at 60.2 and 57.0 tok/s.
+With two proposals enabled the 32,612-token retrieval prompt took
+28.3 seconds to first output and the 32,603-token document took 36.8.
+
+Both target-only and speculative builds scored 127/128 on both grades.
+All 128 standard questions, all speed probes, the seven retrieval prompts
+and the document checks matched the earlier target's answers, reasoning
+hashes, token counts and finish reasons. The two-proposal run also
+matched those fields on all 128 extended questions. These checks do not
+establish equivalence for every prompt or sampling policy.

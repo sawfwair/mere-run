@@ -56,7 +56,9 @@ final class NemoChonkRuntimeTests: MLXTestCase {
         XCTAssertEqual(Set(selected), [1, 2])
         let values = weights.asArray(Float.self)
         XCTAssertEqual(values.reduce(0, +), 3.16, accuracy: 1e-5)
-        XCTAssertEqual(values[selected.firstIndex(of: 1)!], 3.16 * 0.5 / (0.5 + 1 / (1 + exp(-2))), accuracy: 1e-5)
+        let otherScore: Float = 1 / (1 + exp(Float(-2)))
+        let expected: Float = 3.16 * 0.5 / (0.5 + otherScore)
+        XCTAssertEqual(values[selected.firstIndex(of: 1)!], expected, accuracy: 1e-5)
     }
 
     func testPackedMXFP4GatherAndE8M0Scales() {

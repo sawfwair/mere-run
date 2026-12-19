@@ -32,9 +32,16 @@ extension NemoMetalPlan {
         return ops
     }
 
-    func draft() throws -> (prefix: [NemoMetalOperation], predict: [NemoMetalOperation]) {
+    func draft() throws -> NemoMetalDraft {
         ops = []
         layer = ""
+        let count = NemoMetalDraft.candidates
+        try allocate("choices", count)
+        op("shortlist", ["logits", "ids", "choices"], count, mode: .once)
+        let shortlist = ops.removeLast()
+        // The second proposal pairs its token with the draft's own readout.
+        op("pairInputs", ["ids", "tok_embeddings.weight", "draft", "mtp_norm_e.weight", "mtp_norm_h.weight", "pair"], 256, 1)
+        let next = ops.removeLast()
         op("pairInputs", ["ids", "tok_embeddings.weight", "hidden", "mtp_norm_e.weight", "mtp_norm_h.weight", "pair"], 256)
         matrix("pair", "mtp_linear", "residual", 6144, 3072)
         layer = "mtp_layers.0."
@@ -51,9 +58,9 @@ extension NemoMetalPlan {
         moe()
         norm("mtp_norm", "draft", 2)
         layer = ""
-        matrix("draft", "output", "logits", 3072, 262144)
-        op("proposal", ["logits", "ids"], 256)
-        return (prefix, ops)
+        op("draftScores", ["draft", "output.weight", "choices", "logits"], count*32, 3072)
+        op("proposal", ["logits", "ids", "choices"], 256, count)
+        return NemoMetalDraft(shortlist: shortlist, prefix: prefix, continuation: [next] + prefix.dropFirst(), predict: ops)
     }
 }
 
@@ -69,14 +76,13 @@ package final class NemoMetalDecoder {
     private let output: MTLBuffer
     private let target: [NemoMetalOperation]
     private let readout: [NemoMetalOperation]
-    private let prefix: [NemoMetalOperation]
-    private let predict: [NemoMetalOperation]
+    private let draft: NemoMetalDraft?
     private var position = 0
-    private var pending: Int?
+    private var verification = NemoVerification()
     private var limit = 0
     package private(set) var drafted = 0
     package private(set) var accepted = 0
-    package var hasDraft: Bool { !predict.isEmpty }
+    package var hasDraft: Bool { draft != nil }
 
     package init(root: URL, draft: Bool) throws {
         guard let device = MTLCreateSystemDefaultDevice(), device.supportsFamily(.apple9),
@@ -90,7 +96,7 @@ package final class NemoMetalDecoder {
         plan.ops = []
         plan.op("linear", ["hidden", "output.weight", "logits"], 262144*32, 3072, 262144, mode: .head)
         readout = plan.ops
-        (prefix, predict) = draft ? try plan.draft() : ([], [])
+        self.draft = draft ? try plan.draft() : nil
     }
 
     private func submit(_ body: (MTLComputeCommandEncoder) -> Void) throws {
@@ -130,7 +136,7 @@ package final class NemoMetalDecoder {
             throw NemoChonkError("Invalid Metal context or missing MTP weights.")
         }
         position = 0
-        pending = nil
+        verification = NemoVerification()
         accepted = 0
         drafted = 0
         self.limit = speculate ? limit : 0
@@ -144,11 +150,11 @@ package final class NemoMetalDecoder {
             }
             position += n
         }
-        if speculate {
+        if speculate, let draft {
             var i = 0
             while i < position - 1 {
                 let n = Self.block(position - 1 - i, maximum: batchRows)
-                try submit { encode(prefix, $0, i, n) }
+                try submit { encode(draft.prefix, $0, i, n) }
                 i += n
             }
         }
@@ -159,29 +165,37 @@ package final class NemoMetalDecoder {
         guard position > 0, position < Self.capacity, (0..<262144).contains(token) else {
             throw NemoChonkError("Invalid Metal decode position or token.")
         }
-        let hit = pending == token
-        pending = nil
+        if verification.accept(token, expected: Int(tokens[position])) {
+            accepted += 1
+            position += 1
+            return logits(verification.row)
+        }
         tokens[position] = UInt32(token)
-        // On rejection the next target pass starts at the uncommitted row.
-        // Its predecessor is still in the state ring. Attention only reads
-        // through the current position and overwrites the rejected KV slot.
-        let propose = !hit && position + 2 < limit
-        try submit {
-            if limit > 0 { encode(prefix, $0, position - 1, 1) }
-            if propose { encode(predict, $0, position - 1, 1) }
-            if !hit {
-                let rows = propose ? 2 : 1
-                encode(target, $0, position, rows)
-                encode(readout, $0, position, rows)
+        let proposals = NemoVerification.proposalCount(remaining: limit - position)
+        let rows = 1 + proposals
+        try submit { encoder in
+            if proposals > 0, let draft {
+                // No GPU submission is needed on a hit. Catch up the draft KV
+                // here using committed target states, replacing speculative KV.
+                let skipped = verification.row
+                if skipped > 0 { encode(draft.prefix, encoder, position-1-skipped, skipped) }
+                draft.shortlist.encode(encoder, position: position, rows: verification.rows)
+                encode(draft.prefix, encoder, position-1, 1)
+                encode(draft.predict, encoder, position-1, 1)
+                if proposals == 2 {
+                    encode(draft.continuation, encoder, position, 1)
+                    encode(draft.predict, encoder, position, 1)
+                }
             }
+            // The target always scores its full vocabulary. On rejection,
+            // restart at the first uncommitted row, overwriting rejected KV.
+            encode(target, encoder, position, rows)
+            encode(readout, encoder, position, rows)
         }
-        if propose {
-            pending = Int(tokens[position+1])
-            drafted += 1
-        }
-        if hit { accepted += 1 }
+        verification = NemoVerification(rows: rows)
+        drafted += proposals
         position += 1
-        return logits(hit ? 1 : 0)
+        return logits(0)
     }
 }
 #endif

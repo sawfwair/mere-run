@@ -13,11 +13,14 @@ final class NemoMetalPrefillTests: XCTestCase {
                                      ("square", 384, 28), ("router", 512, NemoMetalDecoder.prefillRows)] {
             let weights = try gpu.buffer((0..<width*height).map { UInt16(0x3b00 + $0 % 291) })
             let output = try gpu.buffer([Float](repeating: .nan, count: height*rows))
-            let pipelines = try ["1", "2", "4", "Tile"].map { try gpu.pipeline(name + $0) }
+            let pipelines = try ["1", "2", "3", "4", "Tile"].map { try gpu.pipeline(name + $0) }
             let op = NemoMetalOperation(pipelines: pipelines, buffers: [input, weights, output],
                                         threads: height*32, input: width, output: height, mode: .matrix)
             try gpu.encode([op], rows: 4)
             let expected = Data(bytes: output.contents(), count: 4*height*4)
+            memset(output.contents(), 0xff, expected.count)
+            try gpu.encode([op], rows: 3)
+            XCTAssertEqual(Data(bytes: output.contents(), count: 3*height*4), expected.prefix(3*height*4))
             try gpu.encode([op], rows: rows)
             for offset in stride(from: 0, to: rows*height*4, by: expected.count) {
                 XCTAssertEqual(Data(bytes: output.contents().advanced(by: offset), count: expected.count), expected)
@@ -37,10 +40,10 @@ final class NemoMetalPrefillTests: XCTestCase {
                                         threads: width, input: width, output: 0, mode: .rows)
         var values = [Float]()
         let blocks = Array(stride(from: 64, through: rows, by: 64))
-        for n in blocks + [rows, 60, 12, 2, 1, 1] {
+        for n in blocks + [rows, 60, 12, 3, 2, 1, 1] {
             let position = values.count
             for r in 0..<n {
-                let x = n == 2 && r == 1 ? Float(100) : Float((position+r)%7)
+                let x = (n == 2 || n == 3) && r > 0 ? Float(100) : Float((position+r)%7)
                 values.append(x)
                 input.contents().assumingMemoryBound(to: Float.self)[r*width] = x
             }
@@ -50,7 +53,7 @@ final class NemoMetalPrefillTests: XCTestCase {
                 let y = output.contents().assumingMemoryBound(to: Float.self)[r*width]
                 XCTAssertEqual(y, sum/(1+exp(-sum)), accuracy: 0.0001)
             }
-            if n == 2 { values.removeLast() }
+            if n == 2 || n == 3 { values.removeLast(n-1) }
         }
     }
 
@@ -115,8 +118,13 @@ final class NemoMetalPrefillTests: XCTestCase {
         let lib = try promptLibrary(gpu)
         let rows = NemoMetalPrefill.rows
         // One hot expert in every row, with the other nine spread over all remaining experts.
-        let ids = (0..<rows*10).map { i -> UInt32 in
-            i%10 == 0 ? 0 : UInt32(1 + (i/10*9 + i%10 - 1)%511)
+        var ids = [UInt32]()
+        for row in 0..<rows {
+            ids.append(0)
+            for slot in 0..<9 {
+                let index = row * 9 + slot
+                ids.append(UInt32(1 + index % 511))
+            }
         }
         let jobs = try gpu.buffer([UInt32](repeating: .max, count: (512 + ids.count/32)*34))
         let dispatch = try gpu.buffer([UInt32](repeating: 0, count: 6))
@@ -151,7 +159,7 @@ final class NemoMetalPrefillTests: XCTestCase {
         let weights = try gpu.buffer((0..<width*height).map { UInt16(0x3c00 + $0%117) })
         let output = try gpu.buffer([Float](repeating: 0, count: rows*height))
         for name in ["linear", "square"] {
-            let pipelines = try ["1", "2", "4", "Tile"].map { try gpu.pipeline(name + $0) }
+            let pipelines = try ["1", "2", "3", "4", "Tile"].map { try gpu.pipeline(name + $0) }
             var op = NemoMetalOperation(pipelines: pipelines, buffers: [input, weights, output],
                                         threads: height*32, input: width, output: height, mode: .matrix)
             try gpu.encode([op], rows: rows)
