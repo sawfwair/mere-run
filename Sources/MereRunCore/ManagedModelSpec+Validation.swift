@@ -306,6 +306,9 @@ public extension ManagedModelSpec {
             return Trellis2Resources.validate(rootURL: rootURL, fileManager: fileManager)
         case .qwen3TTS:
             return Self.missingQwen3TTSPaths(in: rootURL, fileManager: fileManager)
+        case .fishRealtimeATD, .fishRealtimeThinker:
+            let files = FishRealtimeResources.files(atd: validationKind == .fishRealtimeATD)
+            return Self.missingFiles(files, in: rootURL, fileManager: fileManager)
         case .haru4B:
             return Self.missingFiles(HaruResources.files, in: rootURL, fileManager: fileManager)
         case .drama3TTS:
@@ -404,6 +407,11 @@ public extension ManagedModelSpec {
                 return resources.validate(fileManager: fileManager)
             }
             if let resources = try? MelBandRoFormerResources(rootURL: rootURL, modelID: id) {
+                return resources.validate(fileManager: fileManager)
+            }
+            return [rootURL]
+        case .deformer:
+            if let resources = try? DeFormerResources(rootURL: rootURL, modelID: id) {
                 return resources.validate(fileManager: fileManager)
             }
             return [rootURL]
@@ -705,6 +713,14 @@ public extension ManagedModelSpec {
                 return resources.validationMessages(fileManager: fileManager)
             }
             return ["Unsupported managed RoFormer model id: \(id)"]
+        case .deformer:
+            if let resources = try? DeFormerResources(
+                rootURL: normalizedRootURL(rootURL, fileManager: fileManager),
+                modelID: id
+            ) {
+                return resources.validationMessages(fileManager: fileManager)
+            }
+            return ["Unsupported managed DeFormer model id: \(id)"]
         case .apBWE:
             return APBWEResources(
                 rootURL: normalizedRootURL(rootURL, fileManager: fileManager)

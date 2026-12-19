@@ -2941,6 +2941,30 @@ extension CommandFlags {
     }
 }
 
+// MARK: - speech realtime
+
+extension CommandFlags {
+    /// `mere.run speech realtime` — Fish Realtime1-Mini
+    package enum SpeechRealtime: CommandFlagNamespace {
+        package static let command = ["speech", "realtime"]
+        package static let defaultValues = [
+            "--model": "speech-fish-realtime1-mini-atd"
+        ]
+
+        package static let model = "--model"
+        package static let input = "--input"
+        package static let live = "--live"
+        package static let resident = "--resident"
+        package static let paced = "--paced"
+        package static let expertCache = "--expert-cache"
+        package static let playing = "--playing"
+        package static let atdModel = "--atd-model"
+        package static let system = "--system"
+        package static let maxTokens = "--max-tokens"
+        package static let temperature = "--temperature"
+    }
+}
+
 // MARK: - speech route
 
 extension CommandFlags {

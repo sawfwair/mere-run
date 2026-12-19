@@ -43,6 +43,7 @@ extension CommandTemplateID {
         case .visionTrackLive: return .visionLive
         case .speechTranscribe, .speechRoute: return .audioTranscribe
         case .speechDiarize: return .audioWhoSpoke
+        case .speechRealtime: return .audioRealtime
         case .speechDiarizeLive: return .audioLive
         case .audioEnhance: return .audioEnhance
         case .audioEdit: return .voiceEdit

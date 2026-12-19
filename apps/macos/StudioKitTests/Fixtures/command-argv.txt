@@ -2462,6 +2462,28 @@ speechProfileList	videoOutputMode=video-only	speech profile list 1
 speechProfileList	videoQuality=draft	speech profile list 1
 speechProfileList	videoQuality=final	speech profile list 1
 speechProfileList	voiceMode=clone	speech profile list 1
+speechRealtime	default	speech realtime --model speech-fish-realtime1-mini-atd
+speechRealtime	maximal	speech realtime --model 1 --input 1 1
+speechRealtime	maximal-booleans-off	speech realtime --model 1 --input 1 1
+speechRealtime	modelRoot=video-minimax-h3-ref2va	speech realtime --model 1 --input 1 1
+speechRealtime	modelRoot=video-wan22-ti2v-5b-mlx	speech realtime --model 1 --input 1 1
+speechRealtime	musicLMMode=disable	speech realtime --model 1 --input 1 1
+speechRealtime	musicLMMode=use	speech realtime --model 1 --input 1 1
+speechRealtime	musicMIDINoteOffset=-12	speech realtime --model 1 --input 1 1
+speechRealtime	musicTask=lego	speech realtime --model 1 --input 1 1
+speechRealtime	musicTask=repaint	speech realtime --model 1 --input 1 1
+speechRealtime	musicTrainingKind=lokr	speech realtime --model 1 --input 1 1
+speechRealtime	renderProfile=quality	speech realtime --model 1 --input 1 1
+speechRealtime	responseFormat=json_object	speech realtime --model 1 --input 1 1
+speechRealtime	responseFormat=text	speech realtime --model 1 --input 1 1
+speechRealtime	thinkingMode=automatic	speech realtime --model 1 --input 1 1
+speechRealtime	thinkingMode=hide	speech realtime --model 1 --input 1 1
+speechRealtime	thinkingMode=show	speech realtime --model 1 --input 1 1
+speechRealtime	videoOutputMode=audio-video	speech realtime --model 1 --input 1 1
+speechRealtime	videoOutputMode=video-only	speech realtime --model 1 --input 1 1
+speechRealtime	videoQuality=draft	speech realtime --model 1 --input 1 1
+speechRealtime	videoQuality=final	speech realtime --model 1 --input 1 1
+speechRealtime	voiceMode=clone	speech realtime --model 1 --input 1 1
 speechRoute	default	speech route ''
 speechRoute	maximal	speech route 1 1
 speechRoute	maximal-booleans-off	speech route 1 1

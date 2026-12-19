@@ -202,6 +202,8 @@ Use `mere.run guide --model text-chat-gemma4-26b-a4b-bf16` for its text workflow
 | `vision-chat` | `vision-chat-medgemma-2-26b-a4b-4bit` |
 | `speech-asr` | `speech-asr-cohere-transcribe-2` |
 | `speech-asr` | `speech-asr-cohere-transcribe-2-nano` |
+| `audio` | `speech-fish-realtime1-mini-atd` |
+| `audio` | `speech-fish-realtime1-mini-thinker` |
 | `audio` | `speech-haru-4b` |
 | `speech-asr` | `speech-asr-sov-transcribe-1` |
 | `speech-asr` | `speech-asr-nemotron-35-transcribe` |
@@ -281,6 +283,10 @@ Use `mere.run guide --model text-chat-gemma4-26b-a4b-bf16` for its text workflow
 | `music` | `music-separate-bs-roformer-4stem` |
 | `music` | `music-separate-mel-roformer-dereverb` |
 | `music` | `music-separate-mel-roformer-denoise` |
+| `music` | `music-separate-deformer-s` |
+| `music` | `music-separate-deformer-m` |
+| `music` | `music-separate-deformer-paper` |
+| `music` | `music-separate-deformer-paper-adv` |
 | `audio` | `audio-auk-base` |
 | `audio` | `audio-auk-flash` |
 | `audio` | `audio-auk-thinker` |
@@ -376,6 +382,8 @@ validates all configured models before downloading any; both accept the same
 | `text-decide-d1-3b-bf16`, `text-decide-d1-omni-600m-fp32` | LFM Open License v1.0 |
 | `omni-chat-nemotron3-nano-30b-a3b-bf16` | NVIDIA Open Model Agreement |
 | `speech-asr-nemotron-35-transcribe`, `speech-asr-nemotron-35-transcribe-bf16`, `speech-diarization-nemotron3` | OpenMDW-1.1; the catalog asks you to acknowledge its use and redistribution terms |
+| `speech-fish-realtime1-mini-atd` | [Fish Audio Community License 1.1](https://huggingface.co/fishaudio/realtime1-mini-atd/blob/main/LICENSE) |
+| `speech-fish-realtime1-mini-thinker` | [Fish Audio Community License 1.1](https://huggingface.co/fishaudio/realtime1-mini-thinker/blob/main/LICENSE) |
 | `speech-tts-drama-3` | Fish Audio Community License 1.0; revenue, hosted-service, attribution, and voice-consent terms |
 | `speech-tts-breeze-2` | BreezeBlue Research and Non-Commercial License; weights and self-hosted outputs are for research and non-commercial use |
 | `vision-chat-muse-glimmer-30b` | Apache-2.0 plus Meta's bundled usage policy; upstream says the model is not intended for download or use by people under 18 |
@@ -2258,6 +2266,8 @@ review the upstream repository's license before you use the weights.
 | `text-chat-laguna-s-2-1` | `poolside/Laguna-S-2.1-NVFP4-mlx` | 71.91 GB | Not required |
 | `text-chat-laguna-xs-2-1` | `poolside/Laguna-XS-2.1-NVFP4-mlx` | 21.57 GB | Not required |
 | `text-chat-inkling-small` | `Sawfwair/Inkling-Small-MLX-Mixed-2bit` | 84.56 GB | Not required |
+| `speech-fish-realtime1-mini-atd` | `fishaudio/realtime1-mini-atd` | 9.73 GB | Required |
+| `speech-fish-realtime1-mini-thinker` | `fishaudio/realtime1-mini-thinker` | 72.36 GB | Required |
 | `speech-haru-4b` | `higurashi-ai/Haru-4B` | 10.56 GB | — |
 | `speech-tts-drama-3` | `fishaudio/drama-3` | 27.41 GB | Required |
 | `speech-tts-phonon-31m` | `gradium/phonon-31m-en` | 103 MB | Not required |

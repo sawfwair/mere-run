@@ -452,6 +452,13 @@
     "resourceName": "handbook-privacy-filter.md"
   },
   {
+    "topic": "handbook-fish-realtime",
+    "title": "Fish Realtime1-Mini",
+    "category": "Speech",
+    "models": ["speech-fish-realtime1-mini-atd", "speech-fish-realtime1-mini-thinker"],
+    "resourceName": "handbook-fish-realtime.md"
+  },
+  {
     "topic": "handbook-haru-4b",
     "title": "Haru-4B",
     "category": "Speech",
@@ -733,6 +740,18 @@
       "music-separate-mel-roformer-denoise"
     ],
     "resourceName": "handbook-roformer.md"
+  },
+  {
+    "topic": "handbook-deformer",
+    "title": "DeFormer 12-stem separation",
+    "category": "Music and audio",
+    "models": [
+      "music-separate-deformer-s",
+      "music-separate-deformer-m",
+      "music-separate-deformer-paper",
+      "music-separate-deformer-paper-adv"
+    ],
+    "resourceName": "handbook-deformer.md"
   },
   {
     "topic": "handbook-audio-enhance",

@@ -63,6 +63,7 @@ package enum CommandTemplateID: String, CaseIterable, Codable {
     case speechDiarize
     case speechDiarizeLive
     case speechConverse
+    case speechRealtime
     case speechRoute
     case speechProfileList
     case speechProfileCreate
@@ -221,6 +222,7 @@ package enum CommandTemplateID: String, CaseIterable, Codable {
         case .speechDiarize: return "speech.diarize"
         case .speechDiarizeLive: return "speech.diarize-live"
         case .speechConverse: return "speech.converse"
+        case .speechRealtime: return "speech.realtime"
         case .speechRoute: return "speech.route"
         case .speechProfileList: return "speech.profile.list"
         case .speechProfileCreate: return "speech.profile.create"
@@ -1304,7 +1306,7 @@ extension CommandTemplate {
             return .speak
         case .speechTranscribe, .speechDiarize, .speechDiarizeLive:
             return .listen
-        case .speechListen, .speechConverse, .speechRoute:
+        case .speechListen, .speechConverse, .speechRealtime, .speechRoute:
             return .listen
         case .audioEnhance, .audioEdit, .audioGenerate:
             return .listen

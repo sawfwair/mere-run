@@ -84,6 +84,10 @@ enum CLIInferenceAdmissionClassifier {
                 || Drama3Resources.isDrama3(root: URL(fileURLWithPath: $0))
         }):
             return MachineInferenceRequest(label: label, resourceClass: .standard)
+        case "speech" where subcommand == "realtime":
+            let model = selectedModelIdentifiers.first ?? ManagedModelID.fishRealtimeATD.rawValue
+            let atd = ManagedModelCatalog.spec(for: model)?.validationKind == .fishRealtimeATD
+            return MachineInferenceRequest(label: label, resourceClass: atd ? .standard : .large)
         case "speech" where subcommand == "converse":
             return MachineInferenceRequest(label: label, resourceClass: managedModelClass(HaruResources.modelID))
         case "speech", "audio":

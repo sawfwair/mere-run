@@ -155,6 +155,7 @@ public enum MereRunCapabilityCatalog {
             speechProfileDelete,
             speechListen,
             speechConverse,
+            speechRealtime,
             speechRoute,
             sfxGenerate,
             sfxVideoGenerate,

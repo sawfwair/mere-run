@@ -845,6 +845,38 @@ extension ManagedModelCatalog {
                 recommended: 16
             )
         ),
+        deformerSpec(
+            profile: .small,
+            tier: .small,
+            title: "DeFormer-S 12-stem",
+            summary: "Separates stereo music into 12 instrument-family stems locally with the 46M native MLX DeFormer-S model.",
+            minimum: 8,
+            recommended: 16
+        ),
+        deformerSpec(
+            profile: .medium,
+            tier: .base,
+            title: "DeFormer-M 12-stem",
+            summary: "Separates stereo music into 12 instrument-family stems locally with the 152.5M native MLX DeFormer-M model.",
+            minimum: 16,
+            recommended: 24
+        ),
+        deformerSpec(
+            profile: .paper,
+            tier: .base,
+            title: "DeFormer (paper) 12-stem",
+            summary: "Separates stereo music into 12 instrument-family stems locally with the 3-level 155.8M paper DeFormer checkpoint.",
+            minimum: 16,
+            recommended: 24
+        ),
+        deformerSpec(
+            profile: .paperAdv,
+            tier: .max,
+            title: "DeFormer + adv (paper) 12-stem",
+            summary: "Separates stereo music into 12 instrument-family stems locally with the adversarially fine-tuned 155.8M paper DeFormer checkpoint.",
+            minimum: 16,
+            recommended: 24
+        ),
     ]
 
     private static let magentaRT2UpstreamRepoId = "google/magenta-realtime-2"
@@ -884,6 +916,59 @@ extension ManagedModelCatalog {
             sourceRepoId: sourceRepoId,
             sourceRevision: sourceRevision,
             licenseURL: "https://creativecommons.org/licenses/by-nc/4.0/legalcode.en"
+        )
+    }
+
+    private static func deformerSpec(
+        profile: DeFormerModelProfile,
+        tier: MereRunModelManifest.Tier,
+        title: String,
+        summary: String,
+        minimum: Int,
+        recommended: Int
+    ) -> ManagedModelSpec {
+        ManagedModelSpec(
+            id: profile.modelID,
+            category: .music,
+            installShape: .directoryRoot,
+            hubFallback: HubFallbackConfig(
+                repoId: DeFormerResources.repository,
+                revision: DeFormerResources.revision,
+                patterns: [
+                    "LICENSE",
+                    "README.md",
+                    "checksums.sha256",
+                    profile.checkpointFilename,
+                ]
+            ),
+            upstreamRepoId: DeFormerResources.repository,
+            upstreamRevision: DeFormerResources.revision,
+            usageRestriction: usageRestriction(
+                summary: "DeFormer weights are licensed CC BY-NC 4.0 for non-commercial use.",
+                component: "DeFormer weights",
+                license: "CC BY-NC 4.0",
+                sourceRepoId: DeFormerResources.repository,
+                sourceRevision: DeFormerResources.revision,
+                licenseURL: "https://huggingface.co/facebook/DeFormer/blob/\(DeFormerResources.revision)/LICENSE"
+            ),
+            validationKind: .deformer,
+            runtimeAutoDownloadAllowed: false,
+            estimatedDownloadBytes: profile.estimatedDownloadBytes,
+            defaultCLICommands: ["music separate"],
+            manifestTemplate: .init(
+                engine: .deformer,
+                family: .music,
+                tier: tier,
+                variant: .standard,
+                precision: .fp32,
+                supports: [.musicSeparation]
+            ),
+            capability: .init(
+                title,
+                summary,
+                minimum: minimum,
+                recommended: recommended
+            )
         )
     }
 }

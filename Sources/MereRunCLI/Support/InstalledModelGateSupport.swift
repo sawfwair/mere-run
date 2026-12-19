@@ -409,6 +409,11 @@ enum InstalledModelSmokePlans {
                 try await runner.installedTextCheck(model: primary)
             }
 
+        case .fishRealtimeATD, .fishRealtimeThinker:
+            return direct(spec, route: "speech realtime") { runner in
+                try await runner.installedFishCheck(model: spec.id)
+            }
+
         case .haru4B:
             return direct(spec, route: "speech converse") { runner in
                 try await runner.installedHaruCheck(model: spec.id)
@@ -601,7 +606,7 @@ enum InstalledModelSmokePlans {
                 try await runner.installedMusicTranscriptionCheck(model: spec.id)
             }
 
-        case .roFormer:
+        case .roFormer, .deformer:
             return direct(spec, route: "music separate") { runner in
                 try await runner.installedMusicSeparationCheck(model: spec.id)
             }
@@ -980,6 +985,18 @@ extension GateRunner {
                 ? nil
                 : "edited image did not decode"
         )
+    }
+
+    func installedFishCheck(model: String) async throws -> GateObservation {
+        let input = artifactURL("\(model)-input", extension: "wav")
+        try MediaAudioIO.writeFloatWAV(samples: Array(repeating: 0, count: 5360),
+                                       sampleRate: 16000, channels: 1, to: input)
+        var arguments = ["speech", "realtime", "--model", model, "--input", input.path]
+        if model == ManagedModelID.fishRealtimeThinker.rawValue {
+            arguments += ["--max-tokens", "2", "--temperature", "0"]
+        }
+        let run = try await exec(arguments, timeout: 1800)
+        return jsonStdoutObservation(run, label: "Fish Realtime1-Mini")
     }
 
     func installedHaruCheck(model: String) async throws -> GateObservation {
@@ -1868,6 +1885,11 @@ extension GateRunner {
             ["noreverb"]
         case ModelResolver.ModelID.melRoFormerDenoise.rawValue:
             ["dry"]
+        case ModelResolver.ModelID.deformerSmall.rawValue,
+             ModelResolver.ModelID.deformerMedium.rawValue,
+             ModelResolver.ModelID.deformerPaper.rawValue,
+             ModelResolver.ModelID.deformerPaperAdv.rawValue:
+            DeFormerConfiguration.defaultSources
         default:
             throw GateError.invalidArtifact(
                 "unsupported music separation model in installed-model gate: \(model)"

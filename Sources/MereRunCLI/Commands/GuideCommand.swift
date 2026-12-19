@@ -530,6 +530,10 @@ enum GuideRegistry {
                 "music-separate-bs-roformer-4stem",
                 "music-separate-mel-roformer-dereverb",
                 "music-separate-mel-roformer-denoise",
+                "music-separate-deformer-s",
+                "music-separate-deformer-m",
+                "music-separate-deformer-paper",
+                "music-separate-deformer-paper-adv",
             ],
             resourceName: "music-separate.md"
         ),

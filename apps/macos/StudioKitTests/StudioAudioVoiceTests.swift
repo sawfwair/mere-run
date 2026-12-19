@@ -10,6 +10,39 @@ import XCTest
 /// run through the task runner.
 @MainActor
 final class StudioAudioVoiceTests: XCTestCase {
+    func testFishRealtimeScopesRecordingAndMicrophoneControls() throws {
+        var draft = try XCTUnwrap(StudioTaskDraft(task: .audioRealtime))
+        XCTAssertEqual(draft.templateID, .speechRealtime)
+        XCTAssertEqual(draft.model, "speech-fish-realtime1-mini-atd")
+        let capability = MereRunCapabilityCatalog.speechRealtime
+        XCTAssertNotNil(StudioCommandChecks.message(for: capability, draft: draft.form))
+        draft.form["--live"] = .flag(true)
+        XCTAssertNil(StudioCommandChecks.message(for: capability, draft: draft.form))
+        XCTAssertTrue(draft.arguments(source: .contract).contains("--live"))
+        draft.form["--input"] = .text("/tmp/conversation.wav")
+        XCTAssertNotNil(StudioCommandChecks.message(for: capability, draft: draft.form))
+        draft.model = "speech-fish-realtime1-mini-thinker"
+        draft.form["--system"] = .text("Keep answers short.")
+        draft.form["--live"] = .flag(false)
+        draft.form["--paced"] = .flag(true)
+        XCTAssertNotNil(StudioCommandChecks.message(for: capability, draft: draft.form))
+        draft.form["--atd-model"] = .text("speech-fish-realtime1-mini-atd")
+        XCTAssertNil(StudioCommandChecks.message(for: capability, draft: draft.form))
+        XCTAssertTrue(StudioTaskSchema.hiddenFlags(for: capability).contains("--resident"))
+        let args = draft.arguments(source: .contract)
+        XCTAssertTrue(args.contains("--paced"))
+        XCTAssertFalse(args.contains("--live"))
+        XCTAssertTrue(args.contains("Keep answers short."))
+        XCTAssertTrue(args.contains("/tmp/conversation.wav"))
+        XCTAssertEqual(draft.primaryInputPath, "/tmp/conversation.wav")
+        draft.form["--input"] = .unset
+        draft.form["--live"] = .flag(true)
+        XCTAssertNotNil(StudioCommandChecks.message(for: capability, draft: draft.form))
+        draft.form["--paced"] = .flag(false)
+        XCTAssertNil(StudioCommandChecks.message(for: capability, draft: draft.form))
+        XCTAssertTrue(draft.arguments(source: .contract).contains("--live"))
+    }
+
     func testRecordedVoiceRouteKeepsTheManifestPathAsOneArgument() throws {
         let template = try XCTUnwrap(CommandCatalog.template(id: .speechRoute))
         var draft = StudioTaskDraft(templateID: .speechRoute)

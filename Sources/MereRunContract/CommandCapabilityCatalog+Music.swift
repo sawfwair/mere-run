@@ -766,7 +766,7 @@ extension MereRunCapabilityCatalog {
         id: "music.separate",
         command: ["music", "separate"],
         title: "Separate or restore music",
-        summary: "Create stems, remove reverb, or denoise audio with native RoFormer models.",
+        summary: "Create stems, remove reverb, or denoise audio with native RoFormer and DeFormer models.",
         arguments: [
             .init(name: "audio", label: "Audio", kind: .file, required: true)
         ],
@@ -779,16 +779,25 @@ extension MereRunCapabilityCatalog {
                     P.rule(.bsRoFormer2Stem, values: roFormerOverlaps(chunkSize: 352_800), defaultValue: "2"),
                     .rule(.bsRoFormer4Stem, values: roFormerOverlaps(chunkSize: 485_100), defaultValue: "2"),
                     .rule(.melRoFormerDereverb, values: roFormerOverlaps(chunkSize: 352_800), defaultValue: "2"),
-                    .rule(.melRoFormerDenoise, values: roFormerOverlaps(chunkSize: 352_800), defaultValue: "4")
+                    .rule(.melRoFormerDenoise, values: roFormerOverlaps(chunkSize: 352_800), defaultValue: "4"),
+                    .rule(.deformer, values: roFormerOverlaps(chunkSize: 176_400), defaultValue: "2")
                 ),
             .init(
                 flag: "--dtype",
                 label: "Compute",
                 kind: .choice,
-                choices: ["float16", "float32"],
+                choices: ["float16", "bfloat16", "float32"],
                 defaultValue: "float16",
-                tier: .essential
-            ),
+                tier: .essential,
+                choiceSpellings: .caseInsensitive
+            )
+                .scoped(
+                    P.rule(.bsRoFormer2Stem, values: ["float16", "float32"]),
+                    .rule(.bsRoFormer4Stem, values: ["float16", "float32"]),
+                    .rule(.melRoFormerDereverb, values: ["float16", "float32"]),
+                    .rule(.melRoFormerDenoise, values: ["float16", "float32"]),
+                    .rule(.deformer, values: ["float16", "bfloat16", "float32"])
+                ),
             .init(flag: "--quiet", aliases: ["-q"], label: "Quiet", kind: .boolean, group: Group.run, tier: .expert)
         ],
         output: .init(kind: .directory, flag: "--output-dir"),

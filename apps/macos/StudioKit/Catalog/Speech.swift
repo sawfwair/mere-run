@@ -76,6 +76,15 @@ extension CommandCatalog {
             defaultModel: "speech-haru-4b"
         ),
         CommandTemplate(
+            id: .speechRealtime,
+            category: .speech,
+            title: "Fish Realtime1-Mini",
+            subtitle: "Detect turns or answer a spoken question",
+            systemImage: "waveform.and.bubble.left",
+            inputKind: .audio,
+            defaultModel: "speech-fish-realtime1-mini-atd"
+        ),
+        CommandTemplate(
             id: .speechRoute,
             category: .speech,
             title: "Route recorded conversation",
@@ -227,6 +236,14 @@ extension CommandArguments {
         }
         if draft.quiet { args.flag(F.quiet) }
         if draft.speechJSONL { args.flag(F.jsonl) }
+        return args.arguments
+    }
+
+    package static func speechRealtime(_ draft: CommandDraft) -> [String] {
+        typealias F = CommandFlags.SpeechRealtime
+        var args = ArgumentBuilder(F.self)
+        if !draft.model.isBlank { args.option(F.model, draft.model) }
+        if !draft.inputPath.isBlank { args.option(F.input, draft.inputPath) }
         return args.arguments
     }
 

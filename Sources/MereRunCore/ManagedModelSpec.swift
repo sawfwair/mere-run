@@ -78,6 +78,7 @@ public enum ManagedModelValidationKind: String, Hashable, Sendable {
     case nemotronOmni
     case qwen3TTS
     case breezeTTS
+    case fishRealtimeATD, fishRealtimeThinker
     case haru4B
     case drama3TTS
     case phononTTS
@@ -130,6 +131,7 @@ public enum ManagedModelValidationKind: String, Hashable, Sendable {
     case magentaRT3
     case muScriptor
     case roFormer
+    case deformer
     case apBWE
     case univerSR
     case auk

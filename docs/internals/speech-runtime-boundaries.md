@@ -16,6 +16,7 @@ and test speech math without importing the full Core runtime.
 | `AudioSortformer` | Diarization features, model layers, checkpoint loading, and segments | MLX and `MereRunModelKit` |
 | `AudioQwen3TTSModel` | Qwen TTS configuration, talker, speech-token tensors, and speaker layers | MLX and `MereRunKVCache` |
 | `AudioBreezeTTSModel` | Breeze speech synthesis computation | MLX, `AudioQwen3TTSModel`, the decode, cache, and tensor libraries, and Tokenizers |
+| `AudioFishRealtimeModel` | Realtime1-Mini turn detection, audio encoder and spoken question answering | MLX, `AudioCodecs`, `AudioDrama3Model`, `MereRunQwenModel`, Tokenizers |
 | `AudioDrama3Model` | DRAMA-3 prompt, codec, audio tower, FP8 ingestion, and packed inference | MLX, `MereRunQwenModel`, `MereRunKVCache`, and `MereRunTensor` |
 | `AudioPhononModel` | Phonon flow sampling and streaming Mimi synthesis | MLX |
 | `MereRunKVCache` | Full-attention cache protocol, dynamic and static storage, and ragged batches | MLX |

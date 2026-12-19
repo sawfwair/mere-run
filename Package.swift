@@ -380,6 +380,7 @@ audioRuntimeDependencies.append(contentsOf: mlxDependency("MLXNN"))
 audioRuntimeDependencies.append(contentsOf: mlxDependency("MLXRandom"))
 
 var mereRunCLIDependencies: [Target.Dependency] = [
+  "AudioFishRealtimeModel",
   "MereRunEnvironment",
   "MereRunExecution",
   "MereRunAdmission",
@@ -663,6 +664,19 @@ targets.append(
       + mlxDependency("MLX") + mlxDependency("MLXNN"),
     path: "Tests/HaruRuntimeTests",
     resources: [.copy("Fixtures")],
+    swiftSettings: commonSwiftSettings
+  )
+)
+
+targets.append(
+  .target(
+    name: "AudioFishRealtimeModel",
+    dependencies: ["AudioCodecs", "AudioDrama3Model", "MereRunQwenModel",
+                   .product(name: "Crypto", package: "swift-crypto"),
+                   .product(name: "Tokenizers", package: "swift-transformers")]
+      + mlxDependency("MLX") + mlxDependency("MLXFast") + mlxDependency("MLXNN"),
+    path: "Sources/AudioFishRealtimeModel",
+    exclude: ["README.md"],
     swiftSettings: commonSwiftSettings
   )
 )
@@ -1033,6 +1047,7 @@ targets.append(
       "QwenImageEdit/Model/VAE/README.md",
       "QwenImageEdit/README.md",
       "README.md",
+      "DeFormer/README.md",
       "RoFormer/README.md",
       "SenseNovaU15/README.md",
       "Support/README.md",
@@ -1134,6 +1149,7 @@ targets.append(
       "MagentaRT3/README.md",
       "MiniMaxMusic3/README.md",
       "MuScriptor/README.md",
+      "DeFormer/README.md",
       "RoFormer/README.md",
       "UniverSR/README.md",
       "Woosh/README.md",
@@ -1583,7 +1599,7 @@ targets.append(
 targets.append(
   .testTarget(
     name: "MereRunCLITests",
-    dependencies: ["MereRunCLI", "MereRun3D", "MereRunMusic", "MereRunGeo", "MereRunVision", "MereRunTextUtilities", "MereRunVideo", "MereRunEvaluation", "MediaIO", "AudioCore", "MereRunMLXTestSupport"],
+    dependencies: ["AudioFishRealtimeModel", "MereRunCLI", "MereRun3D", "MereRunMusic", "MereRunGeo", "MereRunVision", "MereRunTextUtilities", "MereRunVideo", "MereRunEvaluation", "MediaIO", "AudioCore", "MereRunMLXTestSupport"],
     path: "Tests/MereRunCLITests",
     resources: [
       .copy("Fixtures")

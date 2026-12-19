@@ -127,6 +127,7 @@ import Testing
         "speech.profile.delete",
         "speech.listen",
         "speech.converse",
+        "speech.realtime",
         "speech.route",
         "sfx.generate",
         "sfx.video.generate",
@@ -166,7 +167,7 @@ import Testing
         "music.yue2.cover",
         "music.yue2.serve"
     ])
-    #expect(document.commands.count == 159)
+    #expect(document.commands.count == 160)
 
     let data = try JSONEncoder().encode(document)
     let decoded = try JSONDecoder().decode(MereRunCapabilityDocument.self, from: data)
