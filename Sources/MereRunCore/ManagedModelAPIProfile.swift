@@ -343,13 +343,14 @@ public extension ManagedModelAPIProfile {
     }
 
     static func museGlimmer(
-        contextWindow: Int = MuseGlimmerResources.defaultContextLength
+        contextWindow: Int = MuseGlimmerResources.defaultContextLength,
+        maximumOutputTokens: Int = 4_096
     ) -> ManagedModelAPIProfile {
         chat(
             servingEngine: .textChatMuseGlimmer,
             inputModalities: [.text, .image],
             contextWindow: contextWindow,
-            maximumOutputTokens: 4_096,
+            maximumOutputTokens: maximumOutputTokens,
             thinkingLevels: [.minimal, .low, .medium, .high, .xhigh, .max],
             thinkingLevelMap: [.minimal: .low, .max: .xhigh],
             reasoningEffortStrengths: [

@@ -108,7 +108,10 @@ public enum ChatRequestResolver {
             }
         case .openAI:
             let profile = apiProfile ?? ManagedModelCatalog.apiProfile(for: modelID)
+            // Glimmer 1.5 has a dedicated reasoning channel at every effort.
+            // Stream it separately, as for a completed OpenAI response.
             thinking = thinking || profile?.thinkingLevels == [.high]
+                || modelID == MuseGlimmerResources.glimmer15ModelId
         }
         if case .local(let path, _) = request.lora, ManagedAdapterCatalog.isQwen38PiAdapter(path: path) {
             temperature = 0.8

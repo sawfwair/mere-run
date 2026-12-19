@@ -182,6 +182,7 @@ extension ManagedModelCatalog {
                     recommended: 128
                 )
             ),
+            glimmer15Spec(assistant: true),
             ManagedModelSpec(
                 id: MuseGlimmerResources.dflash2ModelId,
                 category: .textChat,

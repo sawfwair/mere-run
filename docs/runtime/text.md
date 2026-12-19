@@ -81,7 +81,7 @@ groups the chat model IDs by family:
 | --- | --- | --- |
 | Gemma 4 | `text-chat-gemma4-12b-4bit`, `text-chat-gemma4-12b`, `vision-chat-gemma4-12b`, `text-chat-gemma4-nano`, `text-chat-gemma4-turbo`, `text-chat-gemma4-max`, `text-chat-gemma4` | [Gemma 4](#gemma-4). `text-chat-gemma4` is the 31B dense model kept for compatibility. |
 | DiffusionGemma | `text-chat-diffusiongemma-26b-optiq-4bit` | [DiffusionGemma block diffusion](#diffusiongemma-block-diffusion) |
-| Muse Glimmer | `vision-chat-muse-glimmer-30b` | [Muse Glimmer](#muse-glimmer) |
+| Muse Glimmer | `vision-chat-muse-glimmer-1.5-30b-int4`, `vision-chat-muse-glimmer-30b` | [Muse Glimmer](#muse-glimmer) |
 | Qwen3.6 | `text-chat-q36-nano`, `text-chat-q36-nano-gguf` | MLX on Apple Silicon; the GGUF build runs through llama.cpp and is the Linux CUDA default. |
 | Qwen3.8 | `vision-chat-q38-27b`, `vision-chat-q38-27b-4bit`, `vision-chat-q38-flash-next-mixed`, `vision-chat-q38-flash-next-3bit`, `vision-chat-q38-flash-next-3bit-native-ple`, `vision-chat-q38-flash-next-4bit` | [Qwen3.8](#qwen3-8). The Flash Next builds are described in [Model sources](../model-sources.md). |
 | Qwen4 | `vision-chat-qwen4-35b-4bit` | [Qwen4 35B-A3B](#qwen4-35b-a3b) runs text and image prompts on the native Metal backend by default on Apple Silicon up to 262,144 tokens. |
@@ -342,6 +342,46 @@ but this runtime supports text input only. It rejects `--image`, `--audio`, and
 `--video` rather than claiming an unqualified multimodal path.
 
 ### Muse Glimmer
+
+#### Glimmer 1.5 INT4
+
+`vision-chat-muse-glimmer-1.5-30b-int4` runs Meta’s official packed checkpoint
+directly in Swift and MLX. One explicit pull installs the 16.05 GB target and
+its 1.75 GB DFlash-2 assistant. Review the [target terms](https://huggingface.co/meta-models/Muse-Glimmer-1.5-30B-INT4/blob/a40eef960bfbb0afd41ced4ba1fc168f46d968bf/USAGE_POLICY.md)
+and [assistant terms](https://huggingface.co/meta-models/Muse-Glimmer-1.5-30B-INT4-assistant/blob/1966a87abdb368b106ae19d1382667ecf6d0b928/USAGE_POLICY.md)
+before using the acceptance flag.
+
+```bash
+mere.run model pull vision-chat-muse-glimmer-1.5-30b-int4 --accept-model-license
+mere.run text chat --model vision-chat-muse-glimmer-1.5-30b-int4 \
+  --reasoning-effort 0.8 --temperature 1 --top-p 0.95 --top-k 64 \
+  --max-tokens 1024 --stats --prompt "Explain why a stable sort is useful."
+mere.run api serve --engine text-chat-muse-glimmer \
+  --model vision-chat-muse-glimmer-1.5-30b-int4 --context-size 131072
+```
+
+Use `--image path/to/image.png` for image questions. The default context is
+131,072 tokens for `text chat` and 32,768 for `api serve`. Both accept an
+explicit `--context-size` up to the model’s 1,048,576 positions, including the
+generation budget. Longer prompts require more memory and time to process.
+The released template defaults to `xhigh`. The CLI maps efforts below 0.34 to `low`, below
+0.67 to `medium`, below 0.9 to `high`, and higher values through 1 to `xhigh`.
+Allow enough generated tokens for reasoning and the visible answer.
+The CLI defaults to 2,048 generated tokens. For longer coding tasks,
+use `--max-tokens 16384`. The OpenAI endpoint defaults to 16,384 generated
+tokens for this model. Both stop when they reach the context limit.
+The OpenAI chat endpoint sends reasoning in `reasoning_content` and the
+answer in `content`. With `stream: true`, read both fields in each delta.
+Requests with tools buffer the response until tool calls pass validation.
+
+`--stats` reports the number of proposals per round and how many the target
+accepted. Use `MERERUN_MUSE_GLIMMER_DFLASH=0` for a serial comparison.
+The default is seven proposals plus one anchor. Set
+`MERERUN_MUSE_GLIMMER_DFLASH_TOKENS` to an integer from 1 to 15 to override it.
+Output budgets below 32 tokens and constrained generation use serial decoding.
+An existing 1.0 assistant cannot substitute for the 1.5 companion.
+
+#### Original Glimmer 30B
 
 `vision-chat-muse-glimmer-30b` installs Sawfwair's pinned 21.38 GB selective MLX
 Q4 target plus z-lab's DFlash2 assistant. The target's receipt pins every source

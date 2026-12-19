@@ -362,7 +362,8 @@ enum InstalledModelSmokePlans {
             return companion(
                 spec,
                 installedIDs: installedIDs,
-                candidates: [MuseGlimmerResources.modelId],
+                candidates: [spec.id == MuseGlimmerResources.glimmer15AssistantId
+                    ? MuseGlimmerResources.glimmer15ModelId : MuseGlimmerResources.modelId],
                 route: "consumed by Muse Glimmer text and vision chat"
             ) { runner, primary in
                 try await runner.installedTextCheck(model: primary)

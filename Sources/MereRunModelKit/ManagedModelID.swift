@@ -60,6 +60,8 @@ public enum ManagedModelID: String, CaseIterable, Hashable, Sendable {
     case inkling2MiniOfficial = "vision-chat-inkling-2-mini-official"
     case inkling2MiniQ8Head = "vision-chat-inkling-2-mini-q8-head"
     case inklingSmall = "text-chat-inkling-small"
+    case museGlimmer15 = "vision-chat-muse-glimmer-1.5-30b-int4"
+    case museGlimmer15DFlash2 = "vision-chat-muse-glimmer-1.5-30b-int4-dflash2"
     case museGlimmer30B = "vision-chat-muse-glimmer-30b"
     case museGlimmer30BDFlash2 = "vision-chat-muse-glimmer-30b-dflash2"
     case museGlimmer30BAssistant = "vision-chat-muse-glimmer-30b-assistant"

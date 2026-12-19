@@ -297,8 +297,32 @@ denoising steps, work tokens, work tokens per second, and first-draft latency.
 }
 ```
 
-For Muse Glimmer multimodal agent chat (explicit 21.38 GB Q4 target plus the
-5.54 GB DFlash2 assistant):
+For [Muse Glimmer 1.5 INT4](./text.md#glimmer-1-5-int4), install the official
+target and matching DFlash-2 assistant, then start the native server.
+
+```bash
+mere.run api serve --engine text-chat-muse-glimmer \
+  --model vision-chat-muse-glimmer-1.5-30b-int4 --context-size 131072
+```
+
+The OpenAI chat endpoint accepts images, tools and `reasoning_effort`.
+Glimmer 1.5 keeps multiple `image_url` and `text` parts in the order you
+send them within a user message.
+Read `reasoning_content` and `content` separately in the response or in
+streaming deltas. The output budget includes both. If you omit the output
+limit, Glimmer 1.5 allows up to 16,384 new tokens within the remaining
+context. Set `max_tokens` to use a smaller budget. When the request includes
+tools, the server buffers the response until it can validate the calls.
+
+For non-streaming chat, a client that reads HTTP trailers can inspect
+`Server-Timing` and `x-mere-kv-cache`. When speculative decoding reports
+counts, `x-mere-speculative-rounds` gives the number of verification rounds,
+`x-mere-drafted-tokens` gives the number of proposals and
+`x-mere-accepted-draft-tokens` gives the number the target accepted.
+The default 1.5 block verifies one anchor and up to seven proposals.
+
+The original Muse Glimmer 30B uses a separate 21.38 GB Q4 target and
+5.54 GB DFlash2 assistant.
 
 ```bash
 swift run mere.run model pull vision-chat-muse-glimmer-30b --accept-model-license

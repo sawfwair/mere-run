@@ -133,7 +133,7 @@ extension MereRunCapabilityCatalog {
             .init(TextChatFamily.kolibri, title: "Kolibri 1", models: [], localCheckpointOnly: true),
             .init(TextChatFamily.laguna, title: "Laguna", models: ["text-chat-laguna-s-2-1", "text-chat-laguna-xs-2-1"]),
             .init(TextChatFamily.inkling, title: "Inkling-Small", models: ["text-chat-inkling-small"]),
-            .init(TextChatFamily.museGlimmer, title: "Muse Glimmer", models: ["vision-chat-muse-glimmer-30b"]),
+            .init(TextChatFamily.museGlimmer, title: "Muse Glimmer", models: ["vision-chat-muse-glimmer-30b", "vision-chat-muse-glimmer-1.5-30b-int4"]),
             .init(TextChatFamily.nemotronBolt, title: "Nemotron 3.5 Bolt", models: ["vision-chat-nemotron-35-bolt-24gb"]),
             .init(TextChatFamily.nemotronH, title: "Nemotron 3.5 Lightning", models: ["text-chat-nemotron-35-lightning"]),
             .init(

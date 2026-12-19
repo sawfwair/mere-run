@@ -253,6 +253,11 @@ public extension ManagedModelSpec {
             )
         case .inkling:
             return InklingResources.validate(rootURL: rootURL, fileManager: fileManager)
+        case .museGlimmer where id == MuseGlimmerResources.glimmer15ModelId,
+             .museGlimmerAssistant where id == MuseGlimmerResources.glimmer15AssistantId:
+            return MuseGlimmerResources(rootURL: rootURL).missingPackedFiles(
+                assistant: validationKind == .museGlimmerAssistant, fileManager: fileManager
+            )
         case .museGlimmer:
             return MuseGlimmerResources(rootURL: rootURL).validate(fileManager: fileManager)
         case .museGlimmerAssistant:

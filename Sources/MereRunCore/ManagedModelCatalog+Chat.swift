@@ -1,6 +1,49 @@
 import Foundation
 
 extension ManagedModelCatalog {
+    static func glimmer15Spec(assistant: Bool) -> ManagedModelSpec {
+        typealias Glimmer = MuseGlimmerResources
+        let repo = assistant ? Glimmer.glimmer15AssistantRepoId : Glimmer.glimmer15RepoId
+        let revision = assistant ? Glimmer.glimmer15AssistantRevision : Glimmer.glimmer15Revision
+        let title = assistant ? "Muse Glimmer 1.5 INT4 DFlash-2 assistant" : "Muse Glimmer 1.5 30B INT4"
+        let patterns = ["LICENSE", "README.md", "USAGE_POLICY.md", "config.json", "packed_quant_config.json",
+                        "model.safetensors.index.json", "*.safetensors"]
+            + (assistant ? [] : ["chat_template.jinja", "tokenizer.json", "tokenizer_config.json",
+                                 "generation_config.json", "processor_config.json", "qat_quantization_spec.json"])
+        return ManagedModelSpec(
+            id: assistant ? Glimmer.glimmer15AssistantId : Glimmer.glimmer15ModelId,
+            category: assistant ? .textChat : .visionChat, installShape: .directoryRoot,
+            hubFallback: .init(repoId: repo, revision: revision, patterns: patterns),
+            upstreamRepoId: repo, upstreamRevision: revision,
+            usageRestriction: usageRestriction(
+                summary: "Meta's bundled usage policy applies. The model is not intended for download or use by people under 18.",
+                component: title, license: "Apache-2.0 with upstream usage policy",
+                sourceRepoId: repo, sourceRevision: revision,
+                licenseURL: "https://huggingface.co/\(repo)/blob/\(revision)/USAGE_POLICY.md"
+            ),
+            validationKind: assistant ? .museGlimmerAssistant : .museGlimmer,
+            runtimeAutoDownloadAllowed: false,
+            estimatedDownloadBytes: assistant ? 1_750_463_591 : 16_048_784_343,
+            defaultCLICommands: assistant ? [] : ["text chat", "api serve"],
+            companionModelIDs: assistant ? [] : [Glimmer.glimmer15AssistantId],
+            apiProfile: assistant ? nil : .museGlimmer(
+                contextWindow: Glimmer.glimmer15ContextLength,
+                maximumOutputTokens: Glimmer.glimmer15DefaultOutputTokens
+            ),
+            manifestTemplate: .init(
+                engine: .museGlimmer, family: .muse, tier: assistant ? .small : .latest,
+                variant: .standard, precision: .int4,
+                quantization: .init(bits: 4, groupSize: 256, scheme: "fractional_q4"),
+                supports: assistant ? [] : [.chat, .codeGeneration, .visionChat],
+                components: .rootText
+            ),
+            capability: .init(title, assistant
+                ? "Meta's matching packed DFlash-2 drafter for Glimmer 1.5 INT4."
+                : "Native Swift/MLX text and image chat using Meta's packed INT4 weights and DFlash-2.",
+                minimum: 32, recommended: 64)
+        )
+    }
+
     static let chatSpecs: [ManagedModelSpec] = [
         ManagedModelSpec(
             id: Inkling2Resources.modelID, category: .visionChat, installShape: .directoryRoot,
@@ -638,6 +681,7 @@ extension ManagedModelCatalog {
                 recommended: 64
             )
         ),
+        glimmer15Spec(assistant: false),
         ManagedModelSpec(
             id: NemotronBoltResources.modelID,
             category: .visionChat,

@@ -29,6 +29,8 @@ extension APIServerContract {
         let maxTokens = try resolveMaxTokens(
             maxTokens: openaiRequest.max_tokens,
             maxCompletionTokens: openaiRequest.max_completion_tokens,
+            defaultMaxTokens: servedModelID == MuseGlimmerResources.glimmer15ModelId
+                ? MuseGlimmerResources.glimmer15DefaultOutputTokens : defaultMaxTokens,
             contextSize: contextSize,
             capabilities: capabilities
         )
@@ -41,13 +43,15 @@ extension APIServerContract {
         )
 
         let rawPrompt = servedModelID == Inkling2Resources.miniBaseModelID
+        let orderedImages = servedModelID == MuseGlimmerResources.glimmer15ModelId
+            && capabilities.supportsVisionContentParts
         if openaiRequest.rawCompletion != nil, !rawPrompt {
             throw APIRequestValidationError.invalidField(
                 "model", "/v1/completions continues raw prompts only with \(Inkling2Resources.miniBaseModelID)"
             )
         }
         var messages = try openaiRequest.messages.flatMap { msg -> [ChatMessage] in
-            if rawPrompt, let parts = msg.decodedParts {
+            if rawPrompt || (orderedImages && !msg.imageURLs.isEmpty), let parts = msg.decodedParts {
                 var message = try chatMessage(from: msg, capabilities: capabilities, imageURL: msg.imageURLs.first)
                 message.contentBlocks = try parts.map { part in
                     if let reference = part.image_url?.url ?? part.input_image?.url {
@@ -611,6 +615,7 @@ extension APIServerContract {
     private static func resolveMaxTokens(
         maxTokens: Int?,
         maxCompletionTokens: Int?,
+        defaultMaxTokens: Int,
         contextSize: Int,
         capabilities: APIEngineCapabilities
     ) throws -> Int {

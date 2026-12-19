@@ -156,6 +156,7 @@ Use `mere.run guide --model text-chat-gemma4-26b-a4b-bf16` for its text workflow
 | `text-chat` | `text-chat-laguna-xs-2-1` |
 | `text-chat` | `text-chat-inkling-small` |
 | `vision-chat` | `vision-chat-muse-glimmer-30b` |
+| `vision-chat` | `vision-chat-muse-glimmer-1.5-30b-int4` |
 | `vision-chat` | `vision-chat-nemotron-35-bolt-24gb` |
 | `text-chat` | `text-chat-nemotron-35-lightning` |
 | `omni-chat` | `omni-chat-nemotron3-nano-30b-a3b-bf16` |
@@ -381,6 +382,7 @@ validates all configured models before downloading any; both accept the same
 | `speech-fish-realtime1-mini-thinker` | [Fish Audio Community License 1.1](https://huggingface.co/fishaudio/realtime1-mini-thinker/blob/main/LICENSE) |
 | `speech-tts-drama-3` | Fish Audio Community License 1.0; revenue, hosted-service, attribution, and voice-consent terms |
 | `speech-tts-breeze-2` | BreezeBlue Research and Non-Commercial License; weights and self-hosted outputs are for research and non-commercial use |
+| `vision-chat-muse-glimmer-1.5-30b-int4` and its DFlash-2 assistant | Apache-2.0 plus Meta’s bundled usage policy for users aged 18 and older |
 | `vision-chat-muse-glimmer-30b` | Apache-2.0 plus Meta's bundled usage policy; upstream says the model is not intended for download or use by people under 18 |
 | `vision-chat-q38-flash-next-mixed`, `vision-chat-q38-flash-next-3bit`, `vision-chat-q38-flash-next-3bit-native-ple`, `vision-chat-q38-flash-next-4bit` | Qwen Community License 1.0; redistribution, attribution, and restricted-use terms |
 | `vision-segment-sam31` | Meta SAM License custom use, trade-control, attribution, and redistribution conditions |
@@ -693,6 +695,17 @@ license and notice files.
 `Qwen3.6-35B-A3B-UD-Q4_K_M.gguf` quant. It is the llama.cpp/GGUF companion to
 the Apple Silicon MLX `text-chat-q36-nano` path and is the default chat model
 for Linux CUDA hosts.
+
+`vision-chat-muse-glimmer-1.5-30b-int4` pins
+[Meta’s INT4 target](https://huggingface.co/meta-models/Muse-Glimmer-1.5-30B-INT4/tree/a40eef960bfbb0afd41ced4ba1fc168f46d968bf)
+at `a40eef960bfbb0afd41ced4ba1fc168f46d968bf` and installs
+[Meta’s matching DFlash-2 assistant](https://huggingface.co/meta-models/Muse-Glimmer-1.5-30B-INT4-assistant/tree/1966a87abdb368b106ae19d1382667ecf6d0b928)
+at `1966a87abdb368b106ae19d1382667ecf6d0b928`. Both are explicit downloads.
+The native runtime preserves the original 256-weight groups, FP16 scales and
+fractional offsets. It applies dynamic INT8 activation quantization to the
+target projections and group-32 Q4 rounding to global keys and values.
+The assistant uses BF16 activations, its own five attention layers, and the
+target’s embedding and output matrices. See [Glimmer 1.5](./runtime/text.md#glimmer-1-5-int4).
 
 `vision-chat-muse-glimmer-30b` pins Sawfwair's 21.38 GB selective MLX Q4
 artifact at revision `6532e898dc5c1a55b51b1b108cd36728b79be751`. Its conversion
@@ -2331,6 +2344,7 @@ separately addressable for repair and inspection, appear in `model list` and
 | `text-agent-ornith-35b-mtp` | `ornith-ai/Ornith-1.5-35B-A3B` | Ornith 1.5 Q6, Q8, and BF16 MLX targets |
 | `text-chat-gemma4-12b-mtp` | `google/gemma-4-12B-it-assistant` | `text-chat-gemma4-12b`, `vision-chat-gemma4-12b` |
 | `text-chat-laguna-s-2-1-dflash` | `poolside/Laguna-S-2.1-DFlash` | `text-chat-laguna-s-2-1` |
+| `vision-chat-muse-glimmer-1.5-30b-int4-dflash2` | `meta-models/Muse-Glimmer-1.5-30B-INT4-assistant` | `vision-chat-muse-glimmer-1.5-30b-int4` |
 | `vision-chat-muse-glimmer-30b-dflash2` | `z-lab/Muse-Glimmer-30B-DFlash2` | `vision-chat-muse-glimmer-30b` |
 | `vision-chat-muse-glimmer-30b-assistant` | `meta-models/Muse-Glimmer-30B-assistant` | Existing Muse Glimmer installs (compatible fallback) |
 | `text-chat-nemotron-35-lightning-dspark` | `Sawfwair/NVIDIA-Nemotron-3.5-Lightning-30B-A3B-NVFP4-DSpark-MLX` | `text-chat-nemotron-35-lightning` |

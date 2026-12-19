@@ -1,4 +1,5 @@
 import Foundation
+import MereRunTensor
 import MLX
 import MLXFast
 import MLXNN
@@ -16,7 +17,8 @@ final class MuseGlimmerAssistantMLP: Module {
     }
 
     func callAsFunction(_ x: MLXArray) -> MLXArray {
-        downProj(MLXNN.silu(gateProj(x)) * upProj(x))
+        let input = FractionalQ4Input(x, for: gateProj, quantize: false)
+        return downProj(MLXNN.silu(input(gateProj)) * input(upProj))
     }
 }
 
@@ -79,35 +81,40 @@ final class MuseGlimmerAssistantAttention: Module {
         super.init()
     }
 
-    func callAsFunction(_ x: MLXArray, cache: Gemma4AttentionCache) -> MLXArray {
+    func callAsFunction(_ x: MLXArray, cache: Gemma4AttentionCache, packedMask: MuseGlimmerWindowMask?) -> MLXArray {
         let batch = x.dim(0)
         let sequence = x.dim(1)
         let offset = cache.offset
-        var queries = qProj(x)
+        let input = FractionalQ4Input(x, for: qProj, quantize: false)
+        var queries = input(qProj)
             .reshaped(batch, sequence, headCount, headDimension)
             .transposed(0, 2, 1, 3)
-        var keys = kProj(x)
+        var keys = input(kProj)
             .reshaped(batch, sequence, keyValueHeadCount, headDimension)
             .transposed(0, 2, 1, 3)
-        let values = vProj(x)
+        let values = input(vProj)
             .reshaped(batch, sequence, keyValueHeadCount, headDimension)
             .transposed(0, 2, 1, 3)
         queries = rope(qNorm(queries), offset: offset)
         keys = rope(kNorm(keys), offset: offset)
         let state = cache.attentionState(appending: keys, values: values)!
-        let mask = usesDFlash2BlockMask
-            ? blockSlidingMask(
+        let mask = if let packedMask {
+            packedMask.mode(keys: state.0.dim(2), sliding: true)
+        } else if usesDFlash2BlockMask {
+            blockSlidingMask(
                 queryLength: sequence,
                 queryOffset: offset,
                 keyLength: state.0.dim(2),
                 dtype: x.dtype
             )
-            : bidirectionalSlidingMask(
+        } else {
+            bidirectionalSlidingMask(
                 queryLength: sequence,
                 queryOffset: offset,
                 keyLength: state.0.dim(2),
                 dtype: x.dtype
             )
+        }
         let attended = MLXFast.scaledDotProductAttention(
             queries: queries,
             keys: state.0,
@@ -125,10 +132,11 @@ final class MuseGlimmerAssistantAttention: Module {
         let batch = context.dim(0)
         let sequence = context.dim(1)
         let offset = cache.offset
-        var keys = kProj(context)
+        let input = FractionalQ4Input(context, for: kProj, quantize: false)
+        var keys = input(kProj)
             .reshaped(batch, sequence, keyValueHeadCount, headDimension)
             .transposed(0, 2, 1, 3)
-        let values = vProj(context)
+        let values = input(vProj)
             .reshaped(batch, sequence, keyValueHeadCount, headDimension)
             .transposed(0, 2, 1, 3)
         keys = rope(kNorm(keys), offset: offset)
@@ -207,12 +215,14 @@ final class MuseGlimmerAssistantDecoderLayer: Module {
             self._attentionConv.wrappedValue = MuseGlimmerGroupedDynamicCausalConv(
                 hiddenSize: config.hiddenSize,
                 kernelSize: dflash2.convKernelSize,
-                groupSize: dflash2.convGroupSize
+                groupSize: dflash2.convGroupSize,
+                accumulateInFloat32: config.isPackedDFlash2
             )
             self._mlpConv.wrappedValue = MuseGlimmerGroupedDynamicCausalConv(
                 hiddenSize: config.hiddenSize,
                 kernelSize: dflash2.convKernelSize,
-                groupSize: dflash2.convGroupSize
+                groupSize: dflash2.convGroupSize,
+                accumulateInFloat32: config.isPackedDFlash2
             )
         } else {
             self._attentionConv.wrappedValue = nil
@@ -221,11 +231,11 @@ final class MuseGlimmerAssistantDecoderLayer: Module {
         super.init()
     }
 
-    func callAsFunction(_ x: MLXArray, cache: Gemma4AttentionCache) -> MLXArray {
+    func callAsFunction(_ x: MLXArray, cache: Gemma4AttentionCache, packedMask: MuseGlimmerWindowMask?) -> MLXArray {
         if let attentionConv, let mlpConv {
             let attentionInput = attentionConv.prepare(inputNorm(x))
             let attended = x + attentionConv.finish(
-                attention(attentionInput.hidden, cache: cache),
+                attention(attentionInput.hidden, cache: cache, packedMask: packedMask),
                 dynamic: attentionInput.dynamic
             )
             let mlpInput = mlpConv.prepare(postAttentionNorm(attended))
@@ -234,7 +244,7 @@ final class MuseGlimmerAssistantDecoderLayer: Module {
                 dynamic: mlpInput.dynamic
             )
         }
-        let attended = x + attention(inputNorm(x), cache: cache)
+        let attended = x + attention(inputNorm(x), cache: cache, packedMask: packedMask)
         return attended + mlp(postAttentionNorm(attended))
     }
 
@@ -320,22 +330,27 @@ final class MuseGlimmerAssistantModel: Module {
     ) -> MuseGlimmerAssistantDraftOutput {
         precondition(speculativeTokenCount > 0 && speculativeTokenCount < config.blockSize)
         let batch = anchorTokens.dim(0)
+        // Glimmer 1.5 attends bidirectionally over the complete trained block.
+        // The verification width selects a prefix only after all draft layers.
+        let packed = config.quantization?.isFractionalQ4 == true
+        let maskCount = packed ? config.blockSize - 1 : speculativeTokenCount
         let masks = MLX.full(
-            [batch, speculativeTokenCount],
+            [batch, maskCount],
             values: MLXArray(Int32(config.maskTokenId))
         )
         let inputIds = concatenated(
             [anchorTokens.reshaped(batch, 1).asType(.int32), masks],
             axis: 1
         )
-        var hidden = config.isDFlash2
+        var hidden = config.isDFlash2 && !packed
             ? target.inputEmbeddings(for: inputIds) * (config.dflash2?.inputEmbeddingScale ?? 1)
             : target.rawInputEmbeddings(for: inputIds)
+        let mask = packed ? MuseGlimmerWindowMask(queries: hidden.dim(1), window: config.slidingWindow, causal: false) : nil
         for (index, layer) in layers.enumerated() {
-            hidden = layer(hidden, cache: cache[index])
+            hidden = layer(hidden, cache: cache[index], packedMask: mask)
         }
-        hidden = norm(hidden)[0..., 1..., 0...]
-        let logits = config.isDFlash2
+        hidden = norm(hidden)[0..., 1..<(1 + speculativeTokenCount), 0...]
+        let logits = config.isDFlash2 && !packed
             ? target.outputLogits(from: hidden)
             : target.rawOutputLogits(from: hidden)
         return MuseGlimmerAssistantDraftOutput(hidden: hidden, logits: logits)
@@ -362,7 +377,7 @@ final class MuseGlimmerAssistantModel: Module {
     ) -> MuseGlimmerDFlash2Selection? {
         candidateSelector?.select(
             hidden: draft.hidden,
-            logits: draft.logits,
+            logits: config.isPackedDFlash2 ? draft.logits.asType(.float32) : draft.logits,
             anchorTokenIds: anchorTokens,
             temperature: temperature
         )

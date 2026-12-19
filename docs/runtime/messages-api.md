@@ -217,6 +217,11 @@ validation.
 
 ## Connect Claude Code
 
+The example below uses the original Glimmer 30B. To use
+[Glimmer 1.5 INT4](./text.md#glimmer-1-5-int4), install its matching pair and
+use `vision-chat-muse-glimmer-1.5-30b-int4` as the model ID in both the
+server and client. Constrained requests use the target alone.
+
 Start the server explicitly with an installed model:
 
 ```sh

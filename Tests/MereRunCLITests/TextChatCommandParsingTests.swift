@@ -294,6 +294,15 @@ final class TextChatCommandParsingTests: XCTestCase {
         )
     }
 
+    func testGlimmer15PackedModelRoutesToNativeVisionChat() throws {
+        let id = MuseGlimmerResources.glimmer15ModelId
+        let command = try TextChat.parse(["--model", id, "--image", "a.png",
+                                          "--reasoning-effort", "0.75", "--prompt", "Describe this."])
+        XCTAssertEqual(command.model, id)
+        XCTAssertTrue(TextChat.backendDescription(for: command.model).contains("native MLX"))
+        XCTAssertEqual(try gate("--model", id, "--image", "a.png", "--reasoning-effort", "0.75").violations, [])
+    }
+
     func testMuseGlimmerParsesNativeMultimodalReasoningContract() throws {
         let command = try TextChat.parse([
             "--model", MuseGlimmerResources.modelId,
