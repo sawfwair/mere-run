@@ -30,8 +30,8 @@ struct NemoMetalTestGPU {
         try encode([op], position: position, rows: rows)
     }
 
-    func pipeline(_ name: String) throws -> MTLComputePipelineState {
-        let fn = try XCTUnwrap(library.makeFunction(name: name))
+    func pipeline(_ name: String, in source: MTLLibrary? = nil) throws -> MTLComputePipelineState {
+        let fn = try XCTUnwrap((source ?? library).makeFunction(name: name))
         return try device.makeComputePipelineState(function: fn)
     }
 

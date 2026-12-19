@@ -1,7 +1,7 @@
 #if os(macOS) && arch(arm64)
 enum NemoMetalSource {
     static let library = [algebra, experts, attention, indexer, draft].joined(separator: "\n")
-    static let algebra = """
+    static let common = """
     #include <metal_stdlib>
     using namespace metal;
     // d = (rows, absolute first position, input width, output width).
@@ -15,6 +15,13 @@ enum NemoMetalSource {
         float a = max(16.f * tanh(bf(x) / 16.f), 0.f);
         return bf(a*a);
     }
+    inline float e2(uint q) {
+        // Twice the eight E2M1 magnitudes in low-to-high nibble order.
+        float v=float((0xc8643210u>>(4*(q&7u)))&15u)*.5f;
+        return (q&8u)?-v:v;
+    }
+    """
+    static let algebra = common + "\n" + """
     inline float sum256(float x, uint t, threadgroup float *tmp) {
         float s = simd_sum(x);
         if ((t&31)==0) tmp[t/32] = s;
@@ -127,11 +134,6 @@ enum NemoMetalSource {
     }
 
     // One packed UInt32 holds eight low-nibble-first E2M1 values.
-    inline float e2(uint q) {
-        // Twice the eight E2M1 magnitudes in low-to-high nibble order.
-        float v=float((0xc8643210u>>(4*(q&7u)))&15u)*.5f;
-        return (q&8u)?-v:v;
-    }
     kernel void expert(F x, device const uint *packed, device const uchar *scale,
                        device const uint *ids, F out, ARGS) {
         uint o=gid/32, slot=o/d.w;

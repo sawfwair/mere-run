@@ -13,18 +13,38 @@ struct NemoMetalOperation {
     let mode: Mode
     var sparseOnly = false
     var prefillExpert: (pipeline: MTLComputePipelineState, jobs: MTLBuffer, dispatch: MTLBuffer)?
+    var promptPipeline: (state: MTLComputePipelineState, threads: Int)?
+    var promptMatrix: (pack: MTLComputePipelineState, project: MTLComputePipelineState, packed: MTLBuffer, square: Bool)?
     enum Mode { case routes, rows, matrix, recurrence, scores, ranks, selection, hidden, head }
 
     func encode(_ encoder: MTLComputeCommandEncoder, position: Int, rows: Int) {
         let span = position + rows
         if sparseOnly && span <= 2048 { return }
+        let wide = rows >= 128 && rows.isMultiple(of: 64)
+        if wide, let matrix = promptMatrix {
+            encoder.setComputePipelineState(matrix.pack)
+            encoder.setBuffer(buffers[0], offset: 0, index: 0)
+            encoder.setBuffer(matrix.packed, offset: 0, index: 1)
+            encoder.dispatchThreads(MTLSize(width: rows*input/4, height: 1, depth: 1),
+                                    threadsPerThreadgroup: MTLSize(width: 256, height: 1, depth: 1))
+            encoder.setComputePipelineState(matrix.project)
+            encoder.setBuffer(matrix.packed, offset: 0, index: 0)
+            encoder.setBuffer(buffers[1], offset: 0, index: 1)
+            encoder.setBuffer(buffers[2], offset: 0, index: 2)
+            var shape = SIMD4<UInt32>(UInt32(rows), matrix.square ? 1 : 0, UInt32(input), UInt32(output))
+            encoder.setBytes(&shape, length: 16, index: 29)
+            encoder.dispatchThreadgroups(MTLSize(width: output/128, height: rows/64, depth: 1),
+                                         threadsPerThreadgroup: MTLSize(width: 128, height: 1, depth: 1))
+            return
+        }
         let batch = mode == .matrix || mode == .head
         if mode == .routes && rows <= 4 { return }
         let expert = rows > 4 ? prefillExpert : nil
         let tiled = mode == .matrix && rows > 4
         // Matrix variants cover one, two, four and tiled multiples of four.
         let index = tiled ? 3 : (batch ? rows.trailingZeroBitCount : 0)
-        encoder.setComputePipelineState(expert?.pipeline ?? pipelines[index])
+        let prompt = wide ? promptPipeline : nil
+        encoder.setComputePipelineState(prompt?.state ?? expert?.pipeline ?? pipelines[index])
         for (i, buffer) in buffers.enumerated() {
             let offset = mode == .head && i == 0 ? position * 3072 * 4 : 0
             let binding = i == 3 ? (expert?.jobs ?? buffer) : buffer
@@ -42,10 +62,11 @@ struct NemoMetalOperation {
         if let expert {
             // groupRoutes emits two consecutive uint3 dispatch records, w1 then w2.
             encoder.dispatchThreadgroups(indirectBuffer: expert.dispatch, indirectBufferOffset: input == 768 ? 0 : 12,
-                                         threadsPerThreadgroup: MTLSize(width: 256, height: 1, depth: 1))
+                                         threadsPerThreadgroup: MTLSize(width: prompt?.threads ?? 256, height: 1, depth: 1))
             return
         }
         // One SIMD group computes a 4 x 4 tile in the prefill projections.
+        let threads = prompt?.threads ?? self.threads
         let n: Int
         switch mode {
         case .matrix: n = tiled ? (threads / 4) * (rows / 4) : threads
@@ -60,6 +81,7 @@ struct NemoMetalOperation {
 
 final class NemoMetalPlan {
     let device: MTLDevice
+    let batchRows: Int
     let pipelines: [String: MTLComputePipelineState]
     var buffers = [String: MTLBuffer]()
     var ops = [NemoMetalOperation]()
@@ -69,9 +91,14 @@ final class NemoMetalPlan {
         self.device = device
         let source = NemoMetalSource.library
         let lib = try device.makeLibrary(source: source, options: nil)
-        pipelines = try Dictionary(uniqueKeysWithValues: lib.functionNames.map {
-            ($0, try device.makeComputePipelineState(function: lib.makeFunction(name: $0)!))
-        })
+        var kernels = [String: MTLComputePipelineState]()
+        for library in [lib, try NemoMetalPrefill.library(device: device)].compactMap({ $0 }) {
+            for name in library.functionNames {
+                kernels[name] = try device.makeComputePipelineState(function: library.makeFunction(name: name)!)
+            }
+        }
+        pipelines = kernels
+        batchRows = kernels["packRows"] == nil ? NemoMetalDecoder.prefillRows : NemoMetalPrefill.rows
         try NemoChonkCheckpoint.visit(root: root, metadataOnly: false, draft: draft) { tensor, data in
             let name = tensor.name
             if name.hasPrefix("vision") || name.hasPrefix("patch_") || name.hasPrefix("pre_mm") { return }
@@ -82,7 +109,11 @@ final class NemoMetalPlan {
             }
         }
         let capacity = NemoMetalDecoder.capacity
-        let rows = NemoMetalDecoder.prefillRows
+        let rows = batchRows
+        if pipelines["packRows"] != nil { try allocate("packedRows", rows*12288/2) }
+        // A route job needs two header words plus its slots. Each of the
+        // 512 experts can add at most one partial job to a full batch.
+        let jobs = max(NemoMetalDecoder.prefillRows*10*6, (512 + rows*10/32)*34)
         for (name, count) in [
             "ids": capacity + 1, "hidden": capacity*3072, "streams": rows*9216, "logits": 2*262144,
             "indexK": rows*128, "indexQ": rows*512, "indexNorm": rows*3072, "indexWeights": rows*4,
@@ -91,7 +122,7 @@ final class NemoMetalPlan {
             "dt": rows*24, "beta": rows*72, "gate": rows*1536, "factors": rows*96, "scores": rows*16*2048,
             "attended": rows*4096, "gated": rows*1536, "update": rows*3072, "norm": rows*3072,
             "shortcut": rows*3072, "dense": rows*12288, "shared": rows*3072, "router": rows*512,
-            "jobs": rows*10*6, "dispatch": 6,
+            "jobs": jobs, "dispatch": 6,
             "slots": rows*10, "scales": rows*10, "latent": rows*768, "up": rows*10*4096, "down": rows*10*768,
             "routed": rows*3072, "pair": rows*6144, "residual": rows*3072, "draft": 3072
         ] { try allocate(name, count) }
@@ -112,8 +143,15 @@ final class NemoMetalPlan {
                          threads: threads, input: input, output: output, mode: mode))
     }
 
+    private func prompt(_ name: String, threads: Int) {
+        if let state = pipelines[name] { ops[ops.count-1].promptPipeline = (state, threads) }
+    }
+
     func matrix(_ x: String, _ weight: String, _ y: String, _ width: Int, _ height: Int, _ kind: String = "linear") {
         op(kind, [x, layer + weight + ".weight", y], height*32, width, height, mode: .matrix)
+        if height.isMultiple(of: 128), kind != "router", let pack = pipelines["packRows"] {
+            ops[ops.count-1].promptMatrix = (pack, pipelines["densePrompt"]!, buffers["packedRows"]!, kind == "square")
+        }
     }
 
     func read(_ name: String, _ target: String = "norm") {
@@ -132,10 +170,12 @@ final class NemoMetalPlan {
         matrix("shortcut", "gate", "router", 3072, 512, "router")
         op("route", ["router", layer + "router_biases", "slots", "scales"], 32)
         op("groupRoutes", ["slots", "jobs", "dispatch"], 256, mode: .routes)
+        prompt("groupPrompt", threads: 256)
         matrix("shortcut", "routed_expert_down_proj", "latent", 3072, 768)
         for (name, input, output, cols, rows) in [("w1", "latent", "up", 768, 4096), ("w2", "up", "down", 4096, 768)] {
             let prefix = layer + "experts.\(name).weight"
             op("expert", [input, prefix, prefix + "_scale", "slots", output], rows*10*32, cols, rows)
+            prompt("expertPrompt", threads: 128)
             ops[ops.count-1].prefillExpert = (pipelines["groupedExpert"]!, buffers["jobs"]!, buffers["dispatch"]!)
         }
         op("combine", ["down", "scales", layer + "routed_expert_norm.weight", "latent"], 256)
@@ -188,7 +228,9 @@ final class NemoMetalPlan {
         for i in start..<ops.count { ops[i].sparseOnly = true }
         matrix("norm", "attention.wq", "q", 3072, 4096)
         op("score", ["q", layer + "k", "scores", "selected"], 16*32, mode: .scores)
+        prompt("scorePrompt", threads: 2*32)
         op("attend", ["scores", layer + "v", "attended", "selected"], 16*256)
+        prompt("attendPrompt", threads: 4*256)
         matrix("attended", "attention.wo", "update", 4096, 3072)
     }
 }

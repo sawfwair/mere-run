@@ -1,46 +1,56 @@
 #if os(macOS) && arch(arm64)
 extension NemoMetalSource {
-    static let experts = """
-    // A threadgroup buckets all routes by expert. Each job holds up to four
-    // original slot numbers so both projections can scatter to the original
-    // row order before the weighted reduction.
-    struct ExpertJob {
-        uint expert, count, slots[4];
-    };
-    kernel void groupRoutes(device const uint *ids, device ExpertJob *jobs,
-                            device uint *dispatch, ARGS) {
-        threadgroup atomic_uint counts[512], total;
-        threadgroup uint starts[512];
-        uint ranks[\((NemoMetalDecoder.prefillRows * 10 + 255) / 256)];
-        if(!tid) atomic_store_explicit(&total,0u,memory_order_relaxed);
-        for(uint i=tid;i<512;i+=256) atomic_store_explicit(&counts[i],0u,memory_order_relaxed);
-        threadgroup_barrier(mem_flags::mem_threadgroup);
-        for(uint i=tid;i<d.x*10;i+=256)
-            ranks[i/256]=atomic_fetch_add_explicit(&counts[ids[i]],1u,memory_order_relaxed);
-        threadgroup_barrier(mem_flags::mem_threadgroup);
-        for(uint i=tid;i<512;i+=256) {
-            uint n=atomic_load_explicit(&counts[i],memory_order_relaxed);
-            if(n) starts[i]=atomic_fetch_add_explicit(&total,(n+3)/4,memory_order_relaxed);
-        }
-        threadgroup_barrier(mem_flags::mem_threadgroup);
-        for(uint i=tid;i<d.x*10;i+=256) {
-            uint expert=ids[i], rank=ranks[i/256];
-            uint j=starts[expert]+rank/4;
-            jobs[j].slots[rank%4]=i;
-            if(rank%4==0) {
-                jobs[j].expert=expert;
-                jobs[j].count=min(4u,atomic_load_explicit(&counts[expert],memory_order_relaxed)-rank);
+    // Both libraries share the job layout and the indirect dispatch writer.
+    // Record original slot numbers for the weighted reduction after scatter.
+    static func grouping(_ kernel: String, rows: Int, span: Int) -> String {
+        """
+        struct ExpertJob {
+            uint expert, count, slots[\(span)];
+        };
+        kernel void \(kernel)(device const uint *ids, device ExpertJob *jobs, device uint *dispatch, ARGS) {
+            constexpr uint span=\(span);
+            threadgroup atomic_uint counts[512], total;
+            threadgroup uint starts[512];
+            uint ranks[\((rows*10+255)/256)];
+            if(!tid) atomic_store_explicit(&total,0u,memory_order_relaxed);
+            for(uint i=tid;i<512;i+=256) atomic_store_explicit(&counts[i],0u,memory_order_relaxed);
+            threadgroup_barrier(mem_flags::mem_threadgroup);
+            for(uint i=tid;i<d.x*10;i+=256)
+                ranks[i/256]=atomic_fetch_add_explicit(&counts[ids[i]],1u,memory_order_relaxed);
+            threadgroup_barrier(mem_flags::mem_threadgroup);
+            for(uint i=tid;i<512;i+=256) {
+                uint n=atomic_load_explicit(&counts[i],memory_order_relaxed);
+                if(n) starts[i]=atomic_fetch_add_explicit(&total,(n+span-1)/span,memory_order_relaxed);
+            }
+            threadgroup_barrier(mem_flags::mem_threadgroup);
+            for(uint i=tid;i<d.x*10;i+=256) {
+                uint expert=ids[i], rank=ranks[i/256];
+                uint j=starts[expert]+rank/span;
+                jobs[j].slots[rank%span]=i;
+                if(rank%span==0) {
+                    jobs[j].expert=expert;
+                    jobs[j].count=min(span,atomic_load_explicit(&counts[expert],memory_order_relaxed)-rank);
+                }
+            }
+            if(!tid) {
+                uint n=atomic_load_explicit(&total,memory_order_relaxed);
+                if(span==32) {
+                    dispatch[0]=4096/64;
+                    dispatch[3]=768/64;
+                    dispatch[1]=dispatch[4]=n;
+                    dispatch[2]=dispatch[5]=1;
+                    return;
+                }
+                // Eight SIMD groups per threadgroup, two features per SIMD group.
+                dispatch[0]=n*(4096/16);
+                dispatch[3]=n*(768/16);
+                dispatch[1]=dispatch[2]=dispatch[4]=dispatch[5]=1;
             }
         }
-        if(!tid) {
-            uint n=atomic_load_explicit(&total,memory_order_relaxed);
-            // Eight SIMD groups per threadgroup, two features per SIMD group.
-            dispatch[0]=n*(4096/16);
-            dispatch[3]=n*(768/16);
-            dispatch[1]=dispatch[2]=dispatch[4]=dispatch[5]=1;
-        }
+        """
     }
 
+    static let experts = grouping("groupRoutes", rows: NemoMetalDecoder.prefillRows, span: 4) + "\n" + """
     template<uint R>
     inline void projectExpert(F x, device const uint *packed, device const uchar *scale,
                               device const ExpertJob &job, F out, uint4 d, uint col, uint lane) {

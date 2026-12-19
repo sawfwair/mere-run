@@ -1,0 +1,154 @@
+#if os(macOS) && arch(arm64)
+import Metal
+
+/// Metal 4 matrix kernels for wide prompt batches on Apple10 GPUs.
+enum NemoMetalPrefill {
+    static let rows = 512
+
+    static func library(device: MTLDevice) throws -> MTLLibrary? {
+        guard #available(macOS 26.2, *), device.supportsFamily(.apple10) else { return nil }
+        let options = MTLCompileOptions()
+        options.languageVersion = .version4_0
+        return try device.makeLibrary(source: source, options: options)
+    }
+
+    static let source = [
+        headers, NemoMetalSource.common, NemoMetalSource.grouping("groupPrompt", rows: rows, span: 32), matrices, attention
+    ].joined(separator: "\n")
+    static let headers = """
+    #include <metal_tensor>
+    #include <MetalPerformancePrimitives/MetalPerformancePrimitives.h>
+    """
+    static let matrices = """
+    using namespace mpp::tensor_ops;
+
+    // Projection inputs already hold BF16 values in FP32 slots.
+    kernel void packRows(device const float4 *x, device bfloat4 *packed, uint gid [[thread_position_in_grid]]) {
+        packed[gid]=bfloat4(x[gid]);
+    }
+
+    kernel void densePrompt(device bfloat *x, device bfloat *w, device float *y,
+                            constant uint4 &d [[buffer(29)]], uint2 tile [[threadgroup_position_in_grid]]) {
+        constexpr int M=64, N=128, K=64;
+        uint col=tile.x*N, row=tile.y*M;
+        int k=int(d.z);
+        auto a=tensor(x+row*k,dextents<int,2>{k,M},array<int,2>{1,k});
+        auto b=tensor(w+col*k,dextents<int,2>{k,N},array<int,2>{1,k});
+        constexpr auto desc=matmul2d_descriptor(M,N,K,false,true,false,matmul2d_descriptor::mode::multiply_accumulate);
+        matmul2d<desc,execution_simdgroups<4>> op;
+        auto av=a.slice<K,M>(0,0);
+        auto bv=b.slice<K,N>(0,0);
+        auto acc=op.get_destination_cooperative_tensor<decltype(av),decltype(bv),float>();
+        for(ushort i=0;i<acc.get_capacity();i++) acc[i]=0;
+        for(int i=0;i<k;i+=K) {
+            auto u=a.slice<K,M>(i,0);
+            auto v=b.slice<K,N>(i,0);
+            op.run(u,v,acc);
+        }
+        for(ushort i=0;i<acc.get_capacity();i++) {
+            auto pos=acc.get_multidimensional_index(i);
+            float value=d.y?activation(acc[i]):bf(acc[i]);
+            y[(row+pos[1])*d.w+col+pos[0]]=value;
+        }
+    }
+
+    // Stage only one K tile. The checkpoint's E2M1 magnitudes and power-of-two
+    // scales expand directly to BF16. Accumulate both projections in FP32.
+    kernel void expertPrompt(device const float *x, device const uint *packed,
+                             device const uchar *scale, device const ExpertJob *jobs, device float *y,
+                             constant uint4 &d [[buffer(29)]], uint2 tile [[threadgroup_position_in_grid]],
+                             uint tid [[thread_index_in_threadgroup]]) {
+        constexpr int M=32, N=64, K=64, stride=K+8;
+        threadgroup bfloat left[M*stride], right[N*stride];
+        uint col=tile.x*N;
+        device const ExpertJob &job=jobs[tile.y];
+        tensor<threadgroup bfloat,dextents<int,2>,tensor_inline> a(left,dextents<int,2>{K,M},array<int,2>{1,stride});
+        tensor<threadgroup bfloat,dextents<int,2>,tensor_inline> b(right,dextents<int,2>{K,N},array<int,2>{1,stride});
+        constexpr auto desc=matmul2d_descriptor(M,N,K,false,true,false,matmul2d_descriptor::mode::multiply_accumulate);
+        matmul2d<desc,execution_simdgroups<4>> op;
+        auto av=a.slice<K,M>(0,0);
+        auto bv=b.slice<K,N>(0,0);
+        auto acc=op.get_destination_cooperative_tensor<decltype(av),decltype(bv),float>();
+        for(ushort i=0;i<acc.get_capacity();i++) acc[i]=0;
+        for(uint i=0;i<d.z;i+=K) {
+            threadgroup_barrier(mem_flags::mem_threadgroup);
+            for(uint u=tid*4;u<M*K;u+=128*4) {
+                uint r=u/K, c=u%K;
+                uint slot=job.slots[min(r,job.count-1)];
+                uint ix=(d.z==768 ? slot/10 : slot)*d.z+i+c;
+                *((threadgroup bfloat4*)(left+r*stride+c))=bfloat4(*((device const float4*)(x+ix)));
+            }
+            for(uint u=tid*8;u<N*K;u+=128*8) {
+                uint r=u/K, c=u%K;
+                uint ix=((job.expert*d.w+col+r)*d.z+i+c);
+                uint bits=packed[ix/8];
+                float s=as_type<float>(uint(scale[ix/32])<<23);
+                for(uint j=0;j<8;j++) {
+                    right[r*stride+c+j]=bfloat(e2(bits)*s);
+                    bits>>=4;
+                }
+            }
+            threadgroup_barrier(mem_flags::mem_threadgroup);
+            op.run(av,bv,acc);
+        }
+        for(ushort i=0;i<acc.get_capacity();i++) {
+            auto pos=acc.get_multidimensional_index(i);
+            if(uint(pos[1])<job.count) {
+                float v=d.z==768?activation(acc[i]):bf(acc[i]);
+                y[job.slots[pos[1]]*d.w+col+pos[0]]=v;
+            }
+        }
+    }
+    """
+
+    // All 16 heads share the same selected keys. Reuse each key over eight
+    // dot products and each value over four independent softmax reductions.
+    static let attention = """
+    kernel void scorePrompt(F q,B keys,F scores,device const uint *selected,ARGS) {
+        uint i=gid/32, h=(i/d.z)*8, p=i%d.z;
+        uint row=h/16, key=d.y+row<2048?p:selected[row*2048+p];
+        float sum[8]={};
+        for(uint j=lane;j<256;j+=32) {
+            float k=float(keys[key*256+j]);
+            for(uint t=0;t<8;t++) sum[t]+=q[(h+t)*256+j]*k;
+        }
+        for(uint t=0;t<8;t++) {
+            float v=simd_sum(sum[t]);
+            if(!lane) scores[(h+t)*2048+p]=p<=d.y+row?v/16.f:-INFINITY;
+        }
+    }
+    kernel void attendPrompt(F scores,B values,F out,device const uint *selected,ARGS) {
+        uint h=(gid/256)*4, row=h/16, span=d.y+row+1;
+        uint end=min(2048u,span);
+        threadgroup bfloat4 buf[2048];
+        threadgroup float4 high[8], sums[8];
+        float4 m(-INFINITY), a[8];
+        for(uint i=tid;i<end;i+=256) {
+            for(uint t=0;t<4;t++) a[i/256][t]=scores[(h+t)*2048+i];
+            m=max(m,a[i/256]);
+        }
+        m=simd_max(m);
+        if(!lane) high[tid/32]=m;
+        threadgroup_barrier(mem_flags::mem_threadgroup);
+        m=simd_max(lane<8?high[lane]:float4(-INFINITY));
+        float4 den(0.f);
+        for(uint i=tid;i<end;i+=256) {
+            a[i/256]=exp(a[i/256]-m);
+            den+=a[i/256];
+        }
+        den=simd_sum(den);
+        if(!lane) sums[tid/32]=den;
+        threadgroup_barrier(mem_flags::mem_threadgroup);
+        float4 inv=1.f/simd_sum(lane<8?sums[lane]:float4(0.f));
+        for(uint i=tid;i<end;i+=256) buf[i]=bfloat4(a[i/256]*inv);
+        threadgroup_barrier(mem_flags::mem_threadgroup);
+        float4 y(0.f);
+        for(uint i=0;i<end;i++) {
+            uint key=span<=2048?i:selected[row*2048+i];
+            y+=float4(buf[i])*float(values[key*256+tid]);
+        }
+        for(uint t=0;t<4;t++) out[(h+t)*256+tid]=bf(y[t]);
+    }
+    """
+}
+#endif
