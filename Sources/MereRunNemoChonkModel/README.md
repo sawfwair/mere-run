@@ -20,8 +20,8 @@ On arm64 macOS with Apple GPU family 9 or later, eligible text requests
 use direct Metal by default. Set `MERERUN_NEMOCHONK_NATIVE_METAL=0` for
 MLX. Images and requests whose prompt plus permitted generation exceeds
 32,768 tokens always use MLX. Changing backends releases the resident
-weights before loading the other representation. Speculative proposals
-from the bundled head require `MERERUN_NEMOCHONK_MTP=1` and a Metal request.
+weights before loading the other representation. Metal uses the bundled MTP
+head by default. Set `MERERUN_NEMOCHONK_MTP=0` for target-only Metal.
 
 `NemoMetalPlan` binds the weights once per load. On Apple GPU family 10
 or later with macOS 26.2 or later, `NemoMetalPrefill` processes up to
@@ -107,7 +107,7 @@ The following tables compare the prefill implementations through commit
 | Backend | Content | Strict | Fixed-probe decode |
 | --- | ---: | ---: | ---: |
 | MLX (debug control) | 127/128 | 127/128 | — |
-| Metal (release default) | 127/128 | 127/128 | 42.6 tok/s |
+| Metal (target only) | 127/128 | 127/128 | 42.6 tok/s |
 | Metal + MTP (release) | 127/128 | 127/128 | 49.2 tok/s |
 
 All three missed the same vowel-removal task. The two Metal modes
@@ -119,7 +119,7 @@ Speed counts decode steps after the first streamed chunk, aggregated over
 The original questions are shorter than 128 tokens. A second pass
 prepended a neutral passage to reach 245–296 tokens per question and
 exercise matrix prefill.
-The 64-row control and the new default again scored 127/128 on both
+The 64-row control and the matrix path again scored 127/128 on both
 grades. All 128 final answers matched. Reasoning hashes differed on 33
 questions and generation lengths differed on 29. These measurements
 cover greedy text generation on this checkpoint.
@@ -185,3 +185,24 @@ and the document checks matched the earlier target's answers, reasoning
 hashes, token counts and finish reasons. The two-proposal run also
 matched those fields on all 128 extended questions. These checks do not
 establish equivalence for every prompt or sampling policy.
+
+### Default sampling with two proposals
+
+On the same M5 Max, the release API used temperature 1, top-p 1, min-p
+0.005 and high reasoning effort with prompt caching off. Each of the three
+256-token prompts ran with seeds 42 through 48. The remaining requests
+used seed 42. Rates exclude time to first output.
+
+| Measurement | Target only | Metal + MTP (default) |
+| --- | ---: | ---: |
+| 21 fixed-length requests | 44.0 tok/s | 54.0 tok/s |
+| Qwen4 suite, variable output length | 42.3 tok/s | 72.3 tok/s |
+| 256-token continuation after 31,541 tokens | 31.3 tok/s | 51.5 tok/s |
+| First output on 32,612-token retrieval | 29.9 s | 26.4 s |
+| First output on 32,603-token document | 30.6 s | 29.4 s |
+
+Both modes scored 128/128 on both grades and retrieved all seven codes
+and both document identifiers. Answers, reasoning hashes, token counts
+and finish reasons matched across all 159 pairs. The variable-length
+timings include two MTP requests that overlapped other host activity.
+Each long-context measurement is a single request per mode.

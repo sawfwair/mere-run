@@ -32,6 +32,12 @@ final class NemoChonkIntegrationTests: XCTestCase {
     }
 
     #if os(macOS) && arch(arm64)
+    func testMetalUsesMTPByDefaultAndHonorsOverride() {
+        XCTAssertTrue(NemoChonkGenerator.usesMTP(environment: [:]))
+        XCTAssertFalse(NemoChonkGenerator.usesMTP(environment: ["MERERUN_NEMOCHONK_MTP": "0"]))
+        XCTAssertTrue(NemoChonkGenerator.usesMTP(environment: ["MERERUN_NEMOCHONK_MTP": "1"]))
+    }
+
     func testMetalRequestBudgetAndFallbacks() {
         let enabled = ["MERERUN_NEMOCHONK_NATIVE_METAL": "1"]
         func metal(_ tokens: Int, supported: Bool = true, images: Bool = false, env: [String: String] = [:]) -> Bool {

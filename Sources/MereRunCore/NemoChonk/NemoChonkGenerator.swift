@@ -22,8 +22,13 @@ public actor NemoChonkGenerator: ChatGenerator {
     }
 
     private var loaded: (root: URL, tokenizer: NemoChonkTokenizer, backend: Backend, metal: Bool)?
-    private let mtp = MereRunEnvironmentSwitch.isEnabled("MERERUN_NEMOCHONK_MTP", default: false)
     #if os(macOS) && arch(arm64)
+    private let mtp = NemoChonkGenerator.usesMTP()
+
+    static func usesMTP(environment: [String: String] = ProcessInfo.processInfo.environment) -> Bool {
+        MereRunEnvironmentSwitch.isEnabled("MERERUN_NEMOCHONK_MTP", default: true, environment: environment)
+    }
+
     static func usesMetal(supported: Bool, hasImages: Bool, totalTokens: Int,
                           environment: [String: String] = ProcessInfo.processInfo.environment) -> Bool {
         supported && !hasImages && totalTokens <= NemoMetalDecoder.capacity

@@ -33,15 +33,17 @@ by default for up to 32,768 tokens, including the output budget. Set
 tokens, each sparse attention layer selects 2,048 keys from the entire
 visible prefix. Processing long prompts can take several minutes.
 
-To enable speculative decoding with the built-in multi-token prediction
-(MTP) head, set `MERERUN_NEMOCHONK_MTP=1`. The head proposes up to two
-tokens per pass from a shortlist. The target scores the full vocabulary
-and verifies each proposal. Speed depends on the prompt and sampling settings.
+Metal enables speculative decoding by default. The built-in multi-token
+prediction (MTP) head proposes up to two tokens per pass from a shortlist.
+The target sampler checks each proposal against the full vocabulary.
+Speed depends on the prompt and sampling settings.
+
+Set `MERERUN_NEMOCHONK_MTP=0` to keep Metal and disable speculation.
 
 ```bash
-MERERUN_NEMOCHONK_MTP=1 \
+MERERUN_NEMOCHONK_MTP=0 \
   mere.run text chat --model vision-chat-nemochonk-nano-95b-a7b \
-  --prompt "Explain tides." --max-tokens 256 --temperature 0 --stats
+  --prompt "Explain tides." --max-tokens 256 --stats
 ```
 
 Set `MERERUN_NEMOCHONK_NATIVE_METAL=0` to force MLX. Images, larger
