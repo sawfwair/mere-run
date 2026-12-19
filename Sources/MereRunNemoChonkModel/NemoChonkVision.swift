@@ -5,7 +5,9 @@ import MLXNN
 package struct NemoChonkImage {
     package let rows: Int
     package let columns: Int
-    let pixels: MLXArray
+    let rgba: [UInt8]
+    let width: Int
+    let height: Int
 
     // OpenCV INTER_CUBIC uses half-pixel coordinates and a = -0.75.
     static func resample(_ x: MLXArray, axis: Int, size: Int) -> MLXArray {
@@ -33,14 +35,22 @@ package struct NemoChonkImage {
         }
         rows = count(height)
         columns = count(width)
+        self.rgba = rgba
+        self.width = width
+        self.height = height
+    }
+
+    var pixels: MLXArray {
         let image = MLXArray(rgba).reshaped(height, width, 4).asType(.float32) / 255
         let rgb = 1 + (image[.ellipsis, ..<3] - 1) * image[.ellipsis, 3...]
         let resized = Self.resample(Self.resample(rgb, axis: 1, size: columns * 28), axis: 0, size: rows * 28)
         let mean = MLXArray([Float(0.48145466), 0.4578275, 0.40821073])
         let std = MLXArray([Float(0.26862954), 0.26130258, 0.27577711])
-        pixels = ((resized - mean) / std).asType(.bfloat16)
+        return ((resized - mean) / std).asType(.bfloat16)
     }
 }
+
+package typealias NemoChonkImagePlacement = (start: Int, image: NemoChonkImage)
 
 extension NemoChonkModel {
     static func angles(height: Int, width: Int) -> MLXArray {

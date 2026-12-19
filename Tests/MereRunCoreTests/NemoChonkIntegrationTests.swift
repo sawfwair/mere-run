@@ -1,4 +1,5 @@
 import Foundation
+import MediaIO
 import XCTest
 @testable import MereRunCore
 
@@ -38,10 +39,48 @@ final class NemoChonkIntegrationTests: XCTestCase {
         XCTAssertTrue(NemoChonkGenerator.usesMTP(environment: ["MERERUN_NEMOCHONK_MTP": "1"]))
     }
 
+    private func png(width: Int, height: Int, color: [UInt8]) throws -> String {
+        let pixels = Array(repeating: color, count: width*height).flatMap { $0 }
+        let image = try MediaImage(width: width, height: height, rgba8: pixels)
+        return "data:image/png;base64," + (try MediaImageIO.pngData(from: image)).base64EncodedString()
+    }
+
+    func testMetalBudgetIncludesOrderedImageGridsAndDelimiters() throws {
+        let a = try png(width: 29, height: 28, color: [255, 0, 0, 255])
+        let b = try png(width: 27, height: 56, color: [0, 0, 255, 255])
+        let request = ChatRequest(messages: [.init(role: .user, content: "", contentBlocks: [
+            .image(reference: a, identity: "a"), .text("x"), .image(reference: b, identity: "b")
+        ])])
+        let prompt = try NemoChonkPrompt(request, tokenizer: tokenizer())
+        let start = try XCTUnwrap(prompt.images.first?.start)
+        XCTAssertEqual(prompt.images.map(\.start), [start, start+4])
+        XCTAssertEqual(Array(prompt.tokens[start...]), [10, 10, 13, 1120, 10, 12, 10, 13, 4])
+        let budget = 32_768 - prompt.tokens.count
+        XCTAssertTrue(NemoChonkGenerator.usesMetal(supported: true, totalTokens: prompt.tokens.count+budget, environment: [:]))
+        XCTAssertFalse(NemoChonkGenerator.usesMetal(supported: true, totalTokens: prompt.tokens.count+budget+1, environment: [:]))
+    }
+
+    func testInstalledMetalVisionChangesAnswerWithImage() async throws {
+        let env = ProcessInfo.processInfo.environment
+        guard let path = env["MERERUN_NEMOCHONK_CHECKPOINT_ROOT"], env["MERERUN_TEST_NEMOCHONK_METAL"] == "1" else {
+            throw XCTSkip("Enable the installed NemoChonk Metal tests for real image generation.")
+        }
+        let generator = NemoChonkGenerator()
+        let red = try png(width: 336, height: 224, color: [255, 0, 0, 255])
+        let blue = try png(width: 336, height: 224, color: [0, 0, 255, 255])
+        for (image, color) in [(red, "red"), (blue, "blue")] {
+            let message = ChatMessage(role: .user, content: "What color is the image? Answer with one word.", imageUrl: image)
+            let request = ChatRequest(messages: [message], maxTokens: 256, temperature: 0, reasoningEffort: 0, showThinking: false)
+            let result = try await generator.chat(request, modelPath: path, progressHandler: nil)
+            XCTAssertEqual(result.response.trimmingCharacters(in: .whitespacesAndNewlines.union(.punctuationCharacters)).lowercased(), color)
+        }
+        await generator.unload()
+    }
+
     func testMetalRequestBudgetAndFallbacks() {
         let enabled = ["MERERUN_NEMOCHONK_NATIVE_METAL": "1"]
-        func metal(_ tokens: Int, supported: Bool = true, images: Bool = false, env: [String: String] = [:]) -> Bool {
-            NemoChonkGenerator.usesMetal(supported: supported, hasImages: images, totalTokens: tokens, environment: env)
+        func metal(_ tokens: Int, supported: Bool = true, env: [String: String] = [:]) -> Bool {
+            NemoChonkGenerator.usesMetal(supported: supported, totalTokens: tokens, environment: env)
         }
         XCTAssertTrue(metal(2048))
         XCTAssertTrue(metal(2049))
@@ -50,7 +89,6 @@ final class NemoChonkIntegrationTests: XCTestCase {
         XCTAssertTrue(metal(32_768, env: enabled))
         XCTAssertFalse(metal(32_769, env: enabled))
         XCTAssertFalse(metal(8192, supported: false, env: enabled))
-        XCTAssertFalse(metal(8192, images: true, env: enabled))
         XCTAssertFalse(metal(8192, env: ["MERERUN_NEMOCHONK_NATIVE_METAL": "0", "MERERUN_NEMOCHONK_MTP": "1"]))
     }
     #endif

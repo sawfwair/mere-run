@@ -29,16 +29,16 @@ public actor NemoChonkGenerator: ChatGenerator {
         MereRunEnvironmentSwitch.isEnabled("MERERUN_NEMOCHONK_MTP", default: true, environment: environment)
     }
 
-    static func usesMetal(supported: Bool, hasImages: Bool, totalTokens: Int,
+    static func usesMetal(supported: Bool, totalTokens: Int,
                           environment: [String: String] = ProcessInfo.processInfo.environment) -> Bool {
-        supported && !hasImages && totalTokens <= NemoMetalDecoder.capacity
+        supported && totalTokens <= NemoMetalDecoder.capacity
             && MereRunEnvironmentSwitch.isEnabled("MERERUN_NEMOCHONK_NATIVE_METAL", default: true, environment: environment)
     }
     #endif
 
-    private func wantsMetal(hasImages: Bool = false, totalTokens: Int = 0) -> Bool {
+    private func wantsMetal(totalTokens: Int = 0) -> Bool {
         #if os(macOS) && arch(arm64)
-        return Self.usesMetal(supported: NemoMetalDecoder.supported, hasImages: hasImages, totalTokens: totalTokens)
+        return Self.usesMetal(supported: NemoMetalDecoder.supported, totalTokens: totalTokens)
         #else
         return false
         #endif
@@ -112,7 +112,7 @@ public actor NemoChonkGenerator: ChatGenerator {
             let n = prompt.tokens.count
             let budget = min(request.maxTokens, context(request) - n)
             guard budget > 0 else { throw ChatRequestIssue("context-size", "Leave room for output after \(n) prompt tokens.") }
-            let metal = wantsMetal(hasImages: !prompt.images.isEmpty, totalTokens: n + budget)
+            let metal = wantsMetal(totalTokens: n + budget)
             try load(modelPath, progressHandler, tokenizer: tokenizer, useMetal: metal)
             guard let backend = loaded?.backend else { throw ChatRequestIssue("model", "NemoChonk is not loaded.") }
             let loadTime = Date().timeIntervalSince(start)
@@ -129,7 +129,7 @@ public actor NemoChonkGenerator: ChatGenerator {
                 }
             #if os(macOS) && arch(arm64)
             case .metal(let decoder):
-                logits = try decoder.prefill(prompt.tokens, limit: n + budget, speculate: mtp)
+                logits = try decoder.prefill(prompt.tokens, images: prompt.images, limit: n + budget, speculate: mtp)
             #endif
             }
             guard let logits else { throw ChatRequestIssue("messages", "Empty prompt.") }

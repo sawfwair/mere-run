@@ -314,11 +314,15 @@ ReLU runs in FP32. Constrained JSON and LoRA are unsupported.
 
 #### Native Metal and speculative decoding
 
-Text requests on arm64 macOS with Apple GPU family 9 or newer use Metal
-by default for up to 32,768 tokens, including the output budget. Set
+Text and image requests on arm64 macOS with Apple GPU family 9 or newer
+use Metal by default for up to 32,768 tokens, including the output budget. Set
 `--context-size 32768` to use that full budget in the CLI. After 2,048
 tokens, each sparse attention layer selects 2,048 keys from the entire
 visible prefix. Processing long prompts can take several minutes.
+
+The first image request loads the vision encoder alongside the text decoder.
+Each image contributes one token per 28 × 28 pixel cell after resizing,
+plus one separator per row. The API preserves the order of text and images.
 
 Metal enables speculative decoding by default. The built-in multi-token
 prediction (MTP) head proposes up to two tokens per pass from a shortlist.
@@ -333,8 +337,8 @@ MERERUN_NEMOCHONK_MTP=0 \
   --prompt "Explain tides." --max-tokens 256 --stats
 ```
 
-Set `MERERUN_NEMOCHONK_NATIVE_METAL=0` to force MLX. Images, larger
-budgets and older GPUs use MLX automatically. Switching backends reloads
+Set `MERERUN_NEMOCHONK_NATIVE_METAL=0` to force MLX. Larger budgets
+and older GPUs use MLX automatically. Switching backends reloads
 the weights. The loading message identifies the active backend.
 
 Output parity with Mistral’s

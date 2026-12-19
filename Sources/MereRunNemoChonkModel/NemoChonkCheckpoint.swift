@@ -80,7 +80,8 @@ package enum NemoChonkCheckpoint {
         return result
     }
 
-    static func visit(root: URL, metadataOnly: Bool, draft: Bool, consume: (Tensor, Data) throws -> Void) throws {
+    static func visit(root: URL, metadataOnly: Bool, draft: Bool, include: (Tensor) -> Bool = { _ in true },
+                      consume: (Tensor, Data) throws -> Void) throws {
         try validateParameters(root: root)
         if draft {
             struct DraftConfig: Decodable {
@@ -135,7 +136,7 @@ package enum NemoChonkCheckpoint {
             }
             try consume(tensor, buffer)
         }
-        for tensor in layout {
+        for tensor in layout where include(tensor) {
             try Task.checkCancellation()
             #if canImport(ObjectiveC)
             // FileHandle can retain autoreleased reads for the whole synchronous
@@ -155,6 +156,10 @@ extension NemoChonkCheckpoint {
         let shape: [Int]
         let dtype: DType
         var bytes: Int { shape.reduce(dtype.size, *) }
+        var isVision: Bool {
+            name.hasPrefix("vision_encoder.") || name.hasPrefix("vision_language_adapter.")
+                || name.hasPrefix("patch_merger.") || name.hasPrefix("pre_mm_projector_norm.")
+        }
         var packed: Bool { dtype == .uint8 && name.hasSuffix(".weight") }
     }
 

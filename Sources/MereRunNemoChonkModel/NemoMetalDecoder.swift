@@ -3,6 +3,21 @@ import Foundation
 import Metal
 import MLX
 
+extension MTLCommandQueue {
+    func nemoSubmit(_ body: (MTLComputeCommandEncoder) -> Void) throws {
+        try Task.checkCancellation()
+        try autoreleasepool {
+            guard let command = makeCommandBuffer(), let encoder = command.makeComputeCommandEncoder()
+            else { throw NemoChonkError("Cannot encode Metal submission.") }
+            body(encoder)
+            encoder.endEncoding()
+            command.commit()
+            command.waitUntilCompleted()
+            if command.status != .completed { throw NemoChonkError(command.error?.localizedDescription ?? "Metal dispatch failed.") }
+        }
+    }
+}
+
 extension NemoMetalPlan {
     func target() throws -> [NemoMetalOperation] {
         ops = []
@@ -71,7 +86,10 @@ package final class NemoMetalDecoder {
     package static let capacity = 32_768
     static let prefillRows = 64
     private let batchRows: Int
+    private let root: URL
     private let queue: MTLCommandQueue
+    private let embeddingTable: MTLBuffer
+    private var vision: NemoMetalVision?
     private let ids: MTLBuffer
     private let output: MTLBuffer
     private let target: [NemoMetalOperation]
@@ -87,9 +105,11 @@ package final class NemoMetalDecoder {
     package init(root: URL, draft: Bool) throws {
         guard let device = MTLCreateSystemDefaultDevice(), device.supportsFamily(.apple9),
               let queue = device.makeCommandQueue() else { throw NemoChonkError("Metal requires Apple GPU family 9 or newer.") }
+        self.root = root
         self.queue = queue
         let plan = try NemoMetalPlan(device: device, root: root, draft: draft)
         batchRows = plan.batchRows
+        embeddingTable = plan.buffers["tok_embeddings.weight"]!
         ids = plan.buffers["ids"]!
         output = plan.buffers["logits"]!
         target = try plan.target()
@@ -97,19 +117,6 @@ package final class NemoMetalDecoder {
         plan.op("linear", ["hidden", "output.weight", "logits"], 262144*32, 3072, 262144, mode: .head)
         readout = plan.ops
         self.draft = draft ? try plan.draft() : nil
-    }
-
-    private func submit(_ body: (MTLComputeCommandEncoder) -> Void) throws {
-        try Task.checkCancellation()
-        try autoreleasepool {
-            guard let command = queue.makeCommandBuffer(), let encoder = command.makeComputeCommandEncoder()
-            else { throw NemoChonkError("Cannot encode Metal submission.") }
-            body(encoder)
-            encoder.endEncoding()
-            command.commit()
-            command.waitUntilCompleted()
-            if command.status != .completed { throw NemoChonkError(command.error?.localizedDescription ?? "Metal dispatch failed.") }
-        }
     }
 
     private func encode(_ ops: [NemoMetalOperation], _ encoder: MTLComputeCommandEncoder, _ p: Int, _ n: Int) {
@@ -130,7 +137,8 @@ package final class NemoMetalDecoder {
         return count >= 4 ? min(prefillRows, count - count % 4) : min(count, 2)
     }
 
-    package func prefill(_ prompt: [Int], limit: Int, speculate: Bool) throws -> MLXArray {
+    package func prefill(_ prompt: [Int], images: [NemoChonkImagePlacement] = [],
+                         limit: Int, speculate: Bool) throws -> MLXArray {
         guard !prompt.isEmpty, prompt.count < limit, limit <= Self.capacity,
               prompt.allSatisfy({ (0..<262144).contains($0) }), !speculate || hasDraft else {
             throw NemoChonkError("Invalid Metal context or missing MTP weights.")
@@ -141,20 +149,30 @@ package final class NemoMetalDecoder {
         drafted = 0
         self.limit = speculate ? limit : 0
         for (i, token) in prompt.enumerated() { tokens[i] = UInt32(token) }
+        let inputs: NemoMetalPrompt?
+        if images.isEmpty {
+            inputs = nil
+        } else {
+            let tower = try vision ?? NemoMetalVision(root: root, queue: queue)
+            vision = tower
+            inputs = try tower.prompt(ids: ids, table: embeddingTable, count: prompt.count, images: images)
+        }
+        let promptTarget = inputs?.binding(target) ?? target
         // Cover the prompt exactly without padding any causal or recurrent state.
         while position < prompt.count {
             let n = Self.block(prompt.count - position, maximum: batchRows)
-            try submit {
-                encode(target, $0, position, n)
+            try queue.nemoSubmit {
+                encode(promptTarget, $0, position, n)
                 if position + n == prompt.count { encode(readout, $0, prompt.count - 1, 1) }
             }
             position += n
         }
         if speculate, let draft {
+            let prefix = inputs?.binding(draft.prefix) ?? draft.prefix
             var i = 0
             while i < position - 1 {
                 let n = Self.block(position - 1 - i, maximum: batchRows)
-                try submit { encode(draft.prefix, $0, i, n) }
+                try queue.nemoSubmit { encode(prefix, $0, i, n) }
                 i += n
             }
         }
@@ -173,7 +191,7 @@ package final class NemoMetalDecoder {
         tokens[position] = UInt32(token)
         let proposals = NemoVerification.proposalCount(remaining: limit - position)
         let rows = 1 + proposals
-        try submit { encoder in
+        try queue.nemoSubmit { encoder in
             if proposals > 0, let draft {
                 // No GPU submission is needed on a hit. Catch up the draft KV
                 // here using committed target states, replacing speculative KV.

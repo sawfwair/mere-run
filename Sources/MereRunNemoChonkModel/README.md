@@ -16,10 +16,10 @@ vLLM's optional requantization of those tensors and activations for FP8 GEMMs.
 
 ## Dedicated Metal decoder
 
-On arm64 macOS with Apple GPU family 9 or later, eligible text requests
+On arm64 macOS with Apple GPU family 9 or later, text and image requests
 use direct Metal by default. Set `MERERUN_NEMOCHONK_NATIVE_METAL=0` for
-MLX. Images and requests whose prompt plus permitted generation exceeds
-32,768 tokens always use MLX. Changing backends releases the resident
+MLX. Requests exceeding 32,768 tokens including image grids and the
+output budget always use MLX. Changing backends releases the resident
 weights before loading the other representation. Metal uses the bundled MTP
 head by default. Set `MERERUN_NEMOCHONK_MTP=0` for target-only Metal.
 
@@ -73,6 +73,23 @@ The three-state ring keeps every possible committed prefix. The next
 pass rewrites rejected target KV and refreshes draft KV from committed
 target states before predicting again. No draft logits enter sampling.
 
+## Metal vision
+
+The first image request loads the BF16 vision weights from the pinned
+shards. Text-only sessions skip these reads. The 30-layer image encoder
+uses native Metal for alpha compositing, bicubic resizing, 14 × 14 patch
+projection, two-dimensional rotary positions, attention and the gated
+feed-forward layers. Bidirectional attention streams 32 keys at a time
+through an FP32 online softmax. Only real patches enter its denominator.
+
+The merger groups two rows and two columns of patches per image token.
+The adapter writes each 3,072-element feature into a temporary prompt
+table. Text, row breaks and end markers retain their original embeddings.
+Both the target and the MTP head use this table for prefill, including
+across batch boundaries. Decode uses the vocabulary table and the original
+token history. Scratch space is reused across layers and released between
+images. The encoder weights stay resident until the decoder unloads.
+
 ## Validation
 
 Set `MERERUN_NEMOCHONK_CHECKPOINT_ROOT` to check the pinned layout. The
@@ -90,8 +107,47 @@ sharing across the dense-to-sparse transition. Run
 `swift test --filter NemoMetalDraftTests` to check the shortlist, draft
 scores, rejection and recovery of each committed prefix.
 
+Run `swift test --filter NemoMetalVisionTests` to check pixel processing,
+projection tiles, attention masking and ordered feature placement. With
+the checkpoint root and `MERERUN_TEST_NEMOCHONK_METAL=1`, the vision
+suite also compares projected features against MLX. Run
+`swift test --filter testInstalledMetalVisionChangesAnswerWithImage`
+with the same settings to check two image answers in one session.
+
 See [Mistral's implementation](https://github.com/mistral/Mistral5-NemoChonk-Preview/tree/16916ca8d880553d3fa46e40715654c1b6d2f2c3/vllm/models/mistral/mistral_large5/nvidia).
 Core owns Tekken v15, chat formatting, image decoding and generation.
+
+### Local image qualification
+
+On the 128 GiB M5 Max, the release streaming API served nine image
+requests per backend from the original checkpoint. Each session began
+and ended with the same text-only request. Eight image requests used
+the default sampler with high reasoning and seed 42. The final request
+repeated OCR at temperature 0. Prompt caching was off.
+
+| Input | Expected response |
+| --- | --- |
+| Red and blue circles, separately | Red, then Blue |
+| Printed digits, sampled and greedy | 84725 |
+| Three black squares | 3 |
+| Two circles, both image orders | red blue, then blue red |
+| 1,024 × 1,024 camera JPEG, foreground object and cup color | Camera, then Blue |
+
+All three backends returned the nine expected answers. Target-only Metal
+and Metal with MTP also matched reasoning hashes, lengths and finish
+reasons. MLX differed in reasoning hashes and output lengths on four
+requests. Each session repeated its initial text result after the images.
+
+| Release API | First image | Median first output on next 8 images | Pooled decode |
+| --- | ---: | ---: | ---: |
+| MLX | 5.17 s | 4.42 s | 23.6 tok/s |
+| Metal, target only | 10.27 s | 1.05 s | 37.2 tok/s |
+| Metal with MTP | 6.32 s | 0.90 s | 65.9 tok/s |
+
+The first Metal image includes loading the encoder. Each mode ran once.
+Decode rates count steps after the first streamed output and cover short
+answers, including reasoning. These checks do not measure general vision
+accuracy or sustained long-form throughput.
 
 ### Local text qualification
 

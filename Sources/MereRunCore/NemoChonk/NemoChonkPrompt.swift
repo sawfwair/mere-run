@@ -5,7 +5,7 @@ import MereRunNemoChonkModel
 
 struct NemoChonkPrompt {
     var tokens = [1]
-    var images = [(start: Int, image: NemoChonkImage)]()
+    var images = [NemoChonkImagePlacement]()
 
     init(_ request: ChatRequest, tokenizer: NemoChonkTokenizer) throws {
         guard !request.requiresJSON, request.lora == nil, request.noRepeatNgramSize == nil,

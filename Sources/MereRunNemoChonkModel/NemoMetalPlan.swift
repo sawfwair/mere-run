@@ -6,7 +6,7 @@ import Metal
 /// and attention span change between submissions.
 struct NemoMetalOperation {
     let pipelines: [MTLComputePipelineState]
-    let buffers: [MTLBuffer]
+    var buffers: [MTLBuffer]
     let threads: Int
     let input: Int
     let output: Int
@@ -87,6 +87,18 @@ final class NemoMetalPlan {
     var ops = [NemoMetalOperation]()
     var layer = ""
 
+    static func loadWeights(device: MTLDevice, root: URL, draft: Bool, vision: Bool) throws -> [String: MTLBuffer] {
+        var weights = [String: MTLBuffer]()
+        try NemoChonkCheckpoint.visit(root: root, metadataOnly: false, draft: draft, include: { $0.isVision == vision }) { tensor, data in
+            weights[tensor.name] = try data.withUnsafeBytes { ptr in
+                guard let buffer = device.makeBuffer(bytes: ptr.baseAddress!, length: ptr.count, options: .storageModeShared)
+                else { throw NemoChonkError("Metal allocation failed for \(tensor.name).") }
+                return buffer
+            }
+        }
+        return weights
+    }
+
     init(device: MTLDevice, root: URL, draft: Bool) throws {
         self.device = device
         let source = NemoMetalSource.library
@@ -99,15 +111,7 @@ final class NemoMetalPlan {
         }
         pipelines = kernels
         batchRows = kernels["packRows"] == nil ? NemoMetalDecoder.prefillRows : NemoMetalPrefill.rows
-        try NemoChonkCheckpoint.visit(root: root, metadataOnly: false, draft: draft) { tensor, data in
-            let name = tensor.name
-            if name.hasPrefix("vision") || name.hasPrefix("patch_") || name.hasPrefix("pre_mm") { return }
-            buffers[name] = try data.withUnsafeBytes { ptr in
-                guard let buffer = device.makeBuffer(bytes: ptr.baseAddress!, length: ptr.count, options: .storageModeShared)
-                else { throw NemoChonkError("Metal allocation failed for \(name).") }
-                return buffer
-            }
-        }
+        buffers = try Self.loadWeights(device: device, root: root, draft: draft, vision: false)
         let capacity = NemoMetalDecoder.capacity
         let rows = batchRows
         if pipelines["packRows"] != nil { try allocate("packedRows", rows*12288/2) }
