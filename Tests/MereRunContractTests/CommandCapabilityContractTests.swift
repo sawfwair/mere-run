@@ -128,6 +128,7 @@ import Testing
         "speech.listen",
         "speech.converse",
         "speech.realtime",
+        "speech.decide",
         "speech.route",
         "sfx.generate",
         "sfx.video.generate",
@@ -167,7 +168,7 @@ import Testing
         "music.yue2.cover",
         "music.yue2.serve"
     ])
-    #expect(document.commands.count == 160)
+    #expect(document.commands.count == 161)
 
     let data = try JSONEncoder().encode(document)
     let decoded = try JSONDecoder().decode(MereRunCapabilityDocument.self, from: data)
