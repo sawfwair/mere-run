@@ -90,6 +90,7 @@ done
 "$mere_run_bin" speech synthesize --help >/dev/null
 "$mere_run_bin" speech converse --help >/dev/null
 "$mere_run_bin" speech realtime --help >/dev/null
+"$mere_run_bin" speech decide --help >/dev/null
 "$mere_run_bin" speech route --help >/dev/null
 "$mere_run_bin" audio edit --help >/dev/null
 "$mere_run_bin" speech transcribe --help >/dev/null

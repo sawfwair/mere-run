@@ -292,6 +292,7 @@ extension StudioAnalyzeArchetype {
             .open("Enhance audio", .audioEnhance),
             .save("Save transcript", .text)
         ], variants: [
+            .speechDecide: Variant(inputKind: .audio, views: [.json], nextActions: []),
             .speechRoute: Variant(inputKind: .file, views: [.json], nextActions: [])
         ])
         add(.audioRealtime, .audio, [.json], [

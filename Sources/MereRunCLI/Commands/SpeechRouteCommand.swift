@@ -1,5 +1,7 @@
 import ArgumentParser
+import AudioDialogDCNModel
 import Foundation
+import MediaIO
 import MereRunCore
 
 struct SpeechRoute: AsyncParsableCommand {
@@ -34,6 +36,9 @@ struct SpeechRoute: AsyncParsableCommand {
 
     @Flag(help: "Probe user recordings via the compact acoustic projector and inject non-trivial background/tone notes into conversational replies.")
     var attachAudio = false
+
+    @Option(help: "Optional Dialog-DCN Core ML model ID or local path for ~50 ms ANE turn/bystander/tone analysis.")
+    var decisionModel: String?
 
     struct Manifest: Decodable {
         struct Turn: Decodable {
@@ -129,6 +134,7 @@ struct SpeechRoute: AsyncParsableCommand {
         var toolSessionStatus: VoiceToolSession.Status?
         var modelRequests: Int?
         var acousticNotes: [String?]?
+        var decisionAnalysis: DialogDCNVoiceTurnAnalysis?
     }
 
     func validate() throws {
@@ -278,7 +284,7 @@ struct SpeechRoute: AsyncParsableCommand {
                     replyMessages[latest].content = edit.transcript
                     replyMessages[0].content = policy.compactReplyInstruction(for: edit.transcript, turnCount: transcripts.count)
                 }
-                let acousticNotes: [String?]?
+                var acousticNotes: [String?]?
                 if attachAudio, conversational {
                     #if canImport(SoundAnalysis)
                     let observations = VoiceAcousticNotes.analyzeRecordings(audio, transcripts: transcripts)
@@ -292,6 +298,28 @@ struct SpeechRoute: AsyncParsableCommand {
                     acousticNotes = VoiceAcousticNotes.notes(from: observations)
                 } else {
                     acousticNotes = nil
+                }
+                let decisionAnalysis = await Self.runDecisionAnalysis(
+                    decisionModel: decisionModel,
+                    manifest: manifest,
+                    audio: audio,
+                    transcripts: transcripts
+                )
+                if let decisionAnalysis,
+                   attachAudio,
+                   conversational,
+                   decisionAnalysis.toneProbability >= 0.65,
+                   !decisionAnalysis.tone.localizedCaseInsensitiveContains("Calm or neutral") {
+                    var notes = acousticNotes ?? [String?](repeating: nil, count: audio.count)
+                    if let lastIdx = notes.indices.last {
+                        let dcnTone = decisionAnalysis.tone.trimmingCharacters(in: CharacterSet(charactersIn: ". "))
+                        if let existing = notes[lastIdx], !existing.isEmpty {
+                            notes[lastIdx] = existing.replacingOccurrences(of: "]", with: "; vocal_tone=\(dcnTone)]")
+                        } else {
+                            notes[lastIdx] = "[Acoustic note: vocal_tone=\(dcnTone)]"
+                        }
+                    }
+                    acousticNotes = notes
                 }
                 if triesCompactSpokenEdit, !replyMessages.isEmpty, replyMessages[0].role == "system" {
                     replyMessages[0].content = Self.compactSpokenEditInstruction
@@ -315,7 +343,8 @@ struct SpeechRoute: AsyncParsableCommand {
                                   bystanderCut: edit?.cut, reply: reply,
                                   transcriptionSeconds: transcriptionSeconds, detectionSeconds: detectionSeconds,
                                   totalSeconds: VoiceRouteClient.elapsed(since: started),
-                                  acousticNotes: acousticNotes)
+                                  acousticNotes: acousticNotes,
+                                  decisionAnalysis: decisionAnalysis)
                 } else {
                     reason = "unverified_tool_call"
                 }
@@ -400,6 +429,58 @@ struct SpeechRoute: AsyncParsableCommand {
                       reply: outcome.reply, transcriptionSeconds: transcriptionSeconds, detectionSeconds: 0,
                       totalSeconds: VoiceRouteClient.elapsed(since: started), toolSession: outcome.state,
                       toolSessionStatus: outcome.status, modelRequests: outcome.modelRequests)
+    }
+
+    private static func runDecisionAnalysis(
+        decisionModel: String?,
+        manifest: Manifest,
+        audio: [URL],
+        transcripts: [String]
+    ) async -> DialogDCNVoiceTurnAnalysis? {
+        guard let decisionModel, !decisionModel.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
+              let latestAudio = audio.last else { return nil }
+        #if canImport(CoreML) && os(macOS) && arch(arm64)
+        do {
+            let localURL = URL(fileURLWithPath: (decisionModel as NSString).expandingTildeInPath)
+            let root: URL
+            let modelID: String
+            if DialogDCNResources.isLocalCheckpoint(localURL) {
+                root = localURL
+                modelID = localURL.lastPathComponent
+            } else {
+                let resolved = try await ManagedModelResolver.resolveForRuntime(
+                    requestedModel: decisionModel,
+                    defaultModelID: DialogDCNResources.faithfulModelID,
+                    progress: nil
+                )
+                root = resolved.url
+                modelID = decisionModel
+            }
+            let variantName = DialogDCNResources.detectedVariant(
+                in: root,
+                preferred: modelID == DialogDCNResources.imperceptibleModelID ? "imperceptible" : nil
+            )
+            guard let variant = DialogDCNVariant(rawValue: variantName) else { return nil }
+            let decoded = try MediaAudioIO.decode(latestAudio, targetSampleRate: DialogDCNMelSpectrogram.sampleRate, channels: 1)
+            guard !decoded.samples.isEmpty else { return nil }
+            var messages: [DialogDCNMessage] = []
+            for idx in 0..<max(0, manifest.turns.count - 1) {
+                if idx < transcripts.count, !transcripts[idx].isEmpty {
+                    messages.append(try DialogDCNMessage(role: .user, text: transcripts[idx]))
+                }
+                if let reply = manifest.turns[idx].assistantText, !reply.isEmpty {
+                    messages.append(try DialogDCNMessage(role: .assistant, text: reply))
+                }
+            }
+            messages.append(try DialogDCNMessage(role: .user, audio: decoded.samples))
+            let runner = try DialogDCNModel(root: root, variant: variant, preloadLengths: [])
+            return try runner.analyzeVoiceTurn(messages: messages, modelID: modelID)
+        } catch {
+            return nil
+        }
+        #else
+        return nil
+        #endif
     }
 
     private func verifiedReplyEnding(

@@ -118,6 +118,8 @@ public enum ManagedModelID: String, CaseIterable, Hashable, Sendable {
     case breezeTTS2 = "speech-tts-breeze-2"
     case fishRealtimeATD = "speech-fish-realtime1-mini-atd"
     case fishRealtimeThinker = "speech-fish-realtime1-mini-thinker"
+    case dialogDCN17B = "speech-dialog-dcn-1-7b-coreml"
+    case dialogDCN17BSmall = "speech-dialog-dcn-1-7b-coreml-small"
     case haru4B = "speech-haru-4b"
     case drama3TTS = "speech-tts-drama-3"
     case qwen3ASR = "speech-asr-qwen3"

@@ -347,6 +347,41 @@ extension MereRunCapabilityCatalog {
         )
     )
 
+    public static let speechDecide = MereRunCommandCapability(
+        id: "speech.decide",
+        command: ["speech", "decide"],
+        title: "Audio decision (Dialog-DCN)",
+        summary: "Evaluate real-time audio multiple-choice decisions with Dialog-DCN-1 on the Apple Neural Engine.",
+        arguments: [
+            .init(name: "audio", label: "Audio file", kind: .file, required: false)
+        ],
+        options: [
+            .init(flag: "--model", aliases: ["-m"], label: "Model", kind: .string,
+                  defaultValue: "speech-dialog-dcn-1-7b-coreml", group: Group.modelAndAdapters, tier: .essential),
+            .init(flag: "--variant", label: "Core ML variant", kind: .choice, choices: ["faithful", "imperceptible"],
+                  group: Group.modelAndAdapters, tier: .standard, choiceSpellings: .exact),
+            .init(flag: "--input", aliases: ["-i"], label: "JSON request file", kind: .file,
+                  group: Group.inputs, tier: .standard),
+            .init(flag: "--system", label: "System prompt", kind: .string, group: Group.prompt, tier: .standard),
+            .init(flag: "--question", label: "Question", kind: .string, group: Group.prompt, tier: .essential),
+            .init(flag: "--option", label: "Option", kind: .string, repeatable: true, group: Group.prompt, tier: .essential),
+            .init(flag: "--voice-turn", label: "Voice Router turn preset", kind: .boolean, group: Group.inputs, tier: .standard),
+            .init(flag: "--resident", label: "Resident NDJSON mode", kind: .boolean, group: Group.run, tier: .expert),
+            .init(flag: "--preflight", label: "Preflight budget only", kind: .boolean, group: Group.run, tier: .expert),
+            .init(flag: "--output", aliases: ["-o"], label: "Output JSON file", kind: .file, group: Group.output, tier: .standard),
+            .init(flag: "--pretty", label: "Pretty-print JSON", kind: .boolean, group: Group.output, tier: .standard),
+        ],
+        output: .init(kind: .text, fileExtension: "json", flag: "--output", optional: true),
+        routing: .init(
+            modelFlags: ["--model"],
+            defaultModels: [.always("speech-dialog-dcn-1-7b-coreml")],
+            families: [
+                .init(id: "dialog-dcn", title: "Dialog-DCN-1 1.7B Core ML",
+                      models: ["speech-dialog-dcn-1-7b-coreml", "speech-dialog-dcn-1-7b-coreml-small"])
+            ]
+        )
+    )
+
     public static let speechRoute = MereRunCommandCapability(
         id: "speech.route",
         command: ["speech", "route"],
@@ -372,6 +407,8 @@ extension MereRunCapabilityCatalog {
                   group: Group.inputs, tier: .expert),
             .init(flag: "--attach-audio", label: "Attach user audio for acoustic projector", kind: .boolean,
                   group: Group.inputs, tier: .expert),
+            .init(flag: "--decision-model", label: "Dialog-DCN ANE decision model", kind: .string,
+                  group: Group.modelAndAdapters, tier: .expert),
         ],
         output: .init(kind: .text)
     )

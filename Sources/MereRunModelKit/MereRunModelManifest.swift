@@ -86,6 +86,7 @@ public struct MereRunModelManifest: Codable, Hashable, Sendable {
         case breezeTTS = "breeze-tts"
         case fishRealtimeATD = "fish-realtime1-mini-atd"
         case fishRealtimeThinker = "fish-realtime1-mini-thinker"
+        case dialogDCNCoreML = "dialog-dcn-coreml"
         case haru = "haru"
         case drama3TTS = "drama3-tts"
         /// Qwen3 ASR family.

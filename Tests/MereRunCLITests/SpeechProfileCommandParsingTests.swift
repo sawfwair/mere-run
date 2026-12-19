@@ -38,7 +38,7 @@ final class SpeechProfileCommandParsingTests: XCTestCase {
     func testSpeechExposesProfileEntrypoint() {
         let commandNames = Speech.configuration.subcommands.compactMap { $0.configuration.commandName }
         XCTAssertEqual(commandNames.sorted(), [
-            "converse", "diarize", "diarize-live", "listen", "profile", "realtime", "route", "synthesize", "transcribe",
+            "converse", "decide", "diarize", "diarize-live", "listen", "profile", "realtime", "route", "synthesize", "transcribe",
         ])
     }
 }

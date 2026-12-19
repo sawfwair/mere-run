@@ -60,6 +60,7 @@ against the CLI and fails if they disagree.
   - `mere.run speech listen` — Transcribe a macOS microphone with live Qwen, Parakeet, Whistle, or Nemotron ASR.
   - `mere.run speech converse` — Run a full-duplex spoken conversation with Haru-4B.
   - `mere.run speech realtime` — Detect speech turns or answer spoken questions with Fish Realtime1-Mini.
+  - `mere.run speech decide` — Evaluate real-time audio multiple-choice decisions with Dialog-DCN-1 on the Apple Neural Engine.
   - `mere.run speech route` — Route a recorded conversation between compact speech models and SOV Mixed.
   - `mere.run speech profile` — Manage saved voice clone profiles.
     - `mere.run speech profile list` — List saved speech voice profiles.

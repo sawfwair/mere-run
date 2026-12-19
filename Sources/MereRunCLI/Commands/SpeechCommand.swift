@@ -12,6 +12,7 @@ struct Speech: ParsableCommand {
             SpeechListen.self,
             SpeechConverse.self,
             SpeechRealtime.self,
+            SpeechDecide.self,
             SpeechRoute.self,
             SpeechProfile.self,
         ]

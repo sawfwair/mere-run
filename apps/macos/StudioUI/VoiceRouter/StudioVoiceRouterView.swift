@@ -38,6 +38,11 @@ struct StudioVoiceRouterView: View {
                                 serverError = nil
                             })
                         }
+                        if let ignored = session.lastIgnoredNote {
+                            MereBanner(severity: .info, text: ignored, onDismiss: {
+                                session.lastIgnoredNote = nil
+                            })
+                        }
                         if session.document.turns.isEmpty {
                             emptyStatePanel
                         } else {
@@ -90,6 +95,7 @@ struct StudioVoiceRouterView: View {
         HStack(spacing: 10) {
             serverBadge
             toolsBadgeButton
+            aneDecisionBadge
             acousticBadge
             ForEach(session.activeTimers) { timer in
                 timerBadge(timer)
@@ -176,6 +182,42 @@ struct StudioVoiceRouterView: View {
         }
         .buttonStyle(.plain)
         .help("Configure built-in and custom linked voice tools")
+    }
+
+    private var aneDecisionBadge: some View {
+        let (dotColor, label): (Color, String) = {
+            if !session.settings.useNeuralTurnDetection {
+                return (.secondary, "ANE Turn-Taker · Off")
+            }
+            switch session.decisionPhase {
+            case .ready:
+                if let ms = session.decisionEngine.lastLatencyMs {
+                    return (.green, String(format: "ANE · %.0fms", ms))
+                }
+                return (.green, "ANE · Dialog-DCN Ready")
+            case .loading:
+                return (.orange, "ANE · Loading…")
+            case .failed:
+                return (.red, "ANE · Unavailable")
+            case .off:
+                return (.secondary, "ANE · Dialog-DCN")
+            }
+        }()
+        return Button {
+            showsSetup = true
+        } label: {
+            HStack(spacing: 6) {
+                Circle().fill(dotColor).frame(width: 7, height: 7)
+                Text(label)
+                    .font(MereRunTheme.captionFont)
+                    .foregroundStyle(MereRunTheme.textSecondary)
+            }
+            .padding(.horizontal, 10)
+            .padding(.vertical, 5)
+            .background(MereRunTheme.surface, in: Capsule())
+        }
+        .buttonStyle(.plain)
+        .help("Dialog-DCN-1 1.7B Core ML on Apple Neural Engine (turn completion, bystander & tone gating)")
     }
 
     private var acousticBadge: some View {
@@ -315,6 +357,14 @@ struct StudioVoiceRouterView: View {
                         .font(MereRunTheme.captionFont.weight(.semibold))
                         .foregroundStyle(MereRunTheme.textSecondary)
                     Spacer()
+                    if let decision = turn.aneDecision {
+                        Label(decision.shortBadgeSummary, systemImage: "cpu")
+                            .font(MereRunTheme.captionFont)
+                            .foregroundStyle(Color.green)
+                            .padding(.horizontal, 8)
+                            .padding(.vertical, 3)
+                            .background(Color.green.opacity(0.12), in: Capsule())
+                    }
                     if let note = turn.acousticNote, !note.isEmpty {
                         Label(formatAcousticBadge(note), systemImage: "ear.badge.waveform")
                             .font(MereRunTheme.captionFont)
@@ -658,6 +708,21 @@ struct StudioVoiceRouterView: View {
                     Stepper(value: $session.settings.maxTokens, in: 64...4096, step: 64) {
                         Text("\(session.settings.maxTokens)")
                             .monospacedDigit()
+                    }
+                }
+
+                Toggle("Apple Neural Engine turn & bystander guard (Dialog-DCN-1 Core ML)", isOn: $session.settings.useNeuralTurnDetection)
+                    .toggleStyle(.checkbox)
+
+                if session.settings.useNeuralTurnDetection {
+                    LabeledContent("ANE decision model") {
+                        Picker("ANE decision model", selection: $session.settings.decisionModel) {
+                            ForEach(StudioVoiceRouterSettings.recommendedDecisionModels, id: \.id) { option in
+                                Text(option.title).tag(option.id)
+                            }
+                        }
+                        .labelsHidden()
+                        .frame(maxWidth: 320)
                     }
                 }
 

@@ -79,6 +79,7 @@ public enum ManagedModelValidationKind: String, Hashable, Sendable {
     case qwen3TTS
     case breezeTTS
     case fishRealtimeATD, fishRealtimeThinker
+    case dialogDCN17B, dialogDCN17BSmall
     case haru4B
     case drama3TTS
     case phononTTS

@@ -188,6 +188,7 @@ sfxVideo	outputPath	~/Music/mere.run/Sound/video-foley-<stamp>.wav
 sfxVideo	prompt	footsteps on gravel
 speechConverse	model	speech-haru-4b
 speechConverse	outputPath	~/Music/mere.run/Chat/haru-conversation-<stamp>.wav
+speechDecide	model	speech-dialog-dcn-1-7b-coreml
 speechDiarize	model	speech-diarization-sortformer
 speechDiarize	outputPath	~/Documents/mere.run/Audio/diarize-speakers-<stamp>.json
 speechDiarize	quiet	true
