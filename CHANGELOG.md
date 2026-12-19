@@ -6,6 +6,10 @@ The format is based on Keep a Changelog.
 
 ## Unreleased
 
+- **Swift SDK migration.** `ManagedModelID` (also `ModelResolver.ModelID`) is
+  now a struct. [Add a `default` branch](docs/repository-tour.md#matching-managed-model-ids-in-swift)
+  to exhaustive switches once so future model additions keep compiling.
+  Existing names, raw values, and `allCases` order are unchanged.
 - Separate stereo music into 12 instrument-family stems (`drums`, `bass`,
   `vocals`, `piano`, `ac_guitar`, `e_guitar`, `wind`, `pitched_perc`, `keys`,
   `sitar`, `sfx`, `strings`) locally with Meta FAIR’s
