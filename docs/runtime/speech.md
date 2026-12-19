@@ -211,16 +211,16 @@ audio path as JSON on stdout. Haru-4B downloads about 10.56 GB.
 
 ### Text-to-speech
 
-- `speech-tts-qwen3-nano`
-- `speech-tts-qwen3-customvoice`
+- `speech-tts-qwen3-1.7b-voicedesign`
+- `speech-tts-qwen3-1.7b-customvoice`
 - `speech-tts-phonon-31m` (English; bundled voice; Apache 2.0)
 - `speech-tts-breeze-2` (English and Chinese; research and non-commercial use only)
 - `speech-tts-drama-3` (CLI only; Fish Audio Community License; inline delivery and speaker tags)
 
 ### Speech-to-text
 
-- `speech-asr-parakeet` (default for automatic transcription)
-- `speech-asr-qwen3` (translation and languages Parakeet doesn't recognize)
+- `speech-asr-parakeet-tdt-0.6b-v3` (default for automatic transcription)
+- `speech-asr-qwen3-1.7b-8bit` (translation and languages Parakeet doesn't recognize)
 - [`speech-asr-whistle`](./whistle.md) (packed CQ2/CQ4 transcription in seven
   languages; about 17 MB)
 - [`speech-asr-nemotron-35-transcribe`](./nemotron-transcribe.md) (file and
@@ -232,7 +232,7 @@ audio path as JSON on stdout. Haru-4B downloads about 10.56 GB.
 
 ### Speaker diarization
 
-- `speech-diarization-sortformer` (NVIDIA Streaming Sortformer v2.1, up to four speakers)
+- `speech-diarization-sortformer-4spk-v2.1` (NVIDIA Streaming Sortformer v2.1, up to four speakers)
 - `speech-diarization-nemotron3` (NVIDIA Nemotron 3 Diarization, up to eight speakers)
 
 ## macOS Studio
@@ -320,7 +320,7 @@ control repeats the sampling sequence; `--cfg-scale` sets voice instruction
 guidance from 0 through 20 (default 4). Studio exposes both controls for
 Breeze style and clone modes.
 
-`speech-tts-qwen3-customvoice` also speaks as one of its named speakers in
+`speech-tts-qwen3-1.7b-customvoice` also speaks as one of its named speakers in
 style mode: `aiden`, `dylan`, `eric`, `ono_anna`, `ryan`, `serena`, `sohee`,
 `uncle_fu`, and `vivian`. Pass `--speaker`, and use `--voice` only for an
 optional delivery instruction; the default voice description is
@@ -332,7 +332,7 @@ the weights load. Other checkpoints, and clone mode, ignore `--speaker` with a
 ```bash
 swift run mere.run speech synthesize \
   "Hello from mere.run" \
-  --model speech-tts-qwen3-customvoice --speaker ryan \
+  --model speech-tts-qwen3-1.7b-customvoice --speaker ryan \
   --output ./ryan.wav
 ```
 
@@ -371,7 +371,7 @@ The CLI chooses the backend in this order:
 
 When the choice overrules a flag, the flag has no effect, and a managed model
 of another backend is replaced by the chosen backend's default. The CLI prints
-a `Warning:` line in either case, for example for `--model speech-asr-parakeet
+a `Warning:` line in either case, for example for `--model speech-asr-parakeet-tdt-0.6b-v3
 --task translate`. A local model folder of another backend stops the run
 instead.
 
@@ -409,7 +409,7 @@ swift run mere.run speech listen --device <core-audio-uid>
 ```
 
 `speech listen` is the macOS microphone command. It defaults to Qwen3-ASR;
-`--model speech-asr-parakeet` selects Parakeet's live session, and
+`--model speech-asr-parakeet-tdt-0.6b-v3` selects Parakeet's live session, and
 `--model speech-asr-whistle` selects Whistle with the same decoding controls
 as `speech transcribe`. Unsupported Parakeet language hints select Qwen3-ASR,
 as they do for streamed transcription. `--model speech-asr-nemotron-35-transcribe`
@@ -501,7 +501,7 @@ speech loss from starting a window inside a word. Without a quiet interval,
 the runtime retains two seconds of overlap. It decodes as many as 16 windows in one
 Core ML call, then reconciles matching token IDs and global timestamps at each
 boundary. Mere's native Swift/Accelerate feature extractor remains in the path,
-but the standalone artifact no longer requires `speech-asr-parakeet` or its
+but the standalone artifact no longer requires `speech-asr-parakeet-tdt-0.6b-v3` or its
 complete 2.3 GiB weight file.
 
 Core ML is configured for CPU and Neural Engine execution. Check the compiled
@@ -544,7 +544,7 @@ compare transcript quality with a reference corpus.
 Install the pinned public Sortformer checkpoint:
 
 ```bash
-mere.run model pull speech-diarization-sortformer
+mere.run model pull speech-diarization-sortformer-4spk-v2.1
 mere.run speech diarize ./meeting.wav --output ./meeting.json
 mere.run speech diarize ./meeting.wav --format rttm --output ./meeting.rttm
 ```

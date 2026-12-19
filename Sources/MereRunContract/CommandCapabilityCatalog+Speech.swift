@@ -13,7 +13,7 @@ extension MereRunCapabilityCatalog {
             .init(flag: "--output", aliases: ["-o"], label: "Output", kind: .file, required: true, group: Group.output, tier: .essential),
             .init(
                 flag: "--model", aliases: ["-m"], label: "Model", kind: .string,
-                defaultValue: "speech-tts-qwen3-nano", group: Group.modelAndAdapters, tier: .essential
+                defaultValue: "speech-tts-qwen3-1.7b-voicedesign", group: Group.modelAndAdapters, tier: .essential
             ),
             .init(
                 flag: "--voice", aliases: ["-v"], label: "Voice", kind: .string,

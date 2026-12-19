@@ -261,7 +261,7 @@ extension MereRunCapabilityCatalog {
                 .scoped(G.except(.miniMaxMusic3, .yue2, ignoredBy: [.magentaRT2])),
             .init(
                 flag: "--model", aliases: ["-m"], label: "Model", kind: .string,
-                defaultValue: "music-acestep", group: Group.modelAndAdapters, tier: .essential
+                defaultValue: "music-acestep-1.5-turbo", group: Group.modelAndAdapters, tier: .essential
             ),
             .init(flag: "--checkpoints-root", label: "Checkpoints root", kind: .directory, group: Group.modelAndAdapters, tier: .expert)
                 .scoped(G.except(.miniMaxMusic3, .yue2, ignoredBy: [.magentaRT2])),

@@ -109,10 +109,10 @@ final class StudioModelStoreTests: XCTestCase {
         XCTAssertTrue(store === host.modelStore)
         let refresh = Task { await store.refresh() }
         let initialInventory = try await start(0, from: runner)
-        initialInventory.stdout(inventory("image-zimage-nano")); initialInventory.termination(0)
+        initialInventory.stdout(inventory("image-zimage-turbo-4bit")); initialInventory.termination(0)
         let metadata = try await start(1, from: runner)
         XCTAssertTrue(store.rows.isEmpty, "Publish rows and metadata together")
-        metadata.stdout(capabilities("image-zimage-nano")); metadata.termination(0)
+        metadata.stdout(capabilities("image-zimage-turbo-4bit")); metadata.termination(0)
         await refresh.value
         XCTAssertEqual(store.rows.first?.title, "Fixture")
         XCTAssertEqual(store.rows.first?.isInstalled, true)
@@ -123,7 +123,7 @@ final class StudioModelStoreTests: XCTestCase {
             let inventory = try await start(index, from: runner)
             inventory.stdout(output); inventory.termination(exitCode)
             await refresh.value
-            XCTAssertEqual(store.rows.map(\.id), ["image-zimage-nano"])
+            XCTAssertEqual(store.rows.map(\.id), ["image-zimage-turbo-4bit"])
             XCTAssertTrue(store.hasInventory)
             XCTAssertNotNil(store.error)
             XCTAssertFalse(store.isRefreshing)
@@ -131,7 +131,7 @@ final class StudioModelStoreTests: XCTestCase {
         let recoveredIndex = runner.starts.count
         let recovered = Task { await store.refresh() }
         let recoveredInventory = try await start(recoveredIndex, from: runner)
-        recoveredInventory.stdout(inventory("image-zimage-nano")); recoveredInventory.termination(0)
+        recoveredInventory.stdout(inventory("image-zimage-turbo-4bit")); recoveredInventory.termination(0)
         await recovered.value
         XCTAssertNil(store.error)
         XCTAssertEqual(store.rows.first?.title, "Fixture")
@@ -203,15 +203,18 @@ final class StudioModelStoreTests: XCTestCase {
         list.termination(0)
         let report = try await start(1, from: runner)
         report.stdout("""
-        {"models":[{"id":"\(id)","title":"Video","summary":"Test","minimumUnifiedMemoryGB":96,
+        {"models":[{"id":"\(id)","aliases":["previous-id"],"title":"Video","summary":"Test","minimumUnifiedMemoryGB":96,
           "recommendedUnifiedMemoryGB":128,"supported":false,"blockedOnlyByMemory":true,"reasons":["Low memory"]}]}
         """)
         report.termination(0)
         await refresh.value
         XCTAssertTrue(host.modelCapabilitiesByID.isEmpty)
         XCTAssertEqual(host.modelStore.rows.first?.supported, false)
-        XCTAssertTrue(host.modelStore.startPull(try pull(id)))
+        XCTAssertTrue(host.modelStore.startPull(try pull("previous-id")))
         let download = try await start(2, from: runner)
+        XCTAssertNotNil(host.modelStore.download(modelID: id))
+        XCTAssertTrue(host.modelStore.startPull(try pull(id)))
+        XCTAssertEqual(runner.starts.count, 3)
         XCTAssertTrue(download.configuration.arguments.contains("--allow-unsupported"))
         XCTAssertTrue(download.configuration.arguments.contains("--accept-model-license"))
     }
@@ -220,7 +223,7 @@ final class StudioModelStoreTests: XCTestCase {
         let runner = RecordingProcessRunner()
         let host = controller(runner)
         defer { host.terminateAllProcesses() }
-        let request = try pull("image-zimage-nano")
+        let request = try pull("image-zimage-turbo-4bit")
         XCTAssertTrue(host.modelStore.startPull(request))
         XCTAssertTrue(host.modelStore.startPull(try pull(request.draft.model)))
         XCTAssertEqual(runner.starts.count, 1)
@@ -247,7 +250,7 @@ final class StudioModelStoreTests: XCTestCase {
         let runner = RecordingProcessRunner()
         let host = controller(runner)
         defer { host.terminateAllProcesses() }
-        let first = try pull("image-zimage-nano")
+        let first = try pull("image-zimage-turbo-4bit")
         let second = try pull("video-ltx25-full-bf16")
         XCTAssertTrue(host.modelStore.startPull(first))
         XCTAssertTrue(host.modelStore.startPull(second))
@@ -265,7 +268,7 @@ final class StudioModelStoreTests: XCTestCase {
         let host = controller(runner)
         let original = host.modelsRoot
         defer { host.modelsRoot = original; host.terminateAllProcesses() }
-        let request = try pull("image-zimage-nano")
+        let request = try pull("image-zimage-turbo-4bit")
         XCTAssertTrue(host.modelStore.startPull(request))
         let first = try XCTUnwrap(host.modelStore.download(modelID: request.draft.model))
         host.modelsRoot = "/tmp/studio-second-model-location"
@@ -282,7 +285,7 @@ final class StudioModelStoreTests: XCTestCase {
         let runner = RecordingProcessRunner()
         let host = controller(runner)
         defer { host.terminateAllProcesses() }
-        for model in ["image-zimage-nano", "text-chat-gemma4-12b-4bit", "video-ltx25-full-bf16"] {
+        for model in ["image-zimage-turbo-4bit", "text-chat-gemma4-12b-4bit", "video-ltx25-full-bf16"] {
             XCTAssertTrue(host.modelStore.startPull(try pull(model)))
         }
         let queued = try XCTUnwrap(host.modelStore.downloads.last)
@@ -301,25 +304,25 @@ final class StudioModelStoreTests: XCTestCase {
         var draft = StudioDraft(); draft.reset(for: .createImage)
         host.checkReadiness(for: .createImage, draft: draft)
         let initialMetadata = try await start(0, from: runner)
-        initialMetadata.stdout(capabilities("image-zimage-nano")); initialMetadata.termination(0)
+        initialMetadata.stdout(capabilities("image-zimage-turbo-4bit")); initialMetadata.termination(0)
         let initialReadiness = try await start(1, from: runner)
-        initialReadiness.stdout("ID Category Status Size\nimage-zimage-nano image missing 1 GB\n")
+        initialReadiness.stdout("ID Category Status Size\nimage-zimage-turbo-4bit image missing 1 GB\n")
         initialReadiness.termination(0)
-        try await waitUntil { host.readinessByMode[.createImage] == .missingModel("image-zimage-nano") }
-        XCTAssertTrue(host.modelStore.startPull(try pull("image-zimage-nano")))
-        draft.model = "image-klein-9b"
+        try await waitUntil { host.readinessByMode[.createImage] == .missingModel("image-zimage-turbo-4bit") }
+        XCTAssertTrue(host.modelStore.startPull(try pull("image-zimage-turbo-4bit")))
+        draft.model = "image-flux2-klein-9b-bf16"
         host.checkReadiness(for: .createImage, draft: draft)
         let updatedMetadata = try await start(3, from: runner)
         updatedMetadata.stdout(capabilities(draft.model)); updatedMetadata.termination(0)
         let updatedReadiness = try await start(4, from: runner)
-        updatedReadiness.stdout("ID Category Status Size\nimage-klein-9b image installed 1 GB\n")
+        updatedReadiness.stdout("ID Category Status Size\nimage-flux2-klein-9b-bf16 image installed 1 GB\n")
         updatedReadiness.termination(0)
         try await waitUntil { host.readinessByMode[.createImage] == .ready }
         XCTAssertEqual(host.readinessByMode[.createImage], .ready)
         runner.starts[2].termination(0)
         try await waitUntil { host.modelStore.downloadMessage == "Download complete." && runner.starts.count > 5 }
         let probe = try XCTUnwrap(runner.starts.last { Array($0.configuration.arguments.suffix(2)) == ["model", "list"] })
-        probe.stdout("ID Category Status Size\nimage-zimage-nano image missing 1 GB\nimage-klein-9b image installed 1 GB\n")
+        probe.stdout("ID Category Status Size\nimage-zimage-turbo-4bit image missing 1 GB\nimage-flux2-klein-9b-bf16 image installed 1 GB\n")
         probe.termination(0)
         try await waitUntil { host.readinessByMode[.createImage] == .ready }
         XCTAssertEqual(host.readinessByMode[.createImage], .ready)
@@ -333,9 +336,9 @@ final class StudioModelStoreTests: XCTestCase {
         var draft = StudioDraft(); draft.reset(for: .createImage)
         host.checkReadiness(for: .createImage, draft: draft)
         let metadata = try await start(0, from: runner)
-        metadata.stdout(capabilities("image-zimage-nano")); metadata.termination(0)
+        metadata.stdout(capabilities("image-zimage-turbo-4bit")); metadata.termination(0)
         let readiness = try await start(1, from: runner)
-        readiness.stdout("ID Category Status Size\nimage-zimage-nano image installed 1 GB\n")
+        readiness.stdout("ID Category Status Size\nimage-zimage-turbo-4bit image installed 1 GB\n")
         readiness.termination(1)
         try await waitUntil { host.readinessByMode[.createImage] == .unknown(MereRunController.modelListUnavailableMessage) }
         XCTAssertEqual(host.readinessByMode[.createImage], .unknown(MereRunController.modelListUnavailableMessage))

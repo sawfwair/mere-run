@@ -4,7 +4,7 @@ import XCTest
 final class ZImageTurboInferenceConfigTests: MereRunCoreTestCase {
     func testRepositoryDefaultsToNanoQuant() {
         XCTAssertEqual(ZImageTurboRepository.defaultModelID, .zetaNano)
-        XCTAssertEqual(ZImageTurboRepository.defaultModelSpec, "image-zimage-nano")
+        XCTAssertEqual(ZImageTurboRepository.defaultModelSpec, "image-zimage-turbo-4bit")
         XCTAssertEqual(ZImageTurboRepository.nanoRepoId, "filipstrand/Z-Image-Turbo-mflux-4bit")
     }
 

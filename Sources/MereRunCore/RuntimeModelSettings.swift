@@ -296,6 +296,18 @@ public struct RuntimeModelSettingsDocument: Codable, Equatable, Sendable {
         self.version = version
         self.models = models
     }
+
+    /// Prefer settings explicitly saved under the current name if a file contains both.
+    fileprivate var normalized: Self {
+        var result = models.mapValues(\.normalized)
+        for key in models.keys.sorted() {
+            let id = ManagedModelID.canonicalID(key)
+            if id != key, let previous = result.removeValue(forKey: key), result[id] == nil {
+                result[id] = previous
+            }
+        }
+        return Self(version: version, models: result)
+    }
 }
 
 public enum RuntimeModelSettingsError: LocalizedError, Equatable {
@@ -355,10 +367,7 @@ public struct RuntimeModelSettingsStore {
         }
         let data = try Data(contentsOf: url)
         let document = try JSONDecoder().decode(RuntimeModelSettingsDocument.self, from: data)
-        return RuntimeModelSettingsDocument(
-            version: document.version,
-            models: document.models.mapValues(\.normalized)
-        )
+        return document.normalized
     }
 
     public func save(_ document: RuntimeModelSettingsDocument) throws {
@@ -366,16 +375,12 @@ public struct RuntimeModelSettingsStore {
         try fileManager.createDirectory(at: parent, withIntermediateDirectories: true)
         let encoder = JSONEncoder()
         encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
-        let normalized = RuntimeModelSettingsDocument(
-            version: document.version,
-            models: document.models.mapValues(\.normalized)
-        )
-        let data = try encoder.encode(normalized)
+        let data = try encoder.encode(document.normalized)
         try data.write(to: url, options: .atomic)
     }
 
     public func settings(for modelID: String) throws -> RuntimeModelSettings {
-        try load().models[modelID] ?? RuntimeModelSettings()
+        try load().models[ManagedModelID.canonicalID(modelID)] ?? RuntimeModelSettings()
     }
 
     public func writeSettings(_ settings: RuntimeModelSettings, for modelID: String) throws {
@@ -395,7 +400,7 @@ public struct RuntimeModelSettingsStore {
     public func resolveModelID(aliasOrID: String, defaultModelID: String) throws -> String {
         let requested = aliasOrID.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !requested.isEmpty else {
-            return defaultModelID
+            return ManagedModelID.canonicalID(defaultModelID)
         }
 
         let document = try load()

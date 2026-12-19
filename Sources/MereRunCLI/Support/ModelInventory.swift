@@ -96,7 +96,7 @@ enum ModelInventory {
                 resolver: resolver,
                 measureSize: mode == .measured,
                 usesDefaultLocations: usesDefaultLocations,
-                primaryStoreResponsive: !unresponsive.contains(locations.primaryRoot.path),
+                primaryRoot: locations.primaryRoot,
                 unresponsive: unresponsive,
                 fileManager: fileManager
             )
@@ -213,7 +213,7 @@ enum ModelInventory {
         resolver: ModelResolver,
         measureSize: Bool,
         usesDefaultLocations: Bool,
-        primaryStoreResponsive: Bool,
+        primaryRoot: URL,
         unresponsive: Set<String>,
         fileManager: FileManager
     ) -> ModelInventoryRow {
@@ -226,18 +226,17 @@ enum ModelInventory {
             .filter { $0.kind == .registeredBinding }
         let readableBindings = registeredBindings.filter { !unresponsive.contains($0.locationRootURL.path) }
 
-        let flatDir = modelID.flatMap { modelID in
-            resolver.locationCandidates(for: modelID)
-                .first { $0.kind == .primaryStore }?
-                .rootURL
-        } ?? MereRunModelPaths.modelDir(id)
-        // An unresponsive primary store is only checked through the resolver, which skips it.
+        // Avoid even a legacy-directory lookup on an unresponsive volume.
+        let primaryStoreResponsive = !unresponsive.contains(primaryRoot.path)
+        let flatDir = primaryStoreResponsive
+            ? MereRunModelPaths.modelDir(id, in: primaryRoot, fileManager: fileManager)
+            : primaryRoot.appendingPathComponent(id, isDirectory: true)
         let flatInstalled = primaryStoreResponsive && isNonEmptyDirectory(flatDir, fileManager: fileManager)
         let hasManagedManifest = primaryStoreResponsive && fileManager.fileExists(
             atPath: flatDir.appendingPathComponent(MereRunModelManifest.filename).path
         )
         let gemmaAliasInstall = primaryStoreResponsive
-            ? gemmaAliasInstallURL(for: id, fileManager: fileManager)
+            ? gemmaAliasInstallURL(for: id, in: primaryRoot, fileManager: fileManager)
             : nil
 
         if let spec, spec.usesPinnedGeometryArtifacts {
@@ -343,17 +342,21 @@ enum ModelInventory {
         shallowDirectoryState(url, fileManager: fileManager) == .available
     }
 
-    private static func gemmaAliasInstallURL(for id: String, fileManager: FileManager) -> URL? {
+    private static func gemmaAliasInstallURL(
+        for id: String,
+        in root: URL,
+        fileManager: FileManager
+    ) -> URL? {
         guard id == Gemma4Resources.defaultModelId else {
             return nil
         }
 
-        let maxURL = MereRunModelPaths.modelDir(Gemma4Resources.maxModelId)
+        let maxURL = MereRunModelPaths.modelDir(Gemma4Resources.maxModelId, in: root, fileManager: fileManager)
         if isNonEmptyDirectory(maxURL, fileManager: fileManager) {
             return maxURL
         }
 
-        let nanoURL = MereRunModelPaths.modelDir(Gemma4Resources.nanoModelId)
+        let nanoURL = MereRunModelPaths.modelDir(Gemma4Resources.nanoModelId, in: root, fileManager: fileManager)
         if isNonEmptyDirectory(nanoURL, fileManager: fileManager) {
             return nanoURL
         }

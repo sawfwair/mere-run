@@ -295,7 +295,7 @@ def main():
     parser.add_argument("--small-endpoint", default="http://127.0.0.1:18970")
     parser.add_argument("--sov-endpoint", default="http://127.0.0.1:18971")
     parser.add_argument("--small-model", default="text-chat-gemma4-12b-4bit")
-    parser.add_argument("--asr-model", default="speech-asr-parakeet")
+    parser.add_argument("--asr-model", default="speech-asr-parakeet-tdt-0.6b-v3")
     parser.add_argument("--sov-model", default="omni-chat-sov-omni-1-mini-mixed")
     parser.add_argument("--questions-per-accent", type=int, default=12)
     parser.add_argument("--commands-per-action", type=int, default=4)

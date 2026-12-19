@@ -17,7 +17,7 @@ extension CommandCatalog {
             outputKind: .file("wav"),
             defaultPrompt: "Hello from mere.run.",
             defaultSecondaryText: "A calm female voice with clear pronunciation",
-            defaultModel: "speech-tts-qwen3-nano"
+            defaultModel: "speech-tts-qwen3-1.7b-voicedesign"
         ),
         CommandTemplate(
             id: .speechTranscribe,
@@ -36,7 +36,7 @@ extension CommandCatalog {
             systemImage: "person.2.fill",
             inputKind: .audio,
             outputKind: .file("json"),
-            defaultModel: "speech-diarization-sortformer"
+            defaultModel: "speech-diarization-sortformer-4spk-v2.1"
         ),
         CommandTemplate(id: .speechProfileList, category: .speech, title: "Voice profiles", subtitle: "List saved clone profiles", systemImage: "person.wave.2"),
         CommandTemplate(

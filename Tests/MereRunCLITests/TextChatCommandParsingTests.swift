@@ -35,7 +35,7 @@ final class TextChatCommandParsingTests: XCTestCase {
         XCTAssertEqual(TextChatDefaultModel.id(on: recommendedMac, forAudio: true), SOVOmniResources.mixedModelID)
         XCTAssertEqual(TextChatDefaultModel.id(on: recommendedMac), Gemma4Resources.twelveB4BitModelId)
         XCTAssertEqual(TextChatDefaultModel.id(on: smallerMac, forAudio: true), Gemma4Resources.twelveB4BitModelId)
-        XCTAssertEqual(TextChatDefaultModel.id(on: linux, linuxCUDA: true, forAudio: true), "text-chat-q36-nano-gguf")
+        XCTAssertEqual(TextChatDefaultModel.id(on: linux, linuxCUDA: true, forAudio: true), "text-chat-qwen36-35b-a3b-ud-q4-k-m-gguf")
     }
 
     func testAudioDefaultAgreesWithCapabilityGateAndRespectsExplicitModel() throws {

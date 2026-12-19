@@ -355,10 +355,10 @@ see [Model sources](./model-sources.md). To list every managed ID with its
 install state, run `mere.run model list`. Common managed IDs by area:
 
 - Images: `image-flux1-dev`, `image-flux2-dev`, `image-flux3-klein`,
-  `image-klein-nano`, `image-klein-9b`, `image-klein-base`,
-  `image-klein-base-9b`, `image-klein-max`, `image-bonsai-binary`,
-  `image-bonsai-ternary`, `image-zimage-nano`, `image-zimage-base`,
-  `image-zimage-max`, `image-hidream-o1`, `image-hidream-o1-dev`,
+  `image-flux2-klein-4b-4bit`, `image-flux2-klein-9b-bf16`, `image-flux2-klein-base-4b`,
+  `image-flux2-klein-base-9b`, `image-flux2-klein-4b-bf16`, `image-bonsai-binary`,
+  `image-bonsai-ternary`, `image-zimage-turbo-4bit`, `image-zimage-base`,
+  `image-zimage-turbo`, `image-hidream-o1`, `image-hidream-o1-dev`,
   `image-sensenova-u1-5-8b-mot`, `image-krea2-raw`, `image-krea2-turbo`,
   `image-qwen-21`, `image-qwen-21-turbo`, `image-qwen-edit-2511`,
   `image-qwen-edit-2511-lightning`, `image-ideogram4-sdnq-uint4`, `image-ideogram4-6-dev`, `image-ideogram4-6-dev-mlx-8bit`,
@@ -368,8 +368,8 @@ install state, run `mere.run model list`. Common managed IDs by area:
 - Text chat: `text-chat-gemma4`, `text-chat-gemma4-12b-4bit`,
   `text-chat-diffusiongemma-26b-optiq-4bit`, `text-chat-laguna-s-2-1`,
   `text-chat-laguna-xs-2-1`, `text-chat-inkling-small`,
-  `text-chat-flint-4bit`, `text-chat-mebot`, `text-chat-psi-agent`,
-  `text-chat-q36-nano`, `text-chat-bonsai-27b-1bit`,
+  `text-chat-flint-4bit`, `text-chat-mebot`, `text-chat-glm-4.7-flash`,
+  `text-chat-qwen36-35b-a3b-optiq-4bit`, `text-chat-bonsai-27b-1bit`,
   `text-chat-nemotron-35-lightning`, `text-chat-lfm25-2.6b-4bit`,
   `text-chat-lfm25-a1b-8bit`, `text-chat-lfm25-24b-a2b-bf16`
 - Vision chat: `vision-chat-gemma4-12b`, `vision-chat-q38-27b`,
@@ -381,7 +381,7 @@ install state, run `mere.run model list`. Common managed IDs by area:
   `text-agent-ornith-35b-mlx-4bit`, `text-agent-ornith-35b-mlx-6bit`,
   `text-agent-ornith-35b-mlx-8bit`, `text-agent-ornith-35b-mlx`,
   `text-agent-ornith-35b`, `text-agent-deepseek-v4-flash`,
-  `text-code-north-mini`, `text-code-qwen3`
+  `text-code-north-mini`, `text-code-qwen3-coder-next-q4-k-m`
 - Text embed: `text-embed-qwen3-0.6b`, `text-embed-embeddinggemma2`,
   `text-embed-pplx-v2-late-0.6b`, `text-embed-pplx-v2-late-9b`,
   `text-embed-pplx-v2-context-9b-preview`
@@ -389,14 +389,14 @@ install state, run `mere.run model list`. Common managed IDs by area:
   `text-decide-clef-4bit`, `text-decide-d1-3b-bf16`, `text-decide-nemotron-3.5-8b-nvfp4`,
   `text-classify-gliner25-decide`, `text-anonymize-privacy-filter`
 - Multimodal embed: `vision-embed-qwen3-vl-2b`
-- Speech TTS: `speech-tts-qwen3-nano`, `speech-tts-qwen3-customvoice`,
+- Speech TTS: `speech-tts-qwen3-1.7b-voicedesign`, `speech-tts-qwen3-1.7b-customvoice`,
   `speech-tts-breeze-2`, `speech-tts-phonon-31m`, `speech-tts-drama-3`
-- Speech ASR: `speech-asr-parakeet`, `speech-asr-qwen3`, `speech-asr-whistle`,
+- Speech ASR: `speech-asr-parakeet-tdt-0.6b-v3`, `speech-asr-qwen3-1.7b-8bit`, `speech-asr-whistle`,
   `speech-asr-nemotron-35-transcribe`,
   `speech-asr-nemotron-35-transcribe-bf16`
-- Speaker diarization: `speech-diarization-sortformer`,
+- Speaker diarization: `speech-diarization-sortformer-4spk-v2.1`,
   `speech-diarization-nemotron3`
-- Vision OCR: `vision-ocr-lighton`, `vision-ocr-lighton-3-0.8b`,
+- Vision OCR: `vision-ocr-lighton-3-1b`, `vision-ocr-lighton-3-0.8b`,
   `vision-ocr-lighton-3-4b`, `vision-ocr-infinity-pro-int8`,
   `vision-ocr-infinity-pro`
 - Vision segmentation and tracking: `vision-segment-sam31`
@@ -414,7 +414,7 @@ install state, run `mere.run model list`. Common managed IDs by area:
   `vision-embed-olmoearth-v12-base`
 - Audio: `audio-auk-base`, `audio-auk-flash`,
   `audio-enhance-ap-bwe-16kto48k`, `audio-enhance-universr-audio`
-- Music: `music-acestep`, `music-acestep-xl-turbo`,
+- Music: `music-acestep-1.5-turbo`, `music-acestep-xl-turbo`,
   `music-acestep-xl-turbo-lm4b`, `music-acestep-xl-sft`,
   `music-acestep-xl-base`, `music-acestep-lm-1.7b`, `music-acestep-lm-4b`,
   `music-minimax-music3`, `music-yue2`, `music-magenta-rt2-small`,
@@ -426,7 +426,7 @@ install state, run `mere.run model list`. Common managed IDs by area:
 - SFX: `sfx-woosh-dflow`, `sfx-woosh-flow`, `sfx-woosh-clap`,
   `sfx-woosh-synchformer`, `sfx-woosh-vflow-8s`, `sfx-woosh-dvflow-8s`,
   `sfx-mmaudio-large-44k-v2`
-- Video: `video-ltx-av`, `video-ltx23-av-mlx`, `video-ltx23-full-mlx`,
+- Video: `video-ltx2-distilled-bf16`, `video-ltx23-av-mlx`, `video-ltx23-full-mlx`,
   `video-ltx23-a2vid-mlx`, `video-ltx25-distilled-bf16`,
   `video-ltx25-full-bf16`, `video-wan22-ti2v-5b-mlx`,
   `video-minimax-h3-fl2va-bf16-mlx`, `video-minimax-h3-ref2va-mlx`,
@@ -456,8 +456,8 @@ swift run mere.run model list
 swift run mere.run status
 swift run mere.run model capabilities
 swift run mere.run model runtime get text-chat-gemma4
-swift run mere.run model pull image-zimage-nano
-swift run mere.run model info image-zimage-nano
+swift run mere.run model pull image-zimage-turbo-4bit
+swift run mere.run model info image-zimage-turbo-4bit
 ```
 
 ### Generate an image
@@ -504,7 +504,7 @@ swift run mere.run vision ocr ./page.png --backend lighton
 ### Generate music
 
 ```bash
-swift run mere.run model pull music-acestep
+swift run mere.run model pull music-acestep-1.5-turbo
 swift run mere.run music generate \
   "upbeat electronic groove" \
   --output ./track.wav
@@ -655,7 +655,7 @@ Report which runtime family a command line runs, and what the
 after `--`, without `mere.run`:
 
 ```bash
-mere.run catalog resolve -- music analyze song.wav --model music-acestep
+mere.run catalog resolve -- music analyze song.wav --model music-acestep-1.5-turbo
 mere.run catalog resolve --json -- music analyze song.wav --model music-acestep-lm-4b
 ```
 
@@ -732,7 +732,7 @@ Key options:
 - `--prompt`, `-p`: required text prompt
 - `--negative-prompt`, `-n`: negative prompt, used when `--cfg` is above 1.0
 - `--model`, `-m`: canonical model id or local model path; defaults to
-  `image-zimage-nano`
+  `image-zimage-turbo-4bit`
 - `--output`, `-o`: output PNG path; defaults to
   `./mererun-image-<timestamp>.png`
 - `--width`, `-W` and `--height`, `-H`: both default to `1024`
@@ -800,7 +800,7 @@ Examples:
 ```bash
 swift run mere.run image generate --prompt "a black cat on a red sofa"
 swift run mere.run image generate --prompt "a black cat on a red sofa" --preflight --json
-swift run mere.run image generate --model image-zimage-nano --prompt "retro robot illustration" --output ./robot.png
+swift run mere.run image generate --model image-zimage-turbo-4bit --prompt "retro robot illustration" --output ./robot.png
 swift run mere.run image generate --model image-bonsai-binary --prompt "sunlit greenhouse bonsai" --output ./bonsai.png
 swift run mere.run image generate --model image-krea2-turbo --prompt "translucent portable speaker product photo" --steps 8 --krea-base-quantization-bits 4 --output ./speaker.png
 swift run mere.run image generate --prompt "turn this into a pencil sketch" --input ./photo.png --strength 0.6
@@ -817,13 +817,13 @@ swift run mere.run image generate \
   --width 2048 --height 2048 \
   --output ./sensenova-edit.png
 swift run mere.run image generate \
-  --model image-klein-base \
+  --model image-flux2-klein-base-4b \
   --prompt "a trading card character with the same sticker layout" \
   --ref-image ./card-reference.png \
   --output ./card.png
 
 swift run mere.run image generate \
-  --model image-klein-9b \
+  --model image-flux2-klein-9b-bf16 \
   --ref-image ./reference-pose.png \
   --strength 0.55 \
   --prompt "TRIGGER_TOKEN two dancers in a rainy city street, natural human anatomy, no extra limbs" \
@@ -884,13 +884,13 @@ adapter. For stronger widescreen style datasets, `krea-cinematic-style` uses
 source aspects.
 
 For practical Klein Base 9B style training, the `klein-fast-style` recipe uses
-the undistilled BF16 `image-klein-base-9b` model, 1000 steps, LR `0.00005`,
+the undistilled BF16 `image-flux2-klein-base-9b` model, 1000 steps, LR `0.00005`,
 max side `512`, the fast Klein target surface, disk-backed latent caching,
 compiled-step disablement, and 250-step checkpoints:
 
 ```bash
-swift run mere.run model pull image-klein-base-9b --accept-model-license
-swift run mere.run model pull image-klein-9b --accept-model-license
+swift run mere.run model pull image-flux2-klein-base-9b --accept-model-license
+swift run mere.run model pull image-flux2-klein-9b-bf16 --accept-model-license
 swift run mere.run image train-lora \
   --data ./style-dataset \
   --output ./style-klein.safetensors \
@@ -898,7 +898,7 @@ swift run mere.run image train-lora \
   --visualize \
   --quiet
 swift run mere.run image generate \
-  --model image-klein-9b \
+  --model image-flux2-klein-9b-bf16 \
   --prompt "TRIGGER_TOKEN a studio portrait in the trained style" \
   --lora ./style-klein.safetensors \
   --lora-scale 2.0 \
@@ -1006,7 +1006,7 @@ FLUX.2 Klein training also accepts:
   `--timestep-low`, `--timestep-high`: timestep sampling and loss weighting
 - `--adam-weight-decay`: AdamW weight decay
 - `--sample-interval`, `--sample-prompt`, `--sample-model` (default
-  `image-klein-9b`), `--sample-steps` (default `8`), `--sample-cfg`,
+  `image-flux2-klein-9b-bf16`), `--sample-steps` (default `8`), `--sample-cfg`,
   `--sample-lora-scale`, `--sample-seed`: preview images during training
 - `--benchmark-steps`, `--benchmark-warmup-steps`: time training steps and
   skip saving
@@ -1197,11 +1197,11 @@ Key options:
 ### `mere.run text chat`
 
 For text chat, the default model is `text-chat-gemma4-12b-4bit` on Apple Silicon
-and `text-chat-q36-nano-gguf` on Linux CUDA. With `--audio`, Apple Silicon Macs
+and `text-chat-qwen36-35b-a3b-ud-q4-k-m-gguf` on Linux CUDA. With `--audio`, Apple Silicon Macs
 with at least 64 GiB of unified memory default to `omni-chat-sov-omni-1-mini-mixed`.
 Install it first with `mere.run model pull omni-chat-sov-omni-1-mini-mixed`.
 Other families include DiffusionGemma, Laguna 2.1, Inkling-Small, Nemotron, Muse Glimmer,
-Qwen3.6, Qwen3.8, Bonsai, Ornith, LFM2.5, and Psi.
+Qwen3.6, Qwen3.8, Bonsai, Ornith, LFM2.5, and GLM-4.7-Flash.
 
 ```bash
 swift run mere.run text chat --prompt "<text>" [options]
@@ -1320,8 +1320,8 @@ swift run mere.run text chat --model vision-chat-q38-flash-next-mixed --context-
 swift run mere.run text chat --model text-chat-bonsai-27b-1bit --context-size 262144 --kv-bits 4 --prompt "Plan a long-context repository review."
 swift run mere.run text chat --model text-chat-bonsai-27b-2bit --context-size 262144 --kv-bits 4 --prompt "Compare two repository migration plans."
 swift run mere.run text chat --model text-chat-inkling-small --context-size 32768 --prompt "Plan a recovery-safe repository migration."
-swift run mere.run text chat --model text-chat-q36-nano --prompt "Explain speculative decoding."
-swift run mere.run text chat --model text-chat-q36-nano --response-format json_object --prompt 'Return an object with a name and an array of tags.'
+swift run mere.run text chat --model text-chat-qwen36-35b-a3b-optiq-4bit --prompt "Explain speculative decoding."
+swift run mere.run text chat --model text-chat-qwen36-35b-a3b-optiq-4bit --response-format json_object --prompt 'Return an object with a name and an array of tags.'
 swift run mere.run text chat --model text-agent-ornith-9b --prompt "Write a compact Swift slugify helper."
 swift run mere.run text chat --model text-chat-inkling-small --reasoning-effort 0.2 --prompt "Answer directly."
 swift run mere.run text chat --model text-chat-lfm25-2.6b-4bit --prompt "Explain local inference in one paragraph."
@@ -1588,8 +1588,8 @@ For request schemas, see [GLiNER2.5 Decide](/runtime/gliner25-decide).
 
 ### `mere.run speech synthesize`
 
-Generate a WAV file from text. The default model is `speech-tts-qwen3-nano`;
-`--model` also accepts `speech-tts-qwen3-customvoice`, `speech-tts-breeze-2`,
+Generate a WAV file from text. The default model is `speech-tts-qwen3-1.7b-voicedesign`;
+`--model` also accepts `speech-tts-qwen3-1.7b-customvoice`, `speech-tts-breeze-2`,
 `speech-tts-phonon-31m`, `speech-tts-drama-3`, or a local model path.
 
 ```bash
@@ -1604,7 +1604,7 @@ Key options:
   `A calm female voice with clear pronunciation`. With `--speaker`, it's an
   optional delivery instruction, and the default description isn't sent.
 - `--speaker`: a CustomVoice named speaker in style mode; for
-  `speech-tts-qwen3-customvoice`, one of `aiden`, `dylan`, `eric`,
+  `speech-tts-qwen3-1.7b-customvoice`, one of `aiden`, `dylan`, `eric`,
   `ono_anna`, `ryan`, `serena`, `sohee`, `uncle_fu`, or `vivian`
 - `--mode`: `style` (default) or `clone`
 - `--profile`: saved profile id or name for clone mode
@@ -1632,7 +1632,7 @@ Examples:
 swift run mere.run speech synthesize "Hello from mere.run" --output ./hello.wav
 swift run mere.run speech synthesize "Welcome aboard" --voice "A calm British male voice" --output ./welcome.wav
 swift run mere.run speech synthesize "Read this in my cloned voice" --mode clone --profile my-voice --output ./clone.wav
-swift run mere.run speech synthesize "Welcome aboard" --model speech-tts-qwen3-customvoice --speaker ryan --output ./ryan.wav
+swift run mere.run speech synthesize "Welcome aboard" --model speech-tts-qwen3-1.7b-customvoice --speaker ryan --output ./ryan.wav
 ```
 
 ### `mere.run speech transcribe`
@@ -1706,7 +1706,7 @@ swift run mere.run speech diarize ./meeting.wav --format rttm --output ./meeting
 Key options:
 
 - `--model`, `-m`: Sortformer or Nemotron 3 model id, or a local model
-  directory; defaults to `speech-diarization-sortformer`
+  directory; defaults to `speech-diarization-sortformer-4spk-v2.1`
 - `--format`, `-f`: `json` (default) or `rttm`
 - `--output`, `-o`: optional output file
 - `--threshold`: speaker activity threshold from 0 through 1; defaults to
@@ -2311,7 +2311,7 @@ Key options:
 - `--compare`: compare LightOn against the selected secondary backend; defaults
   to GLM when `--backend lighton`
 - `--model`, `-m`: managed id or path to the LightOn OCR root when using the
-  LightOn backend. The default `vision-ocr-lighton` downloads LightOnOCR 3-1B;
+  LightOn backend. The default `vision-ocr-lighton-3-1b` downloads LightOnOCR 3-1B;
   `vision-ocr-lighton-3-0.8b` and `vision-ocr-lighton-3-4b` are native Qwen3.5
   variants.
 - `--lighton-mode`: `plain` (default) for Markdown transcription or `grounding`
@@ -2344,9 +2344,9 @@ Key options:
 Examples:
 
 ```bash
-swift run mere.run model pull vision-ocr-lighton
+swift run mere.run model pull vision-ocr-lighton-3-1b
 swift run mere.run model pull vision-ocr-infinity-pro-int8
-swift run mere.run vision ocr ./page.png --backend lighton --model ~/Library/Application\ Support/MereRun/models/vision-ocr-lighton
+swift run mere.run vision ocr ./page.png --backend lighton --model ~/Library/Application\ Support/MereRun/models/vision-ocr-lighton-3-1b
 swift run mere.run vision ocr ./page.png --backend glm
 swift run mere.run vision ocr ./page.png --backend infinity --infinity-task doc2md
 swift run mere.run vision ocr ./page.png --compare --backend infinity
@@ -2495,7 +2495,7 @@ swift run mere.run music analyze "<audio>" [options]
 Key options:
 
 - `--model`, `-m`: managed ACE-Step model id or local model or checkpoints
-  root; defaults to `music-acestep`
+  root; defaults to `music-acestep-1.5-turbo`
 - `--checkpoints-root`: ACE-Step checkpoint root; discovered automatically when
   omitted
 - `--decoder-subdirectory` (alias `--turbo-subdirectory`, default
@@ -2529,7 +2529,7 @@ Generate local audio or ABC scores using an ACE Music V1 Flash checkpoint.
 ### `mere.run music generate`
 
 Generate music from a caption and print the output WAV path to stdout.
-Progress and diagnostics go to stderr. The default model, `music-acestep`, uses
+Progress and diagnostics go to stderr. The default model, `music-acestep-1.5-turbo`, uses
 the native ACE-Step pipeline with optional lyrics. `--model` also selects
 MiniMax Music 3 (`music-minimax-music3`), YuE2 (`music-yue2`), or Magenta RT2
 (`music-magenta-rt2-small`, `music-magenta-rt2-base`). Each family fails before
@@ -2841,7 +2841,7 @@ Key options:
 - `--host`: defaults to `127.0.0.1`
 - `--port`, `-p`: defaults to `8081`
 - `--model`, `-m`: managed ACE-Step or MiniMax model id, or local checkpoint
-  root; defaults to `music-acestep`
+  root; defaults to `music-acestep-1.5-turbo`
 - `--api-key`: bearer token; also read from `MERERUN_API_KEY`
 - `--memory-mode resident|staged`: MiniMax Music 3 loading. `resident` keeps
   all weights warm; `staged` lowers peak residency by reloading stages per
@@ -2870,7 +2870,7 @@ Key options:
 
 - `--dataset`, `--output`: required manifest and output `.safetensors` path
 - `--model`, `-m`: managed ACE-Step model id or local checkpoint root;
-  defaults to `music-acestep`
+  defaults to `music-acestep-1.5-turbo`
 - `--kind lora|lokr`: defaults to `lora`
 - `--rank`: defaults to `8`
 - `--alpha`: defaults to `16.0`
@@ -3541,7 +3541,7 @@ swift run mere.run video export-latents \
   "a cinematic drone flyover at sunrise"
 ```
 
-The default model is `video-ltx-av`; `--model-root` takes precedence over
+The default model is `video-ltx2-distilled-bf16`; `--model-root` takes precedence over
 `--model`. `--width` and `--height` must be divisible by 64 and default to
 `768` and `512`. `--num-frames` must satisfy 8n+1 and defaults to `65`.
 `--seed` defaults to `42`, and `--quiet` suppresses progress.
@@ -3841,8 +3841,8 @@ bindings map one id to any directory. Both are read-only.
 ```bash
 mere.run model location list --json
 mere.run model location add /Volumes/Archive/mererun-models
-mere.run model location bind image-zimage-nano /Volumes/Archive/zimage-nano
-mere.run model location unbind image-zimage-nano
+mere.run model location bind image-zimage-turbo-4bit /Volumes/Archive/zimage-nano
+mere.run model location unbind image-zimage-turbo-4bit
 mere.run model location remove /Volumes/Archive/mererun-models
 ```
 
@@ -3900,9 +3900,9 @@ remaining managed or legacy link uses. The command asks for confirmation unless
 you pass `--force`.
 
 ```bash
-mere.run model remove image-zimage-nano
-mere.run model remove image-zimage-nano --force --json
-mere.run model remove image-zimage-nano --keep-cache
+mere.run model remove image-zimage-turbo-4bit
+mere.run model remove image-zimage-turbo-4bit --force --json
+mere.run model remove image-zimage-turbo-4bit --keep-cache
 ```
 
 `--keep-cache` removes the model links but keeps unshared Hub payloads.
@@ -3984,7 +3984,7 @@ Each setting has a matching `--clear-*` flag, such as `--clear-alias`,
 `auto`. Gemma4, Qwen-family, and LFM2 accept
 the explicit `affine8` resident-cache mode as a memory control relative to
 full-precision KV. Qwen-family and LFM2 dequantize the generic cache for
-attention. Gemma Turbo already defaults to a smaller 4-bit TurboQuant cache, so
+attention. Gemma 4 26B-A4B NVFP4 already defaults to a smaller 4-bit TurboQuant cache, so
 forcing affine 8-bit can increase its KV residency. `default` restores the
 engine/model/server default, not necessarily full precision. Gemma additionally
 accepts `polar2` and `auto`; non-Gemma4 models reject PolarKV runtime modes.
@@ -4011,8 +4011,8 @@ the model capability catalog and available disk space before downloading so unsu
 machines do not pull models they cannot run and tight disks fail with a useful cache path.
 
 ```bash
-swift run mere.run model pull image-zimage-nano
-swift run mere.run model pull image-zimage-nano --preflight --json
+swift run mere.run model pull image-zimage-turbo-4bit
+swift run mere.run model pull image-zimage-turbo-4bit --preflight --json
 swift run mere.run model pull video-minimax-h3-fl2va-bf16-mlx \
   --cache-dir /Volumes/Models/MereRun/hub \
   --accept-model-license
@@ -4265,7 +4265,7 @@ and process resident memory before and after each variant.
 
 ```bash
 swift run mere.run model benchmark gemma4-kv \
-  --model text-chat-gemma4-turbo \
+  --model text-chat-gemma4-26b-a4b-nvfp4 \
   --decode-tokens 48 \
   --json
 ```
@@ -4328,7 +4328,7 @@ and context limits.
 ### `mere.run model benchmark q36-mtp`
 
 Run a requested-token real-checkpoint Qwen-family MTP comparison. The command
-supports `text-chat-q36-nano` (default), Qwen3.8 27B BF16 and Q4, the
+supports `text-chat-qwen36-35b-a3b-optiq-4bit` (default), Qwen3.8 27B BF16 and Q4, the
 Flash-Next mixed, Q3, native-PLE Q3, and Q4 ids, `text-agent-ornith-9b`, and the
 official Ornith 1.5 Q4/Q6/Q8/BF16 ids. It runs the selected model with three
 policies:
@@ -4394,11 +4394,11 @@ the eventual SSD KV decision.
 MERERUN_GEMMA4_PREFIX_KV_CACHE=0 \
 swift run mere.run api serve \
   --engine text-chat-gemma4 \
-  --model text-chat-gemma4-turbo \
+  --model text-chat-gemma4-26b-a4b-nvfp4 \
   --max-active-requests 1
 
 swift run mere.run model benchmark api-workload \
-  --model text-chat-gemma4-turbo \
+  --model text-chat-gemma4-26b-a4b-nvfp4 \
   --json
 ```
 
@@ -4410,11 +4410,11 @@ compare TTFT, wall-clock throughput, and runtime status deltas:
 ```bash
 swift run mere.run api serve \
   --engine text-chat-gemma4 \
-  --model text-chat-gemma4-turbo \
+  --model text-chat-gemma4-26b-a4b-nvfp4 \
   --max-active-requests 4
 
 swift run mere.run model benchmark api-workload \
-  --model text-chat-gemma4-turbo \
+  --model text-chat-gemma4-26b-a4b-nvfp4 \
   --concurrency 4 \
   --json
 ```
@@ -4433,7 +4433,7 @@ default suite is `humaneval-slice`, a three-task HumanEval subset covering
 `HumanEval/0`, `HumanEval/3`, and `HumanEval/8`. The default model comparison
 uses the supported members of the coding comparison lane for this machine:
 `text-agent-ornith-9b` and `text-code-north-mini` on 32 GB Macs, with
-`text-code-qwen3` added on 64 GB and larger machines. Pass `--models` to force a
+`text-code-qwen3-coder-next-q4-k-m` added on 64 GB and larger machines. Pass `--models` to force a
 specific explicit comparison. The installed `vision-chat-q38-27b` and
 `vision-chat-q38-27b-4bit` code-generation lanes are available as explicit
 targets but are not added to the default comparison. The BF16 checkpoint is
@@ -4560,7 +4560,7 @@ the layout, resolved payload size, wrapper size when different, and symlink
 counts.
 
 ```bash
-swift run mere.run model info image-zimage-nano
+swift run mere.run model info image-zimage-turbo-4bit
 swift run mere.run model info /path/to/model/root --components
 swift run mere.run model info text-chat-gemma4 --json
 ```
@@ -4588,7 +4588,7 @@ manifest.
 ### `mere.run api serve`
 
 Start an OpenAI-compatible local API server. The default engine is
-`text-chat-q36`, which serves `text-chat-q36-nano`.
+`text-chat-q36`, which serves `text-chat-qwen36-35b-a3b-optiq-4bit`.
 
 ```bash
 swift run mere.run api serve [options]
@@ -4685,7 +4685,7 @@ Security defaults:
   Values above `1` automatically engage supported Gemma4, Qwen-family,
   and LFM2 decode batching unless an engine-specific environment variable forces
   the serial path
-- `--warmup` is enabled by default for Gemma 4 Turbo and Qwen3.8-Flash-Next.
+- `--warmup` is enabled by default for Gemma 4 26B-A4B NVFP4 and Qwen3.8-Flash-Next.
   The server evaluates a small representative request before it starts
   listening, so model loading and the first lazy target/draft graph
   materializations are paid before `/health` reports ready.
@@ -4755,7 +4755,7 @@ Security defaults:
   `--kv-quant-scheme polar --kv-bits 2`; use it for memory-pressure and
   long-context synthetic decode testing. It is not the default until checkpoint
   benchmarks qualify the end-to-end model path.
-- API serving keeps Gemma 4 Turbo KV full precision by default because the
+- API serving keeps Gemma 4 26B-A4B NVFP4 KV full precision by default because the
   previous token-zero TurboQuant default caused severe long-prompt decode
   latency. Operators can still opt into the memory tradeoff explicitly with
   `--kv-bits 4 --kv-quant-scheme turboquant --quantized-kv-start 0`.
@@ -4826,7 +4826,7 @@ OpenAI embeddings compatibility:
 OpenAI image/audio compatibility:
 
 - `POST /v1/images/generations` serves native image generation models such as
-  `image-zimage-nano`; it supports `prompt`, `size`, `n=1`, `response_format`
+  `image-zimage-turbo-4bit`; it supports `prompt`, `size`, `n=1`, `response_format`
   `b64_json` or `url`, and local extensions such as `seed`. Each image
   dimension must be a multiple of 16 from 16 through 4,096 pixels, and total
   area is limited to 4,194,304 pixels; explicit inference steps are limited to
@@ -4836,17 +4836,17 @@ OpenAI image/audio compatibility:
   the same image runtime with input-image conditioning and the same size
   limits. Masks are accepted for client compatibility; native edit
   models use whole-image conditioning.
-- `POST /v1/audio/speech` serves `speech-tts-qwen3-nano` and returns WAV by
+- `POST /v1/audio/speech` serves `speech-tts-qwen3-1.7b-voicedesign` and returns WAV by
   default, with `mp3`, `opus`, `aac`, and `flac` available when `ffmpeg` is
   installed. OpenAI model names such as `tts-1` map to the local default;
   normalized input plus voice instructions can total at most 32 KiB of UTF-8.
 - `POST /v1/audio/transcriptions` accepts multipart uploads for
-  `speech-asr-parakeet` or `speech-asr-qwen3`, with `json`, `text`,
+  `speech-asr-parakeet-tdt-0.6b-v3` or `speech-asr-qwen3-1.7b-8bit`, with `json`, `text`,
   `verbose_json`, `srt`, and `vtt` response formats. OpenAI model names such as
   `whisper-1` map to the local default; `max_tokens` is limited to 1 through
   4,096.
 - `POST /v1/audio/diarizations` accepts one multipart audio upload for
-  `speech-diarization-nemotron3` or `speech-diarization-sortformer`, returning
+  `speech-diarization-nemotron3` or `speech-diarization-sortformer-4spk-v2.1`, returning
   versioned JSON or RTTM. Nemotron 3 also accepts `latency` settings `offline`,
   `1.04`, `0.64`, and `0.32`.
 
@@ -4866,7 +4866,7 @@ curl http://127.0.0.1:8080/v1/embeddings \
   --data '{"model":"text-embed-qwen3-0.6b","input":"local RAG"}'
 curl http://127.0.0.1:8080/v1/images/generations \
   -H "Content-Type: application/json" \
-  --data '{"model":"image-zimage-nano","prompt":"a compact local AI workstation","size":"1024x1024"}'
+  --data '{"model":"image-zimage-turbo-4bit","prompt":"a compact local AI workstation","size":"1024x1024"}'
 curl http://127.0.0.1:8080/v1/images/edits \
   -F model=qwen-image-edit \
   -F prompt="make the workstation dusk-lit while preserving the layout" \
@@ -4874,9 +4874,9 @@ curl http://127.0.0.1:8080/v1/images/edits \
 curl http://127.0.0.1:8080/v1/audio/speech \
   -H "Content-Type: application/json" \
   --output speech.wav \
-  --data '{"model":"speech-tts-qwen3-nano","input":"mere.run is online","voice":"nova","response_format":"wav"}'
+  --data '{"model":"speech-tts-qwen3-1.7b-voicedesign","input":"mere.run is online","voice":"nova","response_format":"wav"}'
 curl http://127.0.0.1:8080/v1/audio/transcriptions \
-  -F model=speech-asr-parakeet \
+  -F model=speech-asr-parakeet-tdt-0.6b-v3 \
   -F file=@speech.wav
 curl http://127.0.0.1:8080/v1/audio/diarizations \
   -F model=speech-diarization-nemotron3 \
@@ -4965,9 +4965,9 @@ Key options:
   model's API engine
 - `--text-model` (default `text-chat-gemma4-12b`), `--vision-model` (default
   `vision-chat-gemma4-12b`), `--embedding-model` (default
-  `text-embed-qwen3-0.6b`), `--image-model` (default `image-zimage-nano`),
-  `--tts-model` (default `speech-tts-qwen3-nano`), and `--stt-model` (default
-  `speech-asr-parakeet`): installed models to expose
+  `text-embed-qwen3-0.6b`), `--image-model` (default `image-zimage-turbo-4bit`),
+  `--tts-model` (default `speech-tts-qwen3-1.7b-voicedesign`), and `--stt-model` (default
+  `speech-asr-parakeet-tdt-0.6b-v3`): installed models to expose
 - `--tts-format`: speech response format; defaults to `wav`
 - `--webui-host`, `--webui-port`: Open WebUI address; default `127.0.0.1` and
   `3000`
@@ -5018,7 +5018,7 @@ Key options:
 Agent model choices:
 
 - `small`: `text-agent-ornith-9b`, a tool-capable native OptiQ setup agent for 16 GB machines
-- `tier`: the best supported tool-capable local tier for this machine: Ornith 9B, Gemma 4, Qwen3.6 nano on Linux, or DeepSeek V4 Flash on 96 GB+ machines
+- `tier`: the best supported tool-capable local tier for this machine: Ornith 9B, Gemma 4, Qwen3.6 35B-A3B GGUF on Linux, or DeepSeek V4 Flash on 96 GB+ machines
 - `premier`: `text-agent-deepseek-v4-flash`, the preferred managed 96 GB+ setup-agent tier served by the bundled DS4 engine
 
 North Mini Code (`text-code-north-mini`) is available as a managed native GGUF

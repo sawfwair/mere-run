@@ -6,9 +6,9 @@ extension CommandCatalog {
     package static let modelsTemplates: [CommandTemplate] = [
         CommandTemplate(id: .modelList, category: .models, title: "List models", subtitle: "Installed and missing managed models", systemImage: "list.bullet.rectangle"),
         CommandTemplate(id: .modelCapabilities, category: .models, title: "Capabilities", subtitle: "Hardware support and recommended downloads", systemImage: "memorychip"),
-        CommandTemplate(id: .modelPull, category: .models, title: "Download model", subtitle: "Download a managed model", systemImage: "arrow.down.circle", defaultModel: "image-zimage-nano"),
-        CommandTemplate(id: .modelInfo, category: .models, title: "Model info", subtitle: "Manifest and validation report", systemImage: "info.circle", defaultModel: "image-zimage-nano"),
-        CommandTemplate(id: .modelRemove, category: .models, title: "Remove model", subtitle: "Delete a local model install", systemImage: "trash", defaultModel: "image-zimage-nano"),
+        CommandTemplate(id: .modelPull, category: .models, title: "Download model", subtitle: "Download a managed model", systemImage: "arrow.down.circle", defaultModel: "image-zimage-turbo-4bit"),
+        CommandTemplate(id: .modelInfo, category: .models, title: "Model info", subtitle: "Manifest and validation report", systemImage: "info.circle", defaultModel: "image-zimage-turbo-4bit"),
+        CommandTemplate(id: .modelRemove, category: .models, title: "Remove model", subtitle: "Delete a local model install", systemImage: "trash", defaultModel: "image-zimage-turbo-4bit"),
         CommandTemplate(id: .modelRepairManifests, category: .models, title: "Repair manifests", subtitle: "Write missing known model manifests", systemImage: "wrench.and.screwdriver"),
         CommandTemplate(
             id: .modelOptimize,
@@ -24,7 +24,7 @@ extension CommandCatalog {
             title: "Qwen3.6 benchmark",
             subtitle: "Focused Qwen3.6 MTP benchmark",
             systemImage: "speedometer",
-            defaultModel: "text-chat-q36-nano"
+            defaultModel: "text-chat-qwen36-35b-a3b-optiq-4bit"
         ),
         CommandTemplate(
             id: .modelBenchmarkKolibriLogprobs, category: .models,

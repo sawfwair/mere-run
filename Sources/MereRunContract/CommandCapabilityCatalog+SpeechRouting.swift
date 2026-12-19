@@ -41,7 +41,7 @@ extension MereRunCapabilityCatalog {
     /// backends, the CLI's precedence (`SpeechTranscriptionResolver.route`): translation needs Qwen3-ASR and
     /// outranks everything, an explicit `--backend` comes next, then a named model, and Parakeet
     /// otherwise. A named model runs only when the flags leave it its own family, so the
-    /// selectors outrank it: `--backend qwen --model speech-asr-parakeet` runs Qwen3-ASR's default
+    /// selectors outrank it: `--backend qwen --model speech-asr-parakeet-tdt-0.6b-v3` runs Qwen3-ASR's default
     /// and warns. A `--language` that Parakeet's router does not recognize also picks Qwen3-ASR,
     /// ahead of an explicit backend or model. Only its literal `auto` is declared here: the rest
     /// depends on the CLI's normalization and the installed checkpoint, so the CLI's gate asks the
@@ -59,9 +59,9 @@ extension MereRunCapabilityCatalog {
                     .init(flag: "--language", values: ["auto"]),
                     .init(flag: "--backend", values: ["qwen"])
                 ],
-                models: ["speech-asr-qwen3"]
+                models: ["speech-asr-qwen3-1.7b-8bit"]
             ),
-            .always("speech-asr-parakeet")
+            .always("speech-asr-parakeet-tdt-0.6b-v3")
         ],
         families: [
             .init(SpeechTranscribeFamily.cohereTranscribe, title: "Cohere Transcribe 2",
@@ -77,14 +77,14 @@ extension MereRunCapabilityCatalog {
                 selectors: [.init(flag: "--backend", values: ["auto", "whistle"])]
             ),
             .init(
-                SpeechTranscribeFamily.parakeet, title: "Parakeet", models: ["speech-asr-parakeet"],
+                SpeechTranscribeFamily.parakeet, title: "Parakeet", models: ["speech-asr-parakeet-tdt-0.6b-v3"],
                 selectors: [
                     .init(flag: "--task", values: ["transcribe"]),
                     .init(flag: "--backend", values: ["auto", "parakeet"])
                 ]
             ),
             .init(
-                SpeechTranscribeFamily.qwen3ASR, title: "Qwen3-ASR", models: ["speech-asr-qwen3"],
+                SpeechTranscribeFamily.qwen3ASR, title: "Qwen3-ASR", models: ["speech-asr-qwen3-1.7b-8bit"],
                 selectors: [.init(flag: "--backend", values: ["auto", "qwen"])]
             )
         ],
@@ -100,9 +100,9 @@ extension MereRunCapabilityCatalog {
     /// archive (`SpeechDiarizeCommand.swift` via `Nemotron3DiarizationResources.isNemotron3`).
     static let speechDiarizeRouting = MereRunCapabilityRouting(
         modelFlags: ["--model"],
-        defaultModels: [.always("speech-diarization-sortformer")],
+        defaultModels: [.always("speech-diarization-sortformer-4spk-v2.1")],
         families: [
-            .init(SpeechDiarizeFamily.sortformer, title: "Sortformer", models: ["speech-diarization-sortformer"]),
+            .init(SpeechDiarizeFamily.sortformer, title: "Sortformer", models: ["speech-diarization-sortformer-4spk-v2.1"]),
             .init(SpeechDiarizeFamily.nemotron3, title: "Nemotron 3 Diarization", models: ["speech-diarization-nemotron3"])
         ]
     )
@@ -114,9 +114,9 @@ extension MereRunCapabilityCatalog {
     static let speechSynthesizeRouting = MereRunCapabilityRouting(
         modelFlags: ["--model"],
         defaultModels: [
-            .init(whenAny: [.init(flag: "--mode", values: ["clone"])], models: ["speech-tts-qwen3-nano"],
+            .init(whenAny: [.init(flag: "--mode", values: ["clone"])], models: ["speech-tts-qwen3-1.7b-voicedesign"],
                   family: SpeechSynthesizeFamily.clone.rawValue),
-            .init(models: ["speech-tts-qwen3-nano"], family: SpeechSynthesizeFamily.style.rawValue)
+            .init(models: ["speech-tts-qwen3-1.7b-voicedesign"], family: SpeechSynthesizeFamily.style.rawValue)
         ],
         families: [
             .init(SpeechSynthesizeFamily.drama3, title: "DRAMA-3",
@@ -124,12 +124,12 @@ extension MereRunCapabilityCatalog {
             .init(SpeechSynthesizeFamily.drama3Clone, title: "DRAMA-3 clone",
                   models: ["speech-tts-drama-3"], selectors: [.init(flag: "--mode", values: ["clone"])]),
             .init(
-                SpeechSynthesizeFamily.style, title: "Qwen3-TTS style", models: ["speech-tts-qwen3-nano"],
+                SpeechSynthesizeFamily.style, title: "Qwen3-TTS style", models: ["speech-tts-qwen3-1.7b-voicedesign"],
                 selectors: [.init(flag: "--mode", values: ["style"])]
             ),
             .init(
                 SpeechSynthesizeFamily.customVoice, title: "Qwen3-TTS CustomVoice",
-                models: ["speech-tts-qwen3-customvoice"], selectors: [.init(flag: "--mode", values: ["style"])]
+                models: ["speech-tts-qwen3-1.7b-customvoice"], selectors: [.init(flag: "--mode", values: ["style"])]
             ),
             .init(
                 SpeechSynthesizeFamily.phonon, title: "Phonon 31m",
@@ -141,7 +141,7 @@ extension MereRunCapabilityCatalog {
             ),
             .init(
                 SpeechSynthesizeFamily.clone, title: "Qwen3-TTS clone",
-                models: ["speech-tts-qwen3-nano", "speech-tts-qwen3-customvoice"],
+                models: ["speech-tts-qwen3-1.7b-voicedesign", "speech-tts-qwen3-1.7b-customvoice"],
                 selectors: [.init(flag: "--mode", values: ["clone"])]
             ),
             .init(
@@ -153,10 +153,10 @@ extension MereRunCapabilityCatalog {
 
     static let speechListenRouting = MereRunCapabilityRouting(
         modelFlags: ["--model"],
-        defaultModels: [.always("speech-asr-qwen3")],
+        defaultModels: [.always("speech-asr-qwen3-1.7b-8bit")],
         families: [
-            .init(SpeechListenFamily.qwen3ASR, title: "Qwen3-ASR", models: ["speech-asr-qwen3"]),
-            .init(SpeechListenFamily.parakeet, title: "Parakeet", models: ["speech-asr-parakeet"]),
+            .init(SpeechListenFamily.qwen3ASR, title: "Qwen3-ASR", models: ["speech-asr-qwen3-1.7b-8bit"]),
+            .init(SpeechListenFamily.parakeet, title: "Parakeet", models: ["speech-asr-parakeet-tdt-0.6b-v3"]),
             .init(SpeechListenFamily.whistle, title: "Whistle", models: ["speech-asr-whistle"]),
             .init(SpeechListenFamily.nemotronTranscribe, title: "Nemotron 3.5 Transcribe",
                   models: ["speech-asr-nemotron-35-transcribe", "speech-asr-nemotron-35-transcribe-bf16"])
@@ -177,7 +177,7 @@ extension MereRunCapabilityCatalog {
             )
         ],
         excludedModels: .models(
-            ["speech-diarization-sortformer"],
+            ["speech-diarization-sortformer-4spk-v2.1"],
             reason: "Sortformer diarizes recorded audio only; use `speech diarize`."
         ),
         listingFlags: ["--list-devices"]

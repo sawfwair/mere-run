@@ -61,7 +61,7 @@ Compatibility models remain available by explicit selection.
 
 - `video-ltx23-av-mlx`, `video-ltx23-full-mlx` and `video-ltx23-a2vid-mlx`
   preserve existing LTX 2.3 workflows.
-- `video-ltx-av` is the legacy merged LTX root, superseded by LTX 2.3. Only
+- `video-ltx2-distilled-bf16` is the legacy merged LTX root, superseded by LTX 2.3. Only
   `video export-latents` still requires it.
 - `video-minimax-h3-fl2va-mlx` is the legacy Q4 FL2VA package. It remains
   installable, but it didn't meet the release visual-quality bar and refuses
@@ -956,7 +956,7 @@ mere.run video export-latents \
 ```
 
 `video export-latents` targets the distilled video-only latent path and writes
-final-stage latents as safetensors. It defaults to `video-ltx-av` at 768 x 512,
+final-stage latents as safetensors. It defaults to `video-ltx2-distilled-bf16` at 768 x 512,
 65 frames, and seed 42.
 
 ## Large decodes and MP4 writing

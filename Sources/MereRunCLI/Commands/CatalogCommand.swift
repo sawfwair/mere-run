@@ -72,7 +72,7 @@ struct CatalogResolveCommand: ParsableCommand {
         discussion: """
         Pass the command line after `--`, without `mere.run`:
 
-          mere.run catalog resolve --json -- music analyze song.wav --model music-acestep
+          mere.run catalog resolve --json -- music analyze song.wav --model music-acestep-1.5-turbo
 
         Nothing is loaded or downloaded. `violations` lists why the command would refuse to run \
         and `warnings` lists options it would run without; both empty means it runs as given.

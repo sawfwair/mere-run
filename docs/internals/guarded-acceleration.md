@@ -87,7 +87,7 @@ three generated outputs were byte-identical. These M4 Max measurements are
 directional for the M5 defaults and do not substitute for a paired target-
 hardware run.
 
-The generic-tail NVFP4/GELU experiment on Gemma Turbo, custom counting sort,
+The generic-tail NVFP4/GELU experiment on Gemma 4 26B-A4B NVFP4, custom counting sort,
 fused down projection plus weighted reduction, schedule packing, alternate
 route/output tiles, and full fused-MoE kernel were removed after neutral or
 regressive real-checkpoint measurements. These results establish a measured
@@ -172,12 +172,12 @@ For the generic Qwen/LFM2 cache, BF16 K/V with group size 64 versus packed
 weights plus affine scales and biases yields 53.125% of the full-precision
 resident bytes at equal allocation capacity: a 46.875% persistent-cache
 reduction. Temporary dequantized attention inputs are not counted as resident
-cache savings. This ratio does not apply to `text-chat-gemma4-turbo`: its
+cache savings. This ratio does not apply to `text-chat-gemma4-26b-a4b-nvfp4`: its
 engine default is already a smaller 4-bit TurboQuant cache, so forcing affine
 8-bit can increase KV residency.
 
 ```bash
-swift run mere.run model runtime set text-chat-q36-nano \
+swift run mere.run model runtime set text-chat-qwen36-35b-a3b-optiq-4bit \
   --kv-cache-mode affine8
 ```
 
@@ -200,9 +200,9 @@ default versus affine-8 measured 0.383s versus 0.339-0.346s prefill and
 0.898-0.918s versus 0.956-0.978s decode. That mixed result likewise argues for
 an explicit memory mode: prefill improved 10-12% while decode was 6-7% slower.
 
-### Psi compressed MLA
+### GLM-4.7-Flash compressed MLA
 
-The native Psi/GLM attention path produces a shared KV latent, but the baseline
+The native GLM-4.7-Flash attention path produces a shared KV latent, but the baseline
 expands that latent into per-head keys and values before caching it. The guarded
 path absorbs the key projection into queries and applies the value projection
 after latent attention, retaining only the shared latent and decoupled RoPE key.
@@ -216,17 +216,17 @@ resident, so the default remains off pending a real-checkpoint quality corpus.
 ```bash
 # Force a comparison run.
 MERERUN_PSI_COMPRESSED_MLA=1 swift run mere.run text chat \
-  --model text-chat-psi-agent --temperature 0 --prompt "..."
+  --model text-chat-glm-4.7-flash --temperature 0 --prompt "..."
 
 # Explicit adaptive mode; still operator-selected.
 MERERUN_PSI_COMPRESSED_MLA=auto \
 MERERUN_PSI_COMPRESSED_MLA_MIN_PROMPT_TOKENS=2048 \
-  swift run mere.run text chat --model text-chat-psi-agent --prompt "..."
+  swift run mere.run text chat --model text-chat-glm-4.7-flash --prompt "..."
 ```
 
-### Psi sparse-MoE dispatch
+### GLM-4.7-Flash sparse-MoE dispatch
 
-The Psi expert loader starts with packed placeholder tensors instead of
+The GLM-4.7-Flash expert loader starts with packed placeholder tensors instead of
 constructing enormous dense random expert tensors that are immediately
 replaced by quantized checkpoint arrays. Long routed batches sort expert rows
 before gather matmul. `MERERUN_PSI_FUSED_MOE=1` additionally stacks gate/up
@@ -282,7 +282,7 @@ before any automatic wide-chunk promotion.
 
 - Gemma4 12B uses a managed verifier-compatible MTP assistant and falls back to
   exact prompt-lookup speculation for repetitive greedy generation.
-- Qwen3.6 Nano consumes its checkpoint MTP head only past the measured
+- Qwen3.6 35B-A3B OptiQ 4-bit consumes its checkpoint MTP head only past the measured
   long-context break-even threshold.
 - FLUX.2 Klein, HiDream O1, Z-Image Turbo, ACE-Step Turbo, Woosh DFlow, and LTX
   select distilled schedules from checkpoint or manifest variants. Base
@@ -295,8 +295,8 @@ before any automatic wide-chunk promotion.
 | Activation quantization | MLX exposes quantized weight matmul, not a native activation-quantized attention/MoE contract. Quantize-then-dequantize would add kernels and quality loss without reducing the following operation. |
 | MTP on every text model | Speculation requires a compatible draft head/model and verifier integration. Model metadata such as a next-token-layer count is not sufficient; unrecognized draft weights are not silently loaded. |
 | Distilled steps on base diffusion checkpoints | Step distillation is checkpoint training, not a scheduler shortcut. Applying four-step schedules to base weights is a quality regression. |
-| Compressed MLA outside Psi | Qwen and Gemma use GQA/hybrid attention rather than an MLA latent. The DeepSeek V4 Flash managed lane is an external native binary, so its internal cache cannot be changed in this Swift runtime. |
-| Automatic Psi MLA/fused-MoE | Structural and algebraic tests pass, but no public Psi checkpoint is managed for repeatable output-quality and throughput comparisons. Both controls remain explicit. |
+| Compressed MLA outside GLM-4.7-Flash | Qwen and Gemma use GQA/hybrid attention rather than an MLA latent. The DeepSeek V4 Flash managed lane is an external native binary, so its internal cache cannot be changed in this Swift runtime. |
+| Automatic GLM-4.7-Flash MLA/fused-MoE | Structural and algebraic tests pass, but no public GLM-4.7-Flash checkpoint is managed for repeatable output-quality and throughput comparisons. Both controls remain explicit. |
 
 ## Promotion gate
 

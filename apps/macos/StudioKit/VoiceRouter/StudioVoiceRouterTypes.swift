@@ -40,7 +40,7 @@ package enum StudioVoiceToolMode: String, Codable, Equatable, Sendable, CaseIter
 
 /// Persisted settings for the Chat ▸ Voice Router workspace (`mere.run speech route`).
 package struct StudioVoiceRouterSettings: Codable, Equatable, Sendable {
-    package static let defaultCompactModel = "text-chat-gemma4-turbo"
+    package static let defaultCompactModel = "text-chat-gemma4-26b-a4b-nvfp4"
     package static let defaultCompactEndpoint = "http://127.0.0.1:8080"
     package static let defaultFallbackEndpoint = "http://127.0.0.1:18971"
 
@@ -147,7 +147,7 @@ package struct StudioVoiceRouterSettings: Codable, Equatable, Sendable {
     }
 
     package static let recommendedCompactModels: [(id: String, title: String)] = [
-        ("text-chat-gemma4-turbo", "Gemma 4 26B-A4B NVFP4 (Recommended)"),
+        ("text-chat-gemma4-26b-a4b-nvfp4", "Gemma 4 26B-A4B NVFP4 (Recommended)"),
         ("text-chat-gemma4-12b-4bit", "Gemma 4 12B 4-bit"),
         ("text-chat-gemma4-e4b-4bit", "Gemma 4 E4B 4-bit"),
     ]

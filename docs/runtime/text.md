@@ -55,20 +55,20 @@ For pinned sources, licenses, and sizes of every managed model, see
 ## Choose a chat model
 
 `text chat` defaults to `text-chat-gemma4-12b-4bit` on Apple Silicon and
-`text-chat-q36-nano-gguf` on Linux CUDA. `mere.run model capabilities
+`text-chat-qwen36-35b-a3b-ud-q4-k-m-gguf` on Linux CUDA. `mere.run model capabilities
 --recommended` reports the recommendation for your machine. On Apple Silicon,
 it follows these unified-memory bands:
 
 | Unified memory | Recommended model | Notes |
 | --- | --- | --- |
 | 8–15 GB | `text-chat-lfm25-1.2b-qad-4bit` | Memory-first tier; step up to the 2.6B MLX model when its larger footprint fits. |
-| 16–23 GB | `text-chat-gemma4-12b-4bit` | Compact default; use `text-chat-gemma4-nano` only when the 12B 4-bit model is too large. |
-| 24–63 GB | `text-chat-gemma4-12b-4bit` | Default local assistant; `text-chat-gemma4-turbo` is the larger Gemma alternative. |
-| 64–95 GB | `text-chat-gemma4-12b-4bit` | Keep the Gemma assistant and use the headroom for context, concurrency, or `text-chat-gemma4-max`. |
+| 16–23 GB | `text-chat-gemma4-12b-4bit` | Compact default; use `text-chat-gemma4-e4b-bf16` only when the 12B 4-bit model is too large. |
+| 24–63 GB | `text-chat-gemma4-12b-4bit` | Default local assistant; `text-chat-gemma4-26b-a4b-nvfp4` is the larger Gemma alternative. |
+| 64–95 GB | `text-chat-gemma4-12b-4bit` | Keep the Gemma assistant and use the headroom for context, concurrency, or `text-chat-gemma4-31b-bf16`. |
 | 96 GB and up | `text-agent-deepseek-v4-flash` | Agent and API chat tier; keep Gemma 12B 4-bit for interactive local chat. |
 
 On Linux CUDA, the 24–63 GB and 64–95 GB bands recommend
-`text-chat-q36-nano-gguf` instead of Gemma.
+`text-chat-qwen36-35b-a3b-ud-q4-k-m-gguf` instead of Gemma.
 
 ## Model families
 
@@ -80,10 +80,10 @@ groups the chat model IDs by family:
 
 | Family | Model IDs | Details |
 | --- | --- | --- |
-| Gemma 4 | `text-chat-gemma4-12b-4bit`, `text-chat-gemma4-12b`, `vision-chat-gemma4-12b`, `text-chat-gemma4-nano`, `text-chat-gemma4-turbo`, `text-chat-gemma4-max`, `text-chat-gemma4` | [Gemma 4](#gemma-4). `text-chat-gemma4` is the 31B dense model kept for compatibility. |
+| Gemma 4 | `text-chat-gemma4-12b-4bit`, `text-chat-gemma4-12b`, `vision-chat-gemma4-12b`, `text-chat-gemma4-e4b-bf16`, `text-chat-gemma4-26b-a4b-nvfp4`, `text-chat-gemma4-31b-bf16`, `text-chat-gemma4` | [Gemma 4](#gemma-4). `text-chat-gemma4` is the 31B dense model kept for compatibility. |
 | DiffusionGemma | `text-chat-diffusiongemma-26b-optiq-4bit` | [DiffusionGemma block diffusion](#diffusiongemma-block-diffusion) |
 | Muse Glimmer | `vision-chat-muse-glimmer-30b` | [Muse Glimmer](#muse-glimmer) |
-| Qwen3.6 | `text-chat-q36-nano`, `text-chat-q36-nano-gguf` | MLX on Apple Silicon; the GGUF build runs through llama.cpp and is the Linux CUDA default. |
+| Qwen3.6 | `text-chat-qwen36-35b-a3b-optiq-4bit`, `text-chat-qwen36-35b-a3b-ud-q4-k-m-gguf` | MLX on Apple Silicon; the GGUF build runs through llama.cpp and is the Linux CUDA default. |
 | Qwen3.8 | `vision-chat-q38-27b`, `vision-chat-q38-27b-4bit`, `vision-chat-q38-flash-next-mixed`, `vision-chat-q38-flash-next-3bit`, `vision-chat-q38-flash-next-3bit-native-ple`, `vision-chat-q38-flash-next-4bit` | [Qwen3.8](#qwen3-8). The Flash Next builds are described in [Model sources](../model-sources.md). |
 | Qwen4 | `vision-chat-qwen4-35b-4bit` | [Qwen4 35B-A3B](#qwen4-35b-a3b) runs text and image prompts on the native Metal backend by default on Apple Silicon up to 262,144 tokens. |
 | Bonsai | `text-chat-bonsai-27b-1bit`, `text-chat-bonsai-27b-2bit`, `text-chat-bonsai-2-2b-2bit`, `text-chat-bonsai-2-4b-2bit`, `text-chat-bonsai-2-9b-2bit`, `text-chat-bonsai-2-27b-2bit`, `text-chat-bonsai-2-5-27b-2bit` | [Bonsai](#bonsai) |
@@ -96,13 +96,13 @@ groups the chat model IDs by family:
 | Recursive Flint | `text-chat-flint-4bit`, `text-chat-flint-bf16` | [Flint guide](./flint.md) |
 | Kolibri | Converted local checkpoints | [Kolibri guide](./kolibri.md) |
 | DeepSeek V4 Flash | `text-agent-deepseek-v4-flash` | API and agent serving; see [DeepSeek V4 Flash](#deepseek-v4-flash). |
-| Other | `text-chat-psi-agent`, `text-chat-mebot` | Psi is local-path-only; MeBot is for API serving and isn't a `text chat` model. |
+| Other | `text-chat-glm-4.7-flash`, `text-chat-mebot` | GLM-4.7-Flash is local-path-only; MeBot is for API serving and isn't a `text chat` model. |
 
 ### Code models
 
 `text code` runs these GGUF models through llama.cpp:
 
-- `text-code-qwen3` (default)
+- `text-code-qwen3-coder-next-q4-k-m` (default)
 - `text-code-north-mini`
 - `text-agent-ornith-35b`
 - `text-agent-qwen35-9b`
@@ -206,7 +206,7 @@ llama.cpp and rejects JSON-object mode.
 
 ```bash
 swift run mere.run text chat \
-  --model text-chat-q36-nano \
+  --model text-chat-qwen36-35b-a3b-optiq-4bit \
   --response-format json_object \
   --prompt 'Return an object with a name and an array of tags.'
 ```
@@ -273,7 +273,7 @@ serving, use `mere.run model runtime set <model> --kv-cache-mode` with
 restores the engine, model, or server default. For details, see
 [Model management](./model-management.md).
 
-Interactive `text chat` keeps the memory-oriented Gemma Turbo recipe. `api serve`
+Interactive `text chat` keeps the memory-oriented Gemma 4 26B-A4B NVFP4 recipe. `api serve`
 defaults Turbo to full-precision KV, because long-schema serving showed that
 token-zero TurboQuant could dominate decode latency. To choose that memory
 tradeoff for the API anyway, pass
@@ -916,14 +916,14 @@ hides the reasoning unless you pass `--thinking`; `--no-thinking` turns off
 reasoning generation entirely. When you don't set sampling options, Ornith uses
 the model's published `generation_config.json` values (temperature 1.0, top-p
 0.95, top-k 20) instead of the generic chat defaults. Other Qwen-family models,
-such as `text-chat-q36-nano`, keep the no-thinking default.
+such as `text-chat-qwen36-35b-a3b-optiq-4bit`, keep the no-thinking default.
 
 The [Ornith MTP promotion report](../benchmarks/ornith-mtp-promotion-2026-09-05.md)
 records the measurements behind the shared MTP head.
 
-### Psi agent
+### GLM-4.7-Flash
 
-The local-path-only `text-chat-psi-agent` runtime has guarded compressed-MLA and
+The local-path-only `text-chat-glm-4.7-flash` runtime has guarded compressed-MLA and
 fused sparse-MoE controls. They stay opt-in until a repeatable public checkpoint
 quality and throughput comparison is available; see the
 [guarded acceleration audit](../internals/guarded-acceleration.md).
@@ -936,7 +936,7 @@ swift run mere.run text code \
 ```
 
 `text code` runs GGUF weights through the vendored llama.cpp runtime
-(`vendor/llama.xcframework`). It defaults to `text-code-qwen3`, and `--model`
+(`vendor/llama.xcframework`). It defaults to `text-code-qwen3-coder-next-q4-k-m`, and `--model`
 accepts a managed model ID or a path to a GGUF file.
 
 - North Mini Code uses the Unsloth `North-Mini-Code-1.0-UD-Q4_K_M.gguf` quant,

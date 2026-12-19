@@ -45,7 +45,7 @@ extension MereRunCapabilityCatalog {
     private static let aceStepLanguageModels = ["music-acestep-lm-1.7b", "music-acestep-lm-4b"]
 
     private static let aceStepGenerateModels = [
-        "music-acestep", "music-acestep-xl-turbo", "music-acestep-xl-turbo-lm4b", "music-acestep-xl-sft",
+        "music-acestep-1.5-turbo", "music-acestep-xl-turbo", "music-acestep-xl-turbo-lm4b", "music-acestep-xl-sft",
         "music-acestep-xl-base"
     ]
 
@@ -53,10 +53,10 @@ extension MereRunCapabilityCatalog {
         // ACE-Step loads the checkpoint under `--checkpoints-root` before the model's own, and the
         // decoder `--decoder-subdirectory` names; the CLI identifies either from the files.
         modelFlags: ["--checkpoints-root", "--decoder-subdirectory", "--model"],
-        defaultModels: [.always("music-acestep")],
+        defaultModels: [.always("music-acestep-1.5-turbo")],
         families: [
             .init(MusicGenerateFamily.aceStepTurbo, title: "ACE-Step Turbo",
-                  models: ["music-acestep", "music-acestep-xl-turbo", "music-acestep-xl-turbo-lm4b"]),
+                  models: ["music-acestep-1.5-turbo", "music-acestep-xl-turbo", "music-acestep-xl-turbo-lm4b"]),
             .init(MusicGenerateFamily.aceStepSFT, title: "ACE-Step SFT", models: ["music-acestep-xl-sft"]),
             .init(MusicGenerateFamily.aceStepBase, title: "ACE-Step Base", models: ["music-acestep-xl-base"]),
             .init(MusicGenerateFamily.miniMaxMusic3, title: "MiniMax Music 3", models: ["music-minimax-music3"]),
@@ -101,7 +101,7 @@ extension MereRunCapabilityCatalog {
 
     static let musicServeRouting = MereRunCapabilityRouting(
         modelFlags: ["--model"],
-        defaultModels: [.always("music-acestep")],
+        defaultModels: [.always("music-acestep-1.5-turbo")],
         families: [
             .init(MusicServeFamily.aceStep, title: "ACE-Step", models: aceStepGenerateModels),
             .init(MusicServeFamily.miniMaxMusic3, title: "MiniMax Music 3", models: ["music-minimax-music3"])
@@ -123,7 +123,7 @@ extension MereRunCapabilityCatalog {
     /// no language model of its own.
     static let musicAnalyzeRouting = MereRunCapabilityRouting(
         modelFlags: ["--model"],
-        defaultModels: [.always("music-acestep")],
+        defaultModels: [.always("music-acestep-1.5-turbo")],
         families: [.init(ACEStepFamily.aceStep, title: "ACE-Step", models: aceStepGenerateModels)],
         excludedModels: .models(
             aceStepLanguageModels,
@@ -156,7 +156,7 @@ extension MereRunCapabilityCatalog {
             )
         ],
         excludedModels: .models(
-            ["music-acestep", "music-acestep-xl-base", "music-acestep-xl-sft", "music-acestep-xl-turbo",
+            ["music-acestep-1.5-turbo", "music-acestep-xl-base", "music-acestep-xl-sft", "music-acestep-xl-turbo",
              "music-acestep-xl-turbo-lm4b"],
             reason: "ACE-Step renders whole songs, not a live stream; use `music generate`."
         ).and(
@@ -169,11 +169,11 @@ extension MereRunCapabilityCatalog {
     /// Adapters train on any ACE-Step DiT checkpoint.
     static let musicTrainAdapterRouting = MereRunCapabilityRouting(
         modelFlags: ["--model"],
-        defaultModels: [.always("music-acestep")],
+        defaultModels: [.always("music-acestep-1.5-turbo")],
         families: [.init(ACEStepFamily.aceStep, title: "ACE-Step", models: aceStepGenerateModels)],
         excludedModels: .models(
             aceStepLanguageModels,
-            reason: "It is an ACE-Step language model; adapters train on the ACE-Step DiT (`music-acestep`)."
+            reason: "It is an ACE-Step language model; adapters train on the ACE-Step DiT (`music-acestep-1.5-turbo`)."
         ),
         identifiedModels: aceStepLanguageModels
     )

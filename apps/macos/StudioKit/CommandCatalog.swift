@@ -473,7 +473,7 @@ package enum StudioChatDefaults {
         if normalized.isEmpty { return true }
         var replaceable: Set<String> = [
             fallbackModelID,
-            "text-chat-q36-nano",
+            "text-chat-qwen36-35b-a3b-optiq-4bit",
             "text-chat-bonsai-27b-1bit",
             "text-chat-bonsai-27b-2bit",
             "text-chat-gemma4",
@@ -510,7 +510,7 @@ package enum StudioCodeDefaults {
         var replaceable: Set<String> = [
             fallbackModelID,
             "text-agent-qwen35-9b",
-            "text-code-qwen3",
+            "text-code-qwen3-coder-next-q4-k-m",
         ]
         if let oldRecommendation, !oldRecommendation.isBlank {
             replaceable.insert(oldRecommendation)
@@ -1040,9 +1040,9 @@ package struct CommandDraft: Equatable, Codable {
     package var openWebUIImage = "ghcr.io/open-webui/open-webui:main"
     package var openWebUIVisionModel = "vision-chat-gemma4-12b"
     package var openWebUIEmbeddingModel = "text-embed-qwen3-0.6b"
-    package var openWebUIImageModel = "image-zimage-nano"
-    package var openWebUITTSModel = "speech-tts-qwen3-nano"
-    package var openWebUISTTModel = "speech-asr-parakeet"
+    package var openWebUIImageModel = "image-zimage-turbo-4bit"
+    package var openWebUITTSModel = "speech-tts-qwen3-1.7b-voicedesign"
+    package var openWebUISTTModel = "speech-asr-parakeet-tdt-0.6b-v3"
     package var openWebUITTSFormat = "wav"
     package var openWebUIAdminEmail = "admin@localhost"
     package var openWebUIAdminPassword = "admin"

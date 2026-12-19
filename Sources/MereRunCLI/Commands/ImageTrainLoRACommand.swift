@@ -148,7 +148,7 @@ struct ImageTrainLoRA: AsyncParsableCommand {
     @Option(name: [.customLong("sample-prompt")], help: "Klein preview prompt. Defaults to the first caption.")
     var samplePrompt: String?
 
-    @Option(name: [.customLong("sample-model")], help: "Klein preview model path/id. Defaults to image-klein-9b.")
+    @Option(name: [.customLong("sample-model")], help: "Klein preview model path/id. Defaults to image-flux2-klein-9b-bf16.")
     var sampleModel: String?
 
     @Option(name: [.customLong("sample-steps")], help: "Klein preview inference steps.")

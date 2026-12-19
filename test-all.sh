@@ -103,8 +103,8 @@ section "Model Management"
 run_test_stdout "model list" \
   "mere.run model list"
 
-run_test_stdout "model info (music-acestep)" \
-  "mere.run model info music-acestep"
+run_test_stdout "model info (music-acestep-1.5-turbo)" \
+  "mere.run model info music-acestep-1.5-turbo"
 
 run_test_stdout "model repair-manifests" \
   "mere.run model repair-manifests"
@@ -141,7 +141,7 @@ fi
 # ═══════════════════════════════════════════════════════════════════════════════
 section "Text Code"
 
-if pull_model text-code-qwen3; then
+if pull_model text-code-qwen3-coder-next-q4-k-m; then
   run_test_stdout "basic code generation" \
     "mere.run text code -p 'Write a Python function to check if a number is prime'"
 
@@ -180,7 +180,7 @@ fi
 # ═══════════════════════════════════════════════════════════════════════════════
 section "Image Generation"
 
-if pull_model image-klein-nano; then
+if pull_model image-flux2-klein-4b-4bit; then
   run_test "basic image" "$OUT/img_basic.png" \
     "mere.run image generate -p 'a red fox sitting in a meadow' -o '$OUT/img_basic.png'"
 
@@ -295,7 +295,7 @@ fi
 section "Vision — OCR"
 
 if [[ -f "$OUT/img_text.png" ]]; then
-  if pull_model vision-ocr-lighton; then
+  if pull_model vision-ocr-lighton-3-1b; then
     mkdir -p "$OUT/ocr"
 
     run_test_stdout "basic OCR" \
@@ -316,7 +316,7 @@ fi
 # ═══════════════════════════════════════════════════════════════════════════════
 section "Speech Synthesis (TTS)"
 
-if pull_model speech-tts-qwen3-nano; then
+if pull_model speech-tts-qwen3-1.7b-voicedesign; then
   run_test "basic synthesis" "$OUT/tts_basic.wav" \
     "mere.run speech synthesize 'Hello, this is a test of the mere.run text to speech system.' -o '$OUT/tts_basic.wav'"
 
@@ -338,7 +338,7 @@ fi
 section "Speech Transcription (ASR)"
 
 if [[ -f "$OUT/tts_basic.wav" ]]; then
-  if pull_model speech-asr-parakeet; then
+  if pull_model speech-asr-parakeet-tdt-0.6b-v3; then
     run_test_stdout "basic transcribe" \
       "mere.run speech transcribe '$OUT/tts_basic.wav'"
 
@@ -358,7 +358,7 @@ if [[ -f "$OUT/tts_basic.wav" ]]; then
   fi
 
   # ASR with Qwen backend (for translate task)
-  if pull_model speech-asr-qwen3; then
+  if pull_model speech-asr-qwen3-1.7b-8bit; then
     run_test_stdout "transcribe with qwen backend" \
       "mere.run speech transcribe '$OUT/tts_basic.wav' --backend qwen"
   else
@@ -399,7 +399,7 @@ fi
 # ═══════════════════════════════════════════════════════════════════════════════
 section "Music Generation"
 
-ACESTEP_ROOT="$HOME/Library/Application Support/MereRun/models/music-acestep"
+ACESTEP_ROOT="$HOME/Library/Application Support/MereRun/models/music-acestep-1.5-turbo"
 
 run_test "basic caption" "$OUT/music_basic.wav" \
   "mere.run music generate 'upbeat electronic groove' --duration 10 --checkpoints-root '$ACESTEP_ROOT' -o '$OUT/music_basic.wav'"
@@ -445,7 +445,7 @@ run_test "non-cover flag" "$OUT/music_noncover.wav" \
 # ═══════════════════════════════════════════════════════════════════════════════
 section "Video Generation"
 
-if pull_model video-ltx-av; then
+if pull_model video-ltx2-distilled-bf16; then
   run_test "basic video" "$OUT/video_basic.mp4" \
     "mere.run video generate 'a cinematic drone flythrough over snowy mountains' -o '$OUT/video_basic.mp4'"
 

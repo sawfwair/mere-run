@@ -159,14 +159,14 @@ SPEECH_WAV="$ASSETS/tts.wav"
 OCR_IMG="$ASSETS/ocr.png"
 
 # ---- text ----
-want text-chat && for m in text-chat-q36-nano text-chat-q36-nano-gguf \
+want text-chat && for m in text-chat-qwen36-35b-a3b-optiq-4bit text-chat-qwen36-35b-a3b-ud-q4-k-m-gguf \
                            text-chat-bonsai-27b-1bit text-chat-bonsai-27b-2bit \
-                           text-chat-gemma4-turbo text-chat-gemma4-nano \
-                           text-chat-gemma4 text-chat-gemma4-max; do
+                           text-chat-gemma4-26b-a4b-nvfp4 text-chat-gemma4-e4b-bf16 \
+                           text-chat-gemma4 text-chat-gemma4-31b-bf16; do
   run_case text-chat "$m" text "" 900 \
     "$BIN" text chat --model "$m" --prompt "Reply with exactly READY." --max-tokens "$MAX_TOKENS" --temperature 0 --quiet --stats
 done
-want text-code && for m in text-code-qwen3 text-agent-qwen35-9b; do
+want text-code && for m in text-code-qwen3-coder-next-q4-k-m text-agent-qwen35-9b; do
   run_case text-code "$m" text "" 900 \
     "$BIN" text code --model "$m" --prompt "Write a Python line that prints OK." --max-tokens "$MAX_TOKENS" --temperature 0 --quiet
 done
@@ -176,8 +176,8 @@ want text-anonymize && run_case text-anonymize text-anonymize-privacy-filter tex
   "$BIN" text anonymize --model text-anonymize-privacy-filter "John Doe can be reached at john@example.com." --json
 
 # ---- image (MLX-quantized image gens are prime CUDA-kernel risks) ----
-want image && for m in image-zimage-nano image-zimage-max image-zimage-base \
-                       image-klein-nano image-klein-max image-klein-base \
+want image && for m in image-zimage-turbo-4bit image-zimage-turbo image-zimage-base \
+                       image-flux2-klein-4b-4bit image-flux2-klein-4b-bf16 image-flux2-klein-base-4b \
                        image-bonsai-binary image-bonsai-ternary \
                        image-hidream-o1 image-hidream-o1-dev; do
   out="$ASSETS/img_${m}.png"
@@ -187,38 +187,38 @@ want image && for m in image-zimage-nano image-zimage-max image-zimage-base \
 done
 
 # ---- speech ----
-want speech-tts && for m in speech-tts-qwen3-nano speech-tts-qwen3-customvoice; do
+want speech-tts && for m in speech-tts-qwen3-1.7b-voicedesign speech-tts-qwen3-1.7b-customvoice; do
   wav="$ASSETS/tts_${m}.wav"; [[ "$m" == *nano* ]] && wav="$SPEECH_WAV"
   run_case speech-tts "$m" file "$wav" 400 \
     "$BIN" speech synthesize "mere run end to end test one two three" --model "$m" --quiet --output "$wav"
 done
 if want speech-asr; then
   if [[ ! -f "$SPEECH_WAV" ]]; then
-    if installed speech-tts-qwen3-nano; then
+    if installed speech-tts-qwen3-1.7b-voicedesign; then
       "$BIN" speech synthesize "mere run end to end test one two three" \
-        --model speech-tts-qwen3-nano --quiet --output "$SPEECH_WAV" >/dev/null 2>&1 || true
+        --model speech-tts-qwen3-1.7b-voicedesign --quiet --output "$SPEECH_WAV" >/dev/null 2>&1 || true
     elif [[ "$DO_PULL" == "1" ]]; then
-      echo "[pull] speech-tts-qwen3-nano for speech-asr fixture"
-      if "$BIN" model pull speech-tts-qwen3-nano; then
+      echo "[pull] speech-tts-qwen3-1.7b-voicedesign for speech-asr fixture"
+      if "$BIN" model pull speech-tts-qwen3-1.7b-voicedesign; then
         "$BIN" speech synthesize "mere run end to end test one two three" \
-          --model speech-tts-qwen3-nano --quiet --output "$SPEECH_WAV" >/dev/null 2>&1 || true
+          --model speech-tts-qwen3-1.7b-voicedesign --quiet --output "$SPEECH_WAV" >/dev/null 2>&1 || true
       else
         printf '%s\t%s\t%s\t%s\t%s\t%s\t%s\n' \
-          "speech-asr" "speech-tts-qwen3-nano" "PULL_FAIL" "0" "-" "-" "fixture pull failed" >>"$TSV"
+          "speech-asr" "speech-tts-qwen3-1.7b-voicedesign" "PULL_FAIL" "0" "-" "-" "fixture pull failed" >>"$TSV"
       fi
     else
       printf '%s\t%s\t%s\t%s\t%s\t%s\t%s\n' \
-        "speech-asr" "speech-tts-qwen3-nano" "SKIP" "0" "-" "-" "fixture model not installed (use --pull)" >>"$TSV"
+        "speech-asr" "speech-tts-qwen3-1.7b-voicedesign" "SKIP" "0" "-" "-" "fixture model not installed (use --pull)" >>"$TSV"
     fi
   fi
   if [[ -f "$SPEECH_WAV" ]]; then
-    for m in speech-asr-parakeet speech-asr-qwen3; do
+    for m in speech-asr-parakeet-tdt-0.6b-v3 speech-asr-qwen3-1.7b-8bit; do
       backend=parakeet; [[ "$m" == *qwen3* ]] && backend=qwen
       run_case speech-asr "$m" text "" 400 \
         "$BIN" speech transcribe "$SPEECH_WAV" --model "$m" --backend "$backend" --quiet
     done
   else
-    for m in speech-asr-parakeet speech-asr-qwen3; do
+    for m in speech-asr-parakeet-tdt-0.6b-v3 speech-asr-qwen3-1.7b-8bit; do
       printf '%s\t%s\t%s\t%s\t%s\t%s\t%s\n' \
         "speech-asr" "$m" "SKIP" "0" "-" "-" "missing speech fixture (use --pull)" >>"$TSV"
     done
@@ -227,22 +227,22 @@ fi
 
 # ---- vision (needs an input image; reuse a generated one) ----
 if want vision-ocr || want vision-caption || want vision-segment || want vision-ground; then
-  [[ -f "$ASSETS/img_image-zimage-nano.png" ]] && cp "$ASSETS/img_image-zimage-nano.png" "$OCR_IMG" 2>/dev/null || true
+  [[ -f "$ASSETS/img_image-zimage-turbo-4bit.png" ]] && cp "$ASSETS/img_image-zimage-turbo-4bit.png" "$OCR_IMG" 2>/dev/null || true
 fi
 want vision-caption && [[ -f "$OCR_IMG" ]] && run_case vision-caption auto:qwen3-vl text "" 400 \
   "$BIN" vision caption "$OCR_IMG" --prompt "Describe this image." --max-tokens 48
-want vision-ocr && [[ -f "$OCR_IMG" ]] && run_case vision-ocr vision-ocr-lighton text "" 300 \
-  "$BIN" vision ocr "$OCR_IMG" --model vision-ocr-lighton --backend lighton --quiet
+want vision-ocr && [[ -f "$OCR_IMG" ]] && run_case vision-ocr vision-ocr-lighton-3-1b text "" 300 \
+  "$BIN" vision ocr "$OCR_IMG" --model vision-ocr-lighton-3-1b --backend lighton --quiet
 want vision-segment && [[ -f "$OCR_IMG" ]] && run_case vision-segment vision-segment-sam31 file "$ASSETS/seg.png" 400 \
   "$BIN" vision segment "$OCR_IMG" --model vision-segment-sam31 --box 32,32,224,224,obj --output "$ASSETS/seg.png"
 want vision-ground && [[ -f "$OCR_IMG" ]] && run_case vision-ground vision-ground-falcon-perception file "$ASSETS/ground.png" 400 \
   "$BIN" vision ground "$OCR_IMG" --model vision-ground-falcon-perception --query "red cube" --output "$ASSETS/ground.png"
 
 # ---- music / video ----
-want music && run_case music music-acestep file "$ASSETS/music.wav" 600 \
-  "$BIN" music generate "soft ambient synth pulse" --model music-acestep --duration 2 --steps 2 --seed 42 --quiet --output "$ASSETS/music.wav"
-want video && run_case video video-ltx-av file "$ASSETS/video.mp4" 1200 \
-  "$BIN" video generate "a red cube rotating slowly" --model video-ltx-av --width 256 --height 256 --num-frames 9 --fps 8 --seed 42 --quiet --output "$ASSETS/video.mp4"
+want music && run_case music music-acestep-1.5-turbo file "$ASSETS/music.wav" 600 \
+  "$BIN" music generate "soft ambient synth pulse" --model music-acestep-1.5-turbo --duration 2 --steps 2 --seed 42 --quiet --output "$ASSETS/music.wav"
+want video && run_case video video-ltx2-distilled-bf16 file "$ASSETS/video.mp4" 1200 \
+  "$BIN" video generate "a red cube rotating slowly" --model video-ltx2-distilled-bf16 --width 256 --height 256 --num-frames 9 --fps 8 --seed 42 --quiet --output "$ASSETS/video.mp4"
 
 # ---- render markdown matrix ----
 {

@@ -38,7 +38,7 @@ final class LocalEngine: ObservableObject {
 
         let id: String
         let kind: Kind
-        let title: String
+        var title: String { ManagedModelCapabilityCatalog.descriptor(for: id)?.title ?? id }
         let detail: String
         /// Minimum device memory this model can realistically wire; nil = any.
         var minimumMemoryGB: Int?
@@ -60,21 +60,18 @@ final class LocalEngine: ObservableObject {
 
     static let imageModels: [Model] = [
         Model(
-            id: "image-klein-nano",
+            id: "image-flux2-klein-4b-4bit",
             kind: .image,
-            title: "Klein Nano",
             detail: "Makes images. The fastest one."
         ),
         Model(
             id: "image-bonsai-binary",
             kind: .image,
-            title: "Bonsai Binary",
             detail: "Makes images. The smallest download."
         ),
         Model(
             id: "image-bonsai-ternary",
             kind: .image,
-            title: "Bonsai Ternary",
             detail: "Makes images. The best-looking of the three."
         ),
     ]
@@ -83,7 +80,6 @@ final class LocalEngine: ObservableObject {
         Model(
             id: "text-chat-lfm25-1.2b-qad-4bit",
             kind: .chat,
-            title: "Liquid QAD Mini",
             detail: "The memory-first Liquid assistant for iPhones with 4 GB or more.",
             minimumMemoryGB: 4,
             licenseNote: "LFM Open License: free for personal use and for companies under USD 10M revenue."
@@ -91,7 +87,6 @@ final class LocalEngine: ObservableObject {
         Model(
             id: "text-chat-lfm25-2.6b-4bit",
             kind: .chat,
-            title: "Liquid Chat",
             detail: "A quick assistant sized for a phone. Your words never leave it.",
             minimumMemoryGB: 6,
             licenseNote: "LFM Open License: free for personal use and for companies under USD 10M revenue."
@@ -99,7 +94,6 @@ final class LocalEngine: ObservableObject {
         Model(
             id: "text-chat-lfm25-2.6b-qad-4bit",
             kind: .chat,
-            title: "Liquid QAD 2.6B",
             detail: "QAD-trained 4-bit quality recovery for iPhones with 8 GB or more.",
             minimumMemoryGB: 8,
             licenseNote: "LFM Open License: free for personal use and for companies under USD 10M revenue."
@@ -107,7 +101,6 @@ final class LocalEngine: ObservableObject {
         Model(
             id: "text-chat-bonsai-27b-1bit",
             kind: .chat,
-            title: "Bonsai Chat",
             detail: "A 27-billion-parameter assistant for devices with 12 GB of memory or more.",
             minimumMemoryGB: 12
         ),
@@ -129,7 +122,7 @@ final class LocalEngine: ObservableObject {
     }
 
     static func model(withID id: String) -> Model? {
-        allModels.first { $0.id == id }
+        allModels.first { $0.id == ManagedModelID.canonicalID(id) }
     }
 
     typealias ModelState = ModelDownloadOperation.State
@@ -160,7 +153,7 @@ final class LocalEngine: ObservableObject {
     }
     /// Which chat model currently has its weights resident, if any.
     var warmChatModelID: String? { residency.warmChatModelID }
-    /// Human status for the pending bubble ("Loading Liquid Chat…").
+    /// Human status for the pending bubble ("Loading LFM2.5 2.6B 4-bit…").
     @Published private(set) var chatStatus: String?
     #if DEBUG
     /// Streaming pipeline telemetry for on-device diagnostics.
@@ -340,7 +333,7 @@ final class LocalEngine: ObservableObject {
     }
 
     init() {
-        let saved = UserDefaults.standard.string(forKey: "local.selectedChatModelID")
+        let saved = UserDefaults.standard.string(forKey: "local.selectedChatModelID").map(ManagedModelID.canonicalID)
         selectedChatModelID = Self.chatModels.first { $0.id == saved && $0.isCompatible }?.id
             ?? Self.preferredChatModelID
         refresh()
@@ -380,7 +373,7 @@ final class LocalEngine: ObservableObject {
     }
 
     func state(of modelID: String) -> ModelState {
-        states[modelID] ?? .notInstalled
+        states[ManagedModelID.canonicalID(modelID)] ?? .notInstalled
     }
 
     var isDownloadingModel: Bool {
@@ -418,7 +411,7 @@ final class LocalEngine: ObservableObject {
         _ pending: PendingModelDownload,
         persistRequest: Bool
     ) async {
-        let modelID = pending.modelID
+        let modelID = ManagedModelID.canonicalID(pending.modelID)
         guard Self.isSupported, Self.model(withID: modelID) != nil else { return }
         lastError = nil
         await downloads.run(pending, persistRequest: persistRequest, install: { pending, progress in

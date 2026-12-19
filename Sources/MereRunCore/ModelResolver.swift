@@ -3,7 +3,7 @@ import Foundation
 /// Shared model lookup utilities for mere.run's public model families.
 ///
 /// Phase 1 scope:
-/// - Resolve known model IDs (e.g. `image-klein-max`, `image-zimage-max`) to a local model root directory.
+/// - Resolve known model IDs (e.g. `image-flux2-klein-4b-bf16`, `image-zimage-turbo`) to a local model root directory.
 /// - Resolve from mere.run's configured local model store (default: `~/Library/Application Support/MereRun/models/...`).
 ///
 /// This intentionally does *not* download models; it only resolves paths.

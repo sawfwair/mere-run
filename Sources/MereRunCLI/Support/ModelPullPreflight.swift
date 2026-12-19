@@ -295,7 +295,7 @@ struct ModelPullPreflightAnalyzer {
     ) -> ModelPullModelPreflightSummary {
         let support = ManagedModelCapabilityCatalog.support(for: spec)
         let hasSource = spec.hasAnyManagedDownloadSource()
-        let installPath = modelStore.appendingPathComponent(spec.id, isDirectory: true).standardizedFileURL
+        let installPath = MereRunModelPaths.modelDir(spec.id, in: modelStore, fileManager: fileManager).standardizedFileURL
         let installedInPrimary = ManagedModelResolver.isManagedInstallComplete(
             spec: spec,
             at: installPath,

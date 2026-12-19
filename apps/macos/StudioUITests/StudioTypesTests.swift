@@ -676,7 +676,7 @@ final class StudioTypesTests: XCTestCase {
         draft.musicStems = "Drums,Bass,Vocals"
         draft.musicDAWBundle = "/tmp/session"
         // Stem export runs on the ACE-Step Base checkpoint; Turbo leaves it off.
-        draft.model = "music-acestep"
+        draft.model = "music-acestep-1.5-turbo"
         XCTAssertFalse(template.arguments(from: draft, source: .contract).contains("--stems"))
         draft.model = "music-acestep-xl-base"
         draft.musicFlowEdit = true
@@ -1058,7 +1058,7 @@ final class StudioTypesTests: XCTestCase {
         let request = try StudioCommandAdapter.makeRequest(mode: .createImage, draft: draft, source: .contract)
 
         XCTAssertEqual(request.templateID, .imageGenerate)
-        XCTAssertEqual(request.draft.model, "image-zimage-nano")
+        XCTAssertEqual(request.draft.model, "image-zimage-turbo-4bit")
         XCTAssertEqual(request.draft.prompt, "a porcelain teapot on linen")
         XCTAssertEqual(request.draft.secondaryText, "blurry")
         XCTAssertEqual(request.draft.width, 768)
@@ -1340,11 +1340,11 @@ final class StudioTypesTests: XCTestCase {
 
         XCTAssertEqual(
             StudioCommandAdapter.capabilityRequirement(for: .listen, draft: draft, source: .contract),
-            .managedModel("speech-asr-parakeet")
+            .managedModel("speech-asr-parakeet-tdt-0.6b-v3")
         )
 
         let request = try XCTUnwrap(StudioCommandAdapter.pullRequest(for: .listen, draft: draft, source: .contract))
-        XCTAssertEqual(request.draft.model, "speech-asr-parakeet")
+        XCTAssertEqual(request.draft.model, "speech-asr-parakeet-tdt-0.6b-v3")
     }
 
     func testReadImageInspectAndCaptionAreNotGated() {
@@ -2270,13 +2270,14 @@ final class StudioTypesTests: XCTestCase {
     }
 
     func testStudioModelCatalogMetadataEnrichesMissingInventoryRows() throws {
-        let rows = StudioModelInventoryParser.rows(from: "image-zimage-nano image missing —")
+        let rows = StudioModelInventoryParser.rows(from: "image-zimage-turbo-4bit image missing —")
         let output = """
         {
           "models": [
             {
-              "id": "image-zimage-nano",
-              "title": "Image Nano",
+              "id": "image-zimage-turbo-4bit",
+              "title": "Z-Image Turbo 4-bit",
+              "aliases": ["image-zimage-nano"],
               "summary": "Fast local image generation.",
               "minimumUnifiedMemoryGB": 12,
               "recommendedUnifiedMemoryGB": 16,
@@ -2293,7 +2294,10 @@ final class StudioTypesTests: XCTestCase {
         let metadata = StudioModelCatalogParser.metadataByID(from: output)
         let row = try XCTUnwrap(StudioModelCatalogParser.applying(metadata, to: rows).first)
 
-        XCTAssertEqual(row.title, "Image Nano")
+        XCTAssertEqual(row.title, "Z-Image Turbo 4-bit")
+        let titles = StudioModelTitles(rows: [row])
+        XCTAssertEqual(titles["image-zimage-nano"], titles[row.id])
+        XCTAssertEqual(metadata.count, 1)
         XCTAssertEqual(row.minimumUnifiedMemoryGB, 12)
         XCTAssertEqual(row.estimatedDownloadBytes, 673_193_610)
         XCTAssertEqual(row.publisher, "filipstrand")

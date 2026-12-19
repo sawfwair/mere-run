@@ -210,14 +210,14 @@ extension ManagedModelCatalog {
                 components: .mebotText
             ),
             capability: .init(
-                "Local personal chat",
+                "MeBot (local)",
                 "Adds a compact local chat model for API serving and personal-agent style workflows.",
                 minimum: 8,
                 recommended: 16
             )
         ),
         ManagedModelSpec(
-            id: "text-chat-psi-agent",
+            id: ManagedModelID.psiAgent.rawValue,
             category: .textChat,
             installShape: .directoryRoot,
             validationKind: .hfTextChat,
@@ -233,8 +233,8 @@ extension ManagedModelCatalog {
                 components: .rootText
             ),
             capability: .init(
-                "Agent chat, large",
-                "Adds the larger Psi agent chat model for local reasoning-heavy assistant workflows.",
+                "GLM-4.7-Flash (local)",
+                "Runs a locally supplied GLM-4.7-Flash checkpoint for reasoning and chat.",
                 minimum: 64,
                 recommended: 96
             )
@@ -249,7 +249,7 @@ extension ManagedModelCatalog {
             ),
             upstreamRepoId: Gemma4Resources.defaultUpstreamModelId,
             validationKind: .gemma4,
-            resolutionFallbackIDs: ["text-chat-gemma4-max", "text-chat-gemma4-nano"],
+            resolutionFallbackIDs: [ManagedModelID.gemma4Max.rawValue, ManagedModelID.gemma4Nano.rawValue],
             estimatedDownloadBytes: 62_578_654_199,
             defaultCLICommands: ["text chat", "text train-lora", "api serve"],
             apiProfile: .gemma4(),
@@ -263,7 +263,7 @@ extension ManagedModelCatalog {
                 components: .rootText
             ),
             capability: .init(
-                "Gemma 4 dense bf16 alias",
+                "Gemma 4 BF16 (automatic)",
                 "Resolves to dense bf16 Gemma 4 chat models for native Swift text chat; use the TurboQuant tier on 32 GB Macs.",
                 minimum: 48,
                 recommended: 64
@@ -326,7 +326,7 @@ extension ManagedModelCatalog {
                 components: .rootText
             ),
             capability: .init(
-                "Gemma 4 NVFP4 MoE",
+                "Gemma 4 26B-A4B NVFP4",
                 "Installs the MLX NVFP4 Gemma 4 26B-A4B-it MoE snapshot for the native Swift 32 GB tier.",
                 minimum: 24,
                 recommended: 32,
@@ -460,7 +460,7 @@ extension ManagedModelCatalog {
             )
         ),
         ManagedModelSpec(
-            id: "text-chat-gemma4-nano",
+            id: ManagedModelID.gemma4Nano.rawValue,
             category: .textChat,
             installShape: .directoryRoot,
             hubFallback: HubFallbackConfig(
@@ -482,7 +482,7 @@ extension ManagedModelCatalog {
                 components: .rootText
             ),
             capability: .init(
-                "Gemma 4 chat nano",
+                "Gemma 4 E4B BF16",
                 "Runs the smaller Gemma 4 native Swift chat model for lower-memory machines.",
                 minimum: 16,
                 recommended: 24,
@@ -490,7 +490,7 @@ extension ManagedModelCatalog {
             )
         ),
         ManagedModelSpec(
-            id: "text-chat-gemma4-max",
+            id: ManagedModelID.gemma4Max.rawValue,
             category: .textChat,
             installShape: .directoryRoot,
             hubFallback: HubFallbackConfig(
@@ -512,7 +512,7 @@ extension ManagedModelCatalog {
                 components: .rootText
             ),
             capability: .init(
-                "Gemma 4 chat max",
+                "Gemma 4 31B BF16",
                 "Runs the larger Gemma 4 native Swift chat model for higher-quality local chat.",
                 minimum: 48,
                 recommended: 64
@@ -839,7 +839,7 @@ extension ManagedModelCatalog {
                 components: .rootText
             ),
             capability: .init(
-                "Qwen3.6 A3B chat nano",
+                "Qwen3.6 35B-A3B OptiQ 4-bit",
                 "Runs the Qwen3.6 35B-A3B OptiQ 4-bit MLX/MTP snapshot through the native Qwen-family runtime.",
                 minimum: 24,
                 recommended: 32,
@@ -1689,10 +1689,10 @@ extension ManagedModelCatalog {
             // GGUF Qwen3.6-35B-A3B: the CUDA default chat model. Routes through
             // llama.cpp (.codegenGGUF) for the GB10-optimized quantized-MoE
             // kernels (~68 tok/s on GB10 vs ~13 for the MLX path). Same model
-            // family as the Apple-Silicon default (text-chat-q36-nano, MLX).
-            id: "text-chat-q36-nano-gguf",
+            // family as the Apple-Silicon default (text-chat-qwen36-35b-a3b-optiq-4bit, MLX).
+            id: ManagedModelID.q36NanoGGUF.rawValue,
             category: .textChat,
-            installShape: .singleFile(relativePath: "text-chat-q36-nano-gguf.gguf"),
+            installShape: .singleFile(relativePath: ManagedModelID.q36NanoGGUF.rawValue + ".gguf"),
             hubFallback: HubFallbackConfig(
                 repoId: "unsloth/Qwen3.6-35B-A3B-GGUF",
                 revision: "main",
@@ -1716,7 +1716,7 @@ extension ManagedModelCatalog {
                 components: .rootText
             ),
             capability: .init(
-                "Qwen3.6 A3B chat nano (GGUF)",
+                "Qwen3.6 35B-A3B UD-Q4_K_M GGUF",
                 "Runs Qwen3.6 35B-A3B GGUF through llama.cpp; the default chat model on Linux CUDA hosts.",
                 minimum: 24,
                 recommended: 32

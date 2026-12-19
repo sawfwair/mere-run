@@ -34,7 +34,7 @@ public enum TextChatDefaultModel {
         }
 
         let a3b = machine.isLinux
-            ? (linuxCUDA ? "text-chat-q36-nano-gguf" : Q35Resources.q36NanoModelId)
+            ? (linuxCUDA ? ManagedModelID.q36NanoGGUF.rawValue : Q35Resources.q36NanoModelId)
             : Gemma4Resources.twelveB4BitModelId
         if fits(a3b) { return a3b }
         if fits(Gemma4Resources.twelveB4BitModelId) { return Gemma4Resources.twelveB4BitModelId }

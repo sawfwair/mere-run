@@ -16,7 +16,7 @@ extension CommandCatalog {
             inputKind: .image,
             outputKind: .file("png"),
             defaultPrompt: "a ceramic coffee mug in soft morning light",
-            defaultModel: "image-zimage-nano"
+            defaultModel: "image-zimage-turbo-4bit"
         ),
         CommandTemplate(
             id: .imageUpscale,

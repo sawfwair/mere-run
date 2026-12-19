@@ -22,7 +22,7 @@ public enum QuantizedModelManifestWriter {
 
         func inferFamily(from id: String) -> MereRunModelManifest.Family? {
             if id.hasPrefix("image-flux1-") { return .flux1 }
-            if id.hasPrefix("image-klein-") { return .klein }
+            if id.hasPrefix("image-flux2-klein-") || id.hasPrefix("image-klein-") { return .klein }
             if id.hasPrefix("image-flux2-") { return .klein }
             if id.hasPrefix("image-zimage-") { return .zimage }
             if id.hasPrefix("image-hidream-") { return .hidream }

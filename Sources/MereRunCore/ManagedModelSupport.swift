@@ -220,7 +220,7 @@ public enum ManagedModelCapabilityCatalog {
     }
 
     public static func descriptor(for modelID: String) -> ManagedModelCapabilityDescriptor? {
-        descriptorsByID[modelID]
+        descriptorsByID[ManagedModelID.canonicalID(modelID)]
     }
 
     public static func support(
@@ -304,10 +304,10 @@ public enum ManagedModelCapabilityCatalog {
         let defaultAssistantSummary: String
         let headroomAssistantSummary: String
         if machine.isLinux {
-            defaultAssistantSummary = "Q36 GGUF stays the Linux CUDA chat default; Gemma 12B 4-bit is the Apple Silicon local-assistant default."
-            headroomAssistantSummary = "Keep the optimized Q36 GGUF Linux lane; use headroom for context, concurrency, or larger alternates."
+            defaultAssistantSummary = "Qwen3.6 35B-A3B GGUF is the Linux CUDA chat default. Apple Silicon uses Gemma 4 12B 4-bit."
+            headroomAssistantSummary = "Qwen3.6 35B-A3B GGUF leaves room on Linux for longer context or concurrent requests."
         } else {
-            defaultAssistantSummary = "Gemma 12B 4-bit is the conservative default for grounded local chat; use Turbo when you want to spend more memory."
+            defaultAssistantSummary = "Gemma 4 12B 4-bit is the default for local chat. Gemma 4 26B-A4B NVFP4 uses more memory."
             headroomAssistantSummary = "Keep the proven Gemma local-assistant lane as default; use the headroom for context, concurrency, or larger Gemma alternates."
         }
         return [
@@ -328,7 +328,7 @@ public enum ManagedModelCapabilityCatalog {
                 maximumUnifiedMemoryGB: 23,
                 modelID: Gemma4Resources.twelveB4BitModelId,
                 title: "Compact native chat",
-                summary: "Best first chat pick for the smallest supported RAM band; use nano only when the 12B 4-bit lane is too tight.",
+                summary: "Start with Gemma 4 12B 4-bit. Try Gemma 4 E4B BF16 if memory is tight.",
                 alternateModelIDs: [
                     Gemma4Resources.nanoModelId,
                     LFM2Resources.denseModelId,

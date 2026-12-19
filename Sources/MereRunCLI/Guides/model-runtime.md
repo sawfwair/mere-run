@@ -8,7 +8,7 @@ Read or update typed per-model API serving settings. These settings feed
 ## Required Models
 
 Use a managed API-capable model id such as `text-chat-gemma4`,
-`text-chat-laguna-s-2-1`, `text-chat-laguna-xs-2-1`, `text-chat-q36-nano`, `text-chat-lfm25-2.6b-4bit`, `text-chat-lfm25-a1b-8bit`, `text-agent-deepseek-v4-flash`,
+`text-chat-laguna-s-2-1`, `text-chat-laguna-xs-2-1`, `text-chat-qwen36-35b-a3b-optiq-4bit`, `text-chat-lfm25-2.6b-4bit`, `text-chat-lfm25-a1b-8bit`, `text-agent-deepseek-v4-flash`,
 `text-agent-qwen35-9b`, or `text-chat-mebot`.
 
 ## Install And Check
@@ -55,7 +55,7 @@ mere.run status --json
   long-context memory control relative to full-precision KV. Qwen-family and
   LFM2 dequantize the generic cache for attention, so compare against `default`
   on the real checkpoint before keeping it enabled. Gemma uses its existing
-  model-specific quantized path; `text-chat-gemma4-turbo` already defaults to a
+  model-specific quantized path; `text-chat-gemma4-26b-a4b-nvfp4` already defaults to a
   smaller 4-bit TurboQuant cache, so forcing affine 8-bit can increase its KV
   residency. `default` restores the engine/model/server default, not necessarily
   full precision.
@@ -96,9 +96,9 @@ mere.run model runtime get chat-default --json
 ```
 
 ```bash
-mere.run model runtime set image-zimage-nano --ttl-seconds 45
+mere.run model runtime set image-zimage-turbo-4bit --ttl-seconds 45
 mere.run model runtime set text-embed-qwen3-0.6b --ttl-seconds 120
-mere.run model runtime set speech-asr-qwen3 --pinned
+mere.run model runtime set speech-asr-qwen3-1.7b-8bit --pinned
 ```
 
 ## Troubleshooting

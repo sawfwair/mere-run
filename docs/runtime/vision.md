@@ -25,7 +25,7 @@ model ID.
 | `vision inspect` | Describe or answer questions about an image using Qwen3-VL. | Default local vision-language model, downloaded on first use |
 | `vision watch` | Watch a video and emit proactive replies with native MIRAGE. | Explicit local MIRAGE Qwen3.5 checkpoint |
 | `vision embed` | Generate shared text and image embeddings with native Qwen3-VL. | `vision-embed-qwen3-vl-2b` |
-| `vision ocr` | Extract text from images with LightOnOCR, GLM-OCR, Infinity-Parser2, or Unlimited-OCR-2. | `vision-ocr-lighton` |
+| `vision ocr` | Extract text from images with LightOnOCR, GLM-OCR, Infinity-Parser2, or Unlimited-OCR-2. | `vision-ocr-lighton-3-1b` |
 | `vision vectorize` | [Convert a raster image to editable SVG](./unlimited-svg.md). | `vision-vectorize-unlimited-svg` |
 
 **Find, isolate, and follow**
@@ -162,7 +162,7 @@ managed capability catalog.
 
 | Task | Model ID | Memory (min / recommended) | Choose it when |
 | --- | --- | --- | --- |
-| OCR | `vision-ocr-lighton` | 8 / 16 GB | You want the default: LightOnOCR 3 1B, which passed every case in its qualification. |
+| OCR | `vision-ocr-lighton-3-1b` | 8 / 16 GB | You want the default: LightOnOCR 3 1B, which passed every case in its qualification. |
 | OCR | `vision-ocr-lighton-3-0.8b` | 8 / 16 GB | You want the smallest LightOnOCR 3 download and can review handwriting by hand. |
 | OCR | `vision-ocr-lighton-3-4b` | 16 / 24 GB | You want LightOn's quality recommendation and have the memory for it. |
 | OCR | `vision-ocr-unlimited-2` | 16 / 24 GB (estimated) | You want native ordered-document parsing; full-checkpoint qualification is outstanding. |
@@ -305,7 +305,7 @@ call it. The `--backend` option selects the engine:
 
 | Backend | Runtime | Default model |
 | --- | --- | --- |
-| `lighton` (default) | Native LightOnOCR | `vision-ocr-lighton` |
+| `lighton` (default) | Native LightOnOCR | `vision-ocr-lighton-3-1b` |
 | `infinity` | Native Infinity-Parser2, or an external parity adapter | `vision-ocr-infinity-pro-int8` |
 | `glm` | External `glmocr` CLI that you install and configure | Not applicable |
 | `unlimited` | Native Unlimited-OCR-2, with all images forming one ordered document | `vision-ocr-unlimited-2` |
@@ -334,7 +334,7 @@ the document KV cache and caps prompt plus output at 131,072 tokens. See
 
 #### LightOnOCR 3
 
-`vision-ocr-lighton` downloads the pinned official LightOnOCR-3-1B checkpoint,
+`vision-ocr-lighton-3-1b` downloads the pinned official LightOnOCR-3-1B checkpoint,
 which runs on the native Pixtral path. `vision-ocr-lighton-3-0.8b` and
 `vision-ocr-lighton-3-4b` run on the native Qwen3.5 vision runtime. The 4B
 model is LightOn's quality recommendation, and 0.8B is the smaller option. The
@@ -360,9 +360,9 @@ disable thinking and process aspect-preserving images between 65,536 and
 5,000,000 pixels, resizing further when the 16K context budget requires it.
 The 1B model keeps Pixtral's 1,540-pixel long-edge convention.
 
-Existing `vision-ocr-lighton` installs are preserved and might still contain
+Existing `vision-ocr-lighton-3-1b` installs are preserved and might still contain
 LightOnOCR 2. To replace one with 3-1B, back it up and run `mere.run model pull
-vision-ocr-lighton --force`, or download 3-1B to a separate directory and pass
+vision-ocr-lighton-3-1b --force`, or download 3-1B to a separate directory and pass
 that directory with `--model`.
 
 All three released BF16 checkpoints completed the

@@ -2,7 +2,7 @@ import Foundation
 
 /// Resource paths and validation for Psi3 (GLM-4.7 Flash) chat models.
 public struct Psi3ChatResources: Sendable, Hashable {
-    public static let defaultModelId = "text-chat-psi-agent"
+    public static let defaultModelId = ManagedModelID.psiAgent.rawValue
 
     public var rootURL: URL
 

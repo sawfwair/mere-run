@@ -69,7 +69,7 @@ struct APIServe: AsyncParsableCommand {
           mere.run api serve --engine text-chat-diffusiongemma
 
           # Start a Qwen3.6 text-chat server with an explicit model root
-          mere.run api serve --engine text-chat-q36 -m ~/Models/text-chat-q36-nano
+          mere.run api serve --engine text-chat-q36 -m ~/Models/text-chat-qwen36-35b-a3b-optiq-4bit
 
           # Start an LFM2.5 text-chat server
           mere.run api serve --engine text-chat-lfm2
@@ -103,11 +103,11 @@ struct APIServe: AsyncParsableCommand {
           # Generate an image as base64 PNG JSON
           curl http://localhost:8080/v1/images/generations \\
             -H "Content-Type: application/json" \\
-            --data '{"model":"image-zimage-nano","prompt":"a tiny workstation in morning light","size":"1024x1024"}'
+            --data '{"model":"image-zimage-turbo-4bit","prompt":"a tiny workstation in morning light","size":"1024x1024"}'
 
           # Edit an image as base64 PNG JSON
           curl http://localhost:8080/v1/images/edits \\
-            -F model=image-zimage-nano \\
+            -F model=image-zimage-turbo-4bit \\
             -F prompt='make the workstation dusk-lit' \\
             -F image=@input.png
 
@@ -120,7 +120,7 @@ struct APIServe: AsyncParsableCommand {
           curl http://localhost:8080/v1/audio/speech \\
             -H "Content-Type: application/json" \\
             --output speech.wav \\
-            --data '{"model":"speech-tts-qwen3-nano","input":"mere.run is online","voice":"nova","response_format":"wav"}'
+            --data '{"model":"speech-tts-qwen3-1.7b-voicedesign","input":"mere.run is online","voice":"nova","response_format":"wav"}'
 
           # Recover metric depth, normals, camera, and a point cloud
           curl http://localhost:8080/v1/vision/geometry \
@@ -158,7 +158,7 @@ struct APIServe: AsyncParsableCommand {
 
           # Transcribe audio
           curl http://localhost:8080/v1/audio/transcriptions \\
-            -F model=speech-asr-parakeet \\
+            -F model=speech-asr-parakeet-tdt-0.6b-v3 \\
             -F file=@speech.wav
         """
     )
@@ -172,13 +172,13 @@ struct APIServe: AsyncParsableCommand {
     @Option(name: [.customShort("m"), .long, .customLong("model-path")], help: "Model path. For --engine text-code, pass a GGUF file. For --engine text-chat-klein, pass a Klein-root text chat model. For --engine text-chat-gemma4, pass a Gemma 4 model root or repo ID. For --engine text-chat-diffusiongemma, pass text-chat-diffusiongemma-26b-optiq-4bit or its installed MLX root. For --engine text-chat-nemochonk, pass the Nano Preview checkpoint root or managed ID. For --engine text-chat-flint, pass text-chat-flint-4bit, text-chat-flint-bf16, or a Flint checkpoint root. For --engine text-chat-kolibri, pass a converted native Kolibri checkpoint root. For --engine text-chat-laguna, pass text-chat-laguna-s-2-1, text-chat-laguna-xs-2-1, or an installed Laguna MLX root. For --engine text-chat-q36, pass a Qwen3.6 text chat model root. For --engine text-chat-lfm2, pass an LFM2 MLX model root or repo ID. For --engine text-chat-deepseek-v4-flash, pass a DS4 GGUF file or managed model root. For --engine text-chat-muse-glimmer, pass vision-chat-muse-glimmer-30b or an installed Muse Glimmer MLX root. For --engine text-chat-nemotron-omni, pass omni-chat-nemotron3-nano-30b-a3b-bf16 or its installed wrapper root.")
     var model: String?
 
-    @Option(name: [.long], help: "Serving engine: text-chat-q36 (default; serves text-chat-q36-nano), text-code, text-chat-klein, text-chat-gemma4, text-chat-diffusiongemma, text-chat-laguna, text-chat-nemochonk, text-chat-flint, text-chat-kolibri, text-chat-lfm2, text-chat-deepseek-v4-flash, text-chat-muse-glimmer, text-chat-nemotron-h, or text-chat-nemotron-omni.")
+    @Option(name: [.long], help: "Serving engine: text-chat-q36 (default; serves text-chat-qwen36-35b-a3b-optiq-4bit), text-code, text-chat-klein, text-chat-gemma4, text-chat-diffusiongemma, text-chat-laguna, text-chat-nemochonk, text-chat-flint, text-chat-kolibri, text-chat-lfm2, text-chat-deepseek-v4-flash, text-chat-muse-glimmer, text-chat-nemotron-h, or text-chat-nemotron-omni.")
     var engine: APIEngine = .textChatQ36
 
     @Option(name: [.long], help: "Default cataloged adapter ID or local LoRA path. Qwen LoRA applies to the startup model.")
     var lora: String?
 
-    @Option(name: [.customLong("acoustic-projector")], help: "Managed companion ID (e.g. text-chat-gemma4-turbo-acoustic-projector), directory, or .safetensors path for a Gemma 4 acoustic prefix projector.")
+    @Option(name: [.customLong("acoustic-projector")], help: "Managed companion ID (e.g. text-chat-gemma4-26b-a4b-nvfp4-acoustic-projector), directory, or .safetensors path for a Gemma 4 acoustic prefix projector.")
     var acousticProjector: String?
 
     @Option(name: [.long], help: "API key accepted through bearer or x-api-key headers. Also read from MERERUN_API_KEY.")

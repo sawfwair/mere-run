@@ -46,15 +46,15 @@ final class StudioModelIdentityStoreTests: XCTestCase {
             return MereRunFamilyResolutionReport(
                 capability: "speech.transcribe", family: translate ? "qwen3-asr" : "parakeet",
                 familyTitle: translate ? "Qwen3-ASR" : "Parakeet",
-                model: translate ? "speech-asr-qwen3" : "speech-asr-parakeet", source: translate ? .defaultModel : .model,
+                model: translate ? "speech-asr-qwen3-1.7b-8bit" : "speech-asr-parakeet-tdt-0.6b-v3", source: translate ? .defaultModel : .model,
                 violations: [], warnings: []
             )
         }
         let source = StudioScopeSource(identities: store)
         let transcribe = MereRunCapabilityCatalog.speechTranscribe
-        let parakeet = ["speech", "transcribe", "/tmp/talk.wav", "--model", "speech-asr-parakeet"]
+        let parakeet = ["speech", "transcribe", "/tmp/talk.wav", "--model", "speech-asr-parakeet-tdt-0.6b-v3"]
         try await settle(store) {
-            if case .resolved = store.identity(of: Array(parakeet.dropFirst(2)), model: "speech-asr-parakeet", for: transcribe) {
+            if case .resolved = store.identity(of: Array(parakeet.dropFirst(2)), model: "speech-asr-parakeet-tdt-0.6b-v3", for: transcribe) {
                 return true
             }
             return false
@@ -63,14 +63,14 @@ final class StudioModelIdentityStoreTests: XCTestCase {
 
         let translate = parakeet + ["--task", "translate"]
         let pending = source.scope(capability: transcribe, commandLine: translate)
-        XCTAssertTrue(isPending(store.identity(of: Array(translate.dropFirst(2)), model: "speech-asr-parakeet", for: transcribe)))
+        XCTAssertTrue(isPending(store.identity(of: Array(translate.dropFirst(2)), model: "speech-asr-parakeet-tdt-0.6b-v3", for: transcribe)))
         XCTAssertEqual(pending.family?.id, "qwen3-asr", "the contract's own family, not Parakeet's last answer")
         XCTAssertFalse(pending.awaitsCLI, "a family is known, so a launch need not wait")
         XCTAssertEqual(StudioOptionScopes.filtered(translate, scope: pending).suffix(2), ["--task", "translate"])
 
         var draft = try XCTUnwrap(CommandCatalog.template(id: .speechTranscribe)).defaultDraft()
         draft.inputPath = "/tmp/talk.wav"
-        draft.model = "speech-asr-parakeet"
+        draft.model = "speech-asr-parakeet-tdt-0.6b-v3"
         draft.task = "translate"
         let template = try XCTUnwrap(CommandCatalog.template(id: .speechTranscribe))
         XCTAssertNil(template.validationMessage(for: draft, source: source))
@@ -79,7 +79,7 @@ final class StudioModelIdentityStoreTests: XCTestCase {
 
         await gate.open()
         try await settle(store) {
-            if case .resolved = store.identity(of: Array(translate.dropFirst(2)), model: "speech-asr-parakeet", for: transcribe) {
+            if case .resolved = store.identity(of: Array(translate.dropFirst(2)), model: "speech-asr-parakeet-tdt-0.6b-v3", for: transcribe) {
                 return true
             }
             return false

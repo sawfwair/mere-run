@@ -46,6 +46,14 @@ public enum ModelFamilyIdentifier {
     ) -> MereRunModelIdentification? {
         if let spec = ManagedModelCatalog.spec(for: model), spec.id != model,
            exactSpellingModels[capabilityID]?.contains(spec.id) != true {
+            // Some commands also run checkpoints outside their declared model list.
+            // Give an old ID the same runtime probe as its canonical spelling.
+            if ManagedModelID.legacyAliases[model.lowercased()] != nil,
+               let routing = MereRunCapabilityCatalog.command(id: capabilityID)?.routing,
+               !routing.families.contains(where: { $0.models.contains(spec.id) }),
+               !routing.identifiedModels.contains(spec.id), routing.excludedModel(id: spec.id) == nil {
+                return probes[capabilityID]?(spec.id, invocation)
+            }
             return .managedModel(spec.id)
         }
         return probes[capabilityID]?(model, invocation)

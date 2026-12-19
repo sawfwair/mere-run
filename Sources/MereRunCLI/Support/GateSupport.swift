@@ -155,7 +155,7 @@ enum GateChecks {
     private static var speechChecks: [GateCheck] {
         let sentence = "The quality gate proves every voice and every model still speaks correctly."
         return [
-            GateCheck(id: "tts-wav", suite: "speech", requiredModels: ["speech-tts-qwen3-nano"]) { runner in
+            GateCheck(id: "tts-wav", suite: "speech", requiredModels: ["speech-tts-qwen3-1.7b-voicedesign"]) { runner in
                 let wav = runner.workDirectory.appendingPathComponent("gate-tts.wav")
                 let run = try await runner.exec(
                     ["speech", "synthesize", sentence, "-o", wav.path, "--temperature", "0", "-q"],
@@ -172,7 +172,7 @@ enum GateChecks {
             },
             GateCheck(
                 id: "stt-roundtrip", suite: "speech",
-                requiredModels: ["speech-tts-qwen3-nano", "speech-asr-parakeet"]
+                requiredModels: ["speech-tts-qwen3-1.7b-voicedesign", "speech-asr-parakeet-tdt-0.6b-v3"]
             ) { runner in
                 let wav = runner.workDirectory.appendingPathComponent("gate-tts.wav")
                 if !FileManager.default.fileExists(atPath: wav.path) {
@@ -182,10 +182,10 @@ enum GateChecks {
                     )
                 }
                 let first = try await runner.exec(
-                    ["speech", "transcribe", wav.path, "-m", "speech-asr-parakeet"], timeout: 600
+                    ["speech", "transcribe", wav.path, "-m", "speech-asr-parakeet-tdt-0.6b-v3"], timeout: 600
                 )
                 let second = try await runner.exec(
-                    ["speech", "transcribe", wav.path, "-m", "speech-asr-parakeet"], timeout: 600
+                    ["speech", "transcribe", wav.path, "-m", "speech-asr-parakeet-tdt-0.6b-v3"], timeout: 600
                 )
                 let transcript = GateRunner.normalizeWords(first.stdout)
                 let overlap = GateRunner.wordOverlap(source: sentence, candidate: first.stdout)
@@ -201,7 +201,7 @@ enum GateChecks {
             },
             GateCheck(
                 id: "stt-live-stream", suite: "speech",
-                requiredModels: ["speech-tts-qwen3-nano", "speech-asr-parakeet"]
+                requiredModels: ["speech-tts-qwen3-1.7b-voicedesign", "speech-asr-parakeet-tdt-0.6b-v3"]
             ) { runner in
                 let wav = runner.workDirectory.appendingPathComponent("gate-tts.wav")
                 if !FileManager.default.fileExists(atPath: wav.path) {
@@ -215,7 +215,7 @@ enum GateChecks {
                         "speech", "transcribe", wav.path,
                         "--stream",
                         "--backend", "parakeet",
-                        "--model", "speech-asr-parakeet",
+                        "--model", "speech-asr-parakeet-tdt-0.6b-v3",
                         "--no-timestamps",
                         "--quiet",
                     ],
@@ -242,14 +242,14 @@ enum GateChecks {
 
     private static var visionChecks: [GateCheck] {
         [
-            GateCheck(id: "ocr-page", suite: "vision", requiredModels: ["vision-ocr-lighton"]) { runner in
+            GateCheck(id: "ocr-page", suite: "vision", requiredModels: ["vision-ocr-lighton-3-1b"]) { runner in
                 let page = runner.workDirectory.appendingPathComponent("gate-ocr.png")
                 let sourceText = try GateTextPageRenderer.render(to: page)
                 let first = try await runner.exec(
-                    ["vision", "ocr", page.path, "-m", "vision-ocr-lighton"], timeout: 600
+                    ["vision", "ocr", page.path, "-m", "vision-ocr-lighton-3-1b"], timeout: 600
                 )
                 let second = try await runner.exec(
-                    ["vision", "ocr", page.path, "-m", "vision-ocr-lighton"], timeout: 600
+                    ["vision", "ocr", page.path, "-m", "vision-ocr-lighton-3-1b"], timeout: 600
                 )
                 let overlap = GateRunner.wordOverlap(source: sourceText, candidate: first.stdout)
                 return GateObservation(
@@ -267,11 +267,11 @@ enum GateChecks {
 
     private static var imageChecks: [GateCheck] {
         [
-            GateCheck(id: "image-klein-seed7", suite: "image", requiredModels: ["image-klein-nano"]) { runner in
+            GateCheck(id: "image-klein-seed7", suite: "image", requiredModels: ["image-flux2-klein-4b-4bit"]) { runner in
                 let png = runner.workDirectory.appendingPathComponent("gate-klein.png")
                 let run = try await runner.exec(
                     [
-                        "image", "generate", "--model", "image-klein-nano",
+                        "image", "generate", "--model", "image-flux2-klein-4b-4bit",
                         "--prompt", "a lighthouse at dusk, oil painting",
                         "--seed", "7", "-o", png.path,
                     ],

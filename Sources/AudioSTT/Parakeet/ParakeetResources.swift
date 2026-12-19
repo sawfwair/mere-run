@@ -2,7 +2,7 @@ import Foundation
 import MereRunCore
 
 public struct ParakeetResources: Sendable, Hashable {
-    public static let defaultModelId = "speech-asr-parakeet"
+    public static let defaultModelId = ManagedModelID.parakeetASR.rawValue
     public static let defaultRepoId = "mlx-community/parakeet-tdt-0.6b-v3"
     public static let defaultRevision = "main"
     public static let sampleRate = 16_000

@@ -8,7 +8,7 @@ struct ModelPull: AsyncParsableCommand {
         abstract: "Download a managed model into the local model store."
     )
 
-    @Argument(help: "Canonical model id (for example: image-zimage-nano, text-chat-gemma4-max, or vision-chat-lfm25-3b-8bit). Omit when using --all.")
+    @Argument(help: "Canonical model id (for example: image-zimage-turbo-4bit, text-chat-gemma4-31b-bf16, or vision-chat-lfm25-3b-8bit). Omit when using --all.")
     var target: String?
 
     @Flag(name: [.long], help: "Pull every model that has a Hugging Face source.")
@@ -402,7 +402,7 @@ struct ModelPull: AsyncParsableCommand {
         if all {
             args.append("--all")
         } else if let target {
-            args.append(target)
+            args.append(ManagedModelCatalog.spec(forExactID: target)?.id ?? target)
         }
         if force {
             args.append("--force")

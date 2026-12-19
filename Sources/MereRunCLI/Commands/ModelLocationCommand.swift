@@ -145,7 +145,7 @@ struct ModelLocationBind: ParsableCommand {
     var acceptModelLicense: Bool = false
 
     func run() throws {
-        let normalizedID = modelID.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+        let normalizedID = ManagedModelID.canonicalID(modelID.trimmingCharacters(in: .whitespacesAndNewlines).lowercased())
         guard let spec = ManagedModelCatalog.spec(for: normalizedID) else {
             throw ValidationError("Unknown canonical model id: \(modelID)")
         }
@@ -212,7 +212,7 @@ struct ModelLocationUnbind: ParsableCommand {
     var path: String?
 
     func run() throws {
-        let normalizedID = modelID.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+        let normalizedID = ManagedModelID.canonicalID(modelID.trimmingCharacters(in: .whitespacesAndNewlines).lowercased())
         guard ManagedModelCatalog.spec(for: normalizedID) != nil else {
             throw ValidationError("Unknown canonical model id: \(modelID)")
         }

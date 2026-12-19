@@ -6,9 +6,9 @@ Transcribe or translate speech from a WAV file using native ASR backends. Auto m
 
 ## Required models
 
-- `speech-asr-parakeet` for default MLX transcription. The standalone Core ML
+- `speech-asr-parakeet-tdt-0.6b-v3` for default MLX transcription. The standalone Core ML
   artifact replaces it when `--provider coreml` is selected.
-- `speech-asr-qwen3` for quality-first transcription and translation.
+- `speech-asr-qwen3-1.7b-8bit` for quality-first transcription and translation.
 - `speech-asr-whistle` for native packed CQ2/CQ4 transcription in seven European languages.
 - `speech-asr-cohere-transcribe-2-nano` or `speech-asr-cohere-transcribe-2` for file transcription in 14 languages with word timestamps.
 - `speech-asr-nemotron-35-transcribe` for Nemotron 3.5 Transcribe with
@@ -18,8 +18,8 @@ Transcribe or translate speech from a WAV file using native ASR backends. Auto m
 ## Install and check
 
 ```bash
-mere.run model pull speech-asr-parakeet
-mere.run model pull speech-asr-qwen3
+mere.run model pull speech-asr-parakeet-tdt-0.6b-v3
+mere.run model pull speech-asr-qwen3-1.7b-8bit
 mere.run speech transcribe --help
 ```
 
