@@ -3,6 +3,24 @@ import XCTest
 import MereRunModelKit
 
 final class ModelMetadataTests: XCTestCase {
+    func testManagedModelIDKeepsTheCatalogOpenToNewModels() {
+        // A public enum lets clients omit the fallback and breaks those switches on the next model addition.
+        XCTAssertEqual(Mirror(reflecting: ManagedModelID.kleinNano).displayStyle, .struct)
+
+        let ids = ManagedModelID.allCases
+        XCTAssertEqual(Set(ids).count, ids.count)
+        for id in ids {
+            XCTAssertEqual(ManagedModelID(rawValue: id.rawValue), id)
+        }
+    }
+
+    func testManagedModelIDRequiresAnExactCanonicalID() {
+        XCTAssertEqual(ManagedModelID(rawValue: "image-klein-nano"), .kleinNano)
+        for selector in ["", "unknown-model", "IMAGE-KLEIN-NANO", "image-klein-nano ", "./image-klein-nano"] {
+            XCTAssertNil(ManagedModelID(rawValue: selector), selector)
+        }
+    }
+
     func testArtifactPinHashIncludesCompleteChunksAndFinalPartialChunk() throws {
         let file = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: file) }

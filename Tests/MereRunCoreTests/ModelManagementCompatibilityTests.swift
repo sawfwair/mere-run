@@ -2,6 +2,20 @@ import XCTest
 import MereRunCore
 
 final class ModelManagementCompatibilityTests: XCTestCase {
+    func testModelResolverIDsSupportClientSwitchesWithAFallback() throws {
+        func displayName(for id: ModelResolver.ModelID) -> String {
+            switch id {
+            case .kleinNano: "Klein Nano"
+            default: id.rawValue
+            }
+        }
+
+        let newerID = try XCTUnwrap(ManagedModelID(rawValue: "music-separate-deformer-m"))
+        XCTAssertEqual(displayName(for: .kleinNano), "Klein Nano")
+        XCTAssertEqual(displayName(for: newerID), "music-separate-deformer-m")
+        XCTAssertEqual(newerID, ModelResolver.ModelID.deformerMedium)
+    }
+
     func testCoreRetainsModelTypesAndRuntimeTemplates() {
         let id: ModelResolver.ModelID = .kleinNano
         let portableID: ManagedModelID = id

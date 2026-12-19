@@ -54,6 +54,28 @@ For the default image generators, including Cosmos3-Super, depend on both
 `ImageGenerationOperation.execute(plan)` to run a prepared plan. Clients
 supplying their own executor can use `MereRunCore` alone.
 
+### Matching managed model IDs in Swift
+
+`ManagedModelID` in `MereRunModelKit` and its alias `ModelResolver.ModelID` in
+`MereRunCore` are the same struct. If you previously switched over every enum
+case, add a `default` branch so your code compiles when the SDK adds models.
+For example, a model picker can display the canonical ID for new entries.
+
+```swift
+import MereRunModelKit
+
+func displayName(for id: ManagedModelID) -> String {
+    switch id {
+    case .kleinNano: "Klein Nano"
+    default: id.rawValue
+    }
+}
+```
+
+`ManagedModelID.allCases` lists the IDs known to the installed SDK.
+`ManagedModelID(rawValue:)` still requires an exact canonical ID and returns
+`nil` for unknown IDs, repository aliases, and file paths.
+
 ### Executables
 
 It also defines two executable products:

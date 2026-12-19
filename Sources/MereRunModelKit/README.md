@@ -5,6 +5,11 @@ artifact fingerprints, and installed-only lookup without inference dependencies.
 The target imports Foundation and Crypto; it does not import Core, MLX, Hub,
 ArgumentParser, or runtime families.
 
+When adding a model, declare its canonical string in the private `KnownModelID`
+enum and expose the matching `ManagedModelID` static constant. The enum supplies
+exact lookup and `allCases` order. The public struct keeps client switches open
+to later additions.
+
 `InstalledModelResolver` owns candidate ordering, manifest identity checks,
 usage-term acknowledgement, and explicit fallback selection. Callers supply an
 `InstalledModelDescriptor` from their catalog and a required runtime validator.
