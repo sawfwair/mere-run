@@ -52,8 +52,11 @@ package final class StudioVoiceRouterSession: ObservableObject {
     @Published package private(set) var inputLevel: Float = 0
     @Published package private(set) var activeTimers: [StudioVoiceActiveTimer] = []
     @Published package private(set) var timerTick: Date = Date()
+    @Published package var lastIgnoredNote: String?
+    @Published package private(set) var decisionPhase: StudioVoiceDecisionEngine.Phase = .off
 
     package let liveMic: StudioVoiceLiveMic
+    package let decisionEngine = StudioVoiceDecisionEngine()
 
     private let store: StudioVoiceSessionStore
     private let routeRunner: RouteRunner
@@ -102,6 +105,9 @@ package final class StudioVoiceRouterSession: ObservableObject {
             .store(in: &micSubscriptions)
         liveMic.$inputLevel
             .sink { [weak self] level in self?.inputLevel = level }
+            .store(in: &micSubscriptions)
+        decisionEngine.$phase
+            .sink { [weak self] phase in self?.decisionPhase = phase }
             .store(in: &micSubscriptions)
     }
 
@@ -170,6 +176,15 @@ package final class StudioVoiceRouterSession: ObservableObject {
         liveStartTask?.cancel()
         liveStartTask = Task { [weak self] in
             guard let self else { return }
+            if self.settings.useNeuralTurnDetection {
+                let cliPath = self.controller?.cliPath ?? ""
+                let decisionID = self.settings.decisionModel
+                Task { @MainActor [weak self] in
+                    await self?.decisionEngine.start(cliPath: cliPath, modelID: decisionID)
+                }
+            } else {
+                self.decisionEngine.stop()
+            }
             if let server = self.controller?.localServer,
                !server.endpoint.isEmpty,
                self.settings.compactEndpoint.trimmingCharacters(in: .whitespacesAndNewlines) == server.endpoint,
@@ -200,7 +215,7 @@ package final class StudioVoiceRouterSession: ObservableObject {
                 onUtteranceReady: { [weak self] wavURL in
                     guard let self else { return }
                     Task { @MainActor in
-                        await self.submitAudioFile(wavURL)
+                        await self.submitAudioFile(wavURL, fromLiveMic: true)
                     }
                 }
             )
@@ -216,6 +231,7 @@ package final class StudioVoiceRouterSession: ObservableObject {
         liveStartTask?.cancel()
         liveStartTask = nil
         liveMic.stop()
+        decisionEngine.stop()
         isLiveConversationActive = false
         if phase == .startingServer {
             phase = .idle
@@ -340,12 +356,31 @@ package final class StudioVoiceRouterSession: ObservableObject {
     // MARK: - Turn Routing
 
     /// Routes a newly recorded or attached audio file as the next turn in the current conversation.
-    package func submitAudioFile(_ audioURL: URL) async {
+    package func submitAudioFile(_ audioURL: URL, fromLiveMic: Bool = false) async {
         guard !isRouting else { return }
         stopSpeaking()
+        lastIgnoredNote = nil
         phase = .routing
         liveMic.setPausedForRouting(true)
         defer { liveMic.setPausedForRouting(false) }
+
+        var aneDecision: StudioVoiceDecisionResult?
+        if fromLiveMic, settings.useNeuralTurnDetection, decisionEngine.phase.isReady {
+            let history = document.turns.map { ($0.transcript, $0.reply) }
+            if let analysis = await decisionEngine.analyzeTurn(audioPath: audioURL.path, priorTurns: history) {
+                aneDecision = analysis
+                if analysis.isBystanderSpeech {
+                    lastIgnoredNote = String(format: "Ignored side conversation (ANE %.0fms)", analysis.latencyMs)
+                    phase = .idle
+                    return
+                }
+                if analysis.isNoResponseNeeded {
+                    lastIgnoredNote = String(format: "Ignored background / non-turn audio (ANE %.0fms)", analysis.latencyMs)
+                    phase = .idle
+                    return
+                }
+            }
+        }
 
         let activeSchemas = settings.activeToolSchemas
         let useTools = !activeSchemas.isEmpty
@@ -402,7 +437,8 @@ package final class StudioVoiceRouterSession: ObservableObject {
                 toolSessionStatus: decoded.toolSessionStatus,
                 modelRequests: decoded.modelRequests,
                 proposedToolCalls: proposedCalls,
-                toolExecutions: executions
+                toolExecutions: executions,
+                aneDecision: aneDecision
             )
 
             document.turns.append(turn)

@@ -314,6 +314,9 @@ public extension ManagedModelSpec {
         case .fishRealtimeATD, .fishRealtimeThinker:
             let files = FishRealtimeResources.files(atd: validationKind == .fishRealtimeATD)
             return Self.missingFiles(files, in: rootURL, fileManager: fileManager)
+        case .dialogDCN17B, .dialogDCN17BSmall:
+            let variant = validationKind == .dialogDCN17BSmall ? "imperceptible" : "faithful"
+            return Self.missingFiles(DialogDCNResources.requiredFiles(variant: variant), in: rootURL, fileManager: fileManager)
         case .haru4B:
             return Self.missingFiles(HaruResources.files, in: rootURL, fileManager: fileManager)
         case .drama3TTS:

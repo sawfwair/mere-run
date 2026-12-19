@@ -2965,6 +2965,30 @@ extension CommandFlags {
     }
 }
 
+// MARK: - speech decide
+
+extension CommandFlags {
+    /// `mere.run speech decide` — Audio decision (Dialog-DCN)
+    package enum SpeechDecide: CommandFlagNamespace {
+        package static let command = ["speech", "decide"]
+        package static let defaultValues = [
+            "--model": "speech-dialog-dcn-1-7b-coreml"
+        ]
+
+        package static let model = "--model"
+        package static let variant = "--variant"
+        package static let input = "--input"
+        package static let system = "--system"
+        package static let question = "--question"
+        package static let option = "--option"
+        package static let voiceTurn = "--voice-turn"
+        package static let resident = "--resident"
+        package static let preflight = "--preflight"
+        package static let output = "--output"
+        package static let pretty = "--pretty"
+    }
+}
+
 // MARK: - speech route
 
 extension CommandFlags {
@@ -2986,6 +3010,7 @@ extension CommandFlags {
         package static let releaseTranscription = "--release-transcription"
         package static let verifyBystanders = "--verify-bystanders"
         package static let attachAudio = "--attach-audio"
+        package static let decisionModel = "--decision-model"
     }
 }
 

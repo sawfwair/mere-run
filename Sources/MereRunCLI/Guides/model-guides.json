@@ -453,6 +453,16 @@
     "resourceName": "handbook-privacy-filter.md"
   },
   {
+    "topic": "handbook-dialog-dcn",
+    "title": "Dialog-DCN-1 1.7B (Core ML)",
+    "category": "Speech",
+    "models": [
+      "speech-dialog-dcn-1-7b-coreml",
+      "speech-dialog-dcn-1-7b-coreml-small"
+    ],
+    "resourceName": "handbook-dialog-dcn.md"
+  },
+  {
     "topic": "handbook-fish-realtime",
     "title": "Fish Realtime1-Mini",
     "category": "Speech",

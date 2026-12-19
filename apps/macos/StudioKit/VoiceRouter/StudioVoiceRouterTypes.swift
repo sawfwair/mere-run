@@ -57,6 +57,8 @@ package struct StudioVoiceRouterSettings: Codable, Equatable, Sendable {
     package var tools: [StudioVoiceLinkedTool]
     package var silenceTimeoutMs: Int
     package var allowHandsFreeBargeIn: Bool
+    package var useNeuralTurnDetection: Bool
+    package var decisionModel: String
     package var maxTokens: Int
     package var timeout: Int
 
@@ -74,6 +76,8 @@ package struct StudioVoiceRouterSettings: Codable, Equatable, Sendable {
         tools: [StudioVoiceLinkedTool] = StudioVoiceLinkedTool.builtInDefaults(),
         silenceTimeoutMs: Int = 850,
         allowHandsFreeBargeIn: Bool = false,
+        useNeuralTurnDetection: Bool = false,
+        decisionModel: String = "speech-dialog-dcn-1-7b-coreml",
         maxTokens: Int = 512,
         timeout: Int = 180
     ) {
@@ -90,6 +94,8 @@ package struct StudioVoiceRouterSettings: Codable, Equatable, Sendable {
         self.tools = tools
         self.silenceTimeoutMs = silenceTimeoutMs
         self.allowHandsFreeBargeIn = allowHandsFreeBargeIn
+        self.useNeuralTurnDetection = useNeuralTurnDetection
+        self.decisionModel = decisionModel
         self.maxTokens = maxTokens
         self.timeout = timeout
     }
@@ -99,6 +105,7 @@ package struct StudioVoiceRouterSettings: Codable, Equatable, Sendable {
         case attachAudio, verifyBystanders, releaseTranscription
         case speakReplies, speechMode, ttsModel
         case toolMode, tools, silenceTimeoutMs, allowHandsFreeBargeIn
+        case useNeuralTurnDetection, decisionModel
         case maxTokens, timeout
     }
 
@@ -119,9 +126,16 @@ package struct StudioVoiceRouterSettings: Codable, Equatable, Sendable {
             ?? StudioVoiceLinkedTool.builtInDefaults()
         silenceTimeoutMs = try container.decodeIfPresent(Int.self, forKey: .silenceTimeoutMs) ?? 850
         allowHandsFreeBargeIn = try container.decodeIfPresent(Bool.self, forKey: .allowHandsFreeBargeIn) ?? false
+        useNeuralTurnDetection = try container.decodeIfPresent(Bool.self, forKey: .useNeuralTurnDetection) ?? false
+        decisionModel = try container.decodeIfPresent(String.self, forKey: .decisionModel) ?? "speech-dialog-dcn-1-7b-coreml"
         maxTokens = try container.decodeIfPresent(Int.self, forKey: .maxTokens) ?? 512
         timeout = try container.decodeIfPresent(Int.self, forKey: .timeout) ?? 180
     }
+
+    package static let recommendedDecisionModels: [(id: String, title: String)] = [
+        ("speech-dialog-dcn-1-7b-coreml", "Dialog-DCN-1 1.7B Faithful (2.7 GB · ANE)"),
+        ("speech-dialog-dcn-1-7b-coreml-small", "Dialog-DCN-1 1.7B Small (2.2 GB · ANE)"),
+    ]
 
     package var activeTools: [StudioVoiceLinkedTool] {
         guard toolMode != .off else { return [] }
@@ -283,6 +297,7 @@ package struct StudioVoiceTurn: Identifiable, Codable, Equatable, Sendable {
     package let modelRequests: Int?
     package let proposedToolCalls: [StudioVoiceToolCall]
     package var toolExecutions: [StudioVoiceToolExecutionRecord]
+    package let aneDecision: StudioVoiceDecisionResult?
     package let createdAt: Date
 
     package init(
@@ -301,6 +316,7 @@ package struct StudioVoiceTurn: Identifiable, Codable, Equatable, Sendable {
         modelRequests: Int? = nil,
         proposedToolCalls: [StudioVoiceToolCall] = [],
         toolExecutions: [StudioVoiceToolExecutionRecord] = [],
+        aneDecision: StudioVoiceDecisionResult? = nil,
         createdAt: Date = Date()
     ) {
         self.id = id
@@ -318,13 +334,14 @@ package struct StudioVoiceTurn: Identifiable, Codable, Equatable, Sendable {
         self.modelRequests = modelRequests
         self.proposedToolCalls = proposedToolCalls
         self.toolExecutions = toolExecutions
+        self.aneDecision = aneDecision
         self.createdAt = createdAt
     }
 
     private enum CodingKeys: String, CodingKey {
         case id, audioPath, transcript, reply, route, reason, acousticNote
         case compactModel, transcriptionSeconds, replySeconds, totalSeconds
-        case toolSessionStatus, modelRequests, proposedToolCalls, toolExecutions, createdAt
+        case toolSessionStatus, modelRequests, proposedToolCalls, toolExecutions, aneDecision, createdAt
     }
 
     package init(from decoder: Decoder) throws {
@@ -344,6 +361,7 @@ package struct StudioVoiceTurn: Identifiable, Codable, Equatable, Sendable {
         modelRequests = try container.decodeIfPresent(Int.self, forKey: .modelRequests)
         proposedToolCalls = try container.decodeIfPresent([StudioVoiceToolCall].self, forKey: .proposedToolCalls) ?? []
         toolExecutions = try container.decodeIfPresent([StudioVoiceToolExecutionRecord].self, forKey: .toolExecutions) ?? []
+        aneDecision = try container.decodeIfPresent(StudioVoiceDecisionResult.self, forKey: .aneDecision)
         createdAt = try container.decode(Date.self, forKey: .createdAt)
     }
 }

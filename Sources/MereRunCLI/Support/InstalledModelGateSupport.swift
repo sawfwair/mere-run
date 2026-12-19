@@ -415,6 +415,11 @@ enum InstalledModelSmokePlans {
                 try await runner.installedFishCheck(model: spec.id)
             }
 
+        case .dialogDCN17B, .dialogDCN17BSmall:
+            return direct(spec, route: "speech decide") { runner in
+                try await runner.installedDialogDCNCheck(model: spec.id)
+            }
+
         case .haru4B:
             return direct(spec, route: "speech converse") { runner in
                 try await runner.installedHaruCheck(model: spec.id)
@@ -998,6 +1003,15 @@ extension GateRunner {
         }
         let run = try await exec(arguments, timeout: 1800)
         return jsonStdoutObservation(run, label: "Fish Realtime1-Mini")
+    }
+
+    func installedDialogDCNCheck(model: String) async throws -> GateObservation {
+        let input = artifactURL("\(model)-input", extension: "wav")
+        try MediaAudioIO.writeFloatWAV(samples: Array(repeating: 0, count: 8000),
+                                       sampleRate: 16000, channels: 1, to: input)
+        let arguments = ["speech", "decide", input.path, "--model", model, "--voice-turn"]
+        let run = try await exec(arguments, timeout: 600)
+        return jsonStdoutObservation(run, label: "Dialog-DCN-1")
     }
 
     func installedHaruCheck(model: String) async throws -> GateObservation {

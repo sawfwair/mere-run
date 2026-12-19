@@ -85,6 +85,15 @@ extension CommandCatalog {
             defaultModel: "speech-fish-realtime1-mini-atd"
         ),
         CommandTemplate(
+            id: .speechDecide,
+            category: .speech,
+            title: "Audio decision (Dialog-DCN)",
+            subtitle: "Evaluate real-time turn, bystander, and tone questions on Apple Neural Engine",
+            systemImage: "waveform.badge.magnifyingglass",
+            inputKind: .audio,
+            defaultModel: "speech-dialog-dcn-1-7b-coreml"
+        ),
+        CommandTemplate(
             id: .speechRoute,
             category: .speech,
             title: "Route recorded conversation",
@@ -255,6 +264,14 @@ extension CommandArguments {
         if !draft.outputPath.isBlank { args.option(F.output, draft.outputPath) }
         if !draft.refAudioPath.isBlank { args.option(F.referenceAudio, draft.refAudioPath) }
         if !draft.seed.isBlank { args.option(F.seed, draft.seed) }
+        return args.arguments
+    }
+
+    package static func speechDecide(_ draft: CommandDraft) -> [String] {
+        typealias F = CommandFlags.SpeechDecide
+        var args = ArgumentBuilder(F.self)
+        args.value(draft.inputPath)
+        if !draft.model.isBlank { args.option(F.model, draft.model) }
         return args.arguments
     }
 

@@ -380,6 +380,7 @@ audioRuntimeDependencies.append(contentsOf: mlxDependency("MLXNN"))
 audioRuntimeDependencies.append(contentsOf: mlxDependency("MLXRandom"))
 
 var mereRunCLIDependencies: [Target.Dependency] = [
+  "AudioDialogDCNModel",
   "AudioFishRealtimeModel",
   "MereRunEnvironment",
   "MereRunExecution",
@@ -664,6 +665,19 @@ targets.append(
       + mlxDependency("MLX") + mlxDependency("MLXNN"),
     path: "Tests/HaruRuntimeTests",
     resources: [.copy("Fixtures")],
+    swiftSettings: commonSwiftSettings
+  )
+)
+
+targets.append(
+  .target(
+    name: "AudioDialogDCNModel",
+    dependencies: [
+      .product(name: "Hub", package: "swift-transformers"),
+      .product(name: "Tokenizers", package: "swift-transformers")
+    ],
+    path: "Sources/AudioDialogDCNModel",
+    exclude: ["README.md"],
     swiftSettings: commonSwiftSettings
   )
 )
@@ -1599,7 +1613,7 @@ targets.append(
 targets.append(
   .testTarget(
     name: "MereRunCLITests",
-    dependencies: ["AudioFishRealtimeModel", "MereRunCLI", "MereRun3D", "MereRunMusic", "MereRunGeo", "MereRunVision", "MereRunTextUtilities", "MereRunVideo", "MereRunEvaluation", "MediaIO", "AudioCore", "MereRunMLXTestSupport"],
+    dependencies: ["AudioDialogDCNModel", "AudioFishRealtimeModel", "MereRunCLI", "MereRun3D", "MereRunMusic", "MereRunGeo", "MereRunVision", "MereRunTextUtilities", "MereRunVideo", "MereRunEvaluation", "MediaIO", "AudioCore", "MereRunMLXTestSupport"],
     path: "Tests/MereRunCLITests",
     resources: [
       .copy("Fixtures")
