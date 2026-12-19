@@ -6,6 +6,7 @@ public enum RuntimeServingEngine: String, Codable, CaseIterable, Hashable, Senda
     case textChatGemma4 = "text-chat-gemma4"
     case textChatDiffusionGemma = "text-chat-diffusiongemma"
     case textChatInkling2 = "text-chat-inkling2"
+    case textChatNemoChonk = "text-chat-nemochonk"
     case textChatFlint = "text-chat-flint"
     case textChatKolibri = "text-chat-kolibri"
     case textChatLaguna = "text-chat-laguna"

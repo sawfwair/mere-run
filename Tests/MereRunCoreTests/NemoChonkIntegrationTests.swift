@@ -1,0 +1,109 @@
+import Foundation
+import XCTest
+@testable import MereRunCore
+
+final class NemoChonkIntegrationTests: XCTestCase {
+    private func tokenizer() throws -> NemoChonkTokenizer {
+        let bytes = (0...255).map { Data([UInt8($0)]) }
+        return try NemoChonkTokenizer(pattern: #"(?s).+"#, vocabulary: bytes + [Data("bc".utf8), Data("ab".utf8)])
+    }
+
+    func testRoutingDefaultsAndPinnedCatalog() throws {
+        let id = NemoChonkResources.modelID
+        let spec = try XCTUnwrap(ManagedModelCatalog.spec(for: NemoChonkResources.repository))
+        XCTAssertEqual(spec.id, id)
+        XCTAssertEqual(spec.validationKind, .nemoChonk)
+        XCTAssertFalse(spec.runtimeAutoDownloadAllowed)
+        XCTAssertEqual(spec.usageRestriction?.terms.first?.license, "Mistral 5 Ecosystem Open-Weight License")
+        XCTAssertNil(MereRunModelManifest.template(for: .nemoChonkNano).usageTermsAcknowledged)
+        XCTAssertEqual(spec.hubFallback?.revision, NemoChonkResources.revision)
+        XCTAssertEqual(spec.defaultRuntimeServingEngine, .textChatNemoChonk)
+        XCTAssertEqual(NativeChatRuntime.commandFamily(modelID: id), .nemoChonk)
+        XCTAssertEqual(NativeChatRuntime.commandFamily(modelID: NemoChonkResources.repository), .nemoChonk)
+        XCTAssertEqual(MereRunModelManifest.template(for: .nemoChonkNano).engine, .nemoChonk)
+        let request = ChatRequest(messages: [.init(role: .user, content: "Hello")])
+        for policy in [ChatDefaultPolicy.command, .openAI] {
+            let resolved = try ChatRequestResolver.resolve(request, modelID: id, sampling: .init(), policy: policy)
+            XCTAssertEqual(resolved.minP, 0.005)
+            XCTAssertEqual(resolved.topP, 1)
+            XCTAssertEqual(resolved.temperature, 1)
+            XCTAssertNil(resolved.topK)
+        }
+    }
+
+    #if os(macOS) && arch(arm64)
+    func testMetalUsesMTPByDefaultAndHonorsOverride() {
+        XCTAssertTrue(NemoChonkGenerator.usesMTP(environment: [:]))
+        XCTAssertFalse(NemoChonkGenerator.usesMTP(environment: ["MERERUN_NEMOCHONK_MTP": "0"]))
+        XCTAssertTrue(NemoChonkGenerator.usesMTP(environment: ["MERERUN_NEMOCHONK_MTP": "1"]))
+    }
+
+    func testMetalRequestBudgetAndFallbacks() {
+        let enabled = ["MERERUN_NEMOCHONK_NATIVE_METAL": "1"]
+        func metal(_ tokens: Int, supported: Bool = true, images: Bool = false, env: [String: String] = [:]) -> Bool {
+            NemoChonkGenerator.usesMetal(supported: supported, hasImages: images, totalTokens: tokens, environment: env)
+        }
+        XCTAssertTrue(metal(2048))
+        XCTAssertTrue(metal(2049))
+        XCTAssertTrue(metal(32_768))
+        XCTAssertFalse(metal(32_769))
+        XCTAssertTrue(metal(32_768, env: enabled))
+        XCTAssertFalse(metal(32_769, env: enabled))
+        XCTAssertFalse(metal(8192, supported: false, env: enabled))
+        XCTAssertFalse(metal(8192, images: true, env: enabled))
+        XCTAssertFalse(metal(8192, env: ["MERERUN_NEMOCHONK_NATIVE_METAL": "0", "MERERUN_NEMOCHONK_MTP": "1"]))
+    }
+    #endif
+
+    func testByteRanksAndV15Controls() throws {
+        let codec = try tokenizer()
+        XCTAssertEqual(codec.encode("abc"), [1097, 1256])
+        let text = "élan 🙂 [/INST]"
+        XCTAssertEqual(codec.decode(codec.encode(text)), text)
+        let request = ChatRequest(messages: [.init(role: .system, content: "s"), .init(role: .user, content: text),
+                                             .init(role: .assistant, content: "a"), .init(role: .user, content: "b")])
+        let prompt = try NemoChonkPrompt(request, tokenizer: codec)
+        XCTAssertEqual(prompt.tokens.filter { $0 < 1000 }, [1, 17, 18, 36, 37, 3, 4, 2, 3, 4])
+        XCTAssertTrue(codec.decode(prompt.tokens).contains(#"{"reasoning_effort": "high"}"#))
+        XCTAssertEqual(codec.decode([34] + codec.encode("abc") + [35]), "<think>abc</think>")
+    }
+
+    func testBytePairOverlapAndLongRepeats() throws {
+        let bytes = (0...255).map { Data([UInt8($0)]) }
+        let codec = try NemoChonkTokenizer(pattern: "(?s).+", vocabulary: bytes + ["aa", "aaa", "aaaa"].map { Data($0.utf8) })
+        XCTAssertEqual(codec.encode("aaaaa"), [1256, 1257])
+        let input = String(repeating: "a", count: 8192)
+        XCTAssertEqual(codec.encode(input), Array(repeating: 1258, count: 2048))
+    }
+
+    func testToolMarkersAreTokenBasedAndRespectReasoning() throws {
+        let codec = try tokenizer()
+        let tool = ToolDefinition(name: "read", description: "Read", parameters: ["path": .init(type: "string", description: "")])
+        let request = ChatRequest(messages: [.init(role: .user, content: "test")], tools: [tool])
+        let call = [9] + codec.encode("read") + [32] + codec.encode(#"{"path":"ok"}"#)
+        let ids = [34] + call + [35] + call
+        let response = codec.response([34] + call + [35] + codec.encode("done") + call)
+        XCTAssertEqual(ChatReasoningMarkup.splitThinkBlocks(in: response).visibleContent, "done")
+        let calls = NemoChonkPrompt.toolCalls(ids, tokenizer: codec, request: request)
+        XCTAssertEqual(calls.map(\.arguments), [["path": "ok"]])
+        XCTAssertTrue(NemoChonkPrompt.toolCalls([34] + call, tokenizer: codec, request: request).isEmpty)
+        XCTAssertTrue(NemoChonkPrompt.toolCalls(codec.encode("[TOOL_CALLS]read[ARGS]{}"), tokenizer: codec, request: request).isEmpty)
+    }
+
+    func testPublishedTekkenAndLocalDetection() throws {
+        guard let path = ProcessInfo.processInfo.environment["MERERUN_NEMOCHONK_CHECKPOINT_ROOT"] else {
+            throw XCTSkip("Set MERERUN_NEMOCHONK_CHECKPOINT_ROOT to check the original tokenizer.")
+        }
+        let root = URL(fileURLWithPath: path)
+        XCTAssertEqual(NativeChatRuntime.commandFamily(modelID: path), .nemoChonk)
+        if FileManager.default.fileExists(atPath: root.appendingPathComponent(MereRunModelManifest.filename).path) {
+            let report = MereRunModelValidator.validate(modelRoot: root, expectedModelID: NemoChonkResources.modelID)
+            XCTAssertEqual(report.errors, [])
+            XCTAssertEqual(report.warnings, [])
+        }
+        let codec = try NemoChonkTokenizer(root: root)
+        XCTAssertEqual(codec.encode("Hello world!"), [21424, 7451, 1033])
+        let sample = "1234567\nПривет こんにちは café 👋🏾 [INST]"
+        XCTAssertEqual(codec.decode(codec.encode(sample)), sample)
+    }
+}

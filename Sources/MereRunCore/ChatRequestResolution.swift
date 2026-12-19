@@ -69,6 +69,13 @@ public enum ChatRequestResolver {
             _ = try Inkling2Format.basePrompt(request)
             thinking = false
         }
+        if NemoChonkResources.handles(modelSpec: modelSpec) {
+            temperature = 1
+            topP = 1
+            topK = nil
+            minP = 0.005
+            thinking = false
+        }
         if flint {
             temperature = 1.0
             topP = 0.95

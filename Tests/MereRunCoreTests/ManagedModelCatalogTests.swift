@@ -345,6 +345,7 @@ final class ManagedModelCatalogTests: XCTestCase {
         let expected = Set([
             ModelResolver.ModelID.medGemma2E4B.rawValue,
             ModelResolver.ModelID.medGemma2A4B.rawValue,
+            NemoChonkResources.modelID,
             D1Catalog.modelID,
             D1Catalog.omniModelID,
             "speech-tts-breeze-2",

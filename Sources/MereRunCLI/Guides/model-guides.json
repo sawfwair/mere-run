@@ -7,6 +7,13 @@
     "resourceName": "handbook-inkling2.md"
   },
   {
+    "topic": "handbook-nemochonk",
+    "title": "Mistral NemoChonk Nano 95B-A7B Preview",
+    "category": "Vision chat",
+    "models": ["vision-chat-nemochonk-nano-95b-a7b"],
+    "resourceName": "handbook-nemochonk.md"
+  },
+  {
     "topic": "handbook-flint",
     "title": "Recursive Flint",
     "category": "Text chat",

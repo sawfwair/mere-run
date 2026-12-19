@@ -56,6 +56,7 @@ public enum ManagedModelValidationKind: String, Hashable, Sendable {
     case ideogram46
     case gemma4
     case flint
+    case nemoChonk
     case inkling2
     case diffusionGemma
     case gemma4Unified

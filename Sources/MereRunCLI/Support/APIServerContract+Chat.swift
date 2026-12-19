@@ -46,8 +46,9 @@ extension APIServerContract {
                 "model", "/v1/completions continues raw prompts only with \(Inkling2Resources.miniBaseModelID)"
             )
         }
+        let preserveImageOrder = servedModelID == NemoChonkResources.modelID
         var messages = try openaiRequest.messages.flatMap { msg -> [ChatMessage] in
-            if rawPrompt, let parts = msg.decodedParts {
+            if rawPrompt || (preserveImageOrder && !msg.imageURLs.isEmpty), let parts = msg.decodedParts {
                 var message = try chatMessage(from: msg, capabilities: capabilities, imageURL: msg.imageURLs.first)
                 message.contentBlocks = try parts.map { part in
                     if let reference = part.image_url?.url ?? part.input_image?.url {
@@ -104,6 +105,10 @@ extension APIServerContract {
         if qwenThinking || sovOmni || gemma4, let enabled = openaiRequest.chat_template_kwargs?.enable_thinking {
             reasoning.thinking = enabled && reasoning.thinking != false
             if reasoning.thinking == false { reasoning.strength = nil }
+        }
+        if laneModelID == NemoChonkResources.modelID {
+            // Tekken's effort setting is independent of channel visibility.
+            reasoning.thinking = openaiRequest.chat_template_kwargs?.enable_thinking
         }
         let instruct = reasoning.thinking == false
             && [Q35Resources.q38TwentySevenBModelId, Q35Resources.q38TwentySevenB4BitModelId].contains(laneModelID)

@@ -71,6 +71,7 @@ public enum QuantizedModelManifestWriter {
             case .ideogram4: return .ideogram
             case .gemma4: return .gemma
             case .lfm2: return .liquid
+            case .nemoChonk: return .nemoChonk
             case .flint: return .flint
             case .laguna: return .laguna
             case .qwen35HybridMoE: return .qwen
@@ -160,7 +161,7 @@ public enum QuantizedModelManifestWriter {
                     return [.chat, .codeGeneration]
                 case .gemma4:
                     return [.chat]
-                case .museGlimmer:
+                case .nemoChonk, .museGlimmer:
                     return [.chat, .codeGeneration, .visionChat]
                 case .nemotronH:
                     return [.chat, .codeGeneration]
@@ -340,7 +341,7 @@ public enum QuantizedModelManifestWriter {
                 manifest.defaults = MereRunModelManifest.Defaults(steps: 40, cfg: 4.0)
             case .ideogram4:
                 manifest.defaults = MereRunModelManifest.Defaults(steps: 20, cfg: 7.0)
-            case .flint, .gemma4:
+            case .nemoChonk, .flint, .gemma4:
                 break
             case .museGlimmer, .nemotronH, .nemotronOmni:
                 break
