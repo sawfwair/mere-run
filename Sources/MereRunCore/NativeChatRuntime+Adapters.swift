@@ -7,6 +7,11 @@ import Foundation
 /// adapter when lifecycle differs) rather than repeating switch arms across every method on
 /// `NativeChatRuntime`.
 protocol NativeChatRuntimeAdapter: Sendable {
+    associatedtype Generator: Sendable
+    var generator: Generator { get }
+    var modelPath: String? { get }
+    var useStandalone: Bool { get }
+
     func prepare(progressHandler: (@Sendable (ChatProgress) -> Void)?) async throws
     func unload() async
     func generate(
@@ -24,6 +29,7 @@ protocol NativeChatRuntimeAdapter: Sendable {
 }
 
 extension NativeChatRuntimeAdapter {
+    var useStandalone: Bool { false }
     func prefixKVCacheStats() async -> PrefixKVCacheStats? { nil }
     func continuousBatchingStats() async -> RuntimeDecodeBatchingStats? { nil }
     func mtpStats() async -> Gemma4MTPStats? { nil }

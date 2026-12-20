@@ -16,6 +16,7 @@ order.
 
 ### Contracts, model management, and relay
 
+- `Sources/MereRunModelIDs/` holds canonical IDs and aliases shared by Contract and ModelKit.
 - `Sources/MereRunContract/`: portable CLI capability and result contracts
 - `Sources/MereRunModelKit/`: portable model identity and storage metadata
 - `Sources/MereRunEvaluation/`: versioned external evaluation pack format

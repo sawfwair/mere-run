@@ -17,9 +17,8 @@ final class Inkling2IntegrationTests: XCTestCase {
         XCTAssertFalse(spec.apiProfile?.structuredOutput ?? true)
         for name in [Inkling2Resources.modelID, Inkling2Resources.repository] {
             XCTAssertEqual(NativeChatRuntime.commandFamily(modelID: name), .inkling2)
-            guard case .textChatInkling2 = try NativeChatRuntime.command(modelID: name, modelPath: nil) else {
-                return XCTFail("Expected native Inkling 2 runtime")
-            }
+            let runtime = try NativeChatRuntime.command(modelID: name, modelPath: nil)
+            XCTAssertNotNil(runtime.generator(as: Inkling2Generator.self))
         }
         let manifest = MereRunModelManifest.template(for: .inkling2Small)
         XCTAssertEqual(manifest.engine, .inkling2)
@@ -42,9 +41,8 @@ final class Inkling2IntegrationTests: XCTestCase {
         XCTAssertEqual(spec.apiProfile?.inputModalities, [.text, .image])
         for name in [spec.id, Inkling2Resources.miniRepository] {
             XCTAssertEqual(NativeChatRuntime.commandFamily(modelID: name), .inkling2Mini)
-            guard case .textChatInkling2 = try NativeChatRuntime.command(modelID: name, modelPath: nil) else {
-                return XCTFail("Expected native Inkling 2 runtime")
-            }
+            let runtime = try NativeChatRuntime.command(modelID: name, modelPath: nil)
+            XCTAssertNotNil(runtime.generator(as: Inkling2Generator.self))
         }
         let manifest = MereRunModelManifest.template(for: .inkling2Mini)
         XCTAssertEqual(manifest.engine, .inkling2)

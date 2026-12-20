@@ -31,46 +31,94 @@ extension MereRunCapabilityCatalog {
 
     /// The code paths `text chat` runs. Where a runtime refuses images on its text-only
     /// checkpoints, the vision-capable ones are a family of their own.
-    public enum TextChatFamily: String, CaseIterable, Sendable, MereRunFamilyID {
-        case gemma4
-        case gemma4Unified = "gemma4-unified"
-        case sovOmni = "sov-omni"
-        case medGemma2E4B = "medgemma-2-e4b"
-        case medGemma2A4B = "medgemma-2-26b-a4b"
-        case diffusionGemma = "diffusion-gemma"
-        case flint
-        case nemoChonk = "nemochonk"
-        case inkling2
-        case inkling2Mini = "inkling2-mini"
-        case inkling2MiniBase = "inkling2-mini-base"
-        case kolibri
-        case laguna
-        case inkling
-        case museGlimmer = "muse-glimmer"
-        case nemotronBolt = "nemotron-bolt"
-        case nemotronH = "nemotron-h"
-        case nemotronOmni = "nemotron-omni"
-        case lfm2
-        case lfm2A2B = "lfm2-a2b-24b"
+    public struct TextChatFamily: MereRunFamilyID, CaseIterable, Hashable, Sendable, CustomStringConvertible {
+        package enum Known: String, CaseIterable, Sendable {
+            case gemma4
+            case gemma4Unified = "gemma4-unified"
+            case sovOmni = "sov-omni"
+            case medGemma2E4B = "medgemma-2-e4b"
+            case medGemma2A4B = "medgemma-2-26b-a4b"
+            case diffusionGemma = "diffusion-gemma"
+            case flint
+            case nemoChonk = "nemochonk"
+            case inkling2
+            case inkling2Mini = "inkling2-mini"
+            case inkling2MiniBase = "inkling2-mini-base"
+            case kolibri
+            case laguna
+            case inkling
+            case museGlimmer = "muse-glimmer"
+            case nemotronBolt = "nemotron-bolt"
+            case nemotronH = "nemotron-h"
+            case nemotronOmni = "nemotron-omni"
+            case lfm2
+            case lfm2A2B = "lfm2-a2b-24b"
+            case lfm2A1B = "lfm2-a1b"
+            case lfm2VL = "lfm2-vl"
+            case q35
+            case q35VL = "q35-vl"
+            case q38
+            case qwen4
+            case bonsai25
+            case gguf
+            case psi
+        }
+
+        package let known: Known
+
+        public var rawValue: String { known.rawValue }
+        public var description: String { String(describing: known) }
+
+        public init?(rawValue: String) {
+            guard let known = Known(rawValue: rawValue) else { return nil }
+            self.init(known)
+        }
+
+        private init(_ known: Known) {
+            self.known = known
+        }
+
+        public static let allCases = Known.allCases.map(Self.init)
+
+        public static let gemma4 = Self(.gemma4)
+        public static let gemma4Unified = Self(.gemma4Unified)
+        public static let sovOmni = Self(.sovOmni)
+        public static let medGemma2E4B = Self(.medGemma2E4B)
+        public static let medGemma2A4B = Self(.medGemma2A4B)
+        public static let diffusionGemma = Self(.diffusionGemma)
+        public static let flint = Self(.flint)
+        public static let nemoChonk = Self(.nemoChonk)
+        public static let inkling2 = Self(.inkling2)
+        public static let inkling2Mini = Self(.inkling2Mini)
+        public static let inkling2MiniBase = Self(.inkling2MiniBase)
+        public static let kolibri = Self(.kolibri)
+        public static let laguna = Self(.laguna)
+        public static let inkling = Self(.inkling)
+        public static let museGlimmer = Self(.museGlimmer)
+        public static let nemotronBolt = Self(.nemotronBolt)
+        public static let nemotronH = Self(.nemotronH)
+        public static let nemotronOmni = Self(.nemotronOmni)
+        public static let lfm2 = Self(.lfm2)
+        public static let lfm2A2B = Self(.lfm2A2B)
         /// The 8-bit LFM2.5 A1B mixture of experts: the one LFM2.5 runtime that loads text LoRA
         /// adapters.
-        case lfm2A1B = "lfm2-a1b"
-        case lfm2VL = "lfm2-vl"
-        case q35
-        case q35VL = "q35-vl"
-        case q38
-        case qwen4
-        case bonsai25
-        case gguf
-        case psi
+        public static let lfm2A1B = Self(.lfm2A1B)
+        public static let lfm2VL = Self(.lfm2VL)
+        public static let q35 = Self(.q35)
+        public static let q35VL = Self(.q35VL)
+        public static let q38 = Self(.q38)
+        public static let qwen4 = Self(.qwen4)
+        public static let bonsai25 = Self(.bonsai25)
+        public static let gguf = Self(.gguf)
+        public static let psi = Self(.psi)
 
         package var usesGemma4: Bool {
             [.gemma4, .gemma4Unified, .sovOmni, .medGemma2E4B, .medGemma2A4B].contains(self)
         }
 
-        /// The family that runs a managed model id, from the contract's exact ids; `nil` for an id
-        /// the contract does not list.
+        /// Accept exact current and previous chat IDs. Paths, repositories and non-chat IDs return nil.
         public init?(managedModel id: String) {
+            let id = textChatRouting.catalogModelID(id)
             guard let family = textChatRouting.families.first(where: { $0.models.contains(id) }) else {
                 return nil
             }

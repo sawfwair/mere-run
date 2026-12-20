@@ -14,6 +14,41 @@ Two ASR backends have their own pages:
   file and per-utterance live model, its INT4 default and BF16 option, and its
   measured tradeoffs.
 
+## Classify a spoken turn with Dialog-DCN
+
+Use `speech decide` to choose among answers directly from a recording. For
+example, a voice assistant can check whether someone has finished speaking
+and whether they're talking to the assistant. Use [transcription](#transcribe-audio)
+if you need the spoken words.
+
+On an Apple silicon Mac running macOS 15 or later, save a recording as
+`caller.wav` and install the Core ML checkpoint. The first inference can
+take longer while Core ML compiles the model for this Mac.
+
+```bash
+mere.run model pull speech-dialog-dcn-1-7b-coreml
+mere.run speech decide ./caller.wav --voice-turn --pretty
+```
+
+`--voice-turn` evaluates turn completion, addressee, and tone. For your own
+question, supply 2 to 26 options. Ask a question the recording can answer.
+
+```bash
+mere.run speech decide ./caller.wav \
+  --question "Has the caller finished speaking?" \
+  --option "The caller has finished." \
+  --option "The caller is still speaking."
+```
+
+- Use `--model speech-dialog-dcn-1-7b-coreml-small` for the smaller checkpoint.
+- Add `--preflight` to check token budgets without running inference. The CLI
+  still resolves the checkpoint first.
+- Use `--input request.json` for a conversation with multiple questions.
+  Use `--resident` by itself to keep the model loaded and read one JSON
+  request per line from standard input.
+- To add these decisions to [recorded conversation routing](./sov-omni.md#route-a-recorded-conversation),
+  pass `--decision-model speech-dialog-dcn-1-7b-coreml` to `mere.run speech route`.
+
 ## Fish Realtime1-Mini
 
 Built with Fish Audio. The CLI runs [ATD](https://huggingface.co/fishaudio/realtime1-mini-atd)
@@ -203,6 +238,8 @@ audio path as JSON on stdout. Haru-4B downloads about 10.56 GB.
 | `mere.run speech listen` | Transcribe a macOS microphone with live Qwen3-ASR, Parakeet, Whistle, or Nemotron Transcribe. |
 | `mere.run speech converse` | Listen and respond simultaneously with Haru-4B from a file or the macOS microphone. |
 | `mere.run speech realtime` | Detect turns or answer a recording with Fish Realtime1-Mini. |
+| `mere.run speech decide` | Classify a spoken turn or ask a multiple-choice question about audio. |
+| `mere.run speech route` | [Route recorded turns](./sov-omni.md#route-a-recorded-conversation) between a compact model and SOV Mixed. |
 | `mere.run speech profile create` | Create a reusable voice profile from reference audio. |
 | `mere.run speech profile list` | List saved speech voice profiles. |
 | `mere.run speech profile delete` | Delete a speech profile by id. |
@@ -338,6 +375,10 @@ swift run mere.run speech synthesize \
 
 ### Transcribe audio
 
+The [November 2026 transcription comparison](../qualification/asr-comparison-2026-11-13.md)
+reports latency and word errors for five model families on two recordings.
+Use your own audio to evaluate accuracy for your language and recording conditions.
+
 ```bash
 swift run mere.run speech transcribe ./hello.wav --backend auto
 ```
@@ -396,16 +437,23 @@ Streaming transcription chooses the backend and model the same way, with two
 exceptions: a local model folder runs its own backend whatever the `--language`
 hint says, and Nemotron 3.5 Transcribe rejects `--stream` before loading. A
 stream reads raw `pcm-s16le/16000/mono` on stdin, and its transcript carries no
-timestamps. Use `--backend parakeet` or `--backend qwen` to pin the backend:
+timestamps. Use `--backend parakeet` or `--backend qwen` to pin the backend.
+With FFmpeg on your `PATH`, you can stream an existing recording as 16 kHz
+mono audio. Replace `interview.wav` with your recording.
 
 ```bash
-audio-source | swift run mere.run speech transcribe - \
-  --stream --input-format pcm-s16le --sample-rate 16000 --jsonl
-audio-source | swift run mere.run speech transcribe - \
-  --stream --backend parakeet \
-  --input-format pcm-s16le --sample-rate 16000 --jsonl
-swift run mere.run speech listen --list-devices
-swift run mere.run speech listen --device <core-audio-uid>
+ffmpeg -v error -i ./interview.wav -ac 1 -ar 16000 -f s16le - |
+  mere.run speech transcribe - --stream --backend parakeet \
+    --input-format pcm-s16le --sample-rate 16000 --jsonl
+```
+
+For live audio, list the devices and start the default microphone. To
+choose a different device, pass its quoted UID to `--device`. Press
+Control-C to stop.
+
+```bash
+mere.run speech listen --list-devices
+mere.run speech listen
 ```
 
 `speech listen` is the macOS microphone command. It defaults to Qwen3-ASR;
@@ -626,12 +674,16 @@ choose `diarize-live` when results must arrive during capture.
 
 ### Manage voice profiles
 
+Use a reference recording you have permission to use. Save the profile and
+check that it appears in the list before trying the next example.
+
 ```bash
-swift run mere.run speech profile list
-swift run mere.run speech profile create --name narrator --audio ./reference.wav
-# `profile list` prints each profile's UUID; pass it to delete.
-swift run mere.run speech profile delete --id <profile-uuid>
+mere.run speech profile create --name narrator --audio ./reference.wav
+mere.run speech profile list
 ```
+
+To remove a profile later, run `mere.run speech profile delete --id UUID`,
+replacing `UUID` with that profile's identifier from `speech profile list`.
 
 ### Voice cloning
 

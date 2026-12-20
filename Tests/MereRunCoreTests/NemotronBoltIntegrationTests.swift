@@ -26,9 +26,9 @@ final class NemotronBoltIntegrationTests: XCTestCase {
         XCTAssertEqual(NativeChatRuntime.commandFamily(modelID: NemotronBoltResources.modelID), .nemotronBolt)
         XCTAssertEqual(ModelFamilyIdentifier.textChatFamily(matching: NemotronBoltResources.upstreamRepoID), .nemotronBolt)
         let runtime = NativeChatRuntime.make(engine: .textChatNemotronH, modelID: NemotronBoltResources.modelID, modelPath: nil)
-        guard case .textChatNemotronBolt = runtime else { return XCTFail("Expected native Bolt generator") }
+        XCTAssertNotNil(runtime.generator(as: NemotronBoltGenerator.self))
         let lightning = NativeChatRuntime.make(engine: .textChatNemotronH, modelID: NemotronHResources.modelID, modelPath: nil)
-        guard case .textChatNemotronH = lightning else { return XCTFail("Expected existing Lightning generator") }
+        XCTAssertNotNil(lightning.generator(as: NemotronHGenerator.self))
     }
 
     func testMissingShardCheckAndMalformedConfig() throws {

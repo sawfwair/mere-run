@@ -5,3 +5,5 @@ blockExoticSubdeps: true
 strictDepBuilds: true
 allowBuilds:
   esbuild@0.25.12: true
+patchedDependencies:
+  vitepress@1.6.4: docs/.vitepress/patches/vitepress@1.6.4.patch

@@ -1,4 +1,5 @@
 import Foundation
+import MereRunModelIDs
 
 /// How a capability chooses the code path that runs it. Every capability that loads a model
 /// declares one, including single-family ones: the family list is also what model pickers offer
@@ -104,8 +105,23 @@ public struct MereRunCapabilityRouting: Codable, Equatable, Sendable {
         families.first { $0.id == id }
     }
 
+    package func declaresModel(_ id: String) -> Bool {
+        families.contains { $0.models.contains(id) }
+            || identifiedModels.contains(id)
+            || excludedModels.contains { $0.id == id }
+    }
+
+    /// Only rewrite an ID this command lists under its new spelling. An older catalog
+    /// may still list the old spelling, and probes for unlisted models need the original input.
+    func catalogModelID(_ id: String) -> String {
+        let canonical = KnownModelID.canonicalID(id)
+        guard canonical != id, !declaresModel(id), declaresModel(canonical) else { return id }
+        return canonical
+    }
+
     public func excludedModel(id: String) -> MereRunExcludedModel? {
-        excludedModels.first { $0.id == id }
+        let model = catalogModelID(id)
+        return excludedModels.first { $0.id == model }
     }
 
     /// True when a flag's value, not the model, picks the family (vision.ocr `--backend`, or a

@@ -131,7 +131,7 @@ MERERUN_WHISTLE_PARITY_DIR=/path/to/parity swift test --filter Whistle
 ```
 
 See the [upstream architecture](https://cactuscompute.com/blog/whistle) and
-[container notes](https://cactuscompute.com/blog/cact) for model conventions.
+[.cact format specification](https://www.cactuscompute.com/blog/cact-format) for model conventions.
 
 ## Local qualification
 

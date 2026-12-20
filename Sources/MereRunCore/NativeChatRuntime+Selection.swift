@@ -15,7 +15,7 @@ extension NativeChatRuntime {
         func option(_ value: Bool?, _ key: String) -> Bool {
             value ?? MereRunEnvironmentSwitch.isEnabled(key, default: false)
         }
-        switch engine {
+        switch engine.known {
         case .textCode:
             return .textCode(CodeGenGenerator(modelId: modelID), modelPath: modelPath)
         case .textChatKlein:
@@ -89,7 +89,7 @@ extension NativeChatRuntime {
     /// The `text chat` family that runs `modelID`: the contract's exact managed ids first, then
     /// the identifier's reading of any other id.
     public static func commandFamily(modelID: String) -> MereRunCapabilityCatalog.TextChatFamily {
-        MereRunCapabilityCatalog.TextChatFamily(managedModel: ManagedModelID.canonicalID(modelID))
+        MereRunCapabilityCatalog.TextChatFamily(managedModel: modelID)
             ?? ModelFamilyIdentifier.textChatFamily(matching: modelID)
     }
 
@@ -100,7 +100,7 @@ extension NativeChatRuntime {
         gemma4KVCacheQuantization: Gemma4KVCacheQuantization = Gemma4KVCacheQuantization()
     ) throws -> Self {
         let engine: RuntimeServingEngine
-        switch commandFamily(modelID: modelID) {
+        switch commandFamily(modelID: modelID).known {
         case .psi:
             return .textChatPsi(Psi3ChatGenerator(modelId: modelID), modelPath: modelPath)
         case .inkling:

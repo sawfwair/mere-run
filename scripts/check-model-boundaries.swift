@@ -65,9 +65,8 @@ func checkBoundary(_ manifest: PackageManifest) -> [String] {
     let modelTargets: Set<String> = [
         "AudioQwen3ASRModel", "AudioQwen3TTSModel", "AudioParakeetModel", "AudioSortformer", "AudioWhistleModel"
     ]
-    // Zero-dependency leaves every model runtime may read. `MereRunEnvironment` parses
-    // `MERERUN_*` switches; it adds no further local or product dependencies.
-    let sharedLeafTargets: Set<String> = ["MereRunEnvironment"]
+    // The shared environment parser and model ID registry must stay dependency-free.
+    let sharedLeafTargets: Set<String> = ["MereRunEnvironment", "MereRunModelIDs"]
     let supportTargets: Set<String> = Set(["MereRunKVCache", "MereRunModelKit"]).union(sharedLeafTargets)
     let allowedProducts: Set<String> = ["MLX", "MLXFast", "MLXNN", "MLXRandom", "Crypto"]
     let checked = modelTargets.union(["MereRunKVCache", "MereRunMLXTestSupport", "SpeechRuntimeTests"])

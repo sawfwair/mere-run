@@ -37,6 +37,75 @@ mere-run/
 | Orchestration | `MereRunCore`, `AudioCore`, `AudioCodecs`, `AudioSTT`, `AudioTTS` |
 | Media | `MediaIO` (when its source target is present) |
 
+### Use the Swift package in a Mac project
+
+Use the CLI or [local HTTP API](./runtime/api-server.md) to run inference in
+a separate process. To check a model ID inside a Swift client, import
+`MereRunModelKit`. Add `MereRunContract` to look up the command's runtime
+family. Neither operation needs checkpoint files.
+
+This example uses a [local source checkout](./getting-started.md#build-the-package)
+named `mere-run`. Create a sibling directory called `ModelLookup` with
+`Package.swift` and `Sources/ModelLookup/main.swift`. Use the same Swift
+toolchain as the checkout.
+
+Use this manifest for `ModelLookup/Package.swift`.
+
+```swift
+// swift-tools-version: 6.1
+import PackageDescription
+
+let package = Package(
+    name: "ModelLookup",
+    platforms: [.macOS(.v15)],
+    dependencies: [.package(path: "../mere-run")],
+    targets: [
+        .executableTarget(
+            name: "ModelLookup",
+            dependencies: [
+                .product(name: "MereRunModelKit", package: "mere-run"),
+                .product(name: "MereRunContract", package: "mere-run")
+            ]
+        )
+    ]
+)
+```
+
+Use the public types in `Sources/ModelLookup/main.swift`.
+
+```swift
+import MereRunContract
+import MereRunModelKit
+
+for input in CommandLine.arguments.dropFirst() {
+    guard let model = ManagedModelID(rawValue: input) else {
+        print("Unknown model ID: \(input)")
+        continue
+    }
+    let family = MereRunCapabilityCatalog.TextChatFamily(managedModel: model.rawValue)
+    print(model.rawValue, family?.rawValue ?? "no text chat family")
+}
+```
+
+From `ModelLookup`, run the following command. SwiftPM can fetch package
+dependencies on the first build.
+
+```bash
+swift run ModelLookup text-chat-gemma4-12b-4bit image-bonsai-binary
+```
+
+The chat model maps to the Gemma 4 family. The image model has a valid ID
+and no chat family.
+
+```text
+text-chat-gemma4-12b-4bit gemma4
+image-bonsai-binary no text chat family
+```
+
+The lookup describes routing. To check installation and hardware support
+on the target Mac, use `mere.run model list` and
+`mere.run model capabilities --all`.
+
 ### Migrating desktop Swift clients
 
 Code that previously imported desktop modality APIs from `MereRunCore` must
@@ -79,9 +148,30 @@ For example, `ManagedModelID(rawValue: "image-klein-nano")?.rawValue` returns
 `"image-flux2-klein-4b-4bit"`. Unknown IDs, repository names, and file paths
 return `nil`.
 
+The same switch pattern works for `MereRunModelManifest.Engine`, `.Family`,
+`.Capability`, `MereRunCapabilityCatalog.TextChatFamily`,
+`ManagedModelValidationKind`, and `RuntimeServingEngine`. Each type has named
+constants and an ordered `allCases` list. Its `init(rawValue:)` returns `nil`
+for a string the installed SDK doesn't recognize. Manifest and serving engine
+values still encode as strings.
+
+To find a chat family from a model ID, use
+`MereRunCapabilityCatalog.TextChatFamily(managedModel:)`.
+For example, both `text-chat-psi-agent` and `text-chat-glm-4.7-flash` select
+`.psi`. A non-chat model or a file path returns `nil`.
+
+### Accessing a native chat generator
+
+`NativeChatRuntime` keeps the same construction syntax, such as
+`.textChatGemma4(generator, modelPath: path)`. Replace enum pattern matching
+with `runtime.generator(as: Gemma4Generator.self)`. It returns the original
+generator or `nil` for another type. Read `runtime.modelPath` directly and
+use `runtime.useStandalone` for Klein's standalone setting. Code that calls
+`runtime.chat` can use any supported generator without identifying its type.
+
 ### Executables
 
-It also defines two executable products:
+The package also defines two executable products.
 
 - `mere.run`, backed by the `MereRunCLI` target.
 - `mere.run.app`, the optional macOS Studio, backed by the `MereRunApp` target.
@@ -115,6 +205,9 @@ holds the two Apple clients. Shared runtime and relay behavior stays in SwiftPM
 library targets under `Sources/`, so neither app becomes a second backend.
 
 ### `apps/macos`
+
+The [Studio v2 workflow guide](./macos-studio-v2-completion.md) covers the
+features introduced in September 2026.
 
 The optional macOS Studio is split into three parts:
 
@@ -163,6 +256,8 @@ The public command-line surface. To understand the CLI end to end, start here.
 
 ## Model identity, storage, and scheduling
 
+- `Sources/MereRunModelIDs` shares canonical model IDs and previous spellings
+  between Contract and ModelKit. This package-internal target has no dependencies.
 - `Sources/MereRunModelKit`: model identities, manifests, configured paths,
   registered locations, artifact pins, and installed lookup. It depends on
   Foundation and Crypto. Callers supply catalog descriptors and runtime

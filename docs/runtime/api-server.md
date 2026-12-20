@@ -3,16 +3,17 @@
 For native Messages endpoints and Claude Code setup, see the
 [local Messages API](./messages-api.md).
 
-Use the local API server to expose supported `mere.run` models through an
-OpenAI-compatible endpoint. Point an existing client, your editor, or Open
-WebUI at the loopback endpoint to keep model weights and prompts on the serving
-machine.
+Start `mere.run api serve` to use a supported model from an editor, a script,
+or Open WebUI. For a client on the same Mac, use `http://127.0.0.1:8080/v1`
+as the OpenAI-compatible base URL. For a Messages client, use the server
+origin without `/v1`. Check the client's other network connections separately.
 
 ## Commands
 
 | Command | What it does |
 | --- | --- |
-| `mere.run api serve` | Start an OpenAI-compatible API server for supported local text, image, vision, and audio models. |
+| `mere.run api serve` | Start the local server for chat, text, embeddings, image, video, vision, and audio requests. |
+| `mere.run api connect claude-code` | [Preview or write Claude Code settings](./messages-api.md#connect-claude-code) for a running Messages server. |
 | `mere.run model runtime get` | Print typed API runtime settings for a managed model. |
 | `mere.run model runtime set` | Update typed API runtime settings for a managed model. |
 | `mere.run status` | Show local server, loaded model, and installed model status. |
@@ -97,7 +98,11 @@ lifecycle. API keys still cross the process boundary only through
 | Method and path | Purpose |
 | --- | --- |
 | `GET /health` | Health check |
-| `GET /v1/models` | Installed API-servable models, aliases, and sidecars |
+| `GET /v1/models` | Discover served models, aliases, sidecars, and limits. |
+| `GET /v1/models/:id` | Look up one served model by ID. |
+| `HEAD /api/hello` | Probe the client connection with the configured authentication. |
+| `POST /v1/messages` | Generate a buffered or streamed [Messages response](./messages-api.md#endpoints). |
+| `POST /v1/messages/count_tokens` | Count prepared input tokens without generating a reply. |
 | `POST /v1/chat/completions` | Chat completions, with streaming |
 | `POST /v1/completions` | Raw text completions for Inkling 2 Mini Base, with sibling continuations |
 | `POST /v1/embeddings` | Qwen3 text embeddings |
@@ -117,8 +122,11 @@ lifecycle. API keys still cross the process boundary only through
 | `POST /v1/text/extractions` | GLiNER2.5 Decide schema extraction |
 | `POST /v1/text/decisions` | Laya typed decisions |
 
-The `/runtime/*` routes are described in
-[Runtime control endpoints](#runtime-control-endpoints).
+Use [runtime control endpoints](#runtime-control-endpoints) to check server
+state, load or unload models, and manage model settings. The local Messages
+API rejects hosted file, batch, organization, and MCP server management
+requests. See [adapter capabilities](./messages-api.md#adapter-capabilities)
+before using a client that depends on those services.
 
 Laguna chat requests enable reasoning by default. Chat responses return reasoning
 in `reasoning_content`, including buffered streaming tool-call replies. Clients
@@ -472,18 +480,23 @@ swift run mere.run model runtime set text-chat-gemma4 \
   --min-p 0.05
 ```
 
-For a network-exposed server, configure an API key and a rate limit:
+To serve other machines, choose the network interface deliberately.
+`--host 0.0.0.0` listens on all IPv4 interfaces. Set `MERERUN_API_KEY` to
+a private value in the server environment. For an interactive Mac terminal,
+run `read -rs MERERUN_API_KEY`, enter the key, press Return, and then run
+`export MERERUN_API_KEY`. Use the same value on the client.
 
 ```bash
-export MERERUN_API_KEY=example-api-key
-swift run mere.run api serve \
+mere.run api serve \
   --engine text-chat-gemma4 \
   --host 0.0.0.0 \
   --port 11434 \
-  --api-key "$MERERUN_API_KEY" \
   --rate-limit-per-minute 120 \
   --max-active-requests 1
 ```
+
+If only applications on this Mac need access, omit `--host` to keep the
+default loopback listener.
 
 ## Design notes
 
@@ -963,6 +976,7 @@ The route returns `object: "list"`, one `embedding` object per input, and
 embedding encoding are rejected with `invalid_request_error` because the native
 Qwen3 embedding model has a fixed vector size and returns float vectors.
 
+<a name="openai-image-audio-compatibility"></a>
 ## OpenAI image/audio compatibility
 
 `POST /v1/images/generations` accepts:
@@ -1161,45 +1175,66 @@ routes and 512 MiB for the multi-view and depth-video routes.
 
 ## Open WebUI companion
 
-Open WebUI can use mere.run as an OpenAI-compatible provider without being
-vendored into this repo. Start mere.run, run the official Open WebUI Docker or
-pip install, then configure Open WebUI with the mere.run `/v1` base URL.
+Choose **one** setup. Use the Docker quickstart for a local trial, the
+manual bridge or Compose steps for a container you manage, or pip or uv
+for a same-host client. Open WebUI is installed separately from mere.run.
 
-One-command Docker quickstart:
+### Preview the Docker quickstart
+
+The quickstart starts the API on `0.0.0.0:8080` for container access.
+This differs from the loopback default of `api serve`. It publishes the
+WebUI on `127.0.0.1:3000` with WebUI authentication disabled. Keep this
+test interface on loopback.
+
+The plan prints the resolved API key. Use a disposable value for the
+preview and keep real keys out of logs and shared terminal output.
 
 ```bash
-mere.run open-webui quickstart --pull --accept-model-license
+MERERUN_API_KEY=preview-only mere.run open-webui quickstart --dry-run
 ```
 
-That starts `api serve`, runs the official Open WebUI container, configures the
-OpenAI provider, filters the chat picker to the configured text and vision chat
-models, points RAG at `/v1/embeddings`, and keeps image editing disabled for the
-live-smoke path. Preview the exact commands with:
+### Start the Docker quickstart
+
+Start Docker. Set `MERERUN_API_KEY` and `MERERUN_OPEN_WEBUI_ADMIN_PASSWORD`
+in the terminal. The quickstart falls back to `change-me` and `admin`
+respectively. Neither fallback is a private credential. The CLI forwards
+the key to subprocesses and the container, so use a separate key for this
+setup. An admin password alone doesn't enable WebUI authentication.
+
+On a Mac, enter a new value at each `read` prompt, then run the next line.
+The checks below stop the launch if either variable is empty.
 
 ```bash
-mere.run open-webui quickstart --dry-run
+read -rs MERERUN_API_KEY
+read -rs MERERUN_OPEN_WEBUI_ADMIN_PASSWORD
+export MERERUN_API_KEY MERERUN_OPEN_WEBUI_ADMIN_PASSWORD
 ```
 
-The macOS Studio passes `MERERUN_API_KEY` and
-`MERERUN_OPEN_WEBUI_ADMIN_PASSWORD` in the child environment so neither secret
-appears in the process argument list. CLI users may use the same variables;
-explicit `--api-key` and `--admin-password` values still take precedence.
-
-Repeatable smoke harness:
+With the [configured models](../cli.md#mere-run-open-webui-quickstart)
+already installed, run the following command. To download missing models
+first, review their [terms](../model-sources.md#restricted-model-downloads)
+and add `--pull`. Add `--accept-model-license` only if you accept those terms.
 
 ```bash
-export MERERUN_API_KEY=change-me
-mere.run api serve \
-  --engine text-chat-gemma4 \
-  --model text-chat-gemma4-12b \
-  --host 0.0.0.0 \
-  --port 8080 \
-  --api-key "$MERERUN_API_KEY"
+test -n "$MERERUN_API_KEY" && test -n "$MERERUN_OPEN_WEBUI_ADMIN_PASSWORD" &&
+  mere.run open-webui quickstart
+```
 
+The quickstart starts the server and container, configures the chat model
+picker, points retrieval at `/v1/embeddings`, and disables image editing for
+the smoke test. `--reset` removes the existing container **and its data
+volume**. Use it only to discard a test installation.
+
+### Run the smoke tests
+
+For a disposable test environment, use the [manual Docker setup](#docker-bridge)
+below. Wait for the UI on port 3000. In the container terminal, keep
+`MERERUN_API_KEY` set to the server's key and run the test from the repository
+root. It sends inference requests.
+
+```bash
 MERERUN_OPENWEBUI_TEXT_MODEL=text-chat-gemma4-12b \
-MERERUN_OPENWEBUI_RESET=1 scripts/smoke-open-webui.sh docker-run
-MERERUN_OPENWEBUI_TEXT_MODEL=text-chat-gemma4-12b \
-scripts/smoke-open-webui.sh live-smoke
+  scripts/smoke-open-webui.sh live-smoke
 ```
 
 `live-smoke` waits for Open WebUI, signs in to the disposable no-auth smoke
@@ -1209,22 +1244,31 @@ through Open WebUI's own proxy, then exercises the direct mere.run API surface
 and the Open WebUI model list. Use `configure`, `proxy-smoke`, `api-smoke`, and
 `ui-smoke` separately when debugging one stage.
 
-Docker bridge path:
+### Docker bridge
+
+Start the API on the Mac with the private key you set above. The
+[Docker Desktop host name](https://docs.docker.com/desktop/features/networking/networking-how-tos/)
+lets the container contact the host.
 
 ```bash
-export MERERUN_API_KEY=change-me
 mere.run api serve \
   --engine text-chat-gemma4 \
   --model text-chat-gemma4-12b \
   --host 0.0.0.0 \
-  --port 8080 \
-  --api-key "$MERERUN_API_KEY"
+  --port 8080
+```
 
+Leave the API running. In a second terminal, export the same `MERERUN_API_KEY`.
+This example disables WebUI authentication and [publishes the UI on
+loopback](https://docs.docker.com/engine/network/port-publishing/). Use a
+fresh data volume.
+
+```bash
 DEFAULT_MODEL_METADATA='{"capabilities":{"file_context":true,"vision":false,"file_upload":true,"web_search":false,"image_generation":true,"code_interpreter":false,"terminal":false,"citations":true,"status_updates":true,"builtin_tools":true}}'
 docker run -d \
   --name open-webui \
   --restart unless-stopped \
-  -p 3000:8080 \
+  -p 127.0.0.1:3000:8080 \
   --add-host=host.docker.internal:host-gateway \
   -e OPENAI_API_BASE_URL=http://host.docker.internal:8080/v1 \
   -e OPENAI_API_BASE_URLS=http://host.docker.internal:8080/v1 \
@@ -1293,23 +1337,23 @@ process owns the local model store and runtime/GPU setup while Open WebUI keeps
 its persistent app data in a Docker volume.
 
 ```bash
-export MERERUN_API_KEY=change-me
 mere.run api serve \
   --engine text-chat-gemma4 \
   --model text-chat-gemma4-12b \
   --host 0.0.0.0 \
-  --port 8080 \
-  --api-key "$MERERUN_API_KEY"
+  --port 8080
 ```
 
-Create `open-webui-mere-run/.env`:
+Keep the API running. In a second terminal, export the same `MERERUN_API_KEY`
+and a separate, stable `WEBUI_SECRET_KEY`. [Compose reads these values
+from your shell](https://docs.docker.com/compose/how-tos/environment-variables/variable-interpolation/).
+Keep them out of version control. Create `open-webui-mere-run/.env` with
+the remaining settings.
 
 ```dotenv
-MERERUN_API_KEY=change-me
-WEBUI_SECRET_KEY=replace-with-openssl-rand-hex-32
 OPEN_WEBUI_IMAGE=ghcr.io/open-webui/open-webui:main
-OPEN_WEBUI_BIND=0.0.0.0
-OPEN_WEBUI_URL=http://host.example.com:3000
+OPEN_WEBUI_BIND=127.0.0.1
+OPEN_WEBUI_URL=http://127.0.0.1:3000
 MERERUN_OPENWEBUI_API_URL=http://host.docker.internal:8080/v1
 MERERUN_OPENWEBUI_TEXT_MODEL=text-chat-gemma4-12b
 ```
@@ -1323,24 +1367,24 @@ services:
     container_name: open-webui
     restart: unless-stopped
     ports:
-      - "${OPEN_WEBUI_BIND:-0.0.0.0}:3000:8080"
+      - "${OPEN_WEBUI_BIND:-127.0.0.1}:3000:8080"
     extra_hosts:
       - "host.docker.internal:host-gateway"
     environment:
       WEBUI_URL: ${OPEN_WEBUI_URL:-http://localhost:3000}
       WEBUI_AUTH: "True"
-      WEBUI_SECRET_KEY: ${WEBUI_SECRET_KEY}
+      WEBUI_SECRET_KEY: ${WEBUI_SECRET_KEY:?Set WEBUI_SECRET_KEY}
       ENABLE_PERSISTENT_CONFIG: "True"
       OPENAI_API_BASE_URL: ${MERERUN_OPENWEBUI_API_URL:-http://host.docker.internal:8080/v1}
       OPENAI_API_BASE_URLS: ${MERERUN_OPENWEBUI_API_URL:-http://host.docker.internal:8080/v1}
-      OPENAI_API_KEY: ${MERERUN_API_KEY}
+      OPENAI_API_KEY: ${MERERUN_API_KEY:?Set MERERUN_API_KEY}
       OPENAI_API_KEYS: ${MERERUN_API_KEY}
       DEFAULT_MODELS: ${MERERUN_OPENWEBUI_TEXT_MODEL:-text-chat-gemma4-12b}
       DEFAULT_MODEL_PARAMS: '{"function_calling":"native"}'
       DEFAULT_MODEL_METADATA: '{"capabilities":{"file_context":true,"vision":false,"file_upload":true,"web_search":false,"image_generation":true,"code_interpreter":false,"terminal":false,"citations":true,"status_updates":true,"builtin_tools":true}}'
       RAG_EMBEDDING_ENGINE: openai
       RAG_OPENAI_API_BASE_URL: ${MERERUN_OPENWEBUI_API_URL:-http://host.docker.internal:8080/v1}
-      RAG_OPENAI_API_KEY: ${MERERUN_API_KEY}
+      RAG_OPENAI_API_KEY: ${MERERUN_API_KEY:?Set MERERUN_API_KEY}
       RAG_EMBEDDING_MODEL: text-embed-qwen3-0.6b
       ENABLE_IMAGE_GENERATION: "True"
       ENABLE_IMAGE_EDIT: "False"
@@ -1348,17 +1392,17 @@ services:
       IMAGE_GENERATION_MODEL: image-zimage-turbo-4bit
       IMAGE_SIZE: 1024x1024
       IMAGES_OPENAI_API_BASE_URL: ${MERERUN_OPENWEBUI_API_URL:-http://host.docker.internal:8080/v1}
-      IMAGES_OPENAI_API_KEY: ${MERERUN_API_KEY}
+      IMAGES_OPENAI_API_KEY: ${MERERUN_API_KEY:?Set MERERUN_API_KEY}
       AUDIO_TTS_ENGINE: openai
       AUDIO_TTS_MODEL: speech-tts-qwen3-1.7b-voicedesign
       AUDIO_TTS_VOICE: nova
       AUDIO_TTS_OPENAI_API_BASE_URL: ${MERERUN_OPENWEBUI_API_URL:-http://host.docker.internal:8080/v1}
-      AUDIO_TTS_OPENAI_API_KEY: ${MERERUN_API_KEY}
+      AUDIO_TTS_OPENAI_API_KEY: ${MERERUN_API_KEY:?Set MERERUN_API_KEY}
       AUDIO_TTS_OPENAI_PARAMS: '{"response_format":"wav"}'
       AUDIO_STT_ENGINE: openai
       AUDIO_STT_MODEL: speech-asr-parakeet-tdt-0.6b-v3
       AUDIO_STT_OPENAI_API_BASE_URL: ${MERERUN_OPENWEBUI_API_URL:-http://host.docker.internal:8080/v1}
-      AUDIO_STT_OPENAI_API_KEY: ${MERERUN_API_KEY}
+      AUDIO_STT_OPENAI_API_KEY: ${MERERUN_API_KEY:?Set MERERUN_API_KEY}
     volumes:
       - open-webui:/app/backend/data
 
@@ -1379,7 +1423,11 @@ mere.run host's LAN URL, for example `http://192.0.2.50:8080/v1`. Keep
 `OPEN_WEBUI_IMAGE` to a tested release tag before treating the instance as
 shared or production-like.
 
-Pip path:
+### Same-host pip setup
+
+Start `mere.run api serve` on loopback in one terminal. Use another
+terminal for Open WebUI and export the same `MERERUN_API_KEY` in both.
+This configuration disables WebUI authentication for a local trial.
 
 ```bash
 python3.11 -m pip install --upgrade open-webui
@@ -1437,12 +1485,14 @@ for smoke, or start with a fresh data directory. Set the
 upload smoke if you use the conservative global model metadata from this
 example.
 
-uv path:
+### Same-host uv setup
+
+With uv installed, start `mere.run api serve` in one terminal. Use the
+same API key in the second terminal and keep this unauthenticated UI on
+loopback.
 
 ```bash
-curl -LsSf https://astral.sh/uv/install.sh | sh
 export DATA_DIR="$HOME/.open-webui-mere-run"
-export MERERUN_API_KEY=change-me
 
 DEFAULT_MODEL_METADATA='{"capabilities":{"file_context":true,"vision":false,"file_upload":true,"web_search":false,"image_generation":true,"code_interpreter":false,"terminal":false,"citations":true,"status_updates":true,"builtin_tools":true}}'
 DATA_DIR="$HOME/.open-webui-mere-run" \

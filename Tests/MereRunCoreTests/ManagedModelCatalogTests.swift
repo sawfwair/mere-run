@@ -6,7 +6,11 @@ final class ManagedModelCatalogTests: XCTestCase {
     func testPreviousIDsResolveToOneCanonicalEntryAndMatchTheMigrationGuide() throws {
         let document = try String(contentsOfFile: "docs/runtime/model-management.md", encoding: .utf8)
         let ids = Set(ManagedModelCatalog.allKnownSpecs.map(\.id))
-        XCTAssertEqual(ManagedModelID.legacyAliases.count, 24)
+        let header = try XCTUnwrap(document.range(of: "| Previous ID (still accepted) | Canonical ID |"))
+        let rows = document[header.upperBound...].split(separator: "\n").dropFirst().prefix { $0.hasPrefix("|") }
+        let aliases = ManagedModelID.legacyAliases.map { "| `\($0.key)` | `\($0.value.rawValue)` |" }
+        XCTAssertGreaterThanOrEqual(aliases.count, 24, "Preserve the original catalog renames")
+        XCTAssertEqual(rows.map(String.init).sorted(), aliases.sorted())
         for (alias, id) in ManagedModelID.legacyAliases {
             XCTAssertFalse(ids.contains(alias))
             XCTAssertTrue(ids.contains(id.rawValue))
@@ -16,7 +20,6 @@ final class ManagedModelCatalogTests: XCTestCase {
             XCTAssertEqual(ManagedModelCatalog.spec(for: alias)?.id, id.rawValue)
             XCTAssertEqual(ManagedModelCatalog.spec(forExactID: " \(alias.uppercased())\n")?.id, id.rawValue)
             XCTAssertEqual(ManagedModelCapabilityCatalog.descriptor(for: alias)?.modelID, id.rawValue)
-            XCTAssertTrue(document.contains("| `\(alias)` | `\(id.rawValue)` |"), alias)
         }
         for other in ["./image-klein-nano", "image-klein-nano-local", "IMAGE-KLEIN-NANO", "user/image-klein-nano"] {
             XCTAssertEqual(ManagedModelID.canonicalID(other), other)
@@ -230,6 +233,15 @@ final class ManagedModelCatalogTests: XCTestCase {
         }
 
         XCTAssertEqual(documentedRows, catalogRows)
+
+        let header = try XCTUnwrap(markdown.range(of: "| Companion ID | Upstream repository |"))
+        let rows = markdown[header.upperBound...].split(separator: "\n").dropFirst(2).prefix { $0.hasPrefix("|") }
+        let documentedCompanions = rows.map { $0.split(separator: "|").prefix(2).joined(separator: "|") }
+        let companions = try ManagedModelCatalog.companionSpecs.map { spec in
+            let source = try XCTUnwrap(spec.upstreamRepoId, spec.id)
+            return " `\(spec.id)` | `\(source)` "
+        }
+        XCTAssertEqual(documentedCompanions.sorted(), companions.sorted())
     }
 
     func testRemovedQ35ChatModelIDsAreNotCataloged() {

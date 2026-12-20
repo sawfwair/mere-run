@@ -192,7 +192,7 @@ enum InstalledModelSmokePlans {
         for spec: ManagedModelSpec,
         installedIDs: Set<String>
     ) -> InstalledModelSmokePlan? {
-        switch spec.validationKind {
+        switch spec.validationKind.known {
         case .d1, .nemotronDecision:
             return direct(spec, route: "text decide") { runner in
                 try await runner.installedDecisionCheck(model: spec.id)

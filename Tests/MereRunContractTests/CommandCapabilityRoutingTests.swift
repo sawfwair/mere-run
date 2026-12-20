@@ -3,6 +3,77 @@ import Testing
 
 @testable import MereRunContract
 
+@Test func previousChatIDsWorkWithoutARuntimeIdentifier() {
+    typealias Family = MereRunCapabilityCatalog.TextChatFamily
+    let previous: [String: Family] = [
+        "text-chat-psi-agent": .psi,
+        "text-chat-gemma4-nano": .gemma4,
+        "text-chat-gemma4-max": .gemma4,
+        "text-chat-gemma4-turbo": .gemma4,
+        "text-chat-q36-nano": .q35,
+        "text-chat-q36-nano-gguf": .gguf,
+    ]
+    for (id, expected) in previous {
+        #expect(Family(managedModel: id) == expected)
+        #expect(Family(rawValue: id) == nil)
+    }
+    for other in [
+        "text-chat-gemma4-turbo-acoustic-projector", "image-klein-nano", "TEXT-CHAT-PSI-AGENT",
+        " text-chat-psi-agent", "text-chat-psi-agent-local", "org/text-chat-psi-agent", "./text-chat-psi-agent"
+    ] {
+        #expect(Family(managedModel: other) == nil)
+    }
+    let chat = MereRunCapabilityCatalog.textChat
+    let invocation = MereRunCommandInvocation(capability: chat, arguments: ["--model", "text-chat-psi-agent"])
+    let resolved = chat.resolveFamily(invocation) { _ in
+        Issue.record("A previous chat ID should not require a runtime probe")
+        return nil
+    }
+    #expect(resolved == .family(id: "psi", model: "text-chat-glm-4.7-flash", source: .model))
+}
+
+@Test func aDecodedCatalogKeepsItsExplicitFormerIDs() throws {
+    let chat = MereRunCapabilityCatalog.textChat
+    let previous = "text-chat-psi-agent"
+    let legacy = MereRunCommandCapability(
+        id: chat.id, command: chat.command, title: chat.title, summary: chat.summary,
+        options: chat.options, output: chat.output,
+        routing: .init(modelFlags: ["--model"], families: [.init(id: "psi", title: "GLM", models: [previous])])
+    )
+    let decoded = try JSONDecoder().decode(MereRunCommandCapability.self, from: JSONEncoder().encode(legacy))
+    let invocation = MereRunCommandInvocation(capability: decoded, arguments: ["--model", previous])
+    #expect(decoded.resolveFamily(invocation) == .family(id: "psi", model: previous, source: .model))
+}
+
+@Test func unlistedModelProbesReceiveTheOriginalSpelling() {
+    let train = MereRunCapabilityCatalog.imageTrainLoRA
+    let previous = "image-klein-nano"
+    let invocation = MereRunCommandInvocation(capability: train, arguments: ["--model", previous])
+    #expect(train.resolveFamily(invocation) == .unidentified(model: previous))
+    let resolved = train.resolveFamily(invocation) { model in
+        #expect(model == previous)
+        return .family("klein")
+    }
+    #expect(resolved == .family(id: "klein", model: previous, source: .identified))
+}
+
+@Test func previousIDsRespectExclusionsAndSelectorWarnings() throws {
+    let image = MereRunCapabilityCatalog.imageGenerate
+    let excluded = try #require(image.routing?.excludedModel(id: "image-flux2-klein-shared"))
+    #expect(image.routing?.excludedModel(id: "image-klein-shared") == excluded)
+    let generate = MereRunCommandInvocation(capability: image, arguments: ["--model", "image-klein-shared"])
+    #expect(image.resolveFamily(generate) == .excluded(excluded))
+
+    let speech = MereRunCapabilityCatalog.speechTranscribe
+    let translate = MereRunCommandInvocation(
+        capability: speech, arguments: ["--task", "translate", "--model", "speech-asr-parakeet"]
+    )
+    let report = speech.resolutionReport(translate)
+    #expect(report.family == "qwen3-asr")
+    #expect(report.violations.isEmpty)
+    #expect(report.warnings.contains { $0.contains("speech-asr-parakeet has no effect") })
+}
+
 // MARK: - Every routed capability in the catalog is well formed
 
 private let routed = MereRunCapabilityCatalog.document.commands.compactMap { capability in

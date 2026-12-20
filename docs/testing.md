@@ -18,9 +18,22 @@ packages, some ship one architecture, and some ship macOS only.
 
 ## Fast validation
 
+For the first build on a Mac, follow the [source setup](./getting-started.md#build-the-package).
+After switching branches or updating MLX pins, prepare the MLX sources
+before running SwiftPM directly.
+
 ```bash
+python3 scripts/prepare_mlx.py
 swift build
 swift test
+```
+
+For a documentation change, run the [docs checks](./development-workflow.md#docs-only-change)
+as well. These tests cover command and catalog changes while you edit.
+
+```bash
+swift test --filter DocumentationContractTests
+swift test --filter ManagedModelCatalogTests/testModelSourcesCatalogTableMatchesManagedModelCatalog
 ```
 
 Use this for:

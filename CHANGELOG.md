@@ -17,7 +17,14 @@ The format is based on Keep a Changelog.
   now a struct. [Add a `default` branch](docs/repository-tour.md#matching-managed-model-ids-in-swift)
   to exhaustive switches once so future model additions keep compiling.
   Swift constant names and `allCases` order are unchanged. The `rawValue`
-  property returns the current catalog ID.
+  property returns the current catalog ID. Apply the same switch migration to
+  manifest engines, families and capabilities, `TextChatFamily`,
+  `ManagedModelValidationKind`, and `RuntimeServingEngine`.
+- `NativeChatRuntime` keeps its existing constructors. Replace associated-value
+  patterns with [typed generator access](docs/repository-tour.md#accessing-a-native-chat-generator),
+  `modelPath`, and `useStandalone`.
+- `TextChatFamily(managedModel:)` and capability routing now recognize previous
+  managed IDs through the same alias table as `ManagedModelID`.
 - Separate stereo music into 12 instrument-family stems (`drums`, `bass`,
   `vocals`, `piano`, `ac_guitar`, `e_guitar`, `wind`, `pitched_perc`, `keys`,
   `sitar`, `sfx`, `strings`) locally with Meta FAIR’s

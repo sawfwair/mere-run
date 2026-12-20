@@ -3,71 +3,69 @@ layout: home
 
 hero:
   name: mere.run
-  text: Your machine can make anything.
-  tagline: One native CLI for images, text, video, music, speech, vision, 3D, and persistent worlds. Your weights. Your files. Nothing leaves unless you tell it to.
+  text: Run AI models on your Mac
+  tagline: Chat, generate media, and analyze files in Studio or the terminal. Use the same local models from your apps and scripts.
   actions:
     - theme: brand
       text: Install and run
       link: /getting-started
     - theme: alt
-      text: Explore capabilities
-      link: /runtime/image
+      text: Choose a workflow
+      link: /#choose-a-path
 
 features:
   - icon: 01 / CREATE
-    title: Make
-    details: Generate images, synchronized video and audio, music, speech, sound effects, 3D assets, and persistent worlds from one executable.
+    title: Create media
+    details: Generate and edit images, compose music, synthesize speech, and produce video or 3D assets.
     link: /runtime/image
   - icon: 02 / UNDERSTAND
-    title: Understand
-    details: Caption, ground, segment, track, transcribe, diarize, inspect, and embed media without uploading the source.
+    title: Analyze files
+    details: Ask questions about images, extract text and fields, track objects, and transcribe recordings.
     link: /runtime/vision
   - icon: 03 / AUTOMATE
-    title: Automate
-    details: Build typed workflow graphs with resumable runs, immutable inputs, events, artifacts, and SHA-256 receipts.
+    title: Automate a workflow
+    details: Connect commands in a graph. Run it locally or send a job to a configured SSH or relay executor.
     link: /workflows
   - icon: 04 / SERVE
-    title: Serve
-    details: Expose local chat, embeddings, images, speech, and transcription through OpenAI-compatible endpoints.
+    title: Connect an app
+    details: Serve chat, embeddings, images, speech, and transcription through a local OpenAI-compatible API.
     link: /runtime/api-server
 ---
 
-## Try six commands
+<a id="try-six-commands"></a>
 
-Install a signed build from [mere.run releases](https://mere.run/releases), or
-build from a clone with `swift build`. Before you download anything, check
-which models this machine can run:
+## Try a small model
+
+[Install Studio](/getting-started) on an Apple Silicon Mac. You can
+[make a speech clip in Studio](/getting-started#make-a-speech-clip-in-studio)
+or use the terminal. If you installed the CLI, check your Mac's recommendations
+and preview a 103 MB English speech model without downloading it.
 
 ```bash
 mere.run model capabilities --recommended
+mere.run model pull speech-tts-phonon-31m --preflight --json
 ```
 
-Each of the following commands writes one file or directory with the command's
-default model. Some commands download their default model on first use; for
-the others, run `mere.run model pull MODEL_ID` first. Each command's `--help`
-names its default.
+If the check succeeds, download Phonon once. The second command writes
+`hello.wav` to your working directory.
 
 ```bash
-mere.run image generate --prompt "a ceramic mug centered on a plain black background" --output mug.png
-mere.run music generate "arena rock anthem, stacked vocals" --output anthem.wav
-mere.run speech synthesize "Hello from mere.run" --output hello.wav
-mere.run sfx generate "a ceramic mug shattering on tile" --output smash.wav
-mere.run video generate "a drone flight over snowy peaks" --output flight.mp4
-mere.run vision image-to-3d-trellis2 ./mug.png --already-framed --output ./mug-3d
+mere.run model pull speech-tts-phonon-31m
+mere.run speech synthesize "Hello from my Mac." --model speech-tts-phonon-31m --output ./hello.wav
 ```
 
-TRELLIS.2 expects an object image with a transparent background. The
-`--already-framed` option accepts an opaque image instead, if it shows one
-centered object on a black background, which is why the image prompt asks for
-one.
+You can [generate an image](/getting-started#image-generation),
+[chat with a local model](/getting-started#text-chat), or
+[transcribe the clip](/getting-started#speech-transcription) next.
 
-Every command uses the same binary and argument style. None of them needs an
-inference API key.
+These docs follow the source tree. A [packaged release](https://mere.run/releases)
+can have different model IDs and options. Check `mere.run model list` and the
+command's `--help` on your machine. The [model ID table](/runtime/model-management#model-id-aliases)
+maps earlier spellings to the names in this guide.
 
 ## The full command surface
 
-The following table is generated from the CLI, and each row links to the page
-that documents the command.
+The CLI generates this list. Each command links to its guide.
 
 <!-- BEGIN GENERATED: CLI TOP LEVEL -->
 | Command | Purpose |
@@ -108,6 +106,8 @@ that documents the command.
 Install the CLI, pull a first model, and generate a first result.
 
 - [Getting started](/getting-started)
+- [Troubleshoot on Mac](/troubleshooting)
+- [Manage models and storage](/runtime/model-management)
 - [Linux quickstart](/linux-quickstart)
 - [CLI reference](/cli)
 - [Offline cookbooks](/cookbooks): `mere.run guide` works without a network
@@ -121,18 +121,19 @@ Install the CLI, pull a first model, and generate a first result.
 Each runtime page lists what the family produces, which model to pull, and the
 options that change the output.
 
-- [Image generation](/runtime/image): text-to-image, editing, and local LoRA
-  training
+- [Image generation](/runtime/image) covers text-to-image, editing,
+  [layer extraction](/runtime/image#decompose-an-image-into-layers), and LoRA training.
 - [Text](/runtime/text): chat, code, embeddings, tool use, PII redaction,
   classification, extraction, and typed decisions
-- [Speech](/runtime/speech): synthesis, voice cloning, transcription, and
-  speaker diarization
-- [Vision and 3D](/runtime/vision): captioning, segmentation, tracking, depth,
-  meshes, and OCR
-- [Audio enhancement](/runtime/audio): speech bandwidth extension and audio
-  super-resolution
-- [Music](/runtime/music): generation, covers, stem separation, realtime MIDI,
-  and transcription
+- [Speech](/runtime/speech) covers synthesis, voice cloning, transcription,
+  speaker diarization, [turn decisions](/runtime/speech#classify-a-spoken-turn-with-dialog-dcn),
+  and spoken conversations.
+- [Vision and 3D](/runtime/vision) covers captioning, segmentation, tracking,
+  depth, [editable SVGs](/runtime/unlimited-svg), 3D objects, and OCR.
+- [Audio generation and restoration](/runtime/audio) covers speech editing,
+  audio generation, bandwidth extension, and super-resolution.
+- [Music](/runtime/music) covers song generation, [scores and covers](/runtime/music#reuse-a-yue2-stage),
+  stem separation, live accompaniment, MIDI control, and transcription.
 - [Sound effects](/runtime/sfx): Foley from text or from a silent video
 - [Video](/runtime/video): clips with synchronized audio, and subject animation
 - [Persistent worlds](/runtime/world): persistent conditioned-video world
@@ -165,6 +166,7 @@ These model families also have their own pages:
 
 ### Work on the code
 
+- [Use the Swift package in a Mac project](/repository-tour#use-the-swift-package-in-a-mac-project)
 - [Repository tour](/repository-tour)
 - [Development workflow](/development-workflow)
 - [Testing guide](/testing)

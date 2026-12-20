@@ -62,31 +62,55 @@ final class ChatExecutionTests: XCTestCase {
         XCTAssertNil(muse.topK, "The v1 API keeps its existing omitted top-k behavior")
     }
 
+    func testRuntimePreservesGeneratorIdentityAndStandaloneSelection() {
+        let generator = Flux2KleinGenerator()
+        for standalone in [true, false] {
+            let runtime = NativeChatRuntime.textChatKlein(generator, modelPath: "/fixture", useStandalone: standalone)
+            XCTAssertEqual(Mirror(reflecting: runtime).displayStyle, .struct)
+            XCTAssertTrue(runtime.generator(as: Flux2KleinGenerator.self) === generator)
+            XCTAssertNil(runtime.generator(as: Gemma4Generator.self))
+            XCTAssertEqual(runtime.modelPath, "/fixture")
+            XCTAssertEqual(runtime.useStandalone, standalone)
+        }
+    }
+
+    func testAdditionalAdapterNeedsNoNewPublicRuntimeCase() async throws {
+        struct NewGenerator: Sendable {}
+        struct NewAdapter: NativeChatRuntimeAdapter {
+            let generator = NewGenerator()
+            let modelPath: String? = nil
+            func prepare(progressHandler: (@Sendable (ChatProgress) -> Void)?) async throws {}
+            func unload() async {}
+            func generate(
+                _ request: ChatRequest, progressHandler: (@Sendable (ChatProgress) -> Void)?
+            ) async throws -> ChatResponse {
+                ChatResponse(response: "new runtime", tokensGenerated: 2)
+            }
+        }
+
+        let runtime = NativeChatRuntime(adapter: NewAdapter())
+        XCTAssertNotNil(runtime.generator(as: NewGenerator.self))
+        XCTAssertNil(runtime.modelPath)
+        XCTAssertFalse(runtime.useStandalone)
+        let request = ChatRequest(messages: [.init(role: .user, content: "hello")])
+        let output = try await runtime.chat(request, progressHandler: nil)
+        XCTAssertEqual(output.response, "new runtime")
+    }
+
     func testCommandSelectionPreservesFamiliesAndModelPaths() throws {
         let path = "/fixture/model"
-        let fixtures = [
-            Psi3ChatResources.defaultModelId, InklingResources.modelID,
-            DiffusionGemmaResources.modelID, Gemma4Resources.defaultModelId,
-            LagunaResources.modelID, Q35Resources.ornith35BMLX4BitModelId,
-            LFM2Resources.visionModelId
-        ]
-        for id in fixtures {
+        func check<Generator: Sendable>(_ id: String, _ type: Generator.Type) throws {
             let runtime = try NativeChatRuntime.command(modelID: id, modelPath: path)
-            let selected: String
-            let selectedPath: String?
-            switch runtime {
-            case .textChatPsi(_, let value): (selected, selectedPath) = (fixtures[0], value)
-            case .textChatInkling(_, let value): (selected, selectedPath) = (fixtures[1], value)
-            case .textChatDiffusionGemma(_, let value): (selected, selectedPath) = (fixtures[2], value)
-            case .textChatGemma4(_, let value): (selected, selectedPath) = (fixtures[3], value)
-            case .textChatLaguna(_, let value): (selected, selectedPath) = (fixtures[4], value)
-            case .textChatQ35(_, let value): (selected, selectedPath) = (fixtures[5], value)
-            case .textChatLFM2(_, let value): (selected, selectedPath) = (fixtures[6], value)
-            default: XCTFail("Unexpected runtime for \(id)"); continue
-            }
-            XCTAssertEqual(selected, id)
-            XCTAssertEqual(selectedPath, path)
+            XCTAssertNotNil(runtime.generator(as: type), id)
+            XCTAssertEqual(runtime.modelPath, path, id)
         }
+        try check(Psi3ChatResources.defaultModelId, Psi3ChatGenerator.self)
+        try check(InklingResources.modelID, InklingGenerator.self)
+        try check(DiffusionGemmaResources.modelID, DiffusionGemmaGenerator.self)
+        try check(Gemma4Resources.defaultModelId, Gemma4Generator.self)
+        try check(LagunaResources.modelID, LagunaGenerator.self)
+        try check(Q35Resources.ornith35BMLX4BitModelId, Q35Generator.self)
+        try check(LFM2Resources.visionModelId, LFM2Generator.self)
         XCTAssertThrowsError(try NativeChatRuntime.command(modelID: LagunaResources.modelID, modelPath: nil))
     }
 
@@ -95,16 +119,16 @@ final class ChatExecutionTests: XCTestCase {
             modelID: LFM2Resources.visionBF16ModelId,
             modelPath: "/fixture/vision"
         )
-        guard case .textChatLFM2(_, let path) = runtime else {
+        guard runtime.generator(as: LFM2Generator.self) != nil else {
             return XCTFail("BF16 LFM2.5 vision must use the native LFM2 runtime")
         }
-        XCTAssertEqual(path, "/fixture/vision")
+        XCTAssertEqual(runtime.modelPath, "/fixture/vision")
     }
 
     func testEmptyModelSelectionKeepsTheSelectedEngineDefault() async throws {
         // Gemma4 claims an empty spec, so the substituted ID has to stay in its family.
         let runtime = try NativeChatRuntime.command(modelID: "", modelPath: nil)
-        guard case .textChatGemma4(let generator, _) = runtime else {
+        guard let generator = runtime.generator(as: Gemma4Generator.self) else {
             return XCTFail("An empty model spec should keep selecting the Gemma4 family")
         }
         let modelID = await generator.modelId

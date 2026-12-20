@@ -29,7 +29,7 @@ import proofMediaUrl from '../../../../media/demo-inline.gif'
       <div class="mere-launch-command">
         <span aria-hidden="true">$</span>
         <code>mere.run model capabilities --recommended</code>
-        <a :href="withBase('/runtime/image')">Explore runtimes <span aria-hidden="true">↗</span></a>
+        <a :href="withBase('/runtime/model-management')">Model guide <span aria-hidden="true">↗</span></a>
       </div>
     </div>
   </section>

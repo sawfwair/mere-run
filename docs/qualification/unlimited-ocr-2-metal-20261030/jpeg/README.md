@@ -1,6 +1,6 @@
 # Unlimited-OCR-2 native JPEG comparison
 
-The later [execution follow-up](../execution/README) supersedes this stage's
+The later [execution follow-up](../execution/README.md) supersedes this stage's
 CLI price and geometry results. It found that those CLI runs used a Metal
 binary inconsistent with its copied provenance stamp. Exact JPEG pixel/tensor
 parity remains valid; the earlier `9.000` CLI result isn't a verified-kernel
@@ -103,7 +103,7 @@ BF16 numerical parity remain unproven.
 
 ## Source, ownership, and build impact
 
-[`Sources/CMereRunJPEG/upstream.json`](../../../../Sources/CMereRunJPEG/upstream.json)
+[`Sources/CMereRunJPEG/upstream.json`](https://github.com/sawfwair/mere-run/blob/main/Sources/CMereRunJPEG/upstream.json)
 pins upstream libjpeg-turbo commit
 `c85e6b905bf237038faa936dab160ebfc5da0344`, the archive digest, and hashes of
 97 unmodified upstream source/header files. SwiftPM compiles 54 selected
@@ -148,7 +148,7 @@ corepack pnpm docs:build
 ```
 
 The CLI probe requires the installed original checkpoint and the frozen receipt
-inputs described in the [initial qualification](../README). To regenerate the
+inputs described in the [initial qualification](../README.md). To regenerate the
 small codec goldens, use Pillow 13.0.0 built with libjpeg-turbo 3.2.0 and run
 `Tests/MereRunCoreTests/Fixtures/PillowJPEG/generate.py`. The optional upstream
 capture remains external because it includes large model tensors.

@@ -566,6 +566,7 @@ The batch response contains ordered per-image hashes and normalized
 detections. It omits masks and annotated images; use the single-image endpoint
 when you need them.
 
+<a name="segment-an-image-with-sam-3-1"></a>
 ### Segment an image with SAM 3.1
 
 `vision segment` masks objects named by text prompts, or picked by box and

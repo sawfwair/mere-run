@@ -1,14 +1,13 @@
 <script setup lang="ts">
 import { computed } from 'vue'
-import { useData, useRoute } from 'vitepress'
+import { useData, withBase } from 'vitepress'
 import { useMereDocsThemeConfig } from '../config'
 
-const route = useRoute()
 const { page } = useData()
 const themeConfig = useMereDocsThemeConfig()
 
 const section = computed(() => {
-  const path = route.path
+  const path = '/' + page.value.relativePath.replace(/\.md$/, '')
   return themeConfig.sectionSignals.find((signal) => signal.match.some((prefix) => path.startsWith(prefix)))
     ?? themeConfig.defaultSectionSignal
 })
@@ -33,8 +32,8 @@ const lastUpdated = computed(() => {
       <p>{{ section.detail }}</p>
     </div>
     <nav class="mere-doc-signal-links" aria-label="Related docs">
-      <a :href="section.primaryHref">{{ section.primaryText }}</a>
-      <a :href="section.secondaryHref">{{ section.secondaryText }}</a>
+      <a :href="withBase(section.primaryHref)">{{ section.primaryText }}</a>
+      <a :href="withBase(section.secondaryHref)">{{ section.secondaryText }}</a>
       <span v-if="lastUpdated">Updated {{ lastUpdated }}</span>
     </nav>
   </aside>

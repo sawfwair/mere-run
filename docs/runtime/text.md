@@ -417,6 +417,7 @@ but this runtime supports text input only. It rejects `--image`, `--audio`, and
 
 ### Muse Glimmer
 
+<a name="glimmer-1-5-int4"></a>
 #### Glimmer 1.5 INT4
 
 `vision-chat-muse-glimmer-1.5-30b-int4` runs Meta’s official packed checkpoint
@@ -491,6 +492,7 @@ Lazy MLX graph compilation is reported in `loadSeconds`, and a persistent CLI or
 API model session pays that cost once. `--reasoning-effort` accepts 0 through 1
 for this model.
 
+<a name="nemotron-3-5-lightning"></a>
 ### Nemotron 3.5 Lightning
 
 `text-chat-nemotron-35-lightning` runs NVIDIA's 30B-total, 3B-active Nemotron-H
@@ -530,6 +532,7 @@ prefill chunk, and an 8 GiB disk-KV budget. A 128 GB Mac gives additional
 headroom; on a 96 GB machine, close other memory-heavy workloads first. Serve it
 with `mere.run api serve --engine text-chat-deepseek-v4-flash`.
 
+<a name="lfm2-5"></a>
 ### LFM2.5
 
 All LFM2.5 models run through the native Swift LFM2 runtime. The LFM Open
@@ -771,6 +774,7 @@ measurements, use `swift build -c release --product mere.run` and run
 [native Metal qualification results](../internals/native-qwen4-metal.md)
 for the measured speed, accuracy and limits.
 
+<a name="qwen3-8"></a>
 ### Qwen3.8
 
 `vision-chat-q38-27b` is the official dense Qwen3.8 27B BF16 checkpoint. The
@@ -903,7 +907,7 @@ mere.run text chat --model text-chat-bonsai-2-5-27b-2bit --image ./photo.png \
   --max-tokens 128 --no-thinking --prompt "Describe the main subject."
 ```
 
-See the [Bonsai 2.5 MLX model source](../model-sources.md#bonsai-25-mlx) for
+See the [Bonsai 2.5 MLX model source](../model-sources.md#bonsai-2-5-mlx) for
 the download contents, sampling defaults, and draft-head controls.
 
 Bonsai 2 packs use Hadamard-transformed affine 2-bit language weights, which the

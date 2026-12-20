@@ -21,6 +21,7 @@ vocoder stack locally; Magenta RT2 takes CC knobs while it is still generating.
 | `mere.run music ace-examples` | Browse the 200 built-in song prompts. |
 | `mere.run music ace-serve` | Queue songs and stream audio over a local HTTP API. |
 | `mere.run music generate` | Generate audio from a music prompt. |
+| `mere.run music yue2` | [Plan, inspect, replay, or serve score-conditioned songs](#reuse-a-yue2-stage). |
 | `mere.run music analyze` | Analyze source audio with ACE-Step audio understanding. |
 | `mere.run music serve` | Keep an ACE-Step or MiniMax Music 3 pipeline resident behind a local generation API. |
 | `mere.run music train-adapter` | Train a reloadable ACE-Step LoRA or LoKr adapter. |
@@ -95,8 +96,17 @@ Each sampler accepts `temperature`, `topK`, `topP`, `repetitionPenalty`, and
 }
 ```
 
-Start a persistent local queue with `music ace-serve --model DIR --output JOBS
---accept-model-license`. The service binds to `127.0.0.1:8083` by default.
+To browse prompts without loading a checkpoint, run the first command.
+After reviewing the license and downloading the checkpoint, run the second
+command to start a persistent queue.
+
+```bash
+mere.run music ace-examples --language en --json
+mere.run music ace-serve --model ./ACE-Music-V1-Flash --output ./ace-jobs \
+  --accept-model-license
+```
+
+The service binds to `127.0.0.1:8083` by default.
 Use `POST /v1/jobs` with JSON such as `{"caption":"Warm jazz trio","duration":45}`.
 The optional `options` object takes the same settings as the CLI.
 
@@ -388,15 +398,91 @@ direct generation. To supply an edited score, use `--abc-file ./score.abc`.
 Generation creates a complete recording; it does not edit regions of an input
 waveform. `--instrumental` transfers the vocal melody into the instrumental
 score voice. `--stages-output` retains reusable score, semantic, and acoustic
-stages. `music yue2` exposes stage continuation, decoder-only replay, inspection,
-offline export, JSONL batches, and a queued local API.
+stages.
 
-For recording covers, install `music-sheetsage2` with license acceptance, then
-use `music yue2 transcribe` or `music yue2 cover`. SheetSage2 runs native MERT2
-and BART inference with overlapping audio windows. Released-weight comparisons,
-a known-note transcription, and a six-minute recording passed bounded checks.
-Broader recording accuracy remains unqualified. See
-`mere.run guide music generate --model music-yue2` for commands.
+### Reuse a YuE2 stage
+
+Save the following request as `request.json`. Run `validate` to check the
+settings and see the defaults before loading any weights.
+
+```json
+{"style":"gentle piano instrumental","instrumental":true,"seed":42}
+```
+
+Use a new directory for each stage. Each command reads the result of the
+previous stage, so you can stop and resume without generating another score.
+
+```bash
+mere.run music yue2 validate request.json
+mere.run music yue2 plan --request request.json --output ./score-stage
+mere.run music yue2 semantic ./score-stage --output ./semantic-stage
+mere.run music yue2 synthesize ./semantic-stage --output ./acoustic-stage
+mere.run music yue2 inspect ./acoustic-stage
+mere.run music yue2 decode ./acoustic-stage --output ./piano.wav
+```
+
+`inspect` checks a saved stage without loading a model. `decode` needs only the
+decoder to render the saved latents. To change notes, copy and edit the ABC
+score, then supply it to a new run with `music generate --abc-file`. Keep
+the original stage files intact so their hashes still match.
+
+### Transcribe or cover a recording
+
+SheetSage2 transcribes audio into a score. Review its terms before running
+the pull command. Use your own recording as `source.wav`. `transcribe` saves
+the analysis and score. `cover` starts from the recording and uses the
+style in `request.json` to generate a new performance.
+
+```bash
+mere.run model pull music-sheetsage2 --accept-model-license
+mere.run music yue2 transcribe ./source.wav --melody-only --output ./transcription
+mere.run music yue2 cover ./source.wav --request request.json --output ./cover
+```
+
+If you already have a two-voice YuE2 score, you can move the vocal melody
+to the instrumental part without transcribing the recording again.
+
+```bash
+mere.run music yue2 instrumentalize ./song.abc --output ./instrumental.abc
+```
+
+SheetSage2 uses overlapping audio windows. The released weights passed checks
+on a known melody and a six-minute recording. Check the resulting notes and
+timing on your material before relying on the transcription.
+
+### Run a batch or serve YuE2
+
+Save one job per line in `requests.jsonl`. Give each job a unique ID.
+
+```jsonl
+{"id":"piano-1","request":{"style":"solo piano","instrumental":true,"seed":42}}
+{"id":"piano-2","request":{"style":"solo piano","instrumental":true,"seed":43}}
+```
+
+```bash
+mere.run music yue2 batch ./requests.jsonl --output ./batch-runs --validate-only
+mere.run music yue2 batch ./requests.jsonl --output ./batch-runs
+```
+
+The first pass checks the input without creating output files. The second
+prints one JSON result per line. Check each result because a failed job
+doesn't stop subsequent jobs.
+
+To copy an installed pipeline for offline use, export it to a new directory.
+On the destination Mac, pass the directory to `--model`. To accept queued
+requests on this Mac, start the local server.
+
+```bash
+mere.run music yue2 export --output ./offline-yue2
+mere.run music yue2 serve --output ./server-runs --port 8082
+```
+
+Send a single request like `request.json` to `POST /v1/jobs`. Use the returned
+ID with `GET /v1/jobs/{id}` to check progress or `POST /v1/jobs/{id}/cancel`
+to stop a job. The server retains stage files on disk. Its job status resets
+when you restart the process.
+
+### Qualification limits
 
 This path is experimental. Local numerical fixtures cover the native math.
 The released checkpoints passed five bounded generation runs, including a
@@ -416,6 +502,9 @@ For controls, duration boundaries, and seed behavior, run
 `separation.json`. The instrumental is computed from the decoded mixture minus
 the vocal estimate, so the two stems close back to the exact working mixture.
 The JSON manifest is also emitted on stdout; progress stays on stderr.
+
+The [RoFormer implementation report](../architecture/music-source-separation-roformer-report.md)
+describes the original two-stem pipeline and its validation.
 
 The `music-separate-bs-roformer-4stem` profile uses the same native
 band-split graph with its separately pinned 384-dimensional, eight-layer

@@ -95,6 +95,14 @@ continue to read the live command declarations.
 
 ## Runtime families
 
+`TextChatFamily(managedModel:)` and `resolveFamily` recognize a listed
+model's current and previous IDs without a runtime lookup for the alias.
+Keep the families in the catalog canonical.
+Register renames once in [`MereRunModelIDs`](../MereRunModelIDs/KnownModelID.swift),
+which also backs `ManagedModelID`. A previously serialized catalog keeps any
+old names it lists explicitly. Unlisted models, paths and repository names
+still go to the caller's identifier with their original spelling.
+
 A capability that loads a model declares `routing`
 (`CommandCapabilityRouting.swift`): the `families` of code paths that can run
 it, each with its managed model ids and any `selectors` (flag values that pick

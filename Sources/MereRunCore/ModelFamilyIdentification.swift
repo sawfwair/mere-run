@@ -50,8 +50,7 @@ public enum ModelFamilyIdentifier {
             // Give an old ID the same runtime probe as its canonical spelling.
             if ManagedModelID.legacyAliases[model.lowercased()] != nil,
                let routing = MereRunCapabilityCatalog.command(id: capabilityID)?.routing,
-               !routing.families.contains(where: { $0.models.contains(spec.id) }),
-               !routing.identifiedModels.contains(spec.id), routing.excludedModel(id: spec.id) == nil {
+               !routing.declaresModel(spec.id) {
                 return probes[capabilityID]?(spec.id, invocation)
             }
             return .managedModel(spec.id)

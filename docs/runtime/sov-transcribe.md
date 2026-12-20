@@ -261,6 +261,9 @@ establish actual execution or an end-to-end speedup.
 
 ## Ownership and validation
 
+For results on Apple Silicon, see the [custom Metal kernel tests](../qualification/sov-transcribe-custom-metal-2026-11-13.md)
+and [portable Q8 bundle tests](../qualification/sov-transcribe-portable-bundle-2026-11-15.md).
+
 - `AudioSOVTranscribeModel` owns the encoder, projector, DFlash model, and greedy
   verifier. `MereRunGemmaModel` supplies target computation and attention caches.
 - `AudioSTT/SOVTranscribe` owns typed processor checks, tokenizer input, checkpoint

@@ -13,7 +13,7 @@ and start the local development server, run:
 
 ```bash
 brew install node pnpm
-pnpm install
+pnpm install --frozen-lockfile
 pnpm docs:dev
 ```
 
@@ -23,11 +23,20 @@ To build the static site, run:
 pnpm docs:build
 ```
 
+Run `pnpm docs:preview` to inspect the static build. The build checks
+internal destinations, heading anchors, and navigation from the home page.
+To test deployment under a URL prefix, run `DOCS_BASE=/preview/ pnpm docs:build`.
+Rebuild without `DOCS_BASE` for the default site.
+
 The GitHub Pages workflow at `.github/workflows/docs.yml` builds the site for
-pull requests. On `main`, it also deploys the output to
+pull requests that change the docs, README, or site configuration. On `main`,
+it also deploys the output to
 [docs.mere.run](https://docs.mere.run/).
 
 ## Start here
+
+For help with the terminal, missing weights, or a local API connection,
+see [Troubleshoot on Mac](./troubleshooting.md).
 
 If you're new to the repository, read these pages in order:
 
@@ -109,6 +118,7 @@ family, model management, and the local API server.
 
 ### Repository guides
 
+- [Swift package example](./repository-tour.md#use-the-swift-package-in-a-mac-project) for Mac clients
 - [Repository tour](./repository-tour.md): top-level layout, SwiftPM targets,
   and where each subsystem lives
 - [Development workflow](./development-workflow.md): day-to-day edit, build,
@@ -171,7 +181,13 @@ After adding, renaming, removing, or redescribing a command, run:
 - A generated command inventory differs from the CLI configuration.
 - A top-level command lacks a canonical docs owner or sidebar entry.
 - A runtime guide is absent from the sidebar.
-- A command invocation in Markdown names a subcommand that no longer exists.
+- The written CLI reference omits a runnable command outside the generated tree.
+- An invocation in the README or docs names a command that no longer exists.
+- A managed model example in the README, docs, offline guides, or skills
+  triggers a capability warning or rejection.
+
+`ManagedModelCatalogTests` also checks primary models, companion sources,
+and the migration table for previous IDs.
 
 ## What this docs set is for
 

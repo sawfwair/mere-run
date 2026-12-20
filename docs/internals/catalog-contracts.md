@@ -8,6 +8,7 @@ need to change.
 
 | Surface | Owner | Reading order |
 | --- | --- | --- |
+| Canonical model IDs and previous spellings | `MereRunModelIDs` | `KnownModelID.swift`, then `ManagedModelID.swift` in ModelKit and `CommandCapabilityRouting.swift` in Contract |
 | Managed model discovery | `MereRunCore` | `ManagedModelCatalog.swift`, the matching `ManagedModelCatalog+*.swift` family file, then `ManagedModelSpec.swift` |
 | Model API capabilities | `MereRunCore` | `ManagedModelAPIProfile.swift`, then the profile that the model's catalog definition assigns |
 | Installed model validation | `MereRunCore` | `ManagedModelSpec+Validation.swift`, then the referenced family resource validator |
@@ -22,6 +23,13 @@ need to change.
 ## Contracts to preserve
 
 ### Model discovery
+
+Register each previous ID once in `KnownModelID.legacyAliases`, pointing
+directly to its canonical case. This lets the portable command catalog and
+ModelKit share the mapping without bringing storage or runtime dependencies
+into Contract. Keep the [migration guide](../runtime/model-management.md#model-id-aliases)
+in sync. A command resolves an alias when it declares the canonical model.
+Otherwise, its identifier receives the exact input, including local paths.
 
 `ManagedModelCatalog.allSpecs` assembles family definitions explicitly, in
 public inventory order. Keep that order: a repository alias resolves to the

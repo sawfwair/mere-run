@@ -22,6 +22,10 @@ Core retains resource loading and generation for these families.
 - `NativeChatRuntime*.swift` and `ChatGenerationOperation.swift`: shared native
   chat selection, adapter protocol dispatch (`NativeChatRuntime+Adapters.swift`),
   invocation, diagnostics, and awaited operation cleanup.
+  Add a factory to `NativeChatRuntime` for a new generator. Use
+  `BoundChatRuntimeAdapter` for standard behavior or implement
+  `NativeChatRuntimeAdapter` for a specialized runtime. Keep exhaustive
+  switches over known engines and families inside the package.
 - `ImageGenerationOptions.swift` and `ImageGenerationPlan.swift`: typed image
   inputs, model selection, effective sampling, conditioning, and validation.
 - `ImageGenerationOperation.swift`: image preparation, executor invocation,

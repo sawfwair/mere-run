@@ -19,22 +19,22 @@ The following keys are available:
   the full token, pass `--reveal` to `get`.
 - `hf-endpoint`: alternative Hugging Face endpoint for managed downloads.
 
-```bash
-swift run mere.run config set hf-token hf_xxxxxxxx
-swift run mere.run config get hf-token --reveal
-swift run mere.run config list
-```
-
-To keep the token out of process arguments in scripts and GUI launchers, pass it
-through an environment variable:
+To store a token from Terminal on macOS, run the first line, enter your
+token at the hidden prompt, and press Return. Then run the remaining lines.
+The final check shows a masked value.
 
 ```bash
-export MERERUN_CONFIG_VALUE=hf_xxxxxxxx
-swift run mere.run config set hf-token --from-env MERERUN_CONFIG_VALUE
+read -rs MERERUN_CONFIG_VALUE
+export MERERUN_CONFIG_VALUE
+mere.run config set hf-token --from-env MERERUN_CONFIG_VALUE
 unset MERERUN_CONFIG_VALUE
+mere.run config get hf-token
 ```
 
-The macOS Studio Settings screen uses this environment-backed path.
+If a launcher already provides a token in `HF_TOKEN`, you can use
+`mere.run config set hf-token --from-env HF_TOKEN`. Studio also uses an
+environment variable to pass the token to `config set`. To stop using the
+saved token, run `mere.run config unset hf-token`.
 
 Environment variables take precedence over the configuration file. The Hugging
 Face token resolves from `HF_TOKEN`, then `HUGGING_FACE_HUB_TOKEN`, and then the
@@ -168,6 +168,7 @@ When DSpark prefilled the prompt, the checkpoint also holds the draft's KV and
 last target features, and only a DSpark request reuses it. A reused prefix ends
 before the first image, because image positions hold placeholder tokens.
 
+<a name="mererun-nemochonk-prefix-kv-cache"></a>
 ### `MERERUN_NEMOCHONK_PREFIX_KV_CACHE`
 
 Native NemoChonk Metal reuses the last long text prompt by default in
@@ -332,6 +333,7 @@ maximize the match rate. This mode is disabled by default because the selected a
 acceptance economics measured below the pipelined sampled decode path at long
 context.
 
+<a name="mererun-gemma4-prompt-lookup"></a>
 ### `MERERUN_GEMMA4_PROMPT_LOOKUP`
 
 Draft-model-free speculation for Gemma 4 12B greedy (temperature 0)
@@ -590,6 +592,7 @@ migrate an MTP request that is already running.
 The `Q35` name is an internal compatibility prefix for the Qwen-family runtime;
 the public managed model IDs retain their Qwen release names.
 
+<a name="mererun-q35-packed-greedy-verification"></a>
 ### `MERERUN_Q35_PACKED_GREEDY_VERIFICATION`
 
 Set to `1`, `true`, or `on` to batch draft and target token IDs into one
@@ -615,6 +618,7 @@ The layout preserves serial arithmetic in synthetic GPU tests. Full-model
 output and throughput qualification remain pending; the default is unchanged.
 See the [component results](benchmarks/qwen38-exact-q4-verification-2026-11-08.md).
 
+<a name="mererun-q38-m5-verification"></a>
 ### `MERERUN_Q38_M5_VERIFICATION`
 
 The Metal 4 matrix backend is automatic for eligible DFlash 2 text requests on
@@ -672,6 +676,7 @@ DFlash 2 route; its serial calls use the same padded matrix tile and
 have not been tuned for standalone throughput. The repository gate passed;
 broader quality evaluation remains pending.
 
+<a name="mererun-q35-dflash2"></a>
 ### `MERERUN_Q35_DFLASH2`
 
 Qwen3.8 27B Q4 automatically uses the installed `dflash2/` companion for eligible

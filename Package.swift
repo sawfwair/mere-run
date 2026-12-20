@@ -955,8 +955,16 @@ targets.append(
 
 targets.append(
   .target(
-    name: "MereRunContract",
+    name: "MereRunModelIDs",
     dependencies: [],
+    path: "Sources/MereRunModelIDs"
+  )
+)
+
+targets.append(
+  .target(
+    name: "MereRunContract",
+    dependencies: ["MereRunModelIDs"],
     path: "Sources/MereRunContract",
     exclude: [
       "README.md"
@@ -1011,7 +1019,7 @@ targets.append(
 targets.append(
   .target(
     name: "MereRunModelKit",
-    dependencies: [.product(name: "Crypto", package: "swift-crypto")],
+    dependencies: ["MereRunModelIDs", .product(name: "Crypto", package: "swift-crypto")],
     path: "Sources/MereRunModelKit",
     exclude: ["README.md"]
   )
