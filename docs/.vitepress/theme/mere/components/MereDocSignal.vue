@@ -27,10 +27,7 @@ const lastUpdated = computed(() => {
 
 <template>
   <aside class="mere-doc-signal" aria-label="Current docs section">
-    <div>
-      <span class="mere-doc-signal-label">{{ section.label }}</span>
-      <p>{{ section.detail }}</p>
-    </div>
+    <span class="mere-doc-signal-label">{{ section.label }}</span>
     <nav class="mere-doc-signal-links" aria-label="Related docs">
       <a :href="withBase(section.primaryHref)">{{ section.primaryText }}</a>
       <a :href="withBase(section.secondaryHref)">{{ section.secondaryText }}</a>

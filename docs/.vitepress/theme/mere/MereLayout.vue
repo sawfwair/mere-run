@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed } from 'vue'
-import DefaultTheme from 'vitepress/theme'
+import DefaultTheme from 'vitepress/theme-without-fonts'
 import MereAtlasMap from './components/MereAtlasMap.vue'
 import MereDocSignal from './components/MereDocSignal.vue'
 import MereDocsNetwork from './components/MereDocsNetwork.vue'
@@ -24,7 +24,7 @@ const keyColorStyle = computed(() => ({
   <div class="mere-docs-theme" :style="keyColorStyle">
     <Layout>
       <template #nav-bar-title-before>
-        <span class="mere-nav-mark" aria-hidden="true" />
+        <span class="wordmark" aria-hidden="true">mere<span>.</span></span>
       </template>
       <template #home-hero-image>
         <MereRunProof v-if="themeConfig.hero === 'run-proof'" />

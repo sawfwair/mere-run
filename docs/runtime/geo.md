@@ -139,11 +139,33 @@ ceiling below 32 GB of unified memory.
 ## Encode multisensor observations with OlmoEarth v1.2
 
 `geo olmoearth` accepts one or more primary OlmoEarth imagery modalities and
-emits a spatial feature grid for each one.
+emits a spatial feature grid for each one. You can try the
+[harbour example](https://mere.run/showcase/#earth-observation-proof)
+with a Sentinel-2 input.
+
+The managed pull supplies the upstream PyTorch weights. Convert them once
+from a [source checkout](https://github.com/sawfwair/mere-run) with
+[uv](https://docs.astral.sh/uv/) and Python. Review the
+[OlmoEarth Artifact License](https://huggingface.co/allenai/OlmoEarth-v1_2-Base/blob/581aa9baaa7aed4348c0903617eb92ee9f89e2ec/LICENSE.txt)
+before accepting it. Use a separate output directory because the converter
+writes its own `config.json` and the downloaded file can link to the shared
+cache.
 
 ```bash
-mere.run model pull vision-embed-olmoearth-v12-base --accept-model-license
+source_dir="$(mere.run model pull vision-embed-olmoearth-v12-base --accept-model-license --quiet)"
+uv run --with torch python scripts/convert-olmoearth-v12-mlx.py \
+  --variant base \
+  --weights "$source_dir/weights.pth" \
+  --configuration "$source_dir/config.json" \
+  --output ./olmoearth-base
+```
+
+Save your input as `observations.safetensors` and pass the converted directory
+to `--model` on every run.
+
+```bash
 mere.run geo olmoearth observations.safetensors \
+  --model ./olmoearth-base \
   --output spatial-embeddings.safetensors \
   --patch-size 4 \
   --input-resolution 10 \
