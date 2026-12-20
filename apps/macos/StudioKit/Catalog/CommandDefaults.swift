@@ -237,7 +237,6 @@ package enum CommandDefaults {
             .value(\.port, 8080),
             .value(\.contextSize, 32_768)
         ]),
-        (.openWebui, [.value(\.host, "0.0.0.0"), .value(\.port, 8080)]),
         (.evaluationPackValidate, [.value(\.json, true)]),
         (.evaluationRun, [.value(\.json, true), .value(\.dryRun, true)]),
         (.evaluationPromote, [.value(\.json, true)]),

@@ -123,8 +123,22 @@ except `/health`, including the `/v1/*` and `/runtime/*` routes. The
 `--api-key` option takes precedence.
 
 The key is optional for a loopback-only server and required for a non-loopback
-bind. `mere.run status` also reads it when it probes `/v1/models`, and
-`mere.run open-webui quickstart` uses it as its default API key.
+bind. `mere.run status` also reads it when it probes `/v1/models`.
+
+The [Open WebUI quickstart](./runtime/api-server.md#open-webui-companion)
+generates a random API key when it starts both services on loopback and
+you haven't supplied one. Set a private, single-line key without semicolons
+when reusing either service or binding the API outside loopback.
+
+### `MERERUN_OPEN_WEBUI_ADMIN_PASSWORD`
+
+Sets the password for the first Open WebUI admin and signs in to configure
+the model connection. The default account is `admin@example.com`. Supply
+the existing password when reusing a volume. Changing the environment
+variable doesn't reset a stored password. The CLI needs the password unless
+you skip both Docker startup and configuration, or only preview the plan.
+`--admin-password` takes precedence. Prefer the environment to keep the
+password out of shell history and process arguments.
 
 ## Runtime experiments
 

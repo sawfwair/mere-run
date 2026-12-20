@@ -1181,64 +1181,93 @@ for a same-host client. Open WebUI is installed separately from mere.run.
 
 ### Preview the Docker quickstart
 
-The quickstart starts the API on `0.0.0.0:8080` for container access.
-This differs from the loopback default of `api serve`. It publishes the
-WebUI on `127.0.0.1:3000` with WebUI authentication disabled. Keep this
-test interface on loopback.
-
-The plan prints the resolved API key. Use a disposable value for the
-preview and keep real keys out of logs and shared terminal output.
+The quickstart starts the API on `127.0.0.1:8080` and publishes Open WebUI
+on `127.0.0.1:3000`. Preview the steps without starting services. The plan
+shows environment variable names. It omits the API key and password.
 
 ```bash
-MERERUN_API_KEY=preview-only mere.run open-webui quickstart --dry-run
+mere.run open-webui quickstart --dry-run
 ```
 
 ### Start the Docker quickstart
 
-Start Docker. Set `MERERUN_API_KEY` and `MERERUN_OPEN_WEBUI_ADMIN_PASSWORD`
-in the terminal. The quickstart falls back to `change-me` and `admin`
-respectively. Neither fallback is a private credential. The CLI forwards
-the key to subprocesses and the container, so use a separate key for this
-setup. An admin password alone doesn't enable WebUI authentication.
-
-On a Mac, enter a new value at each `read` prompt, then run the next line.
-The checks below stop the launch if either variable is empty.
+Start Docker and install the models you want to serve. Set a new, private
+admin password. In a Mac terminal, run the first line, enter your password
+at the hidden prompt, and press Return. Then run the remaining lines.
 
 ```bash
-read -rs MERERUN_API_KEY
-read -rs MERERUN_OPEN_WEBUI_ADMIN_PASSWORD
-export MERERUN_API_KEY MERERUN_OPEN_WEBUI_ADMIN_PASSWORD
+IFS= read -rs MERERUN_OPEN_WEBUI_ADMIN_PASSWORD
+export MERERUN_OPEN_WEBUI_ADMIN_PASSWORD
+mere.run open-webui quickstart
 ```
 
-With the [configured models](../cli.md#mere-run-open-webui-quickstart)
-already installed, run the following command. To download missing models
-first, review their [terms](../model-sources.md#restricted-model-downloads)
-and add `--pull`. Add `--accept-model-license` only if you accept those terms.
+Open `http://127.0.0.1:3000` and sign in as `admin@example.com` with that
+password. Use `--admin-email` to choose another address at first startup.
+The container enables authentication and disables signups. Keep your
+password in a password manager. Docker administrators can inspect container
+environment variables, including the key and the initial password. Only
+use a trusted Docker daemon and image.
 
-```bash
-test -n "$MERERUN_API_KEY" && test -n "$MERERUN_OPEN_WEBUI_ADMIN_PASSWORD" &&
-  mere.run open-webui quickstart
-```
+For a new loopback pair the CLI generates a fresh API key unless you set
+`MERERUN_API_KEY`. To share the key with other clients, set your own before
+launch. Supply it when using `--skip-server`, `--skip-docker` or a
+non-loopback API bind. Use a single-line key without semicolons. Prefer
+environment variables over `--api-key` and `--admin-password` to keep
+values out of process arguments and shell history.
 
-The quickstart starts the server and container, configures the chat model
-picker, points retrieval at `/v1/embeddings`, and disables image editing for
-the smoke test. `--reset` removes the existing container **and its data
-volume**. Use it only to discard a test installation.
+The WebUI must stay on loopback. If you need remote access, use a protected
+HTTPS endpoint. A non-loopback `--host` exposes the API on that interface.
+On a Mac the Docker client uses `http://host.docker.internal:8080/v1`.
+The command configures chat, vision and embeddings and leaves image editing
+off.
+
+See the [configured models](../cli.md#mere-run-open-webui-quickstart).
+Use `--pull` to install missing models. Check their
+[terms](../model-sources.md#restricted-model-downloads) first and add
+`--accept-model-license` only if you accept them.
+
+Open WebUI documents [admin account creation on a fresh installation](https://docs.openwebui.com/reference/env-configuration/#webui_admin_email).
+The CLI uses [Docker environment variables](https://docs.docker.com/reference/cli/docker/container/run/#env)
+to pass credentials to the container.
+
+### Upgrade an existing installation
+
+The default Docker volume is now `open-webui-mere-run-auth`. It keeps
+the old `open-webui-mere-run` volume separate. Back up earlier data before
+changing containers. If the old container name is in use, stop that
+container and choose a different `--container-name`. Use a fresh volume
+for an installation that previously had authentication disabled.
+Changing a bootstrap password doesn't change an existing account.
+
+If you let quickstart generate an API key, it stays with that server and
+container. To start a new pair after stopping the API, stop and remove only
+the quickstart container in Docker. Keep the named volume. Run quickstart
+again with the existing admin password to keep your account and chats
+and generate a new key.
+
+To reuse an authenticated container, set its current admin password and the
+server's API key. Pass `--skip-docker` and, if the API is running,
+`--skip-server`. Supply `--admin-email` if the account differs. The CLI
+checks whether authentication is enabled before sending login details.
+
+`--skip-configure` skips the admin API calls. A new Docker launch still
+needs the password to create the account. `--reset` deletes the selected
+container and volume. Use it only if you intend to discard their data.
 
 ### Run the smoke tests
 
 For a disposable test environment, use the [manual Docker setup](#docker-bridge)
-below. Wait for the UI on port 3000. In the container terminal, keep
-`MERERUN_API_KEY` set to the server's key and run the test from the repository
-root. It sends inference requests.
+below. In the container terminal, keep `MERERUN_API_KEY` and
+`MERERUN_OPEN_WEBUI_ADMIN_PASSWORD` set. Run the test from the repository
+root. It sends inference requests. `scripts/smoke-open-webui.sh print-env`
+prints a template with variable references and no secret values.
 
 ```bash
 MERERUN_OPENWEBUI_TEXT_MODEL=text-chat-gemma4-12b \
   scripts/smoke-open-webui.sh live-smoke
 ```
 
-`live-smoke` waits for Open WebUI, signs in to the disposable no-auth smoke
-admin user, filters the OpenAI chat connection to the configured text and vision
+`live-smoke` waits for Open WebUI, signs in as the admin, filters the OpenAI chat connection to the configured text and vision
 chat IDs, imports per-model metadata wrappers, sends text and vision chat
 through Open WebUI's own proxy, then exercises the direct mere.run API surface
 and the Open WebUI model list. Use `configure`, `proxy-smoke`, `api-smoke`, and
@@ -1246,7 +1275,8 @@ and the Open WebUI model list. Use `configure`, `proxy-smoke`, `api-smoke`, and
 
 ### Docker bridge
 
-Start the API on the Mac with the private key you set above. The
+For this manual setup, set `MERERUN_API_KEY` to a private value in
+both terminals. Start the API on your Mac. The
 [Docker Desktop host name](https://docs.docker.com/desktop/features/networking/networking-how-tos/)
 lets the container contact the host.
 
@@ -1254,32 +1284,37 @@ lets the container contact the host.
 mere.run api serve \
   --engine text-chat-gemma4 \
   --model text-chat-gemma4-12b \
-  --host 0.0.0.0 \
+  --host 127.0.0.1 \
   --port 8080
 ```
 
-Leave the API running. In a second terminal, export the same `MERERUN_API_KEY`.
-This example disables WebUI authentication and [publishes the UI on
-loopback](https://docs.docker.com/engine/network/port-publishing/). Use a
-fresh data volume.
+Leave the API running. In the other terminal, export
+`MERERUN_OPEN_WEBUI_ADMIN_PASSWORD` too. This example uses a fresh volume
+and [publishes the UI on loopback](https://docs.docker.com/engine/network/port-publishing/).
+Sign in as `admin@example.com`.
 
 ```bash
 DEFAULT_MODEL_METADATA='{"capabilities":{"file_context":true,"vision":false,"file_upload":true,"web_search":false,"image_generation":true,"code_interpreter":false,"terminal":false,"citations":true,"status_updates":true,"builtin_tools":true}}'
+(
+export OPENAI_API_KEY="${MERERUN_API_KEY:?}"
+export OPENAI_API_KEYS="$OPENAI_API_KEY" RAG_OPENAI_API_KEY="$OPENAI_API_KEY"
+export IMAGES_OPENAI_API_KEY="$OPENAI_API_KEY" IMAGES_EDIT_OPENAI_API_KEY="$OPENAI_API_KEY"
+export AUDIO_TTS_OPENAI_API_KEY="$OPENAI_API_KEY" AUDIO_STT_OPENAI_API_KEY="$OPENAI_API_KEY"
+export WEBUI_ADMIN_PASSWORD="${MERERUN_OPEN_WEBUI_ADMIN_PASSWORD:?}"
 docker run -d \
   --name open-webui \
   --restart unless-stopped \
   -p 127.0.0.1:3000:8080 \
-  --add-host=host.docker.internal:host-gateway \
   -e OPENAI_API_BASE_URL=http://host.docker.internal:8080/v1 \
   -e OPENAI_API_BASE_URLS=http://host.docker.internal:8080/v1 \
-  -e OPENAI_API_KEY="$MERERUN_API_KEY" \
-  -e OPENAI_API_KEYS="$MERERUN_API_KEY" \
+  -e OPENAI_API_KEY \
+  -e OPENAI_API_KEYS \
   -e DEFAULT_MODELS=text-chat-gemma4-12b \
   -e DEFAULT_MODEL_PARAMS='{"function_calling":"native"}' \
   -e DEFAULT_MODEL_METADATA="$DEFAULT_MODEL_METADATA" \
   -e RAG_EMBEDDING_ENGINE=openai \
   -e RAG_OPENAI_API_BASE_URL=http://host.docker.internal:8080/v1 \
-  -e RAG_OPENAI_API_KEY="$MERERUN_API_KEY" \
+  -e RAG_OPENAI_API_KEY \
   -e RAG_EMBEDDING_MODEL=text-embed-qwen3-0.6b \
   -e ENABLE_IMAGE_GENERATION=True \
   -e ENABLE_IMAGE_EDIT=False \
@@ -1290,23 +1325,25 @@ docker run -d \
   -e IMAGE_EDIT_MODEL=qwen-image-edit \
   -e IMAGE_EDIT_SIZE=1024x1024 \
   -e IMAGES_OPENAI_API_BASE_URL=http://host.docker.internal:8080/v1 \
-  -e IMAGES_OPENAI_API_KEY="$MERERUN_API_KEY" \
+  -e IMAGES_OPENAI_API_KEY \
   -e IMAGES_EDIT_OPENAI_API_BASE_URL=http://host.docker.internal:8080/v1 \
-  -e IMAGES_EDIT_OPENAI_API_KEY="$MERERUN_API_KEY" \
+  -e IMAGES_EDIT_OPENAI_API_KEY \
   -e AUDIO_TTS_ENGINE=openai \
   -e AUDIO_TTS_MODEL=speech-tts-qwen3-1.7b-voicedesign \
   -e AUDIO_TTS_VOICE=nova \
   -e AUDIO_TTS_OPENAI_API_BASE_URL=http://host.docker.internal:8080/v1 \
-  -e AUDIO_TTS_OPENAI_API_KEY="$MERERUN_API_KEY" \
+  -e AUDIO_TTS_OPENAI_API_KEY \
   -e AUDIO_TTS_OPENAI_PARAMS='{"response_format":"wav"}' \
   -e AUDIO_STT_ENGINE=openai \
   -e AUDIO_STT_MODEL=speech-asr-parakeet-tdt-0.6b-v3 \
   -e AUDIO_STT_OPENAI_API_BASE_URL=http://host.docker.internal:8080/v1 \
-  -e AUDIO_STT_OPENAI_API_KEY="$MERERUN_API_KEY" \
+  -e AUDIO_STT_OPENAI_API_KEY \
   -e ENABLE_PERSISTENT_CONFIG=False \
-  -e WEBUI_AUTH=False \
-  -v open-webui:/app/backend/data \
+  -e WEBUI_AUTH=True -e ENABLE_SIGNUP=False \
+  -e WEBUI_ADMIN_EMAIL=admin@example.com -e WEBUI_ADMIN_PASSWORD \
+  -v open-webui-auth:/app/backend/data \
   ghcr.io/open-webui/open-webui:main
+)
 ```
 
 The environment variables in the Docker command preconfigure Open WebUI on a
@@ -1331,21 +1368,19 @@ the same values in the admin UI:
 
 ### Docker Compose host path
 
-Keep mere.run on the host and run only Open WebUI in Docker. Use this path for
-Linux or LAN workstations because the mere.run
-process owns the local model store and runtime/GPU setup while Open WebUI keeps
-its persistent app data in a Docker volume.
+Keep mere.run on your Mac and run Open WebUI in Docker. Set a private
+`MERERUN_API_KEY` for the host process before you start it.
 
 ```bash
 mere.run api serve \
   --engine text-chat-gemma4 \
   --model text-chat-gemma4-12b \
-  --host 0.0.0.0 \
+  --host 127.0.0.1 \
   --port 8080
 ```
 
 Keep the API running. In a second terminal, export the same `MERERUN_API_KEY`
-and a separate, stable `WEBUI_SECRET_KEY`. [Compose reads these values
+and `MERERUN_OPEN_WEBUI_ADMIN_PASSWORD`. Set a separate, stable `WEBUI_SECRET_KEY`. [Compose reads these values
 from your shell](https://docs.docker.com/compose/how-tos/environment-variables/variable-interpolation/).
 Keep them out of version control. Create `open-webui-mere-run/.env` with
 the remaining settings.
@@ -1368,11 +1403,12 @@ services:
     restart: unless-stopped
     ports:
       - "${OPEN_WEBUI_BIND:-127.0.0.1}:3000:8080"
-    extra_hosts:
-      - "host.docker.internal:host-gateway"
     environment:
       WEBUI_URL: ${OPEN_WEBUI_URL:-http://localhost:3000}
       WEBUI_AUTH: "True"
+      ENABLE_SIGNUP: "False"
+      WEBUI_ADMIN_EMAIL: admin@example.com
+      WEBUI_ADMIN_PASSWORD: ${MERERUN_OPEN_WEBUI_ADMIN_PASSWORD:?Set MERERUN_OPEN_WEBUI_ADMIN_PASSWORD}
       WEBUI_SECRET_KEY: ${WEBUI_SECRET_KEY:?Set WEBUI_SECRET_KEY}
       ENABLE_PERSISTENT_CONFIG: "True"
       OPENAI_API_BASE_URL: ${MERERUN_OPENWEBUI_API_URL:-http://host.docker.internal:8080/v1}
@@ -1404,10 +1440,10 @@ services:
       AUDIO_STT_OPENAI_API_BASE_URL: ${MERERUN_OPENWEBUI_API_URL:-http://host.docker.internal:8080/v1}
       AUDIO_STT_OPENAI_API_KEY: ${MERERUN_API_KEY:?Set MERERUN_API_KEY}
     volumes:
-      - open-webui:/app/backend/data
+      - open-webui-auth:/app/backend/data
 
 volumes:
-  open-webui:
+  open-webui-auth:
 ```
 
 Then run:
@@ -1417,8 +1453,9 @@ cd open-webui-mere-run
 docker compose up -d
 ```
 
-For Open WebUI on a different machine, set `MERERUN_OPENWEBUI_API_URL` to the
-mere.run host's LAN URL, for example `http://192.0.2.50:8080/v1`. Keep
+Sign in as `admin@example.com`. To connect across machines, use an HTTPS
+endpoint for `MERERUN_OPENWEBUI_API_URL`, such as `https://inference.example.com/v1`.
+Keep
 `WEBUI_AUTH=True`, keep a stable `WEBUI_SECRET_KEY`, and pin
 `OPEN_WEBUI_IMAGE` to a tested release tag before treating the instance as
 shared or production-like.
@@ -1427,21 +1464,23 @@ shared or production-like.
 
 Start `mere.run api serve` on loopback in one terminal. Use another
 terminal for Open WebUI and export the same `MERERUN_API_KEY` in both.
-This configuration disables WebUI authentication for a local trial.
+Set `MERERUN_OPEN_WEBUI_ADMIN_PASSWORD` in the second terminal and use a
+fresh data directory. Sign in as `admin@example.com`.
 
 ```bash
 python3.11 -m pip install --upgrade open-webui
+export DATA_DIR="$HOME/.open-webui-mere-run-auth"
 DEFAULT_MODEL_METADATA='{"capabilities":{"file_context":true,"vision":false,"file_upload":true,"web_search":false,"image_generation":true,"code_interpreter":false,"terminal":false,"citations":true,"status_updates":true,"builtin_tools":true}}'
 OPENAI_API_BASE_URL=http://127.0.0.1:8080/v1 \
 OPENAI_API_BASE_URLS=http://127.0.0.1:8080/v1 \
-OPENAI_API_KEY="$MERERUN_API_KEY" \
+OPENAI_API_KEY="${MERERUN_API_KEY:?}" \
 OPENAI_API_KEYS="$MERERUN_API_KEY" \
 DEFAULT_MODELS=text-chat-gemma4-12b \
 DEFAULT_MODEL_PARAMS='{"function_calling":"native"}' \
 DEFAULT_MODEL_METADATA="$DEFAULT_MODEL_METADATA" \
 RAG_EMBEDDING_ENGINE=openai \
 RAG_OPENAI_API_BASE_URL=http://127.0.0.1:8080/v1 \
-RAG_OPENAI_API_KEY="$MERERUN_API_KEY" \
+RAG_OPENAI_API_KEY="${MERERUN_API_KEY:?}" \
 RAG_EMBEDDING_MODEL=text-embed-qwen3-0.6b \
 ENABLE_IMAGE_GENERATION=True \
 ENABLE_IMAGE_EDIT=False \
@@ -1452,21 +1491,23 @@ IMAGE_EDIT_ENGINE=openai \
 IMAGE_EDIT_MODEL=qwen-image-edit \
 IMAGE_EDIT_SIZE=1024x1024 \
 IMAGES_OPENAI_API_BASE_URL=http://127.0.0.1:8080/v1 \
-IMAGES_OPENAI_API_KEY="$MERERUN_API_KEY" \
+IMAGES_OPENAI_API_KEY="${MERERUN_API_KEY:?}" \
 IMAGES_EDIT_OPENAI_API_BASE_URL=http://127.0.0.1:8080/v1 \
-IMAGES_EDIT_OPENAI_API_KEY="$MERERUN_API_KEY" \
+IMAGES_EDIT_OPENAI_API_KEY="${MERERUN_API_KEY:?}" \
 AUDIO_TTS_ENGINE=openai \
 AUDIO_TTS_MODEL=speech-tts-qwen3-1.7b-voicedesign \
 AUDIO_TTS_VOICE=nova \
 AUDIO_TTS_OPENAI_API_BASE_URL=http://127.0.0.1:8080/v1 \
-AUDIO_TTS_OPENAI_API_KEY="$MERERUN_API_KEY" \
+AUDIO_TTS_OPENAI_API_KEY="${MERERUN_API_KEY:?}" \
 AUDIO_TTS_OPENAI_PARAMS='{"response_format":"wav"}' \
 AUDIO_STT_ENGINE=openai \
 AUDIO_STT_MODEL=speech-asr-parakeet-tdt-0.6b-v3 \
 AUDIO_STT_OPENAI_API_BASE_URL=http://127.0.0.1:8080/v1 \
-AUDIO_STT_OPENAI_API_KEY="$MERERUN_API_KEY" \
+AUDIO_STT_OPENAI_API_KEY="${MERERUN_API_KEY:?}" \
 ENABLE_PERSISTENT_CONFIG=False \
-WEBUI_AUTH=False \
+WEBUI_AUTH=True ENABLE_SIGNUP=False \
+WEBUI_ADMIN_EMAIL=admin@example.com \
+WEBUI_ADMIN_PASSWORD="${MERERUN_OPEN_WEBUI_ADMIN_PASSWORD:?}" \
 open-webui serve --host 127.0.0.1 --port 3000
 ```
 
@@ -1488,43 +1529,45 @@ example.
 ### Same-host uv setup
 
 With uv installed, start `mere.run api serve` in one terminal. Use the
-same API key in the second terminal and keep this unauthenticated UI on
-loopback.
+same API key in the second terminal, set `MERERUN_OPEN_WEBUI_ADMIN_PASSWORD`,
+and sign in as `admin@example.com`.
 
 ```bash
-export DATA_DIR="$HOME/.open-webui-mere-run"
+export DATA_DIR="$HOME/.open-webui-mere-run-auth"
 
 DEFAULT_MODEL_METADATA='{"capabilities":{"file_context":true,"vision":false,"file_upload":true,"web_search":false,"image_generation":true,"code_interpreter":false,"terminal":false,"citations":true,"status_updates":true,"builtin_tools":true}}'
-DATA_DIR="$HOME/.open-webui-mere-run" \
+DATA_DIR="$HOME/.open-webui-mere-run-auth" \
 OPENAI_API_BASE_URL=http://127.0.0.1:8080/v1 \
 OPENAI_API_BASE_URLS=http://127.0.0.1:8080/v1 \
-OPENAI_API_KEY="$MERERUN_API_KEY" \
+OPENAI_API_KEY="${MERERUN_API_KEY:?}" \
 OPENAI_API_KEYS="$MERERUN_API_KEY" \
 DEFAULT_MODELS=text-chat-gemma4-12b \
 DEFAULT_MODEL_PARAMS='{"function_calling":"native"}' \
 DEFAULT_MODEL_METADATA="$DEFAULT_MODEL_METADATA" \
 RAG_EMBEDDING_ENGINE=openai \
 RAG_OPENAI_API_BASE_URL=http://127.0.0.1:8080/v1 \
-RAG_OPENAI_API_KEY="$MERERUN_API_KEY" \
+RAG_OPENAI_API_KEY="${MERERUN_API_KEY:?}" \
 RAG_EMBEDDING_MODEL=text-embed-qwen3-0.6b \
 ENABLE_IMAGE_GENERATION=True \
 ENABLE_IMAGE_EDIT=False \
 IMAGE_GENERATION_ENGINE=openai \
 IMAGE_GENERATION_MODEL=image-zimage-turbo-4bit \
 IMAGES_OPENAI_API_BASE_URL=http://127.0.0.1:8080/v1 \
-IMAGES_OPENAI_API_KEY="$MERERUN_API_KEY" \
+IMAGES_OPENAI_API_KEY="${MERERUN_API_KEY:?}" \
 AUDIO_TTS_ENGINE=openai \
 AUDIO_TTS_MODEL=speech-tts-qwen3-1.7b-voicedesign \
 AUDIO_TTS_VOICE=nova \
 AUDIO_TTS_OPENAI_API_BASE_URL=http://127.0.0.1:8080/v1 \
-AUDIO_TTS_OPENAI_API_KEY="$MERERUN_API_KEY" \
+AUDIO_TTS_OPENAI_API_KEY="${MERERUN_API_KEY:?}" \
 AUDIO_TTS_OPENAI_PARAMS='{"response_format":"wav"}' \
 AUDIO_STT_ENGINE=openai \
 AUDIO_STT_MODEL=speech-asr-parakeet-tdt-0.6b-v3 \
 AUDIO_STT_OPENAI_API_BASE_URL=http://127.0.0.1:8080/v1 \
-AUDIO_STT_OPENAI_API_KEY="$MERERUN_API_KEY" \
+AUDIO_STT_OPENAI_API_KEY="${MERERUN_API_KEY:?}" \
 ENABLE_PERSISTENT_CONFIG=False \
-WEBUI_AUTH=False \
+WEBUI_AUTH=True ENABLE_SIGNUP=False \
+WEBUI_ADMIN_EMAIL=admin@example.com \
+WEBUI_ADMIN_PASSWORD="${MERERUN_OPEN_WEBUI_ADMIN_PASSWORD:?}" \
 uvx --python 3.11 open-webui serve --host 127.0.0.1 --port 3000
 ```
 

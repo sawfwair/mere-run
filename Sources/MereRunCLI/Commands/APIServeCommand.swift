@@ -87,8 +87,8 @@ struct APIServe: AsyncParsableCommand {
           mere.run api serve --engine text-chat-muse-glimmer --model vision-chat-muse-glimmer-1.5-30b-int4
 
           # Custom host/port (non-loopback binds require an API key)
-          export MERERUN_API_KEY=change-me
-          mere.run api serve --host 0.0.0.0 --port 11434 --api-key "$MERERUN_API_KEY"
+          export MERERUN_API_KEY="$(openssl rand -hex 32)"
+          mere.run api serve --host 0.0.0.0 --port 11434
 
           # Check server health and the served model from another terminal
           mere.run status --port 11434

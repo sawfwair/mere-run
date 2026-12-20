@@ -562,9 +562,11 @@ The default configuration requires explicit opt-in for higher-risk behavior:
   before exposing the server. Use the environment variable to keep the key
   out of process arguments for `api serve`.
 - The [Open WebUI quickstart](./docs/runtime/api-server.md#open-webui-companion)
-  binds the API to all IPv4 interfaces by default and uses a public fallback
-  key. Set a private key before starting it. Preview with a dummy key because
-  the plan prints the key. Keep the unauthenticated WebUI on loopback.
+  binds both services to loopback by default. Set
+  `MERERUN_OPEN_WEBUI_ADMIN_PASSWORD` for sign-in. A new local pair gets a
+  random API key unless you supply one. Reusing a service or choosing a
+  non-loopback API address requires `MERERUN_API_KEY` or `--api-key`.
+  The preview shows variable names and omits credential values.
 - Chat tools require interactive approval unless non-shell tools are explicitly
   approved for automatic execution. Shell execution is off by default and still
   requires interactive approval when enabled. File writes stay in the tool

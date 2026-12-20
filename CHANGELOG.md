@@ -6,6 +6,15 @@ The format is based on Keep a Changelog.
 
 ## Unreleased
 
+- **Open WebUI setup change.** The quickstart now defaults to loopback,
+  enables sign-in, and disables public registration. Set
+  `MERERUN_OPEN_WEBUI_ADMIN_PASSWORD` for the admin account. The CLI
+  generates a new API key for a local pair if you omit it. Reusing a
+  service or exposing the API beyond loopback requires your own key.
+  Plans and child process arguments omit credentials. Follow the
+  [migration instructions](docs/runtime/api-server.md#upgrade-an-existing-installation)
+  before reusing an older installation.
+
 - Generate Gaussian splats from one object photo with [native FLiTo](docs/runtime/vision.md#flito-object-splats)
   in the CLI and macOS Studio. The three research-only checkpoints support
   PLY and SPZ v3 export, an optional vertex-colored GLB, and directional
