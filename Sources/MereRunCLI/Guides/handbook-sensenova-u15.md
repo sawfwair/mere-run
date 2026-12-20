@@ -85,7 +85,7 @@ results before relying on a recipe.
 
 For model and runtime details, see the following sources:
 
-- [U1.5 cookbook](https://github.com/OpenSenseNova/SenseNova-U1/blob/refs/heads/feat/u1.5/docs/u1.5_best_practices.md)
+- [U1.5 cookbook](https://github.com/OpenSenseNova/SenseNova-U1/blob/main/docs/u1.5_best_practices.md)
 - [Image runtime documentation](https://github.com/sawfwair/mere-run/blob/main/docs/runtime/image.md)
 
 Source links require a network connection. The complete recipe and examples are

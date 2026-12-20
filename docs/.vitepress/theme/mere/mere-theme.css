@@ -1746,10 +1746,10 @@ body {
 
 .VPHero .text {
   max-width: 11ch;
-  font-size: clamp(56px, 6vw, 82px);
+  font-size: clamp(56px, 5.6vw, 76px);
   font-weight: 700;
-  letter-spacing: -0.065em;
-  line-height: 0.96;
+  letter-spacing: -0.035em;
+  line-height: 1.04;
   text-wrap: balance;
 }
 
@@ -2095,8 +2095,8 @@ body {
 
   .VPHero .text {
     max-width: 11ch;
-    font-size: 43px;
-    letter-spacing: -0.055em;
+    font-size: clamp(36px, 10vw, 43px);
+    letter-spacing: -0.025em;
   }
 
   .VPHero .tagline {

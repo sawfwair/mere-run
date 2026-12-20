@@ -2,6 +2,7 @@ import { defineConfig } from 'vitepress'
 import { existsSync } from 'node:fs'
 import { cp } from 'node:fs/promises'
 import { join } from 'node:path'
+import { checkSite } from './check-site.mjs'
 import { mereMarkdown } from './theme/mere/markdown'
 
 function resolveBase(): string {
@@ -44,6 +45,7 @@ export default defineConfig({
         { recursive: true }
       )
     }
+    await checkSite(config)
   },
   srcExclude: [
     'README.md',
@@ -73,6 +75,7 @@ export default defineConfig({
         items: [
           { text: 'Docs home', link: '/' },
           { text: 'Getting started', link: '/getting-started' },
+          { text: 'Troubleshoot on Mac', link: '/troubleshooting' },
           { text: 'macOS deep links', link: '/macos-deep-links' },
           { text: 'Linux quickstart', link: '/linux-quickstart' },
           { text: 'CLI reference', link: '/cli' },

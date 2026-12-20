@@ -29,8 +29,12 @@ that's safe to delete.
 
 ## Model ID aliases
 
-Use the canonical ID in new commands. Existing commands can keep using their
-old IDs. For example, `image-klein-max` and `image-flux2-klein-4b-bf16` both
+Use the canonical ID in new commands. If your installed CLI predates a
+rename, it might recognize only the **Previous ID** in the table below.
+Run `mere.run model list` to check. If neither ID appears, check for an
+update or [build the current source](../getting-started.md#build-the-package).
+
+Current builds accept the old IDs. For example, `image-klein-max` and `image-flux2-klein-4b-bf16` both
 select FLUX.2 Klein 4B BF16. Check `mere.run model capabilities --all --json`
 for each listed model's `id`, display `title`, and optional `aliases`.
 
@@ -300,6 +304,12 @@ checked against the managed capability catalog before download so low-memory
 machines do not fetch models they cannot run. Pass `--allow-unsupported` only
 when you intentionally accept that risk or are using external hardware.
 
+`mere.run model pull --all --preflight --json` reports the catalog-wide
+plan, including components, without installing anything. See
+[restricted downloads](../model-sources.md#restricted-model-downloads)
+for the terms and skip reasons. Dropping `--preflight --json` starts a
+batch download that can require terabytes of storage.
+
 A valid model in a registered location satisfies a normal pull and prevents a
 duplicate download. `--force` always installs or replaces the primary-store
 copy; it never modifies the external payload.
@@ -434,6 +444,7 @@ Pi. With the cataloged adapter, mere.run defaults to thinking off, temperature
 The adapter also works with `text chat --lora` and `api serve --lora` on either
 base. To use a local PEFT weights file, keep `adapter_config.json` beside it.
 
+<a name="mere-run-setup"></a>
 ### `mere.run setup`
 
 Guided onboarding for the shared model store and first local agent. The command
@@ -566,7 +577,12 @@ not part of the everyday inference workflow. Lanes:
   exports raw logits.
 - `laguna-dflash`: measures Laguna target-only and DFlash decode in one
   resident process.
-- `parakeet-coreml`: measures the resident Parakeet Core ML pipeline by stage.
+- `asr` measures [prepared transcription](../benchmarking.md#native-asr-timing)
+  on a set of recordings with a chosen backend.
+- `sov` profiles the SOV encoder, projector, and transcription with optional DFlash.
+- `h3-image` compares [cold and warm renders](../benchmarking.md#h3-image-timing)
+  with a fixed prompt and seed.
+- `parakeet-coreml` measures the resident Parakeet Core ML pipeline by stage.
 - `api-workload`: replays a chat workload against a running API server and
   measures runtime cache counters.
 - `vlm`: compares vision-language chat models on synthetic or lmms-eval

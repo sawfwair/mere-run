@@ -233,6 +233,15 @@ final class ManagedModelCatalogTests: XCTestCase {
         }
 
         XCTAssertEqual(documentedRows, catalogRows)
+
+        let header = try XCTUnwrap(markdown.range(of: "| Companion ID | Upstream repository |"))
+        let rows = markdown[header.upperBound...].split(separator: "\n").dropFirst(2).prefix { $0.hasPrefix("|") }
+        let documentedCompanions = rows.map { $0.split(separator: "|").prefix(2).joined(separator: "|") }
+        let companions = try ManagedModelCatalog.companionSpecs.map { spec in
+            let source = try XCTUnwrap(spec.upstreamRepoId, spec.id)
+            return " `\(spec.id)` | `\(source)` "
+        }
+        XCTAssertEqual(documentedCompanions.sorted(), companions.sorted())
     }
 
     func testRemovedQ35ChatModelIDsAreNotCataloged() {

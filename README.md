@@ -13,15 +13,19 @@
 
 # mere.run
 
-mere.run is a local AI runtime for developers and creators. Use its command-line
-interface (CLI) to generate media, run language models, and analyze images or
-geospatial data. You can also train adapters, evaluate models, serve an
-OpenAI-compatible API, and run portable workflow graphs.
+Run AI models on your Mac with the `mere.run` command-line interface (CLI)
+or Studio. Chat with a local model, generate and edit media, transcribe
+recordings, or run an OpenAI-compatible API. Both interfaces share your
+models and run history.
 
-Apple Silicon macOS is the primary platform. Headless Linux CUDA packages are
-also available. The macOS Studio app uses the same CLI, model store, and run
-history. The iOS client connects to your machines and offers experimental
-image and chat inference on supported iPhones.
+Start with an Apple Silicon Mac running macOS 15 or later. See
+[other clients and remote execution](#apps-and-execution-across-machines)
+for iPhone, SSH, and relay workflows, or [Linux packages](#install-on-linux)
+for headless hosts.
+
+[Install on macOS](#install-on-macos) · [Try a small model](#start-here) ·
+[Choose a workflow](#what-you-can-do) · [Troubleshoot](./docs/troubleshooting.md) ·
+[Build from source](#build-from-source)
 
 <p align="center">
   <img src="docs/media/demo-inline.gif" alt="Terminal demonstration of local chat, image, speech, music, video, 3D, API serving, and workflow commands." />
@@ -33,15 +37,16 @@ video, API serving, and a workflow graph.
 
 ## Start here
 
-[Install the CLI](#install-or-build) before running the examples. To choose a
-guided agent setup or a manual setup path, run:
+[Download the Mac disk image](https://mere.run/releases), move
+`MereRun.app` to **Applications**, and open it. You can
+[make a speech clip in Studio](./docs/getting-started.md#make-a-speech-clip-in-studio)
+without installing a terminal command.
 
-```bash
-mere.run setup
-```
+For the terminal examples, choose **Settings > Advanced > Install CLI** in
+Studio and open a new terminal. If you have a source checkout, follow the
+[build instructions](#build-from-source).
 
-Before downloading models, check your installed version, the machine's model
-recommendations, and the offline guides:
+Check what your installation supports before you download weights.
 
 ```bash
 mere.run --version
@@ -49,70 +54,79 @@ mere.run model capabilities --recommended
 mere.run guide --list
 ```
 
-For every public command and subcommand, see the
-[complete command reference](./docs/cli.md#overview). Repository tests check
-its generated tree against the CLI. For flags in your installed version,
-run `mere.run COMMAND --help`. Replace `COMMAND` with a command path, such as
-`image generate`.
+### Generate a short speech clip
 
-To generate your first image:
+Phonon 31m synthesizes English speech. The download is about 103 MB.
+Run the following check to see the source, disk requirements, and any
+blockers without downloading the model.
 
-1. Review the model download plan:
+```bash
+mere.run model pull speech-tts-phonon-31m --preflight --json
+```
 
-   ```bash
-   mere.run model pull image-zimage-turbo-4bit --preflight --json
-   ```
+If the report says `blocked`, follow its diagnostics first. Otherwise,
+install the model and write `hello.wav` in your working directory.
 
-2. Download the model:
+```bash
+mere.run model pull speech-tts-phonon-31m
+mere.run speech synthesize "Hello from my Mac." --model speech-tts-phonon-31m --output ./hello.wav
+afplay ./hello.wav
+```
 
-   ```bash
-   mere.run model pull image-zimage-turbo-4bit
-   ```
+### Generate an image
 
-3. Generate `mug.png` in your working directory:
+Bonsai Image Binary downloads about 3.4 GB and needs at least 16 GB of
+unified memory. Check the plan before installing it.
 
-   ```bash
-   mere.run image generate \
-     --model image-zimage-turbo-4bit \
-     --prompt "a ceramic mug in soft morning light" \
-     --output ./mug.png
-   ```
+```bash
+mere.run model pull image-bonsai-binary --preflight --json
+```
 
-Model sizes, memory requirements, and licenses vary. Before downloading a
-model, review its [catalog entry](./docs/model-sources.md) and run a pull
-preflight. After installation, `mere.run model info MODEL_ID` reports the
-model's manifest and validation status. Replace `MODEL_ID` with its catalog ID.
-Local inference doesn't require a hosted inference service after the models
-are installed.
+If the model fits, generate `mug.png` with the same model ID.
+
+```bash
+mere.run model pull image-bonsai-binary
+mere.run image generate \
+  --model image-bonsai-binary \
+  --prompt "A ceramic mug in soft morning light" \
+  --output ./mug.png
+```
+
+For guided setup, run `mere.run setup`. For other workflows, see the
+[command reference](./docs/cli.md#overview) and [model sources and licenses](./docs/model-sources.md).
+This README follows the source tree. For a packaged build, check
+`mere.run image generate --help` and `mere.run model capabilities --all --json`
+for the flags and model IDs it accepts. Previously published IDs remain
+[aliases](./docs/runtime/model-management.md#model-id-aliases) in newer builds.
 
 ## What you can do
 
-Use the following table to choose a workflow. Each guide lists model IDs,
-prerequisites, examples, and limits. Available inputs and controls depend on
-the selected model.
+Choose a task to find the required models, inputs, and limits. The
+[model catalog](./docs/model-sources.md) lists checkpoints and their sources.
 
-Some workflows use low-rank adaptation (LoRA) to train small adapters instead
-of updating all model weights.
-
-| Area | Commands | Capabilities |
+| Task | Commands to start with | What you can do |
 | --- | --- | --- |
-| [Text, code, and agents](./docs/runtime/text.md) | `text chat`, `text code`, `text embed`, `text anonymize`, `text classify`, `text extract`, `text decide`, `agent` | Chat, code generation, tool calls, structured responses, embeddings, and personal information redaction. Chat models include Gemma 4, [MedGemma 2](./docs/model-sources.md#medgemma-2), DiffusionGemma, Qwen3.8, LFM2.5, Laguna, Inkling, [Inkling 2](./docs/runtime/inkling2.md), Nemotron Lightning, [Nemotron Bolt](./docs/runtime/nemotron-bolt.md), [Recursive Flint](./docs/runtime/flint.md), DeepSeek V4 Flash, and Ornith; [Kolibri-1](./docs/runtime/kolibri.md) runs from a local checkpoint directory. [GLiNER2.5 Decide](./docs/runtime/gliner25-decide.md) classifies text and extracts entities, relations, and structures. [Clairic](./docs/runtime/clairic.md) extracts typed fields from text, images, and PDFs. [Laya](./docs/runtime/laya.md), [D1](./docs/runtime/d1.md), [Nemotron Decision](./docs/runtime/nemotron-decision.md), and [Clef](./docs/runtime/clef.md) score typed decisions, including Clef Omni decisions over mixed text, image, audio, and video input. |
-| [Multimodal chat](./docs/runtime/text.md) | `text chat`, `vision caption`, `vision inspect`, `vision embed` | Image understanding with Gemma, Qwen, LFM, Bonsai, Muse Glimmer, Nemotron Bolt, and [NemoChonk Nano Preview](./docs/runtime/text.md#nemochonk-nano-preview). Nemotron Nano Omni also supports audio and video understanding. [SOV-Omni-1-Mini](./docs/runtime/sov-omni.md) answers spoken questions and returns tool calls. Shared text and image embeddings support retrieval. [EmbeddingGemma 2](./docs/runtime/embeddinggemma2.md) adds text, image, audio, and video vectors through `text embed`, with an optional Core ML variant. [PPLX Embed v2](./docs/runtime/pplx-embed-v2.md) adds token vectors for text and image retrieval, contextual chunk vectors, and packed 9B variants. |
-| [Images](./docs/runtime/image.md) | `image generate` | Generation and editing with FLUX.2 and FLUX 3 Klein, FLUX.2 dev, FLUX.1 dev, Z-Image, HiDream O1, SenseNova U1.5, Krea 2, Qwen Image 2.1 and Turbo, Qwen Image Edit 2511, Ideogram 4 and 4.6 Dev, and Bonsai. Controls include ordered references, structured prompts, and LoRA adapters. |
-| [Image layers](./docs/runtime/image.md#decompose-an-image-into-layers) | `image decompose` | Ming Image 0.2 Design Layer splits a flat design or character illustration into editable transparent PNG layers. |
-| [Video](./docs/runtime/video.md) | `video generate`, `video session`, `video animate`, `video prepare-masks` | Synchronized audio and video with LTX 2.5 and 2.3. MiniMax-H3 supports keyframes and ordered media references. Other workflows include Wan 2.2 generation and SCAIL-2 subject animation with SAM masks. |
-| [Worlds](./docs/runtime/world.md) | `video cosmos3`, `world serve` | Cosmos3-Edge generation, visual reasoning, and learned-action dynamics. DreamX and Cosmos3 support persistent world sessions. Install [DreamX World 5B AR and its Wan companion](./docs/runtime/world.md#install-the-models) with `mere.run model pull video-dreamx-world-5b-ar-mlx`. |
-| [Music](./docs/runtime/music.md) | `music generate`, `music accompany`, `music analyze`, `music realtime`, `music transcribe`, `music serve` | MiniMax Music 3 songs and composition. Experimental YuE2 songs with ABC scores. ACE-Step generation, covers, and editing. Magenta RT3 live audio accompaniment, Magenta RT2 realtime MIDI performance, and MuScriptor transcription of full mixes into MIDI. |
-| [Sound effects](./docs/runtime/sfx.md) | `sfx generate`, `sfx video generate`, `sfx clap`, `sfx ae` | Woosh and MMAudio generation conditioned on text or video. Text and audio similarity scoring, plus audio latent encoding and decoding. |
-| [Speech](./docs/runtime/speech.md) | `speech synthesize`, `speech transcribe`, `speech listen`, `speech diarize`, `speech diarize-live`, `speech converse`, `speech profile` | Speech synthesis with Qwen3, Breeze TTS 2, Phonon, and DRAMA-3, including voice cloning and saved voice profiles. Transcription with Parakeet, Qwen3-ASR, [Whistle](./docs/runtime/whistle.md), [Nemotron 3.5 Transcribe](./docs/runtime/nemotron-transcribe.md), and [SOV-Transcribe-1](./docs/runtime/sov-transcribe.md), plus live microphone input. Sortformer and Nemotron 3 speaker timelines. Full-duplex Haru-4B conversations. |
-| [Audio generation and restoration](./docs/runtime/audio.md) | `audio enhance`, `audio edit`, `music separate`, `audio generate` | AP-BWE speech bandwidth extension and UniverSR audio super-resolution. AuK instruction-conditioned speech generation and editing. RoFormer stem separation, reverb removal, and noise removal. LTX 2.5 text-to-audio generation. |
-| [Vision](./docs/runtime/vision.md) | `vision ground`, `vision segment`, `vision track`, `vision face`, `vision pose`, `vision flow`, `vision ocr` | Falcon object grounding, SAM 3.1 masks and tracking, face analysis, body, hand, and face landmarks, and optical flow. LightOnOCR 3 (1B, 0.8B, and 4B), GLM, and Infinity extract text from images; LightOn grounding also returns labeled boxes and chart data. |
-| [Depth and 3D](./docs/runtime/vision.md) | `vision depth`, `vision depth-video`, `vision geometry`, `vision geometry-multiview`, `image reconstruct-3d`, `image reconstruct-3d-trellis2`, `image reconstruct-3d-multiview`, `vision image-to-3d-idol`, `vision image-to-3d-flito` | Depth, cameras, point clouds, meshes, Gaussian splats, and materials for physically based rendering. Models include Marigold V2, Video Depth Anything, MoGe-2, Depth Anything 3, TripoSR, TRELLIS.2, InstantMesh, IDOL, and [FLiTo](./docs/runtime/vision.md#flito-object-splats). |
-| [Geospatial inference](./docs/runtime/geo.md) | `geo flood`, `geo fire`, `geo tessera`, `geo olmoearth` | TerraMind flood and fire class scores, TESSERA v2 Sentinel time-series embeddings, and OlmoEarth v1.2 multisensor spatial embeddings from prepared tensors. |
-| [Training and adapters](./docs/cli.md) | `image train-lora`, `text train-lora`, `music train-adapter`, `adapter` | Local image-generation, text, image-conditioned VLM, and music adapter training, named recipes, checkpoints, and public adapters verified by checksum. Support varies by model family. |
-| [Evaluation](./docs/evaluation-packs.md) | `eval pack validate`, `eval run`, `eval promote`, `model benchmark`, `gate` | External text-chat and image-conditioned VLM evaluation packs, structured responses, matched model and adapter runs, resumable reports, promotion receipts, benchmarks, and installed-model checks. |
-| [API serving](./docs/runtime/api-server.md) | `api serve`, `open-webui quickstart`, `model runtime`, `status` | OpenAI-compatible chat, embeddings, images, speech, and transcription, plus native routes for vision, diarization, and text decisions, classification, and extraction. Model loading and pinning, idle expiry, memory limits, and runtime telemetry. |
-| [Portable workflows](./docs/workflows.md) | `graph`, `executor`, `relay`, `run` | Typed graphs and immutable job bundles for local, SSH, or relay execution. Resumable runs, progress events, verified artifact downloads, cancellation, and retry. |
+| [Chat and code](./docs/runtime/text.md) | `text chat`, `text code`, `agent` | Stream responses, call tools, use structured output, and connect a coding agent. |
+| [Multimodal chat](./docs/runtime/text.md) | `text chat`, `vision caption`, `vision inspect` | Ask about images with [Muse Glimmer](./docs/runtime/text.md#muse-glimmer) or [NemoChonk](./docs/runtime/text.md#nemochonk-nano-preview). Ask spoken questions with [SOV-Omni](./docs/runtime/sov-omni.md). |
+| [Retrieval](./docs/runtime/embeddinggemma2.md) | `text embed`, `vision embed` | Embed text, images, audio, and video. Use [PPLX Embed](./docs/runtime/pplx-embed-v2.md) for token or contextual chunk vectors. |
+| [Classification and extraction](./docs/runtime/gliner25-decide.md) | `text classify`, `text extract`, `text anonymize` | Classify text, redact personal information, or extract fields from images and PDFs with [Clairic](./docs/runtime/clairic.md). |
+| [Decisions](./docs/runtime/text.md) | `text decide`, `speech decide` | Score choices with [Laya](./docs/runtime/laya.md), [D1](./docs/runtime/d1.md), [Nemotron Decision](./docs/runtime/nemotron-decision.md), [Clef](./docs/runtime/clef.md), or a [speech model](./docs/runtime/speech.md). |
+| [Images](./docs/runtime/image.md) | `image generate`, `image upscale`, `image decompose` | Generate and edit images, upscale them, or split a design into [transparent layers](./docs/runtime/image.md#decompose-an-image-into-layers). |
+| [Video](./docs/runtime/video.md) | `video generate`, `video session`, `video animate` | Generate synchronized audio and video, use keyframes or media references, and animate a subject. |
+| [Worlds](./docs/runtime/world.md) | `video cosmos3`, `world serve` | Run persistent DreamX or Cosmos3 sessions and export captures. See [model setup](./docs/runtime/world.md#install-the-models). |
+| [Music](./docs/runtime/music.md) | `music generate`, `music ace`, `music yue2`, `music accompany` | Compose songs, render scores, perform live accompaniment, and transcribe mixes to MIDI. |
+| [Audio](./docs/runtime/audio.md) | `audio enhance`, `audio edit`, `audio generate`, `music separate` | Restore speech, generate audio, or [separate a recording into stems](./docs/runtime/music.md#source-separation-and-restoration). |
+| [Sound effects](./docs/runtime/sfx.md) | `sfx generate`, `sfx video generate`, `sfx clap`, `sfx ae` | Generate sounds from text or silent video, score similarity, and encode or decode audio. |
+| [Speech](./docs/runtime/speech.md) | `speech synthesize`, `speech transcribe`, `speech diarize`, `speech listen` | Create speech, save voice profiles, transcribe recordings or microphone input, and identify speaker turns. |
+| [Spoken interaction](./docs/runtime/speech.md) | `speech converse`, `speech realtime`, `speech route` | Run full-duplex conversations, detect turns, and route recorded dialogue between models. |
+| [Vision](./docs/runtime/vision.md) | `vision ground`, `vision segment`, `vision track`, `vision ocr`, `vision vectorize` | Locate and track objects, estimate pose and optical flow, extract text, and convert raster images to SVG. |
+| [Depth and 3D](./docs/runtime/vision.md) | `vision depth`, `vision geometry`, `image reconstruct-3d`, `vision image-to-3d-flito` | Estimate depth, reconstruct meshes, or produce [FLiTo Gaussian splats](./docs/runtime/vision.md#flito-object-splats) for permitted research uses. |
+| [Geospatial inference](./docs/runtime/geo.md) | `geo flood`, `geo fire`, `geo tessera`, `geo olmoearth` | Score flood and fire classes or embed Earth observation data. |
+| [Training and adapters](./docs/cli.md) | `image train-lora`, `text train-lora`, `music train-adapter`, `adapter` | Train small low-rank adaptation (LoRA) adapters and reuse them with compatible checkpoints. |
+| [Evaluation](./docs/evaluation-packs.md) | `eval pack validate`, `eval run`, `eval promote`, `model benchmark`, `gate` | Run evaluation packs, measure performance, and check installed models. |
+| [API serving](./docs/runtime/api-server.md) | `api serve`, `open-webui quickstart`, `model runtime`, `status` | Serve local models, connect clients, and control model residency. |
+| [Portable workflows](./docs/workflows.md) | `graph`, `executor`, `relay`, `run` | Execute a graph locally or remotely, monitor a run, and retrieve verified artifacts. |
+| [Plugins](./docs/plugins.md) | `plugin list`, `plugin info`, `plugin doctor` | Discover companion workflows and check their dependencies. |
 
 Geospatial commands accept prepared tensors. Your workflow remains responsible
 for raster acquisition, reprojection, tiling, georeferencing, and evidence
@@ -161,7 +175,7 @@ The response appears in the terminal. To connect an agent, run
 `mere.run agent onboard`. For Pi installation, other agent clients, and tool
 permissions, see the [agent guide](./docs/getting-started.md#agent-commands).
 To try speculative decoding with 4-bit Qwen3.8 and the Pi LoRA, see the
-[DFlash 2 configuration](./docs/configuration.md#mererun-q35-dflash2-lora).
+[DFlash 2 configuration](./docs/configuration.md#mererun_q35_dflash2_lora).
 
 ### Edit an image with SenseNova U1.5
 
@@ -297,10 +311,11 @@ connections from the serving machine:
 The server returns a JSON response containing the model's answer. To stop the
 server, press <kbd>Control+C</kbd> in its terminal.
 
-When their models are installed, the server also exposes embeddings, image
-generation and editing, speech, and native vision routes. The `/v1/models`
-endpoint reports capabilities, tool support, input modalities, and active
-limits. For authentication, model residency, and batching, see the
+Use `GET /v1/models` to discover capabilities, tool support, input types,
+and limits. The [route table](./docs/runtime/api-server.md#http-routes)
+covers embeddings, image generation and editing, video, speech, and vision.
+For Claude Code and other Messages clients, see the
+[Messages API guide](./docs/runtime/messages-api.md). For authentication, model residency, and batching, see the
 [API guide](./docs/runtime/api-server.md). For a chat interface, see the
 [Open WebUI setup guide](./docs/runtime/api-server.md#open-webui-companion).
 
@@ -315,10 +330,10 @@ Choose an interface based on where you want to create and run work:
 | [Graph Studio](./docs/graph/studio.md) | A configured executor | Visual authoring for portable workflows. |
 | [Relay and executors](./docs/workflows.md) | Local, SSH, relay fleet, or direct machine | Execution of the same job bundle across supported hosts. Credentials and machine-specific settings stay outside the bundle. |
 
-Local iPhone models depend on device memory. Simulator builds don't establish
-physical-device inference or lifecycle behavior. Graph Studio also has separate
-runtime and file-format versions: Graph v2 uses `schema_version: 1` workflow
-files.
+Local iPhone models depend on device memory. Check inference and app
+lifecycle on a physical device. Graph v2 uses `schema_version: 1` workflow
+files. See [Graph Studio](./docs/graph/studio.md) for the format and runtime
+versions.
 
 The separate [Relay and Node project](https://relay.mere.run) manages fleet
 hosts. [Official plugins](https://plugins.mere.run) add companion workflows and
@@ -332,9 +347,16 @@ mere.run plugin info mere-vfx-tools
 
 Relay and Node source lives in `sawfwair/relay-mere-run`. Plugin contracts and
 source live in [mere-run-plugins](https://github.com/sawfwair/mere-run-plugins).
-This repository provides the local runtime and clients, not a hosted inference
-backend. Remote execution sends work to the machine or fleet you select.
-Local execution keeps the work on your device.
+
+### When mere.run uses the network
+
+For local inference, your Mac runs the model. Model pulls fetch weights from
+their publishers. Some commands fetch missing assets on first use. The live
+plugin catalog and Pi installation also need a connection. Check the network
+access of any plugins, tools, or clients you enable.
+
+Remote execution sends a job and its inputs to the machine or fleet you select.
+Review the [workflow bundle](./docs/workflows.md) before submitting a job.
 
 ## Model storage
 
@@ -391,13 +413,10 @@ mere.run guide video generate
 mere.run video --help
 ```
 
-The catalog declares, for each model-loading command, the runtime families that
-run it and which options each family uses. Every command line is checked against
-it before anything loads: an option the selected model refuses stops the run
-with one message that names the models that take it, and an option the model
-accepts but never reads prints a warning that it has no effect. `catalog
-resolve` reports that decision, with the family and model the command would run,
-without loading anything.
+For commands with model-specific routing, `catalog resolve` reports the
+selected family, model, warnings, and violations without loading weights.
+Use it to check a command before starting a run. A violation stops the
+command. A warning can mean the selected model ignores an option.
 
 On commands that support preflight, `--preflight --json` reports a plan before
 loading a model or writing output. The `--progress-json` option provides
@@ -413,8 +432,9 @@ directories. To inspect or retrieve work, use `run list`, `run inspect`,
 For version-specific features, fixes, and qualification results, see the
 [project changelog](./CHANGELOG.md). The
 [GitHub releases page](https://github.com/sawfwair/mere-run/releases) lists the
-published macOS and Linux artifacts for each release. To compare an installed
-CLI with a release, run `mere.run --version`.
+artifacts available for each release. A release can contain just the macOS
+disk image and its update and checksum files. Run `mere.run --version` and
+check the command's `--help` before following instructions from a newer checkout.
 
 ## Install or build
 
@@ -431,16 +451,20 @@ Use an Apple Silicon Mac with macOS 15 or later:
    [release downloads](https://mere.run/releases).
 2. Open the disk image.
 3. Drag `MereRun.app` to the **Applications** folder.
-4. In the app's **Settings**, install the optional `mere.run` terminal command.
+4. In Studio, choose **Settings > Advanced > Install CLI** to add `mere.run` to your terminal.
    You can also install the `use-mere-run` skill there.
 
-The app runs its bundled CLI even if you don't install the terminal command.
-For a terminal-only installation, run the installer after mounting the disk
-image:
+Studio uses its bundled CLI even if you skip the terminal installation.
+**Install CLI** copies the runtime into Application Support and links the
+command. Open a new terminal and run `command -v mere.run` to check which
+copy your shell finds.
+
+For a terminal-only installation, mount the disk image. If it includes the
+standalone installer, run it from the mounted volume. Adjust the volume
+name if Finder shows a different one.
 
 ```bash
-cd /Volumes/mere.run/.mere-run
-./install.sh
+/Volumes/mere.run/.mere-run/install.sh
 ```
 
 The installer places the CLI and its runtime assets in `/usr/local/bin`. It
@@ -463,7 +487,8 @@ For dependencies, CUDA setup, packaging, and validation limits, see the
 ### Build from source
 
 The package uses Swift tools 6.1 and declares macOS 15 and iOS 18 platforms.
-For development on Apple Silicon macOS, use a [Git LFS-enabled checkout](./docs/configuration.md#magenta-assets-in-source-checkouts)
+For development on Apple Silicon macOS, install Xcode with the Metal toolchain,
+select it with `xcode-select`, and use a [Git LFS-enabled checkout](./docs/configuration.md#magenta-assets-in-source-checkouts)
 to include the bundled Magenta Metal libraries.
 
 1. Install the validation tools:
@@ -532,10 +557,14 @@ For contribution requirements and platform-specific work, see
 
 The default configuration requires explicit opt-in for higher-risk behavior:
 
-- API serving binds to loopback by default. Other addresses require
+- `mere.run api serve` binds to loopback by default. Other addresses require
   `MERERUN_API_KEY` or `--api-key`. Configure authentication and rate limits
   before exposing the server. Use the environment variable to keep the key
-  out of process arguments.
+  out of process arguments for `api serve`.
+- The [Open WebUI quickstart](./docs/runtime/api-server.md#open-webui-companion)
+  binds the API to all IPv4 interfaces by default and uses a public fallback
+  key. Set a private key before starting it. Preview with a dummy key because
+  the plan prints the key. Keep the unauthenticated WebUI on loopback.
 - Chat tools require interactive approval unless non-shell tools are explicitly
   approved for automatic execution. Shell execution is off by default and still
   requires interactive approval when enabled. File writes stay in the tool
@@ -554,18 +583,18 @@ For the complete policies, see the [security policy](./SECURITY.md) and the
 
 ## Repository and documentation
 
-These are the main entry points into the implementation, tests, and
-documentation. `Sources/` holds about thirty library targets in all; the
-[repository tour](./docs/repository-tour.md) names every one of them and the
-[source layout reference](./docs/internals/source-layout.md) gives each a
-purpose.
+To use mere.run from Swift, [build a small Mac client](./docs/repository-tour.md#use-the-swift-package-in-a-mac-project)
+that checks model IDs and chat families without loading weights. See the
+[SwiftPM products](./docs/repository-tour.md#swiftpm-products) for library
+dependencies and [source layout](./docs/internals/source-layout.md) for
+target responsibilities.
 
 | Path | Responsibility |
 | --- | --- |
 | `Sources/MereRunCLI` | Public `mere.run` command tree and local API server |
 | `Sources/MereRunCore` | Runtime orchestration over the runtime libraries, model resolution, manifests, and training |
 | `Sources/MereRunGemmaModel`, `Sources/MereRunQwenModel`, `Sources/MereRunLTXModel`, and the other `*Model` targets | Per-family model computation, over the shared `MereRunTensor`, `MereRunDecode`, and `MereRunKVCache` |
-| `Sources/MereRunModelKit`, `Sources/MereRunExecution`, `Sources/MereRunAdmission`, `Sources/MereRunResidency` | Model identity and storage metadata, durable run records, inference admission, and runtime residency |
+| `Sources/MereRunModelIDs`, `Sources/MereRunModelKit`, `Sources/MereRunExecution`, `Sources/MereRunAdmission`, `Sources/MereRunResidency` | Model identity and storage metadata, durable run records, inference admission, and runtime residency |
 | `Sources/AudioCore`, `Sources/AudioCodecs`, `Sources/AudioSTT`, `Sources/AudioTTS`, `Sources/MediaIO` | Audio and media primitives, codecs, speech runtimes, and media input and output |
 | `Sources/MereRunContract` | Typed command capability contract shared by the CLI and Studio |
 | `Sources/MereRunEvaluation` | External evaluation-pack schemas, hashing, and validation |
@@ -582,19 +611,16 @@ use the offline cookbooks packaged in `mere.run guide`.
 
 ## Acknowledgments
 
-The Python MLX community's reference implementations informed this Swift
-runtime. These projects shaped model loading, inference, media generation,
-and command design:
+These Python MLX projects informed model loading, inference, media generation,
+and command design in the Swift runtime.
 
-- [ml-explore/mlx-lm](https://github.com/ml-explore/mlx-lm): Language model
-  inference on MLX, including chat and code workflows.
-- [Blaizzy/mlx-vlm](https://github.com/Blaizzy/mlx-vlm): Vision-language models,
-  including captioning, text recognition, and image inspection.
-- [Blaizzy/mlx-audio](https://github.com/Blaizzy/mlx-audio): Speech synthesis,
+- [mlx-lm](https://github.com/ml-explore/mlx-lm) for chat and code inference.
+- [mlx-vlm](https://github.com/Neywa-Labs/mlx-vlm) for image captioning,
+  text recognition, and visual inspection.
+- [mlx-audio](https://github.com/Neywa-Labs/mlx-audio) for speech synthesis,
   recognition, codecs, and voice profiles.
-- [filipstrand/mflux](https://github.com/filipstrand/mflux): Image-generation
-  reference work for Z-Image and FLUX models, including model loading, sampling,
-  and image decoding.
+- [mflux](https://github.com/mflux-community/mflux) for Z-Image and FLUX
+  model loading, sampling, and image decoding.
 
 For attribution and license terms for bundled third-party runtime artifacts,
 see [third-party notices](./THIRD_PARTY_NOTICES.md).

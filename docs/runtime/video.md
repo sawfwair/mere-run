@@ -279,6 +279,7 @@ The adapter determines how the clip guides the new shot. This path requires
 an IC-LoRA and cannot be combined with DFR. Source-audio generation ignores
 the video reference. There is no generic video restyle strength control.
 
+<a name="use-ltx-2-5-pipelines"></a>
 ## Use LTX 2.5 pipelines
 
 A plain CLI generation selects LTX 2.5 Distilled. `--quality final`, `--audio`,

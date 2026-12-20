@@ -1,7 +1,7 @@
 # Unlimited-OCR-2 Metal qualification, October 30, 2026
 
 For the subsequent arithmetic corrections and repeated document tests, see the
-[numerical parity follow-up](./parity/README). Results below preserve the initial
+[numerical parity follow-up](./parity/README.md). Results below preserve the initial
 implementation's measurements.
 
 This report tests the original BF16 checkpoint on an Apple M5 Max with 40 GPU

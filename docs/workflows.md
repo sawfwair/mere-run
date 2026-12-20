@@ -355,7 +355,7 @@ lifecycle events. Diagnostics produced outside the machine protocol stay on
 stderr.
 
 The versioned contracts are published under `docs/public/schemas`, including the
-[Graph Event V1 schema](./public/schemas/graph-event-v1.schema.json), workflow
+[Graph Event V1 schema](/schemas/graph-event-v1.schema.json), workflow
 graph, inputs, asset manifest, job bundle, worker probe, and graph run schemas.
 Relay and node implementations consume the same canonical fixtures used by the
 Swift tests.

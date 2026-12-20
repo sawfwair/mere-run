@@ -37,6 +37,10 @@ write them.
 
 - Use link text that describes the destination. Avoid "here," "this link," and
   raw URLs when a descriptive label works.
+- Check fragment links in GitHub and VitePress. For headings with dots or
+  underscores, the two renderers can generate different fragments. Keep the
+  VitePress link and add a [custom GitHub anchor](https://docs.github.com/en/get-started/writing-on-github/getting-started-with-writing-and-formatting-on-github/basic-writing-and-formatting-syntax#custom-anchors)
+  with the same name immediately before the heading.
 - Do not rely on position, color, or visual styling to convey meaning.
 - Give every table a header row and keep list items grammatically parallel.
 - Introduce code blocks and tables before they appear.

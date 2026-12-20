@@ -25,6 +25,8 @@ The following table maps each goal to the command that measures it.
 | Runtime microbenchmarks | `model benchmark gemma4-kv`, `gemma4-mtp`, `q36-mtp`, `q38-verification` | KV-cache, speculative-decode, and target-verification modes against real checkpoints |
 | Laguna DFlash timing | `model benchmark laguna-dflash` | Target-only, forced DFlash, and automatic routing in one resident process |
 | Kolibri log probabilities | `model benchmark kolibri-logprobs` | Raw logits and log probabilities for fixed token sequences on a converted Kolibri checkpoint |
+| H3-Image timing | `model benchmark h3-image` | First render, warm median, and output hashes for a retained image model |
+| SOV transcription | `model benchmark sov` | Resident encoder, projector, and decoder timing with optional DFlash |
 | Native ASR comparison | `model benchmark asr` | Prepared Parakeet, Qwen3-ASR, Whistle, Nemotron Transcribe, and SOV latency, transcripts, first inference, and peak memory on the same recordings |
 | Parakeet Core ML timing | `model benchmark parakeet-coreml` | Stage-level timings for a prepared Parakeet Core ML transcription pipeline |
 | Fused model quality | `model benchmark fused`, `fused-fixture` | Versioned 24-case Lite and 110-case Comprehensive chat, code, tool, long-context, and vision suites, native sampled profiles, repeated trials, and calibration diagnostics |
@@ -98,6 +100,24 @@ references. Its default two sessions reverse model and recording order. Run
 are reported explicitly. Use `--keep-awake` to hold temporary macOS display and
 system idle-sleep assertions while each benchmark process runs. Word error rates from two recordings are a local
 sanity check, not a corpus-wide model ranking.
+
+## H3-Image timing
+
+Use a local [MiniMax-H3-Image](./runtime/image.md#minimax-h3-image) BF16 or
+native Q8 checkpoint. Replace the model path and choose a new output
+directory. Use the same prompt, size, and seed when comparing two runs.
+
+```bash
+mere.run model benchmark h3-image --model-root ./MiniMax-H3-Image \
+  --prompt "A brass camera on a walnut desk in soft window light." \
+  --size 2048 --runs 3 --seed 42 --output ./h3-timing --json
+```
+
+The first render includes the cold start. The model stays loaded for the
+remaining renders. `warmMedianSeconds` excludes the first render, and
+`identicalOutputs` compares the PNG hashes across all renders. Inspect the
+PNGs and `benchmark.json` in the output directory. The benchmark requires
+at least two renders and supports square images of 2048 or 4096 pixels.
 
 ## Quality evaluations
 

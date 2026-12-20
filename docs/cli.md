@@ -1,7 +1,8 @@
 # mere.run CLI reference
 
-This page lists every `mere.run` command, then documents each one's options,
-defaults, and output. Media commands are grouped by what they work on:
+Use the command tree to find a command and the reference to check common
+options, defaults, and outputs. Media commands are grouped by what they work on.
+The media families are
 `image`, `text`, `speech`, `vision`, `geo`, `audio`, `music`, `sfx`, `video`,
 and `world`. Separate families cover portable graphs, executors, run
 artifacts, evaluation, models, adapters, configuration, serving, plugins, and
@@ -488,11 +489,13 @@ swift run mere.run speech synthesize \
 swift run mere.run speech transcribe ./hello.wav --backend auto
 ```
 
-For live microphone transcription on macOS:
+Use the default Mac microphone for live transcription. To select another
+input, append `--device` and the quoted UID from `--list-devices`. Press
+Control-C to stop.
 
 ```bash
 swift run mere.run speech listen --list-devices
-swift run mere.run speech listen --device <core-audio-uid>
+swift run mere.run speech listen
 ```
 
 ### Inspect, segment, track, and OCR
@@ -601,9 +604,10 @@ For installation verification and the typed graph-provider boundary, see
 
 ## Command reference
 
-Model installation in the open-source repository is explicit. `mere.run model
-pull` uses only cataloged Hugging Face snapshots. Supply local-path-only models
-with the command-specific `--model` or `--model-root` options. See
+Run `mere.run model pull <id> --preflight --json` to check a managed model
+before downloading it. Some commands can fetch missing assets on first use.
+For local-only checkpoints, use the command's `--model` or `--model-root`
+option. See
 [Configuration](./configuration.md) and [Model sources](./model-sources.md).
 
 Public LoRA releases use the separate checksum-pinned adapter catalog:
@@ -651,6 +655,7 @@ mere.run catalog show video.generate --json
 progress, and outputs, see
 [Machine-readable receipts and progress](#machine-readable-receipts-and-progress).
 
+<a name="mere-run-catalog-resolve"></a>
 ### `mere.run catalog resolve`
 
 Report which runtime family a command line runs, and what the
@@ -703,7 +708,8 @@ swift run mere.run plugin doctor mere-runpod
 | `plugin install <id>` | Print the exact install command; with `--yes`, run it. |
 | `plugin doctor <id>` | Run an installed plugin's doctor command. |
 | `plugin run <entrypoint> [<arguments> ...]` | Run an installed plugin without changing `PATH`, forwarding the arguments. |
-| `plugin rollback <id>` | Print the plan to restore a retained signed plugin bundle; with `--yes`, activate it. |
+| `plugin rollback <id>` | Preview a retained signed bundle. Add `--yes` to restore it. |
+| `mere.run plugin uninstall <package>` | Preview removal of the managed bundle and all its entrypoints. Add `--yes` to remove them. |
 
 Options:
 
@@ -712,8 +718,7 @@ Options:
 - `--json`: print catalog or plugin metadata as JSON (`list`, `info`)
 - `--channel`: install channel; defaults to the catalog's default channel
   (`info`, `install`)
-- `--yes`: run the install or rollback; without it, the command only prints
-  what it would do
+- `--yes` applies an install, rollback, or uninstall. Omit it to preview the plan.
 - `--force`: pass `--force` to `pipx install`
 - `--source`: install from the catalog's pipx source instead of an advertised
   signed bundle
@@ -838,6 +843,14 @@ swift run mere.run image generate \
   --output ./style-reference.png
 ```
 
+### `mere.run image decompose`
+
+Run `mere.run image decompose poster.png --num-layers 4 --output-dir layers`
+to split a design into editable PNGs. The directory also contains a composite
+and `layers.json`. For a specific layout, see [box-guided separation with
+Ming Image](./runtime/image.md#decompose-an-image-into-layers).
+
+<a name="mere-run-image-upscale"></a>
 ### `mere.run image upscale`
 
 Kandinsky ImageSR 2.0 runs locally in Swift and MLX. It enhances an image at
@@ -1015,6 +1028,7 @@ FLUX.2 Klein training also accepts:
   skip saving
 - `--synthetic-samples`: train on synthetic samples for runtime smoke tests
 
+<a name="mere-run-image-dataset-discover"></a>
 ### `mere.run image dataset discover`
 
 Find image-caption dataset folders under a project root before you preflight a
@@ -1771,6 +1785,15 @@ after a pause, and an utterance is cut at 30 seconds. Use the INT4 default live;
 the BF16 variant falls far behind. See
 [Nemotron 3.5 Transcribe](./runtime/nemotron-transcribe.md).
 
+### Spoken conversations and decisions
+
+| Command | When to use it |
+| --- | --- |
+| `mere.run speech converse` | [Listen and reply simultaneously with Haru-4B](./runtime/speech.md#haru-4b-spoken-conversations) using a file or microphone input. |
+| `mere.run speech realtime` | [Detect turns or answer a recording](./runtime/speech.md#fish-realtime1-mini). The two tasks use different Fish Realtime1-Mini checkpoints. |
+| `mere.run speech decide` | [Evaluate a recorded turn](./runtime/speech.md#classify-a-spoken-turn-with-dialog-dcn) with `--voice-turn` or supply `--question` and repeated `--option` values. |
+| `mere.run speech route` | Read a [conversation JSON file](./runtime/sov-omni.md#route-a-recorded-conversation) and route turns between compact speech models and SOV Mixed. |
+
 ### `mere.run speech profile`
 
 Manage reusable voice clone profiles for `speech synthesize --mode clone`.
@@ -1784,12 +1807,12 @@ Manage reusable voice clone profiles for `speech synthesize --mode clone`.
 Examples:
 
 ```bash
-swift run mere.run speech profile list
 swift run mere.run speech profile create \
   --name narrator \
   --audio ./ref.wav \
   --text "reference transcript"
-swift run mere.run speech profile delete --id <uuid>
+swift run mere.run speech profile list
+swift run mere.run speech profile delete --help
 ```
 
 ### `mere.run vision caption`
@@ -2325,6 +2348,18 @@ plan. A completed run prints the path to the manifest. Add `--json` to print
 the manifest itself. See [FLiTo object splats](./runtime/vision.md#flito-object-splats)
 for the file layout and validation limits.
 
+### `mere.run vision image-to-3d-idol`
+
+Convert a single object image into a Gaussian splat PLY. Supply local
+checkpoint folders with `--model`, `--dino`, and `--vae`. See [IDOL inputs
+and checkpoint layout](./runtime/vision.md#idol-object-splats).
+
+### `mere.run vision vectorize`
+
+Run `mere.run vision vectorize drawing.png --output drawing.svg` to turn
+a raster image into editable paths. See [Unlimited-SVG](./runtime/unlimited-svg.md)
+for supported inputs and generation controls.
+
 ### `mere.run vision ocr`
 
 Extract text from one or more images. Text goes to stdout unless you pass
@@ -2555,6 +2590,32 @@ swift run mere.run music analyze ./song.mp3 --duration 30 > ./song-analysis.json
 Generate local audio or ABC scores using an ACE Music V1 Flash checkpoint.
 [ACE Music](https://acemusic.ai) · [Checkpoint setup and example](./runtime/music.md#ace-music-v1-flash).
 
+Use `mere.run music ace-examples --language en --json` to find a prompt ID.
+To queue jobs, start `mere.run music ace-serve` with a checkpoint directory
+in `--model` and a job directory in `--output`. Review the
+[license and queue setup](./runtime/music.md#ace-music-v1-flash) first.
+
+### `mere.run music yue2`
+
+Use [YuE2 stages](./runtime/music.md#reuse-a-yue2-stage) when you want to
+inspect an intermediate result or resume a song. For a single pass, use
+`mere.run music generate --model music-yue2`.
+
+| Command | Input and result |
+| --- | --- |
+| `mere.run music yue2 validate` | Check a JSON request and print its effective settings without loading weights. |
+| `mere.run music yue2 plan` | Read `--request` and save a score stage in `--output`. |
+| `mere.run music yue2 semantic` | Turn a saved score stage into semantic music tokens. |
+| `mere.run music yue2 synthesize` | Generate acoustic latents from the semantic stage. |
+| `mere.run music yue2 decode` | Render an acoustic stage to audio with the VAE. |
+| `mere.run music yue2 inspect` | Verify a saved stage without loading models. |
+| `mere.run music yue2 instrumentalize` | Move the vocal melody of a YuE2 ABC score to its instrumental part. |
+| `mere.run music yue2 transcribe` | Use SheetSage2 to [transcribe a recording](./runtime/music.md#transcribe-or-cover-a-recording) into a score. |
+| `mere.run music yue2 cover` | Combine a recording with a style request to render a new interpretation. |
+| `mere.run music yue2 export` | Copy a verified pipeline to `--output` for offline use. |
+| `mere.run music yue2 batch` | Process [JSON Lines jobs](./runtime/music.md#run-a-batch-or-serve-yue2) and report each outcome. |
+| `mere.run music yue2 serve` | Accept queued jobs over HTTP and save stage files under `--output`. |
+
 ### `mere.run music generate`
 
 Generate music from a caption and print the output WAV path to stdout.
@@ -2742,6 +2803,12 @@ source-audio accents with MuScriptor note onsets and preserves absolute note
 timing. It repeats the meter event and adds a marker at the first detected
 downbeat rather than quantizing the notes. Fields without sufficient evidence
 are omitted.
+
+### `mere.run music accompany`
+
+Use [Magenta RealTime 3](./runtime/music.md#magenta-realtime-3-accompaniment)
+to follow a recording or `--live` input and produce a separate stereo
+accompaniment. To steer generation with a MIDI controller, use `music realtime`.
 
 ### `mere.run music realtime`
 
@@ -2965,8 +3032,8 @@ swift run mere.run sfx generate \
 
 ### `mere.run sfx ae`
 
-Encode audio into normalized Woosh-AE latents or decode those latents back to a
-mono WAV.
+Use `mere.run sfx ae encode` to save normalized Woosh-AE latents. Use
+`mere.run sfx ae decode` to render those latents to a mono WAV.
 
 ```bash
 swift run mere.run sfx ae encode ./input.wav -o ./input-latents.npy
@@ -3173,6 +3240,7 @@ execution plan without loading MLX or decoding video. The converted checkpoint
 is distributed separately from the mere.run source repository; runtime
 generation is native Swift/MLX and never launches Python or ComfyUI.
 
+<a name="mere-run-video-prepare-masks"></a>
 ### `mere.run video prepare-masks`
 
 Prepare reference and driving masks from a typed schema-version 1 plan:
@@ -4040,12 +4108,12 @@ the model capability catalog and available disk space before downloading so unsu
 machines do not pull models they cannot run and tight disks fail with a useful cache path.
 
 ```bash
-swift run mere.run model pull image-zimage-turbo-4bit
 swift run mere.run model pull image-zimage-turbo-4bit --preflight --json
+swift run mere.run model pull image-zimage-turbo-4bit
 swift run mere.run model pull video-minimax-h3-fl2va-bf16-mlx \
   --cache-dir /Volumes/Models/MereRun/hub \
   --accept-model-license
-swift run mere.run model pull --all
+swift run mere.run model pull --all --preflight --json
 ```
 
 Use `--preflight --json` to check support, install state, download source,
@@ -4138,10 +4206,10 @@ following subsections provide the command reference for each benchmark lane.
 
 ### `mere.run model benchmark chat` and `tool-calls`
 
-Run small evaluation slices against local chat models. `chat` runs the
-grounded-chat `mere-chat-slice` suite against the local chat comparison lane.
-`tool-calls` checks tool-call selection and defaults to Q36 and Gemma 4 12B
-4-bit.
+Use `mere.run model benchmark chat` to run the grounded-chat
+`mere-chat-slice` evaluation. Use `mere.run model benchmark tool-calls`
+to check tool selection. The tool evaluation defaults to Q36 and
+Gemma 4 12B 4-bit.
 
 ```bash
 swift run mere.run model benchmark chat --dry-run --json
@@ -4165,6 +4233,14 @@ Both commands share these options:
 
 `chat` also accepts `--concurrency` (default `1`) and
 `--laguna-dflash-routing` (default `automatic`).
+
+### Speech and image benchmarks
+
+| Command | Measurement |
+| --- | --- |
+| `mere.run model benchmark asr` | Compare [latency and transcripts](./benchmarking.md#native-asr-timing) across recordings with `--backend` and a local `--model-root`. |
+| `mere.run model benchmark sov` | Profile the [SOV encoder, projector, and decoder](./runtime/sov-transcribe.md) on a recording. Use `--draft-model` to include DFlash. |
+| `mere.run model benchmark h3-image` | Compare [cold and warm H3-Image renders](./benchmarking.md#h3-image-timing) with a fixed prompt and seed. |
 
 ### `mere.run model benchmark fused`
 
@@ -4614,6 +4690,14 @@ for a non-mutating repair preview suitable for Studio and other thin clients.
 that you accept the model's listed third-party terms when writing a missing
 manifest.
 
+### `mere.run api connect claude-code`
+
+Start a [local Messages server](./runtime/messages-api.md#connect-claude-code)
+first. Pass its origin without `/v1` as `--base-url` and use the same
+`--model` as the server. The command previews project settings. Add
+`--write` to merge them into `.claude/settings.local.json`. Use `--scope user`
+only if you want the change to apply across projects.
+
 ### `mere.run api serve`
 
 Start an OpenAI-compatible local API server. The default engine is
@@ -4647,30 +4731,17 @@ Key options:
   runs, or file-transcription runs with their uploaded audio, under a root
 - `--preflight`, `--json`: print a structured serving plan without starting
 
-Supported endpoint surface:
+See the [HTTP route table](/runtime/api-server#http-routes) for the methods,
+paths, and supported tasks. Use `GET /health` to check availability and
+`GET /v1/models` to discover the models this server can use.
 
-- `GET /health`
-- `GET /v1/models`
-- `POST /v1/chat/completions`
-- `POST /v1/embeddings`
-- `POST /v1/images/generations`
-- `POST /v1/images/edits`
-- `POST /v1/videos/generations`
-- `POST /v1/vision/geometry`, `POST /v1/vision/geometry/multiview`,
-  `POST /v1/vision/image-to-3d`, `POST /v1/vision/image-to-3d-multiview`, and
-  `POST /v1/vision/depth-video`
-- `POST /v1/audio/speech`
-- `POST /v1/audio/transcriptions`
-- `POST /v1/audio/diarizations` and `POST /v1/audio/diarizations/stream`
-- `POST /v1/text/classifications`, `POST /v1/text/extractions`, and
-  `POST /v1/text/decisions`
-- `GET /runtime/status`
-- `POST /runtime/models/{id}/load`
-- `POST /runtime/models/{id}/unload`
-- `GET/PATCH /runtime/models/{id}/settings`
-
-The `/v1/videos` and `/v1/vision` routes accept loopback clients only. For
-each route's purpose, see [HTTP routes](/runtime/api-server#http-routes).
+- For OpenAI-compatible clients, use `/v1/chat/completions` for chat and
+  `/v1/embeddings` for embeddings. Raw `/v1/completions` has its own model limits.
+- For [Messages clients](/runtime/messages-api#endpoints), use `/v1/messages`
+  and `/v1/messages/count_tokens`.
+- Video and native vision routes accept loopback clients only.
+- The [runtime control endpoints](/runtime/api-server#runtime-control-endpoints)
+  expose status, model loading and unloading, and per-model settings.
 
 Chat, image, video, speech, transcription, and diarization requests go through
 the [model scope check](#model-scope-check): a field the selected model refuses
@@ -4896,7 +4967,7 @@ swift run mere.run api serve --engine text-chat-diffusiongemma --model text-chat
 swift run mere.run api serve --engine text-chat-lfm2
 swift run mere.run api serve --engine text-code --model ./Qwen3-Coder-Next-Q4_K_M.gguf
 swift run mere.run api serve --host 0.0.0.0 --preflight --json
-swift run mere.run api serve --host 0.0.0.0 --port 11434 --api-key "$MERERUN_API_KEY" --rate-limit-per-minute 120 --max-active-requests 1
+swift run mere.run api serve --host 0.0.0.0 --port 11434 --rate-limit-per-minute 120 --max-active-requests 1
 curl http://127.0.0.1:8080/v1/embeddings \
   -H "Content-Type: application/json" \
   --data '{"model":"text-embed-qwen3-0.6b","input":"local RAG"}'
@@ -4982,15 +5053,21 @@ mere.run config path
 
 For precedence and storage, see [Configuration](/configuration).
 
+<a name="mere-run-open-webui-quickstart"></a>
 ### `mere.run open-webui quickstart`
 
-Start a mere.run API server, run the official Open WebUI Docker image, and
-connect the two. Docker must be running.
+Start the API and configure Open WebUI in Docker. The quickstart binds the
+API to all IPv4 interfaces by default. The container runs with WebUI
+authentication disabled. Keep the WebUI on loopback.
+
+`--dry-run` prints the resolved key. Use a dummy key to preview the plan.
 
 ```bash
-mere.run open-webui quickstart --dry-run
-mere.run open-webui quickstart --pull
+MERERUN_API_KEY=preview-only mere.run open-webui quickstart --dry-run
 ```
+
+Before starting the processes, set private credentials and review the
+[Open WebUI setup](./runtime/api-server.md#start-the-docker-quickstart).
 
 Key options:
 
@@ -5020,10 +5097,6 @@ Key options:
 - `--wait-seconds`: health-check timeout; defaults to `180`
 - `--dry-run`: print the planned commands without starting anything
 - `--quiet`, `-q`: suppress model pull progress
-
-Because the API binds to `0.0.0.0` by default, replace the default API key and
-admin password before you use the setup on a shared network. For details, see
-[Open WebUI companion](/runtime/api-server#open-webui-companion).
 
 ### `mere.run setup`
 

@@ -12,9 +12,11 @@ Weights reach `mere.run` in three ways, all local-first:
 - **Local paths**: a directory that you pass with `--model`, `--model-root`, or
   the command's equivalent option.
 
-No private model archive, credentialed mirror, or central host sits in between.
-The catalog records every managed model's source repository and pinned
-revision, so you can see where each byte came from.
+Use `mere.run model list --json` to see the inventory your CLI recognizes,
+including companion checkpoints. Check `mere.run model pull <id> --preflight --json`
+for download requirements. A local path can contain different weights from
+a managed snapshot. When sharing results, include the checkpoint source and
+the revision or file hashes you actually used.
 
 The canonical local model store is:
 
@@ -78,12 +80,11 @@ mere.run text chat --model vision-chat-medgemma-2-e4b-4bit --image ./sample.png 
 
 ## Canonical managed model IDs
 
-The following table is the authoritative public catalog list. It matches
-`ManagedModelCatalog.allSpecs`, and the test suite fails if the table drifts
-from the runtime catalog that `mere.run model list`,
-`mere.run model capabilities --all`, and `mere.run model pull` use. Hidden
-companion checkpoints are listed separately in
-[Companion checkpoints](#companion-checkpoints).
+The following table lists the primary models in this source tree. Tests
+compare the IDs and categories with `ManagedModelCatalog.allSpecs`. See
+[companion checkpoints](#companion-checkpoints) for auxiliary components
+and [model ID aliases](./runtime/model-management.md#model-id-aliases) for
+older names. The CLI shipped with a release can have a different catalog.
 
 API-served catalog entries also own a typed profile for their task, serving
 engine, input/output modalities, tool and structured-output support, reasoning
@@ -344,21 +345,27 @@ existing-install preservation, and the measured accuracy/memory tradeoff.
 
 ### Restricted model downloads
 
-mere.run is free and open source, but model and component licenses remain the
-terms of their respective owners. mere.run does not bundle these weights or
-decide whether your intended use qualifies. Before downloading an access-gated
-model or one with a material use limit, such as non-commercial, research-only,
-or revenue-limited terms, review the listed terms and pass
-`--accept-model-license`. Passing the flag and continuing with the download
-confirms that you accept those terms and agree to comply with them:
+Review each publisher's terms before downloading a model or component. You
+can inspect the requirements without accepting them or downloading weights.
+
+```bash
+mere.run model pull vision-face-buffalo-l --preflight --json
+mere.run model pull --all --preflight --json
+```
+
+A blocked check exits with a nonzero status after printing JSON. For each
+entry in `result.models`, inspect `usage_terms` for the components and
+license links. The batch report includes companion checkpoints and the
+reason a model would be skipped. Check the required disk space on both
+the model store and cache volumes before considering a batch download.
+
+If you accept the listed terms and agree to comply, pass
+`--accept-model-license` when pulling the model. For example, to install
+the InsightFace checkpoint for a permitted use, run the following command.
 
 ```bash
 mere.run model pull vision-face-buffalo-l --accept-model-license
-mere.run model pull --all --accept-model-license
 ```
-
-`--all` includes managed companion checkpoints as well as primary models.
-Preflight lists each catalog entry so a batch run can account for every model.
 
 Without that flag, a single-model pull and its preflight are blocked; `--all`
 skips restricted models. Restricted models never auto-download from an
@@ -392,8 +399,9 @@ validates all configured models before downloading any; both accept the same
 | `speech-fish-realtime1-mini-thinker` | [Fish Audio Community License 1.1](https://huggingface.co/fishaudio/realtime1-mini-thinker/blob/main/LICENSE) |
 | `speech-tts-drama-3` | Fish Audio Community License 1.0; revenue, hosted-service, attribution, and voice-consent terms |
 | `speech-tts-breeze-2` | BreezeBlue Research and Non-Commercial License; weights and self-hosted outputs are for research and non-commercial use |
-| `vision-chat-muse-glimmer-1.5-30b-int4` and its DFlash-2 assistant | Apache-2.0 plus Meta’s bundled usage policy for users aged 18 and older |
-| `vision-chat-muse-glimmer-30b` | Apache-2.0 plus Meta's bundled usage policy; upstream says the model is not intended for download or use by people under 18 |
+| `vision-chat-medgemma-2-e4b-4bit`, `vision-chat-medgemma-2-26b-a4b-4bit` | [Health AI Developer Foundations Terms of Use](https://developers.google.com/health-ai-developer-foundations/terms) |
+| `vision-chat-muse-glimmer-1.5-30b-int4`, `vision-chat-muse-glimmer-1.5-30b-int4-dflash2` | Apache-2.0 plus Meta’s bundled usage policy for users aged 18 and older |
+| `vision-chat-muse-glimmer-30b`, `vision-chat-muse-glimmer-30b-assistant` | Apache-2.0 plus Meta's bundled usage policy; upstream says the model is not intended for download or use by people under 18 |
 | `vision-chat-nemochonk-nano-95b-a7b` | Mistral 5 Ecosystem Open-Weight License. Review sections 2 and 3 for service provider and revenue restrictions and evaluation exceptions. |
 | `vision-chat-q38-flash-next-mixed`, `vision-chat-q38-flash-next-3bit`, `vision-chat-q38-flash-next-3bit-native-ple`, `vision-chat-q38-flash-next-4bit` | Qwen Community License 1.0; redistribution, attribution, and restricted-use terms |
 | `vision-segment-sam31` | Meta SAM License custom use, trade-control, attribution, and redistribution conditions |
@@ -406,6 +414,7 @@ validates all configured models before downloading any; both accept the same
 | `music-sheetsage2` | CC BY-NC 4.0 for the SheetSage2 adapter and MERT2 parent |
 | `music-minimax-music3` | MiniMax-Music3 Community License; product attribution, revenue-threshold authorization, and hosted-generation safeguards |
 | `music-magenta-rt3-base` | CC BY 4.0 for the weights and Google’s published model terms |
+| `music-separate-deformer-s`, `music-separate-deformer-m`, `music-separate-deformer-paper`, `music-separate-deformer-paper-adv` | CC BY-NC 4.0 for the DeFormer weights |
 | `music-muscriptor-{small,medium,large}` | CC BY-NC 4.0 model weights |
 | `sfx-woosh-*` | CC BY-NC 4.0 Woosh or MMAudio Synchformer weights |
 | `sfx-mmaudio-large-44k-v2` | CC BY-NC 4.0 MMAudio checkpoints plus Apple's research-only DFN5B encoder terms |
@@ -1470,7 +1479,7 @@ and sample-rate controls.
 
 MiniMax publishes its optional `music-caption-rewriter` agent skill separately
 in the official
-[MiniMax-Music-3 repository](https://github.com/MiniMax-AI/MiniMax-Music-3/tree/91410fb657c007ae57c60df8240f5ece5be089c7/music-caption-rewriter).
+[MiniMax-Music3 repository](https://github.com/MiniMax-AI/MiniMax-Music3/blob/main/skills/music-caption-rewriter/SKILL.md).
 It is not part of the checkpoint snapshot or this distribution. The
 model-specific `mere.run guide music generate --model music-minimax-music3`
 shows the official install command, the reviewed source commit, and the
@@ -2074,6 +2083,7 @@ Apple Silicon. The encoder download includes the two original shards containing
 its text and audio tensors. Read the setup and qualification scope with
 `mere.run guide --model audio-auk-base`.
 
+<a name="bonsai-2-5-mlx"></a>
 ## Bonsai 2.5 MLX
 
 `text-chat-bonsai-2-5-27b-2bit` pins Prism ML's Apache-2.0 MLX pack at
@@ -2112,6 +2122,7 @@ safetensors files directly for `mere.run image upscale`. The transformer and
 reference pipeline use the MIT License. The bundled VAE uses Apache-2.0.
 [Pinned model files](https://huggingface.co/kandinskylab/Kandinsky-ImageSR-2.0/tree/124c46dec91d01085e2f13cb791bb8ca04ff5722)
 
+<a name="qwen-image-2-1"></a>
 ## Qwen Image 2.1
 
 `image-qwen-21` pins `Qwen/Qwen-Image-2.1` to
@@ -2349,12 +2360,16 @@ review the upstream repository's license before you use the weights.
 
 ## Companion checkpoints
 
-Some managed models install a hidden companion checkpoint. Companions are
-separately addressable for repair and inspection, appear in `model list` and
-`model pull --all`, and aren't standalone chat models.
+Some models pull a companion automatically. Others support optional
+components that you install separately. Use `mere.run model list` to check
+their installation status and `mere.run model pull <companion-id>` to
+install one component. `model capabilities --all` describes the primary
+models.
 
-| Companion ID | Upstream repository | Installed with |
+| Companion ID | Upstream repository | Installation or use |
 | --- | --- | --- |
+| `speech-asr-sov-transcribe-1-dflash` | `salesforce-sovereign-intelligence/SOV-Transcribe-1-DFlash` | Optional [SOV transcription draft](./runtime/sov-transcribe.md#enable-dflash). Install separately and select with `--draft-model`. |
+| `text-chat-gemma4-26b-a4b-nvfp4-acoustic-projector` | `Sawfwair/Gemma-4-26B-A4B-Acoustic-Prefix-Projector-v2` | Optional [Gemma 4 acoustic projector](./runtime/sov-omni.md#attach-an-acoustic-prefix-projector-to-gemma-4). Install separately and pass to `api serve --acoustic-projector`. |
 | `text-agent-ornith-35b-mtp` | `ornith-ai/Ornith-1.5-35B-A3B` | Ornith 1.5 Q6, Q8, and BF16 MLX targets |
 | `text-chat-gemma4-12b-mtp` | `google/gemma-4-12B-it-assistant` | `text-chat-gemma4-12b`, `vision-chat-gemma4-12b` |
 | `text-chat-laguna-s-2-1-dflash` | `poolside/Laguna-S-2.1-DFlash` | `text-chat-laguna-s-2-1` |

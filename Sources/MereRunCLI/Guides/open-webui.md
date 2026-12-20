@@ -18,15 +18,29 @@ rename, or rebrand it unless a deliberate packaging and license review says so.
 
 ## Quickstart Command
 
-Use the quickstart command when you want the same path mere.run uses for live
-Open WebUI smoke testing: start the local API, run the official Open WebUI
-Docker image, configure the OpenAI-compatible provider, filter the chat picker
-to text and vision chat models, and keep image/TTS/STT/RAG sidecars in their
-own Open WebUI settings.
+Use Docker for a local trial. The quickstart starts the API on all IPv4
+interfaces and supplies a public fallback key if you omit your own.
+The WebUI container runs with authentication disabled. Keep it on loopback.
+
+The preview prints the resolved API key. Use a dummy value for the preview.
 
 ```bash
-mere.run open-webui quickstart --pull --accept-model-license
+MERERUN_API_KEY=preview-only mere.run open-webui quickstart --dry-run
 ```
+
+Set private values for `MERERUN_API_KEY` and
+`MERERUN_OPEN_WEBUI_ADMIN_PASSWORD` in your environment. The CLI passes the
+key to the server and container. The admin password is for configuration
+and doesn't enable WebUI authentication. After installing the required
+models, run the quickstart.
+
+```bash
+test -n "$MERERUN_API_KEY" && test -n "$MERERUN_OPEN_WEBUI_ADMIN_PASSWORD" &&
+  mere.run open-webui quickstart
+```
+
+Use `--pull` to download missing weights. Review each model's terms and
+add `--accept-model-license` only if you accept the restrictions.
 
 The default chat pair is `text-chat-gemma4-12b` and
 `vision-chat-gemma4-12b`. The command binds the mere.run API to `0.0.0.0:8080`
@@ -34,12 +48,6 @@ with a bearer key so Docker can reach it at
 `http://host.docker.internal:8080/v1`, publishes Open WebUI at
 `http://127.0.0.1:3000`, disables image editing for the live smoke path, and
 sets Open WebUI RAG to mere.run's `/v1/embeddings`.
-
-Preview the exact commands without starting Docker:
-
-```bash
-mere.run open-webui quickstart --dry-run
-```
 
 Use an already-running mere.run API and Open WebUI instance when you only want
 to apply the admin API configuration:
@@ -53,11 +61,8 @@ mere.run open-webui quickstart \
   --webui-port 3000
 ```
 
-If an old Open WebUI test container or volume exists, recreate it:
-
-```bash
-mere.run open-webui quickstart --reset
-```
+Use `--reset` only to discard a test installation. It deletes the old
+container and its data volume before starting over.
 
 ## Install And Check
 
@@ -77,40 +82,32 @@ Start mere.run as the local OpenAI-compatible provider. For Docker bridge
 networking, bind the API to the host interface and protect it with a bearer key:
 
 ```bash
-export MERERUN_API_KEY=change-me
 mere.run api serve \
   --engine text-chat-gemma4 \
   --model text-chat-gemma4-12b \
   --host 0.0.0.0 \
-  --port 8080 \
-  --api-key "$MERERUN_API_KEY"
+  --port 8080
 ```
 
 For a same-host Python/pip Open WebUI install, loopback is enough:
 
 ```bash
-export MERERUN_API_KEY=change-me
 mere.run api serve \
   --engine text-chat-gemma4 \
   --model text-chat-gemma4-12b \
   --host 127.0.0.1 \
-  --port 8080 \
-  --api-key "$MERERUN_API_KEY"
+  --port 8080
 ```
 
 ## Docker Path
 
-The repeatable smoke path uses a dedicated Open WebUI container and volume:
+Start the API in one terminal and the container below in a second terminal.
+Export the same `MERERUN_API_KEY` in both. Once the disposable WebUI
+instance is running, run the smoke test from the repository root.
 
 ```bash
-MERERUN_API_KEY=change-me \
 MERERUN_OPENWEBUI_TEXT_MODEL=text-chat-gemma4-12b \
-MERERUN_OPENWEBUI_RESET=1 \
-scripts/smoke-open-webui.sh docker-run
-
-MERERUN_API_KEY=change-me \
-MERERUN_OPENWEBUI_TEXT_MODEL=text-chat-gemma4-12b \
-scripts/smoke-open-webui.sh live-smoke
+  scripts/smoke-open-webui.sh live-smoke
 ```
 
 `live-smoke` waits for Open WebUI, signs in to the disposable no-auth smoke
@@ -128,7 +125,7 @@ DEFAULT_MODEL_METADATA='{"capabilities":{"file_context":true,"vision":false,"fil
 docker run -d \
   --name open-webui \
   --restart unless-stopped \
-  -p 3000:8080 \
+  -p 127.0.0.1:3000:8080 \
   --add-host=host.docker.internal:host-gateway \
   -e OPENAI_API_BASE_URL=http://host.docker.internal:8080/v1 \
   -e OPENAI_API_BASE_URLS=http://host.docker.internal:8080/v1 \
@@ -208,13 +205,11 @@ mere.run `/v1` API.
 Start the mere.run provider first:
 
 ```bash
-export MERERUN_API_KEY=change-me
 mere.run api serve \
   --engine text-chat-gemma4 \
   --model text-chat-gemma4-12b \
   --host 0.0.0.0 \
-  --port 8080 \
-  --api-key "$MERERUN_API_KEY"
+  --port 8080
 ```
 
 Create a small Compose directory:
@@ -225,11 +220,11 @@ cd open-webui-mere-run
 openssl rand -hex 32
 ```
 
-Write `.env` and replace the secret plus URL for your machine:
+In the Compose terminal, export the same `MERERUN_API_KEY` as the API server
+and a distinct, stable `WEBUI_SECRET_KEY`. Write `.env` with your settings.
+Keep secret values out of version control.
 
 ```dotenv
-MERERUN_API_KEY=change-me
-WEBUI_SECRET_KEY=replace-with-openssl-rand-hex-32
 OPEN_WEBUI_IMAGE=ghcr.io/open-webui/open-webui:main
 OPEN_WEBUI_BIND=0.0.0.0
 OPEN_WEBUI_URL=http://spark.local:3000
@@ -258,18 +253,18 @@ services:
     environment:
       WEBUI_URL: ${OPEN_WEBUI_URL:-http://localhost:3000}
       WEBUI_AUTH: "True"
-      WEBUI_SECRET_KEY: ${WEBUI_SECRET_KEY}
+      WEBUI_SECRET_KEY: ${WEBUI_SECRET_KEY:?Set WEBUI_SECRET_KEY}
       ENABLE_PERSISTENT_CONFIG: "True"
       OPENAI_API_BASE_URL: ${MERERUN_OPENWEBUI_API_URL:-http://host.docker.internal:8080/v1}
       OPENAI_API_BASE_URLS: ${MERERUN_OPENWEBUI_API_URL:-http://host.docker.internal:8080/v1}
-      OPENAI_API_KEY: ${MERERUN_API_KEY}
+      OPENAI_API_KEY: ${MERERUN_API_KEY:?Set MERERUN_API_KEY}
       OPENAI_API_KEYS: ${MERERUN_API_KEY}
       DEFAULT_MODELS: ${MERERUN_OPENWEBUI_TEXT_MODEL:-text-chat-gemma4-12b}
       DEFAULT_MODEL_PARAMS: '{"function_calling":"native"}'
       DEFAULT_MODEL_METADATA: '{"capabilities":{"file_context":true,"vision":false,"file_upload":true,"web_search":false,"image_generation":true,"code_interpreter":false,"terminal":false,"citations":true,"status_updates":true,"builtin_tools":true}}'
       RAG_EMBEDDING_ENGINE: openai
       RAG_OPENAI_API_BASE_URL: ${MERERUN_OPENWEBUI_API_URL:-http://host.docker.internal:8080/v1}
-      RAG_OPENAI_API_KEY: ${MERERUN_API_KEY}
+      RAG_OPENAI_API_KEY: ${MERERUN_API_KEY:?Set MERERUN_API_KEY}
       RAG_EMBEDDING_MODEL: text-embed-qwen3-0.6b
       ENABLE_IMAGE_GENERATION: "True"
       ENABLE_IMAGE_EDIT: "False"
@@ -280,19 +275,19 @@ services:
       IMAGE_EDIT_MODEL: qwen-image-edit
       IMAGE_EDIT_SIZE: 1024x1024
       IMAGES_OPENAI_API_BASE_URL: ${MERERUN_OPENWEBUI_API_URL:-http://host.docker.internal:8080/v1}
-      IMAGES_OPENAI_API_KEY: ${MERERUN_API_KEY}
+      IMAGES_OPENAI_API_KEY: ${MERERUN_API_KEY:?Set MERERUN_API_KEY}
       IMAGES_EDIT_OPENAI_API_BASE_URL: ${MERERUN_OPENWEBUI_API_URL:-http://host.docker.internal:8080/v1}
-      IMAGES_EDIT_OPENAI_API_KEY: ${MERERUN_API_KEY}
+      IMAGES_EDIT_OPENAI_API_KEY: ${MERERUN_API_KEY:?Set MERERUN_API_KEY}
       AUDIO_TTS_ENGINE: openai
       AUDIO_TTS_MODEL: speech-tts-qwen3-1.7b-voicedesign
       AUDIO_TTS_VOICE: nova
       AUDIO_TTS_OPENAI_API_BASE_URL: ${MERERUN_OPENWEBUI_API_URL:-http://host.docker.internal:8080/v1}
-      AUDIO_TTS_OPENAI_API_KEY: ${MERERUN_API_KEY}
+      AUDIO_TTS_OPENAI_API_KEY: ${MERERUN_API_KEY:?Set MERERUN_API_KEY}
       AUDIO_TTS_OPENAI_PARAMS: '{"response_format":"wav"}'
       AUDIO_STT_ENGINE: openai
       AUDIO_STT_MODEL: speech-asr-parakeet-tdt-0.6b-v3
       AUDIO_STT_OPENAI_API_BASE_URL: ${MERERUN_OPENWEBUI_API_URL:-http://host.docker.internal:8080/v1}
-      AUDIO_STT_OPENAI_API_KEY: ${MERERUN_API_KEY}
+      AUDIO_STT_OPENAI_API_KEY: ${MERERUN_API_KEY:?Set MERERUN_API_KEY}
     volumes:
       - open-webui:/app/backend/data
 
@@ -307,8 +302,8 @@ docker compose up -d
 docker compose logs -f open-webui
 ```
 
-Open the `OPEN_WEBUI_URL` value from `.env`, create the first admin account,
-then run the configure step if you want the same-host per-model wrappers
+Open the `OPEN_WEBUI_URL` value from `.env` and create the first admin account.
+Set `MERERUN_OPEN_WEBUI_ADMIN_PASSWORD` for that account, then run the configure step if you want the same-host per-model wrappers
 as the quickstart path:
 
 ```bash
@@ -318,9 +313,7 @@ mere.run open-webui quickstart \
   --host 127.0.0.1 \
   --port 8080 \
   --webui-port 3000 \
-  --api-key "$MERERUN_API_KEY" \
-  --admin-email you@example.com \
-  --admin-password your-open-webui-password
+  --admin-email you@example.com
 ```
 
 For Open WebUI on a different machine, use the admin UI to keep Base URL set to
@@ -408,14 +401,12 @@ path: mere.run stays on loopback and Open WebUI talks to `127.0.0.1`.
 ```bash
 curl -LsSf https://astral.sh/uv/install.sh | sh
 export DATA_DIR="$HOME/.open-webui-mere-run"
-export MERERUN_API_KEY=change-me
 
 mere.run api serve \
   --engine text-chat-gemma4 \
   --model text-chat-gemma4-12b \
   --host 127.0.0.1 \
-  --port 8080 \
-  --api-key "$MERERUN_API_KEY"
+  --port 8080
 ```
 
 In another terminal:

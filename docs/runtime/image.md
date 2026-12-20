@@ -488,6 +488,8 @@ supported memory size.
 ### Qwen Image Edit 2511
 
 Both 2511 models support text-to-image without an input or reference image.
+For the original design and reference behavior, see the
+[Qwen Image Edit 2511 research notes](../qwen-image-edit-2511-native-research-2026-08-29.md).
 For editing, supply up to three ordered pictures: `--input` is Picture 1,
 and each `--ref-image` appends the next picture. Every picture keeps its own
 aspect ratio and conditioning grid; `--width` and `--height` set the output

@@ -119,7 +119,7 @@ MLX dependency checkouts remain unchanged.
 ## Reproduce
 
 Run the local gate, then provide the installed original checkpoint and frozen
-inputs described in the [initial qualification](../README):
+inputs described in the [initial qualification](../README.md):
 
 ```bash
 ./scripts/check.sh
