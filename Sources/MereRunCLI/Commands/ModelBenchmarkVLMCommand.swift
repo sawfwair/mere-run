@@ -323,7 +323,7 @@ struct ModelBenchmarkVLM: AsyncParsableCommand {
               let engine = spec.defaultRuntimeServingEngine else {
             throw ValidationError("External VLM datasets require an API-servable managed model; '\(modelID)' is not one.")
         }
-        switch engine.canonical {
+        switch engine.canonical.known {
         case .textChatNemoChonk:
             return .textChatNemoChonk
         case .textChatInkling2:

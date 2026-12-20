@@ -3,6 +3,25 @@ import XCTest
 import MereRunModelKit
 
 final class ModelMetadataTests: XCTestCase {
+    func testManifestIdentifiersPersistAsStrictRawStrings() throws {
+        func check<Value: Codable & RawRepresentable & Equatable>(_ values: [Value]) throws where Value.RawValue == String {
+            let encoded = try JSONEncoder().encode(values)
+            XCTAssertEqual(try JSONDecoder().decode([String].self, from: encoded), values.map(\.rawValue))
+            XCTAssertEqual(try JSONDecoder().decode([Value].self, from: encoded), values)
+            XCTAssertThrowsError(try JSONDecoder().decode(Value.self, from: Data(#""not-registered""#.utf8)))
+            XCTAssertThrowsError(try JSONDecoder().decode(Value.self, from: Data("1".utf8)))
+        }
+        try check(MereRunModelManifest.Engine.allCases)
+        try check(MereRunModelManifest.Family.allCases)
+        try check(MereRunModelManifest.Capability.allCases)
+
+        let json = #"{"schemaVersion":3,"id":"text-chat-psi-agent","engine":"psi-chat","family":"psi","supports":["chat"]}"#
+        let manifest = try JSONDecoder().decode(MereRunModelManifest.self, from: Data(json.utf8))
+        XCTAssertEqual(manifest.engine, .psiChat)
+        XCTAssertEqual(manifest.family, .psi)
+        XCTAssertEqual(manifest.supports, [.chat])
+    }
+
     func testManagedModelIDKeepsTheCatalogOpenToNewModels() {
         // A public enum lets clients omit the fallback and breaks those switches on the next model addition.
         XCTAssertEqual(Mirror(reflecting: ManagedModelID.kleinNano).displayStyle, .struct)

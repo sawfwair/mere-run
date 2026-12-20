@@ -1,22 +1,57 @@
 import Foundation
 
-public enum RuntimeServingEngine: String, Codable, CaseIterable, Hashable, Sendable {
-    case textCode = "text-code"
-    case textChatKlein = "text-chat-klein"
-    case textChatGemma4 = "text-chat-gemma4"
-    case textChatDiffusionGemma = "text-chat-diffusiongemma"
-    case textChatInkling2 = "text-chat-inkling2"
-    case textChatNemoChonk = "text-chat-nemochonk"
-    case textChatFlint = "text-chat-flint"
-    case textChatKolibri = "text-chat-kolibri"
-    case textChatLaguna = "text-chat-laguna"
-    case textChatQ36 = "text-chat-q36"
-    case textChatQ35 = "text-chat-q35"
-    case textChatLFM2 = "text-chat-lfm2"
-    case textChatDeepseekV4Flash = "text-chat-deepseek-v4-flash"
-    case textChatMuseGlimmer = "text-chat-muse-glimmer"
-    case textChatNemotronH = "text-chat-nemotron-h"
-    case textChatNemotronOmni = "text-chat-nemotron-omni"
+public struct RuntimeServingEngine: RawRepresentable, Codable, CaseIterable, Hashable, Sendable, CustomStringConvertible {
+    package enum Known: String, CaseIterable, Sendable {
+        case textCode = "text-code"
+        case textChatKlein = "text-chat-klein"
+        case textChatGemma4 = "text-chat-gemma4"
+        case textChatDiffusionGemma = "text-chat-diffusiongemma"
+        case textChatInkling2 = "text-chat-inkling2"
+        case textChatNemoChonk = "text-chat-nemochonk"
+        case textChatFlint = "text-chat-flint"
+        case textChatKolibri = "text-chat-kolibri"
+        case textChatLaguna = "text-chat-laguna"
+        case textChatQ36 = "text-chat-q36"
+        case textChatQ35 = "text-chat-q35"
+        case textChatLFM2 = "text-chat-lfm2"
+        case textChatDeepseekV4Flash = "text-chat-deepseek-v4-flash"
+        case textChatMuseGlimmer = "text-chat-muse-glimmer"
+        case textChatNemotronH = "text-chat-nemotron-h"
+        case textChatNemotronOmni = "text-chat-nemotron-omni"
+    }
+
+    package let known: Known
+
+    public var rawValue: String { known.rawValue }
+    public var description: String { String(describing: known) }
+
+    public init?(rawValue: String) {
+        guard let known = Known(rawValue: rawValue) else { return nil }
+        self.init(known)
+    }
+
+    private init(_ known: Known) {
+        self.known = known
+    }
+
+    public static let allCases = Known.allCases.map(Self.init)
+
+    public static let textCode = Self(.textCode)
+    public static let textChatKlein = Self(.textChatKlein)
+    public static let textChatGemma4 = Self(.textChatGemma4)
+    public static let textChatDiffusionGemma = Self(.textChatDiffusionGemma)
+    public static let textChatInkling2 = Self(.textChatInkling2)
+    public static let textChatNemoChonk = Self(.textChatNemoChonk)
+    public static let textChatFlint = Self(.textChatFlint)
+    public static let textChatKolibri = Self(.textChatKolibri)
+    public static let textChatLaguna = Self(.textChatLaguna)
+    public static let textChatQ36 = Self(.textChatQ36)
+    public static let textChatQ35 = Self(.textChatQ35)
+    public static let textChatLFM2 = Self(.textChatLFM2)
+    public static let textChatDeepseekV4Flash = Self(.textChatDeepseekV4Flash)
+    public static let textChatMuseGlimmer = Self(.textChatMuseGlimmer)
+    public static let textChatNemotronH = Self(.textChatNemotronH)
+    public static let textChatNemotronOmni = Self(.textChatNemotronOmni)
 
     public var canonical: RuntimeServingEngine {
         switch self {

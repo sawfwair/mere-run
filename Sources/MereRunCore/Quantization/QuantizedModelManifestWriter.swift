@@ -54,7 +54,7 @@ public enum QuantizedModelManifestWriter {
         }
 
         let family = baseManifest.family ?? inferFamily(from: id) ?? {
-            switch engine {
+            switch engine.known {
             case .kandinskyImageSR: return .kandinskyImageSR
             case .flux1: return .flux1
             case .flux2Klein: return .klein
@@ -134,7 +134,7 @@ public enum QuantizedModelManifestWriter {
 
         let supports: [MereRunModelManifest.Capability] = {
             let baseline: [MereRunModelManifest.Capability] = baseManifest.supports ?? {
-                switch engine {
+                switch engine.known {
                 case .flux1:
                     return [.txt2img, .loraInference]
                 case .flux2Klein:
@@ -312,7 +312,7 @@ public enum QuantizedModelManifestWriter {
 
         // If we couldn't infer defaults from the base manifest, set reasonable engine defaults.
         if manifest.defaults == nil {
-            switch engine {
+            switch engine.known {
             case .flux1:
                 manifest.defaults = MereRunModelManifest.Defaults(steps: 28, cfg: 3.5)
             case .flux2Klein:

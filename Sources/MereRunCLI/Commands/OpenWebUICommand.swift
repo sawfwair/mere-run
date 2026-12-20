@@ -928,7 +928,7 @@ private func encodeCompact<Value: Encodable>(_ value: Value) -> String {
 
 private extension APIEngine {
     init(runtimeEngine: RuntimeServingEngine) throws {
-        switch runtimeEngine.canonical {
+        switch runtimeEngine.canonical.known {
         case .textCode:
             self = .textCode
         case .textChatKlein:

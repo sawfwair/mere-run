@@ -43,9 +43,8 @@ final class Inkling2MiniBaseTests: XCTestCase {
         XCTAssertTrue(report.warnings.isEmpty, report.warnings.joined(separator: "\n"))
         for name in [modelID, Inkling2Resources.miniBaseRepository, root.path] {
             XCTAssertEqual(NativeChatRuntime.commandFamily(modelID: name), .inkling2MiniBase)
-            guard case .textChatInkling2 = try NativeChatRuntime.command(modelID: name, modelPath: root.path) else {
-                return XCTFail("Expected native Inkling 2")
-            }
+            let runtime = try NativeChatRuntime.command(modelID: name, modelPath: root.path)
+            XCTAssertNotNil(runtime.generator(as: Inkling2Generator.self))
             XCTAssertThrowsError(try TextLoRATrainingOptions(data: "", output: "", model: name).resolvedTrainingFamily())
             for policy in [ChatDefaultPolicy.command, .openAI] {
                 let resolved = try ChatRequestResolver.resolve(.init(messages: [.init(role: .user, content: "Once")]),

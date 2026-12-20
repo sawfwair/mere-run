@@ -439,7 +439,7 @@ public extension ManagedModelAPIProfile {
     }
 
     static func runtimeFallback(for engine: RuntimeServingEngine) -> ManagedModelAPIProfile {
-        switch engine {
+        switch engine.known {
         case .textCode:
             return .textCode()
         case .textChatKlein:

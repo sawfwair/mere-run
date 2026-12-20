@@ -17,6 +17,7 @@ compatibility facade; owned runtime targets hold model computation.
 ## Key modules
 
 - `Sources/MereRunCLI/Commands/`: public command families
+- `Sources/MereRunModelIDs/` holds canonical IDs and aliases shared by Contract and ModelKit.
 - `Sources/MereRunContract/`: CLI capability and result contracts
 - `Sources/MereRunEnvironment/`: the shared `MERERUN_*` on/off switch parser
 - `Sources/MereRunEvaluation/`: evaluation-pack schema and hashing

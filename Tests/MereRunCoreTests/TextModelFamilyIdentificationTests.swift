@@ -169,11 +169,11 @@ private func routing(_ capability: MereRunCommandCapability) throws -> MereRunCa
     #expect(NativeChatRuntime.commandFamily(modelID: root.path) == .kolibri)
     #expect(NativeChatRuntime.commandFamily(modelID: KolibriResources.mixedModelID) == .kolibri)
     let runtime = try NativeChatRuntime.command(modelID: root.path, modelPath: nil)
-    guard case .textChatKolibri(_, let selectedRoot) = runtime else {
+    guard runtime.generator(as: KolibriGenerator.self) != nil else {
         Issue.record("A local Kolibri directory must select its native runtime")
         return
     }
-    #expect(selectedRoot == root.path)
+    #expect(runtime.modelPath == root.path)
     let invocation = MereRunCommandInvocation(capability: MereRunCapabilityCatalog.textChat, arguments: ["--model", root.path])
     #expect(ModelFamilyIdentifier.identify(capabilityID: "text.chat", model: root.path, invocation: invocation) == .family("kolibri"))
     let report = MereRunCapabilityCatalog.textChat.resolutionReport(invocation) { model in

@@ -79,6 +79,26 @@ For example, `ManagedModelID(rawValue: "image-klein-nano")?.rawValue` returns
 `"image-flux2-klein-4b-4bit"`. Unknown IDs, repository names, and file paths
 return `nil`.
 
+The same switch pattern works for `MereRunModelManifest.Engine`, `.Family`,
+`.Capability`, `MereRunCapabilityCatalog.TextChatFamily`,
+`ManagedModelValidationKind`, and `RuntimeServingEngine`. Each type has named
+constants and an ordered `allCases` list. Its `init(rawValue:)` returns `nil`
+for a string the installed SDK doesn't recognize. Manifest and serving engine
+values still encode as strings.
+
+To find a chat family from a model ID, use `TextChatFamily(managedModel:)`.
+For example, both `text-chat-psi-agent` and `text-chat-glm-4.7-flash` select
+`.psi`. A non-chat model or a file path returns `nil`.
+
+### Accessing a native chat generator
+
+`NativeChatRuntime` keeps the same construction syntax, such as
+`.textChatGemma4(generator, modelPath: path)`. Replace enum pattern matching
+with `runtime.generator(as: Gemma4Generator.self)`. It returns the original
+generator or `nil` for another type. Read `runtime.modelPath` directly and
+use `runtime.useStandalone` for Klein's standalone setting. Code that calls
+`runtime.chat` can use any supported generator without identifying its type.
+
 ### Executables
 
 It also defines two executable products:
@@ -163,6 +183,8 @@ The public command-line surface. To understand the CLI end to end, start here.
 
 ## Model identity, storage, and scheduling
 
+- `Sources/MereRunModelIDs` shares canonical model IDs and previous spellings
+  between Contract and ModelKit. This package-internal target has no dependencies.
 - `Sources/MereRunModelKit`: model identities, manifests, configured paths,
   registered locations, artifact pins, and installed lookup. It depends on
   Foundation and Crypto. Callers supply catalog descriptors and runtime

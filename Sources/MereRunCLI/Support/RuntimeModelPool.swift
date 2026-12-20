@@ -1196,7 +1196,7 @@ actor RuntimeModelPool {
     private nonisolated func makeLoadedModel(for resolved: ResolvedModel) -> RuntimeLoadedModel {
         let prefixCache: Bool?
         let batching: Bool?
-        switch resolved.engine {
+        switch resolved.engine.known {
         case .textChatGemma4:
             prefixCache = gemma4PrefixKVCacheEnabled
             batching = gemma4ContinuousBatchingEnabled
@@ -1431,7 +1431,7 @@ actor RuntimeModelPool {
     }
 
     private func category(for engine: RuntimeServingEngine) -> String {
-        switch engine {
+        switch engine.known {
         case .textCode:
             return ManagedModelCategory.textCode.rawValue
         case .textChatKlein,
@@ -1543,7 +1543,7 @@ final class RuntimeModelLease: RuntimeChatModelLease, @unchecked Sendable {
     func deepseekChatCompletionsURL(
         progressHandler: (@Sendable (ChatProgress) -> Void)? = nil
     ) async throws -> URL {
-        guard case .textChatDeepseekV4Flash = loaded else {
+        guard loaded.generator(as: DeepseekV4FlashGenerator.self) != nil else {
             throw RuntimeModelPoolError.rawProxyUnavailable("")
         }
         return try await loaded.deepseekChatCompletionsURL(progressHandler: progressHandler)

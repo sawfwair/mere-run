@@ -118,7 +118,7 @@ public extension ManagedModelSpec {
     }
 
     private func missingPathsWithoutNormalization(in rootURL: URL, fileManager: FileManager = .default) -> [URL] {
-        switch validationKind {
+        switch validationKind.known {
         case .kandinskyImageSR:
             return KandinskyImageSRResources.files.map { rootURL.appending(path: $0) }.filter {
                 var directory: ObjCBool = false
