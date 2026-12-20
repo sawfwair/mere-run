@@ -172,8 +172,11 @@ The benchmark extracts the code, combines it with the pinned tests, and runs it
 inside the selected local sandbox. HumanEval+ and MBPP+ use the same functional
 contract with stronger Plus tests. LiveCodeBench additionally checks complete
 stdin programs and function-style submissions against pinned public and
-private cases. A plausible explanation receives zero if the code does not run
-and pass.
+private cases. Standard-input programs run as Python's `__main__`
+and can read or write either text or bytes through the standard streams.
+Function-style submissions run as a module named `candidate`. Both get
+the same typing names for annotations. A plausible explanation receives
+zero if the code does not run and pass.
 
 #### Long-context retrieval and synthesis
 
