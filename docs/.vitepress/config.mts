@@ -57,17 +57,29 @@ export default defineConfig({
   ],
   markdown: mereMarkdown(),
   themeConfig: {
-    siteTitle: 'mere.run / docs',
+    siteTitle: '<span class="visually-hidden">mere.run </span>Docs',
     search: {
-      provider: 'local'
+      provider: 'local',
+      options: {
+        translations: {
+          // Use the button text and the platform-specific shortcut as its name.
+          button: { buttonAriaLabel: '' }
+        }
+      }
     },
     nav: [
-      { text: 'Create', link: '/runtime/image' },
-      { text: 'Understand', link: '/runtime/vision' },
-      { text: 'Automate', link: '/workflows' },
-      { text: 'For business', link: '/business/' },
-      { text: 'Serve', link: '/runtime/api-server' },
-      { text: 'Reference', link: '/cli' }
+      { text: 'Guides', items: [
+        { text: 'Get started', link: '/getting-started' },
+        { text: 'Recreate the crossing', link: '/showcase' },
+        { text: 'Create media', link: '/runtime/image' },
+        { text: 'Analyze files', link: '/runtime/vision' },
+        { text: 'Automate a workflow', link: '/workflows' },
+        { text: 'For business', link: '/business/' },
+        { text: 'Serve a model', link: '/runtime/api-server' }
+      ] },
+      { text: 'Models', link: '/runtime/model-management' },
+      { text: 'CLI reference', link: '/cli' },
+      { text: 'Showcase', link: 'https://mere.run/showcase/' }
     ],
     sidebar: [
       {
@@ -75,6 +87,7 @@ export default defineConfig({
         items: [
           { text: 'Docs home', link: '/' },
           { text: 'Getting started', link: '/getting-started' },
+          { text: 'Recreate the crossing', link: '/showcase' },
           { text: 'Troubleshoot on Mac', link: '/troubleshooting' },
           { text: 'macOS deep links', link: '/macos-deep-links' },
           { text: 'Linux quickstart', link: '/linux-quickstart' },
@@ -191,6 +204,7 @@ export default defineConfig({
       },
       {
         text: 'Runtime boundaries',
+        link: '/internals/cli-and-runtime#runtime-family-pattern',
         collapsed: true,
         items: [
           { text: 'Decode', link: '/internals/decode-runtime-boundaries' },
@@ -204,6 +218,7 @@ export default defineConfig({
       },
       {
         text: 'Shared operations',
+        link: '/internals/cli-and-runtime#top-level-flow',
         collapsed: true,
         items: [
           { text: 'Chat execution', link: '/internals/chat-execution' },

@@ -1,0 +1,41 @@
+/* Nouveau · shared by the docs and showcase. Keep the three OFL files with the fonts. */
+@font-face {
+  font-family: 'Caveat';
+  src: url('./fonts/mark.woff2') format('woff2');
+  font-weight: 500;
+  font-display: swap;
+}
+@font-face {
+  font-family: 'Instrument Serif';
+  src: url('./fonts/display.woff2') format('woff2');
+  font-display: swap;
+}
+@font-face {
+  font-family: 'Inter';
+  src: url('./fonts/body.woff2') format('woff2');
+  font-weight: 100 900;
+  font-display: swap;
+}
+
+:root {
+  --paper: #faf8f3;
+  --ink: #211c13;
+  --soft: #514e45;
+  --faint: #676155;
+  --line: #d7d1c4;
+  --accent: #185e43;
+  --display: 'Instrument Serif', Georgia, serif;
+  --sans: 'Inter', system-ui, sans-serif;
+  --measure: min(90%, 1344px);
+}
+
+.wordmark {
+  display: inline-flex;
+  font: 500 51px/.98 'Caveat', cursive;
+  letter-spacing: -.05em;
+  transform: rotate(-3deg) translateY(-3px);
+  color: var(--ink);
+}
+.wordmark span {
+  color: var(--accent);
+}

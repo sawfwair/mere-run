@@ -1,6 +1,6 @@
 /// <reference path="./vue-shim.d.ts" />
 
-import DefaultTheme from 'vitepress/theme'
+import DefaultTheme from 'vitepress/theme-without-fonts'
 import type { Theme } from 'vitepress'
 import MereLayout from './MereLayout.vue'
 import {
@@ -109,9 +109,16 @@ export function createMereProductDocsTheme(options: MereProductDocsThemeOptions)
     ],
     sectionSignals: [
       {
+        match: ['/showcase'],
+        label: 'Showcase guide',
+        primaryHref: guideHref,
+        primaryText: 'Setup',
+        secondaryHref: 'https://mere.run/showcase/',
+        secondaryText: 'All examples',
+      },
+      {
         match: ['/getting-started', '/business/', '/macos-deep-links', '/setup'],
         label: `${options.productName} guide`,
-        detail: 'Install the CLI, choose a model, and run a task',
         primaryHref: '/',
         primaryText: 'Docs home',
         secondaryHref: referenceHref,
@@ -120,7 +127,6 @@ export function createMereProductDocsTheme(options: MereProductDocsThemeOptions)
       {
         match: ['/architecture', '/internals/', '/repository-tour'],
         label: 'Architecture',
-        detail: 'How the app, CLI, and model runtimes work together',
         primaryHref: architectureHref,
         primaryText: 'Architecture',
         secondaryHref: operationsHref,
@@ -129,7 +135,6 @@ export function createMereProductDocsTheme(options: MereProductDocsThemeOptions)
       {
         match: ['/development-workflow', '/testing', '/benchmarking', '/qualification/', '/benchmarks/'],
         label: 'Development',
-        detail: 'Build the project, run tests, and interpret measurements',
         primaryHref: operationsHref,
         primaryText: 'Build and test',
         secondaryHref: architectureHref,
@@ -138,7 +143,6 @@ export function createMereProductDocsTheme(options: MereProductDocsThemeOptions)
       {
         match: ['/cli', '/configuration', '/model-sources', '/runtime/'],
         label: 'Reference',
-        detail: 'Commands, models, and runtime settings',
         primaryHref: referenceHref,
         primaryText: 'Model guide',
         secondaryHref: cliHref,
@@ -147,7 +151,6 @@ export function createMereProductDocsTheme(options: MereProductDocsThemeOptions)
     ],
     defaultSectionSignal: {
       label: options.productName,
-      detail: 'Guides and reference',
       primaryHref: '/',
       primaryText: 'Docs home',
       secondaryHref: guideHref,

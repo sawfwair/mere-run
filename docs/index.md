@@ -2,33 +2,28 @@
 layout: home
 
 hero:
-  name: mere.run
-  text: Run AI models on your Mac
-  tagline: Chat, generate media, and analyze files in Studio or the terminal. Use the same local models from your apps and scripts.
+  text: Run AI models on your Mac.
+  tagline: Create images, transcribe speech and work with local models in Studio or the terminal.
   actions:
     - theme: brand
-      text: Install and run
+      text: Get started
       link: /getting-started
     - theme: alt
-      text: Choose a workflow
-      link: /#choose-a-path
+      text: Try this example →
+      link: /showcase
 
 features:
-  - icon: 01 / CREATE
-    title: Create media
-    details: Generate and edit images, compose music, synthesize speech, and produce video or 3D assets.
+  - title: Create media
+    details: Make images, movies, music, speech and 3D objects.
     link: /runtime/image
-  - icon: 02 / UNDERSTAND
-    title: Analyze files
-    details: Ask questions about images, extract text and fields, track objects, and transcribe recordings.
+  - title: Analyze files
+    details: Find objects, read text in photos and transcribe recordings.
     link: /runtime/vision
-  - icon: 03 / AUTOMATE
-    title: Automate a workflow
-    details: Connect commands in a graph. Run it locally or send a job to a configured SSH or relay executor.
+  - title: Automate work
+    details: Connect commands in a graph and run it locally or remotely.
     link: /workflows
-  - icon: 04 / SERVE
-    title: Connect an app
-    details: Serve chat, embeddings, images, speech, and transcription through a local OpenAI-compatible API.
+  - title: Connect an app
+    details: Serve local models through an OpenAI-compatible API.
     link: /runtime/api-server
 ---
 
