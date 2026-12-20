@@ -38,6 +38,8 @@ struct StudioServingConsoleView: View {
     @State private var connectionHost = ""
     @State private var connectionPort = 8_080
     @State private var connectionAPIKey = ""
+    @State private var showingWebUILogin = false
+    @State private var webUIAdminPassword = ""
     @StudioStoredValue("ServingConsole.agentRequestID") private var agentRequestID: UUID? = nil
     @StudioStoredValue("ServingConsole.selectedAgentModel") private var selectedAgentModel = ""
     @StudioStoredValue("ServingConsole.agentPrompt") private var agentPrompt = "Help me configure and use mere.run on this machine."
@@ -533,10 +535,21 @@ struct StudioServingConsoleView: View {
                 clientCard(
                     title: "Open WebUI",
                     systemImage: "globe",
-                    detail: "Launch the companion UI with this server, model, vision, image, speech, and embedding defaults.",
+                    detail: "Sign in with a separate admin password. To reuse a running API, set its key in Configuration.",
                     copy: "mere.run open-webui --host \(controller.runtimeHost) --port \(controller.runtimePort) --skip-server"
                 ) {
-                    launchOpenWebUI()
+                    showingWebUILogin = true
+                }
+                .alert("Start Open WebUI", isPresented: $showingWebUILogin) {
+                    SecureField("Admin password", text: $webUIAdminPassword)
+                    Button("Cancel", role: .cancel) { webUIAdminPassword = "" }
+                    Button("Start") {
+                        launchOpenWebUI(password: webUIAdminPassword)
+                        webUIAdminPassword = ""
+                    }
+                    .disabled(webUIAdminPassword.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                } message: {
+                    Text("Use this password to sign in as admin@example.com. A new volume creates the account. For an existing account, enter its current password.")
                 }
             }
         }
@@ -1066,12 +1079,13 @@ struct StudioServingConsoleView: View {
         monitor.note("Agent session submitted", detail: selectedAgentModel)
     }
 
-    private func launchOpenWebUI() {
+    private func launchOpenWebUI(password: String) {
         guard let template = CommandCatalog.template(id: .openWebui) else { return }
         var webDraft = template.defaultDraft()
         webDraft.host = controller.runtimeHost
         webDraft.port = controller.runtimePort
         webDraft.apiKey = controller.runtimeAPIKey
+        webDraft.openWebUIAdminPassword = password
         webDraft.model = selectedClientModel
         webDraft.openWebUISkipServer = monitor.isReachable
         agentRequestID = submitAgent(template: template, draft: webDraft)

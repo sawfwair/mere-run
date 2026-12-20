@@ -90,8 +90,11 @@ mere.run status
 mere.run status --host 127.0.0.1 --port 11434
 ```
 
+For an authenticated server, export its API key as `MERERUN_API_KEY` in
+your terminal before requesting status.
+
 ```bash
-MERERUN_API_KEY=change-me mere.run status --json
+mere.run status --json
 ```
 
 ## Iteration Tips

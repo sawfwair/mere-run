@@ -1655,6 +1655,12 @@ siblings) instead of appearing in argv, in both the typed surfaces and the
 console; the command preview and Library rows show argv only, so the value
 never appears there either.
 
+The **Open WebUI** card asks for an admin password in a secure field and
+clears it after submission or cancellation. Sign in as `admin@example.com`
+on the new installation. To connect to a running server, configure its API
+key first. See the [Open WebUI guide](../../docs/runtime/api-server.md#open-webui-companion)
+for credentials, loopback access, and older data volumes.
+
 ## Product boundaries
 
 Relay remains the control plane for node identity, placement, scheduling policy,

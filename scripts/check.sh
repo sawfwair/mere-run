@@ -76,6 +76,7 @@ if [[ ! -x "$mere_run_bin" ]]; then
   exit 1
 fi
 
+python3 -B -m unittest discover -s scripts/tests -p test_open_webui.py
 "$mere_run_bin" --help >/dev/null
 for batch_command in list submit inspect watch fetch cancel retry; do
   "$mere_run_bin" graph batch "$batch_command" --help >/dev/null

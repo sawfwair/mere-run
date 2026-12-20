@@ -1040,7 +1040,7 @@ package struct CommandDraft: Equatable, Codable {
     package var openWebUIHost = "127.0.0.1"
     package var openWebUIPort = 3_000
     package var openWebUIContainerName = "open-webui-mere-run"
-    package var openWebUIVolumeName = "open-webui-mere-run"
+    package var openWebUIVolumeName = "open-webui-mere-run-auth"
     package var openWebUIImage = "ghcr.io/open-webui/open-webui:main"
     package var openWebUIVisionModel = "vision-chat-gemma4-12b"
     package var openWebUIEmbeddingModel = "text-embed-qwen3-0.6b"
@@ -1048,8 +1048,8 @@ package struct CommandDraft: Equatable, Codable {
     package var openWebUITTSModel = "speech-tts-qwen3-1.7b-voicedesign"
     package var openWebUISTTModel = "speech-asr-parakeet-tdt-0.6b-v3"
     package var openWebUITTSFormat = "wav"
-    package var openWebUIAdminEmail = "admin@localhost"
-    package var openWebUIAdminPassword = "admin"
+    package var openWebUIAdminEmail = "admin@example.com"
+    package var openWebUIAdminPassword = ""
     package var openWebUIWaitSeconds = 180
     package var openWebUIPull = false
     package var openWebUISkipServer = false
@@ -1491,8 +1491,7 @@ package enum CommandLaunchEnvironment {
         }
         if templateID == .openWebui {
             let adminPassword = draft.openWebUIAdminPassword
-                .trimmingCharacters(in: .whitespacesAndNewlines)
-            if !adminPassword.isEmpty {
+            if !adminPassword.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
                 overrides[openWebUIAdminPasswordEnvironmentKey] = adminPassword
             }
         }

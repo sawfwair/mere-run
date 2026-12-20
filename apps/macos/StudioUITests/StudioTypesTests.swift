@@ -2646,6 +2646,13 @@ final class StudioTypesTests: XCTestCase {
     func testOpenWebUISecretsUseEnvironmentInsteadOfArguments() throws {
         let template = try XCTUnwrap(CommandCatalog.template(id: .openWebui))
         var draft = template.defaultDraft()
+        XCTAssertEqual(draft.host, "127.0.0.1")
+        XCTAssertEqual(draft.openWebUIHost, "127.0.0.1")
+        XCTAssertEqual(draft.openWebUIVolumeName, "open-webui-mere-run-auth")
+        XCTAssertEqual(draft.openWebUIAdminEmail, "admin@example.com")
+        XCTAssertTrue(draft.openWebUIAdminPassword.isEmpty)
+        XCTAssertTrue(CommandLaunchEnvironment.overrides(templateID: template.id, draft: draft).isEmpty)
+
         draft.apiKey = " secret-token "
         draft.openWebUIAdminPassword = " admin-secret "
 
@@ -2657,6 +2664,6 @@ final class StudioTypesTests: XCTestCase {
         XCTAssertFalse(args.contains("secret-token"))
         XCTAssertFalse(args.contains("admin-secret"))
         XCTAssertEqual(env["MERERUN_API_KEY"], "secret-token")
-        XCTAssertEqual(env["MERERUN_OPEN_WEBUI_ADMIN_PASSWORD"], "admin-secret")
+        XCTAssertEqual(env["MERERUN_OPEN_WEBUI_ADMIN_PASSWORD"], " admin-secret ")
     }
 }

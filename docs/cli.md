@@ -5056,24 +5056,23 @@ For precedence and storage, see [Configuration](/configuration).
 <a name="mere-run-open-webui-quickstart"></a>
 ### `mere.run open-webui quickstart`
 
-Start the API and configure Open WebUI in Docker. The quickstart binds the
-API to all IPv4 interfaces by default. The container runs with WebUI
-authentication disabled. Keep the WebUI on loopback.
-
-`--dry-run` prints the resolved key. Use a dummy key to preview the plan.
+Start the API and configure an authenticated Open WebUI container on
+loopback. Preview the manual steps without starting services or showing
+credentials.
 
 ```bash
-MERERUN_API_KEY=preview-only mere.run open-webui quickstart --dry-run
+mere.run open-webui quickstart --dry-run
 ```
 
-Before starting the processes, set private credentials and review the
+Set `MERERUN_OPEN_WEBUI_ADMIN_PASSWORD` and follow the
 [Open WebUI setup](./runtime/api-server.md#start-the-docker-quickstart).
+For an earlier installation, [check the volume and credentials](./runtime/api-server.md#upgrade-an-existing-installation)
+first.
 
-Key options:
-
-- `--host`, `--port`: mere.run API address; default `0.0.0.0` and `8080`
-- `--api-key`: API key for mere.run; defaults to `MERERUN_API_KEY`, or
-  `change-me` when unset
+- `--host` and `--port` set the API address, which defaults to `127.0.0.1:8080`.
+- `--api-key` overrides `MERERUN_API_KEY`. The CLI can generate a key for a
+  new local pair. Supply a private key for `--skip-server`, `--skip-docker`
+  or an API bind outside loopback.
 - `--engine`: serving engine for the text model; defaults to the managed
   model's API engine
 - `--text-model` (default `text-chat-gemma4-12b`), `--vision-model` (default
@@ -5082,13 +5081,14 @@ Key options:
   `--tts-model` (default `speech-tts-qwen3-1.7b-voicedesign`), and `--stt-model` (default
   `speech-asr-parakeet-tdt-0.6b-v3`): installed models to expose
 - `--tts-format`: speech response format; defaults to `wav`
-- `--webui-host`, `--webui-port`: Open WebUI address; default `127.0.0.1` and
-  `3000`
-- `--container-name`, `--volume-name`, `--image`: Docker settings; the image
-  defaults to `ghcr.io/open-webui/open-webui:main`
-- `--admin-email`, `--admin-password`: Open WebUI sign-in used while
-  configuring a fresh container. The password defaults to
-  `MERERUN_OPEN_WEBUI_ADMIN_PASSWORD`, or `admin` when unset.
+- `--webui-host` and `--webui-port` select a loopback address, by default
+  `127.0.0.1:3000`.
+- `--container-name` defaults to `open-webui-mere-run`. `--volume-name`
+  defaults to `open-webui-mere-run-auth`. `--image` defaults to
+  `ghcr.io/open-webui/open-webui:main`.
+- `--admin-email` defaults to `admin@example.com`. `--admin-password`
+  overrides `MERERUN_OPEN_WEBUI_ADMIN_PASSWORD`. Prefer the environment
+  variables for both secrets.
 - `--pull`: pull the configured models first; add `--accept-model-license` for
   restricted models
 - `--skip-server`, `--skip-docker`, `--skip-configure`: reuse a running

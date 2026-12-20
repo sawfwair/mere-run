@@ -344,14 +344,17 @@ The Q36 JSON capability is native-MLX-only in this release. The Linux/GGUF
 Q36 runtime uses llama.cpp and continues to reject structured output until a
 llama.cpp JSON grammar is wired.
 
+For authenticated requests, set the same private `MERERUN_API_KEY` in the
+server and client terminals. The following Bash and Zsh examples pass the
+bearer header to curl through standard input.
+
 ```bash
-export MERERUN_API_KEY=change-me
-mere.run api serve --host 0.0.0.0 --api-key "$MERERUN_API_KEY"
+mere.run api serve --host 127.0.0.1
 ```
 
 ```bash
-curl http://localhost:8080/v1/embeddings \
-  -H "Authorization: Bearer $MERERUN_API_KEY" \
+curl -q http://localhost:8080/v1/embeddings \
+  -H @- <<<"Authorization: Bearer ${MERERUN_API_KEY:?}" \
   -H "Content-Type: application/json" \
   --data '{
     "model": "text-embed-qwen3-0.6b",
@@ -360,8 +363,8 @@ curl http://localhost:8080/v1/embeddings \
 ```
 
 ```bash
-curl http://localhost:8080/v1/images/generations \
-  -H "Authorization: Bearer $MERERUN_API_KEY" \
+curl -q http://localhost:8080/v1/images/generations \
+  -H @- <<<"Authorization: Bearer ${MERERUN_API_KEY:?}" \
   -H "Content-Type: application/json" \
   --data '{
     "model": "image-zimage-turbo-4bit",
@@ -372,8 +375,8 @@ curl http://localhost:8080/v1/images/generations \
 ```
 
 ```bash
-curl http://localhost:8080/v1/images/edits \
-  -H "Authorization: Bearer $MERERUN_API_KEY" \
+curl -q http://localhost:8080/v1/images/edits \
+  -H @- <<<"Authorization: Bearer ${MERERUN_API_KEY:?}" \
   -F model=image-zimage-turbo-4bit \
   -F prompt="make the desk dusk-lit while preserving the layout" \
   -F size=1024x1024 \
@@ -382,16 +385,16 @@ curl http://localhost:8080/v1/images/edits \
 ```
 
 ```bash
-curl http://localhost:8080/v1/vision/image-to-3d \
-  -H "Authorization: Bearer $MERERUN_API_KEY" \
+curl -q http://localhost:8080/v1/vision/image-to-3d \
+  -H @- <<<"Authorization: Bearer ${MERERUN_API_KEY:?}" \
   -F model=image-3d-triposr \
   -F resolution=256 \
   -F image=@chair.png
 ```
 
 ```bash
-curl http://localhost:8080/v1/vision/image-to-3d-multiview \
-  -H "Authorization: Bearer $MERERUN_API_KEY" \
+curl -q http://localhost:8080/v1/vision/image-to-3d-multiview \
+  -H @- <<<"Authorization: Bearer ${MERERUN_API_KEY:?}" \
   -F model=image-3d-instantmesh-base \
   -F resolution=128 \
   -F 'image[]=@view-0.png' \
@@ -401,8 +404,8 @@ curl http://localhost:8080/v1/vision/image-to-3d-multiview \
 ```
 
 ```bash
-curl http://localhost:8080/v1/audio/speech \
-  -H "Authorization: Bearer $MERERUN_API_KEY" \
+curl -q http://localhost:8080/v1/audio/speech \
+  -H @- <<<"Authorization: Bearer ${MERERUN_API_KEY:?}" \
   -H "Content-Type: application/json" \
   --output speech.wav \
   --data '{
@@ -414,8 +417,8 @@ curl http://localhost:8080/v1/audio/speech \
 ```
 
 ```bash
-curl http://localhost:8080/v1/audio/transcriptions \
-  -H "Authorization: Bearer $MERERUN_API_KEY" \
+curl -q http://localhost:8080/v1/audio/transcriptions \
+  -H @- <<<"Authorization: Bearer ${MERERUN_API_KEY:?}" \
   -F model=speech-asr-parakeet-tdt-0.6b-v3 \
   -F response_format=json \
   -F file=@speech.wav
