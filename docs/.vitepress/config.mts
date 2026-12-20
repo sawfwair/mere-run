@@ -59,7 +59,13 @@ export default defineConfig({
   themeConfig: {
     siteTitle: '<span class="visually-hidden">mere.run </span>Docs',
     search: {
-      provider: 'local'
+      provider: 'local',
+      options: {
+        translations: {
+          // Use the button text and the platform-specific shortcut as its name.
+          button: { buttonAriaLabel: '' }
+        }
+      }
     },
     nav: [
       { text: 'Guides', items: [
@@ -198,6 +204,7 @@ export default defineConfig({
       },
       {
         text: 'Runtime boundaries',
+        link: '/internals/cli-and-runtime#runtime-family-pattern',
         collapsed: true,
         items: [
           { text: 'Decode', link: '/internals/decode-runtime-boundaries' },
@@ -211,6 +218,7 @@ export default defineConfig({
       },
       {
         text: 'Shared operations',
+        link: '/internals/cli-and-runtime#top-level-flow',
         collapsed: true,
         items: [
           { text: 'Chat execution', link: '/internals/chat-execution' },

@@ -225,6 +225,18 @@ body {
   border: 1px solid var(--line);
 }
 
+/* Keep a name for the icon-only button when VitePress hides its text. */
+@media (max-width: 767px) {
+  .VPNavBarSearch .DocSearch-Button .DocSearch-Button-Placeholder {
+    display: block;
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+}
+
 /* Local search modal */
 .VPLocalSearchBox .backdrop {
   background: color-mix(in oklch, var(--mere-ink) 32%, transparent);
@@ -304,7 +316,7 @@ body {
 }
 
 
-.VPSidebarItem.level-0 > .item > .text {
+.VPSidebarItem.level-0 > .item .text {
   font-size: 14px;
   font-weight: 650;
   letter-spacing: -.02em;
