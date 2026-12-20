@@ -127,6 +127,7 @@ public enum MereRunModelValidator {
                     && spec.validationKind != .tripoSR
                     && spec.validationKind != .instantMesh
                     && spec.validationKind != .trellis2
+                    && spec.validationKind != .flito
                     && spec.validationKind != .dreamXCausalMLX
                     && spec.id != Ideogram46Resources.mlx8BitModelID
             }
@@ -228,6 +229,7 @@ public enum MereRunModelValidator {
             || spec?.validationKind == .tripoSR
             || spec?.validationKind == .instantMesh
             || spec?.validationKind == .trellis2
+            || spec?.validationKind == .flito
             || spec?.validationKind == .wan22TI2VMLX
             || spec?.validationKind == .dreamXCausalMLX
             || spec?.validationKind == .terramindFlood
@@ -643,7 +645,7 @@ public enum MereRunModelValidator {
             }
             switch manifest.engine {
             case .qwen3Coder?, .northMiniCode?, .nemoChonk?, .inkling2?, .inkling?, .deepseekV4Flash?, .aceStep?, .miniMaxMusic3?, .yue2?, .sheetSage2?, .magentaRT2?, .magentaRT3?, .muScriptor?, .roFormer?, .deformer?, .auk?, .apBWE?, .univerSR?, .woosh?, .mmaudio?, .ltxVideo?,
-                 .wanVideo?, .moge2?, .videoDepthAnything?, .depthAnything3?, .marigoldV2?, .tripoSR?, .instantMesh?, .trellis2?,
+                 .wanVideo?, .moge2?, .videoDepthAnything?, .depthAnything3?, .marigoldV2?, .tripoSR?, .instantMesh?, .trellis2?, .flito?,
                  .insightFace?, .sortformer?, .whistleASR?, .nemotronTranscribeASR?, .sovTranscribeASR?, .cohereTranscribeASR?, .terramindFlood?, .terramindFire?, .tessera?, .olmoEarth?:
                 return true
             default:

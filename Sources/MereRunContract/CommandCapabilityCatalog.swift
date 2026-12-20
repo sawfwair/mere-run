@@ -54,6 +54,7 @@ public enum MereRunCapabilityCatalog {
             imageReconstruct3DTrellis2,
             imageReconstruct3DMultiview,
             visionImageTo3DIdol,
+            visionImageTo3DFLiTo,
             visionEmbed,
             visionInspect,
             visionCaption,

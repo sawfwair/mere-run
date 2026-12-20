@@ -47,23 +47,15 @@ struct Trellis2StructureDecoder {
         _ = try weights.checkedTensor("blocks.5.conv.weight", shape: [256, 128, 3, 3, 3])
     }
 
-    func decode(
-        latentTokens: MLXArray,
-        outputResolution: Int = 32,
-        maximumTokens: Int
-    ) throws -> [Trellis2VoxelCoordinate] {
+    /// Dense 64³ logits before the caller's axis convention and occupancy
+    /// threshold. TRELLIS consumes XYZ, while LiTo predicts a ZYX volume.
+    func logits(latentTokens: MLXArray) throws -> MLXArray {
         guard latentTokens.shape == [1, 4_096, 8] else {
             throw Trellis2ModelError.invalidInputShape(
                 expected: "[1, 4096, 8] sparse-structure latent",
                 actual: latentTokens.shape
             )
         }
-        guard outputResolution == 32 || outputResolution == 64 else {
-            throw Trellis2ModelError.unsupportedCheckpoint(
-                "the native structure decoder supports 32 or 64 output coordinates"
-            )
-        }
-
         var hidden = latentTokens.reshaped(1, 16, 16, 16, 8)
         hidden = try convolution(hidden, prefix: "input_layer").asType(.float16)
         hidden = try residualBlock(hidden, prefix: "middle_block.0")
@@ -74,12 +66,29 @@ struct Trellis2StructureDecoder {
         hidden = try residualBlock(hidden, prefix: "blocks.3")
         hidden = try residualBlock(hidden, prefix: "blocks.4")
         hidden = try pixelShuffle3D(convolution(hidden, prefix: "blocks.5.conv"))
-        hidden = affineLayerNorm(hidden, prefix: "out_layer.0")
-        hidden = silu(hidden)
-        hidden = try convolution(hidden.asType(.float32), prefix: "out_layer.2")
+        hidden = try projectOccupancy(hidden)
         MLX.eval(hidden)
+        return hidden.reshaped(64, 64, 64)
+    }
 
-        let occupied = (hidden[0, 0..., 0..., 0..., 0] .> 0)
+    func projectOccupancy(_ features: MLXArray) throws -> MLXArray {
+        var hidden = try residualBlock(features, prefix: "blocks.6")
+        hidden = try residualBlock(hidden, prefix: "blocks.7")
+        hidden = try affineLayerNorm(hidden.asType(.float32), prefix: "out_layer.0")
+        return try convolution(silu(hidden), prefix: "out_layer.2")
+    }
+
+    func decode(
+        latentTokens: MLXArray,
+        outputResolution: Int = 32,
+        maximumTokens: Int
+    ) throws -> [Trellis2VoxelCoordinate] {
+        guard outputResolution == 32 || outputResolution == 64 else {
+            throw Trellis2ModelError.unsupportedCheckpoint(
+                "the native structure decoder supports 32 or 64 output coordinates"
+            )
+        }
+        let occupied = try (logits(latentTokens: latentTokens) .> 0)
             .asType(.int32)
             .asArray(Int32.self)
         var coordinates = Set<Trellis2VoxelCoordinate>()
@@ -109,21 +118,22 @@ struct Trellis2StructureDecoder {
     }
 
     private func residualBlock(_ input: MLXArray, prefix: String) throws -> MLXArray {
-        var hidden = affineLayerNorm(input, prefix: "\(prefix).norm1")
+        var hidden = try affineLayerNorm(input, prefix: "\(prefix).norm1")
         hidden = silu(hidden)
         hidden = try convolution(hidden, prefix: "\(prefix).conv1")
-        hidden = affineLayerNorm(hidden, prefix: "\(prefix).norm2")
+        hidden = try affineLayerNorm(hidden, prefix: "\(prefix).norm2")
         hidden = silu(hidden)
         hidden = try convolution(hidden, prefix: "\(prefix).conv2")
         return hidden + input
     }
 
-    private func affineLayerNorm(_ input: MLXArray, prefix: String) -> MLXArray {
-        MLXFast.layerNorm(
+    private func affineLayerNorm(_ input: MLXArray, prefix: String) throws -> MLXArray {
+        let shape = [input.dim(-1)]
+        return try MLXFast.layerNorm(
             input.asType(.float32),
-            weight: weights.values["\(prefix).weight"]!.asType(.float32),
-            bias: weights.values["\(prefix).bias"]!.asType(.float32),
-            eps: 1e-6
+            weight: weights.checkedTensor("\(prefix).weight", shape: shape).asType(.float32),
+            bias: weights.checkedTensor("\(prefix).bias", shape: shape).asType(.float32),
+            eps: 1e-5
         ).asType(input.dtype)
     }
 

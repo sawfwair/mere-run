@@ -422,6 +422,29 @@ extension MereRunCapabilityCatalog {
         routing: imageReconstruct3DMultiviewRouting
     )
 
+    public static let visionImageTo3DFLiTo = MereRunCommandCapability(
+        id: "vision.image-to-3d-flito",
+        command: ["vision", "image-to-3d-flito"],
+        title: "FLiTo Gaussian splats",
+        summary: "Generate a view-dependent Gaussian splat from one object image with native FLiTo.",
+        arguments: [
+            .init(name: "input", label: "Input image", kind: .file, required: true)
+        ],
+        options: [
+            .init(flag: "--output", aliases: ["-o"], label: "Output", kind: .directory, required: true, group: Group.output),
+            .init(flag: "--model", label: "Model", kind: .string, group: Group.modelAndAdapters, tier: .essential),
+            .init(flag: "--format", label: "Splat format", kind: .choice, choices: ["ply", "spz", "both"],
+                  defaultValue: "ply", group: Group.output, tier: .essential),
+            .init(flag: "--mesh", label: "Also export GLB", kind: .boolean, group: Group.output, tier: .standard),
+            .init(flag: "--seed", label: "Seed", kind: .integer, defaultValue: "42", group: Group.sampling, tier: .essential),
+            .init(flag: "--already-framed", label: "Already framed", kind: .boolean, group: Group.inputs, tier: .standard),
+            .init(flag: "--dry-run", label: "Dry run", kind: .boolean, group: Group.run, tier: .standard),
+            .init(flag: "--json", label: "JSON", kind: .boolean, group: Group.run, tier: .expert)
+        ],
+        output: .init(kind: .directory, flag: "--output"),
+        routing: visionImageTo3DFLiToRouting
+    )
+
     /// IDOL reads local checkpoint folders rather than a managed model: DINOv3 and FLUX.2-dev
     /// require separately accepted terms, so `--model`, `--dino`, and `--vae` are directories and
     /// the command declares no routing.

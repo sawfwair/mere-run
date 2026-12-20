@@ -60,12 +60,80 @@ model ID.
 | `vision image-to-3d` | Reconstruct a colored object mesh from one image with native TripoSR. | `image-3d-triposr` |
 | `vision image-to-3d-trellis2` | Reconstruct a 512-resolution PBR O-Voxel mesh with native MLX TRELLIS.2. | `image-3d-trellis2-4b` |
 | `vision image-to-3d-idol` | Generate object Gaussian splats with native MLX IDOL. | Explicit local checkpoint directories |
+| `vision image-to-3d-flito` | Generate a Gaussian splat and optional vertex-colored mesh from one photo. | `image-3d-flito-1step` |
 | `vision image-to-3d-multiview` | Reconstruct a colored mesh from four or six supplied views with native InstantMesh. | `image-3d-instantmesh-base` |
 
 The TripoSR, TRELLIS.2, and InstantMesh commands run the same implementations
 as `image reconstruct-3d`, `image reconstruct-3d-trellis2`, and `image
 reconstruct-3d-multiview`. For the image-family spellings, see the
 [Image runtime](./image.md).
+
+## FLiTo object splats
+
+[Apple's FLiTo](https://apple-aiml-research.github.io/ml-flito/) reconstructs
+one object from one picture. In macOS Studio, choose **3D ▸ From image** and
+select **FLiTo Gaussian splats** under **Engine**. The CLI and Studio run the
+same native Swift/MLX pipeline on Apple Silicon.
+
+Review the [Apple model license](https://huggingface.co/apple/FLiTo/blob/main/LICENSE).
+It limits the weights to noncommercial scientific research and academic
+development. If the terms apply to your use and you accept them, install one
+model. The pull includes the DINOv2-L/14 register encoder and the TRELLIS
+structure decoder. Inference uses only local files.
+
+```bash
+mere.run model pull image-3d-flito-1step --accept-model-license
+mere.run vision image-to-3d-flito ./chair.png -o ./chair-3d --format both --mesh --seed 42 --json
+```
+
+Start with a centered image of a single object. A transparent PNG gives you
+control of the silhouette. For an opaque photo, Apple Vision selects the
+foreground on device. Check `input.png` in the result. If the wrong object
+was selected, supply a cutout. Use `--already-framed` to skip foreground
+selection and cropping. Rectangular images still get transparent padding
+before resizing to 518 × 518.
+
+The default is `image-3d-flito-1step`. The two four-step checkpoints are
+`image-3d-flito-4step-mfinit` and `image-3d-flito-4step-dmdinit`. Install
+the one you want and pass its ID to `--model`. Each fixes its own step
+count and sampler. `--seed` selects the MLX noise stream and defaults to
+`42`. A matching PyTorch seed can produce a different object.
+
+| Option | Artifact | Contents |
+| --- | --- | --- |
+| `--format ply` (default) | `object.ply` | Binary 3DGS splats with full-precision, degree-three spherical harmonics. |
+| `--format spz` | `object.spz` | Quantized SPZ v3 with the same harmonic degree. |
+| `--format both` | Both files | Two encodings of one prediction. |
+| `--mesh` | `object.glb` | Additional triangle mesh with colors from the nearest Gaussians. |
+
+Studio opens the object facing the input camera. Drag to orbit the object
+and inspect the unseen surfaces. The viewer evaluates directional
+color as you move and subsamples files above 300,000 Gaussians. The saved
+files retain every Gaussian. In other viewers, use Y up and +Z facing you.
+Enable mip splatting for antialiasing if the viewer offers it. SPZ includes
+this setting in its header.
+
+Choose a fresh output directory. `--dry-run` checks the input header and
+pinned files, prints a JSON plan and creates no output. A completed run
+prints the path to `manifest.json` or, with `--json`, its contents. The
+manifest includes the input and artifact hashes, model revision, seed,
+framing, cell and Gaussian counts, and any mesh counts.
+
+For a local install, `--model` also accepts a directory or the exact
+generator `.ckpt` path. Keep Apple's `LICENSE` beside that file, with the
+encoder at `dependencies/dinov2/model.safetensors` and the structure decoder
+at `dependencies/trellis-image-large/ckpts/ss_dec_conv3d_16l8_fp16.safetensors`.
+Use the file path when a directory contains multiple students. All four files
+must match the managed pins.
+
+The [reference demo](https://github.com/apple-aiml-research/ml-flito) uses
+a different foreground model. Native GLB export uses the generator's own
+voxel and mesh heads with marching tetrahedra. Topology can differ from
+the demo's separately fine-tuned occupancy and FlexiCubes extraction.
+The GLB carries vertex colors only. See the
+[native checkpoint comparison](../qualification/flito-native-20261219/README.md)
+for matched renders, timing and peak process memory on an M5 Max. A close
+match to the input can still hide duplicated details on the back.
 
 ## MIRAGE video understanding
 
@@ -176,6 +244,9 @@ managed capability catalog.
 | Object mesh | `image-3d-triposr` | 16 / 32 GB | You want a fast colored mesh from one image. |
 | Object mesh | `image-3d-trellis2-4b` | 64 / 128 GB | You want a PBR mesh with metallic, roughness, and alpha from one image. |
 | Object mesh | `image-3d-instantmesh-base` | 24 / 48 GB | You already have four or six views of the object. |
+| Object splat | `image-3d-flito-1step` | 16 / 32 GB (estimated) | You want the default one-step FLiTo sampler. |
+| Object splat | `image-3d-flito-4step-mfinit` | 16 / 32 GB (estimated) | You want the four-step student initialized from mean flow. |
+| Object splat | `image-3d-flito-4step-dmdinit` | 16 / 32 GB (estimated) | You want the four-step DMD-initialized student. |
 
 Other managed vision models have one role each: `vision-embed-qwen3-vl-2b`
 (16 / 24 GB), `vision-ground-falcon-perception` (16 / 24 GB),
@@ -188,6 +259,7 @@ Some downloads require you to acknowledge upstream terms with
 - `vision-face-buffalo-l`: InsightFace non-commercial research terms.
 - `image-3d-trellis2-4b`: the gated DINOv3 License. Accept it on Hugging Face
   before the first pull.
+- All three FLiTo students require Apple's research model license.
 
 ## macOS Studio
 
@@ -910,3 +982,4 @@ The following table lists where each part of the runtime lives:
 | MoGe-2 | `Sources/MereRun3D/VisionGeometry/MoGe2/` |
 | Depth Anything 3 | `Sources/MereRun3D/DepthAnything3/` |
 | 3D reconstruction | `Sources/MereRun3D/TripoSR/`, `Sources/MereRun3D/Trellis2/`, `Sources/MereRun3D/InstantMesh/` |
+| Gaussian splats | `Sources/MereRun3D/FLiTo/`, `Sources/MereRun3D/Idol/` |

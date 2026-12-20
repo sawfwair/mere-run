@@ -67,6 +67,12 @@ final class StudioMeshSummaryTests: XCTestCase {
         XCTAssertNil(StudioMeshSummary.decode(Data("not json".utf8)))
     }
 
+    func testFLiToSummaryKeepsSplatAndOptionalMeshCounts() {
+        let manifest = Data(#"{"gaussianCount":16384,"mesh":{"vertexCount":53300,"triangleCount":104480}}"#.utf8)
+        XCTAssertEqual(StudioMeshSummary.decode(manifest),
+                       StudioMeshSummary(vertexCount: 53_300, triangleCount: 104_480, gaussianCount: 16_384))
+    }
+
     /// IDOL writes a Gaussian splat, not a mesh: its manifest counts the Gaussians, and a row
     /// reads it from the plain `manifest.json` IDOL names it.
     func testAnIdolManifestCountsItsGaussians() throws {

@@ -534,6 +534,28 @@ extension CommandFlags {
     }
 }
 
+// MARK: - vision image-to-3d-flito
+
+extension CommandFlags {
+    /// `mere.run vision image-to-3d-flito` — FLiTo Gaussian splats
+    package enum VisionImageTo3DFLiTo: CommandFlagNamespace {
+        package static let command = ["vision", "image-to-3d-flito"]
+        package static let defaultValues = [
+            "--format": "ply",
+            "--seed": "42"
+        ]
+
+        package static let output = "--output"
+        package static let model = "--model"
+        package static let format = "--format"
+        package static let mesh = "--mesh"
+        package static let seed = "--seed"
+        package static let alreadyFramed = "--already-framed"
+        package static let dryRun = "--dry-run"
+        package static let json = "--json"
+    }
+}
+
 // MARK: - vision embed
 
 extension CommandFlags {

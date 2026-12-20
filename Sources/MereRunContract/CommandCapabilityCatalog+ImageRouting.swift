@@ -41,6 +41,10 @@ extension MereRunCapabilityCatalog {
         case trellis2
     }
 
+    enum FLiToFamily: String, MereRunFamilyID {
+        case flito
+    }
+
     enum InstantMeshFamily: String, MereRunFamilyID {
         case instantMesh = "instantmesh"
     }
@@ -126,6 +130,16 @@ extension MereRunCapabilityCatalog {
         modelFlags: ["--model"],
         defaultModels: [.always("image-3d-trellis2-4b")],
         families: [.init(Trellis2Family.trellis2, title: "TRELLIS.2", models: ["image-3d-trellis2-4b"])]
+    )
+
+    static let visionImageTo3DFLiToRouting = MereRunCapabilityRouting(
+        modelFlags: ["--model"],
+        defaultModels: [.always("image-3d-flito-1step")],
+        families: [
+            .init(FLiToFamily.flito, title: "FLiTo", models: [
+                "image-3d-flito-1step", "image-3d-flito-4step-mfinit", "image-3d-flito-4step-dmdinit"
+            ])
+        ]
     )
 
     static let imageReconstruct3DMultiviewRouting = MereRunCapabilityRouting(

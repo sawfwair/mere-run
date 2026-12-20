@@ -3210,6 +3210,28 @@ visionGround	videoOutputMode=video-only	vision ground 1 --query 1 --model 1 --ou
 visionGround	videoQuality=draft	vision ground 1 --query 1 --model 1 --output 1 --json-output 1 --mask-output-dir 1 1
 visionGround	videoQuality=final	vision ground 1 --query 1 --model 1 --output 1 --json-output 1 --mask-output-dir 1 1
 visionGround	voiceMode=clone	vision ground 1 --query 1 --model 1 --output 1 --json-output 1 --mask-output-dir 1 1
+visionImageTo3DFLiTo	default	vision image-to-3d-flito '' --output ~/Documents/mere.run/3D/flito-gaussian-splats-<stamp> --model image-3d-flito-1step --seed 42
+visionImageTo3DFLiTo	maximal	vision image-to-3d-flito 1 --output 1 --model 1 --format 1 --mesh --seed 1 --already-framed --dry-run --json 1
+visionImageTo3DFLiTo	maximal-booleans-off	vision image-to-3d-flito 1 --output 1 --model 1 --format 1 --seed 1 1
+visionImageTo3DFLiTo	modelRoot=video-minimax-h3-ref2va	vision image-to-3d-flito 1 --output 1 --model 1 --format 1 --mesh --seed 1 --already-framed --dry-run --json 1
+visionImageTo3DFLiTo	modelRoot=video-wan22-ti2v-5b-mlx	vision image-to-3d-flito 1 --output 1 --model 1 --format 1 --mesh --seed 1 --already-framed --dry-run --json 1
+visionImageTo3DFLiTo	musicLMMode=disable	vision image-to-3d-flito 1 --output 1 --model 1 --format 1 --mesh --seed 1 --already-framed --dry-run --json 1
+visionImageTo3DFLiTo	musicLMMode=use	vision image-to-3d-flito 1 --output 1 --model 1 --format 1 --mesh --seed 1 --already-framed --dry-run --json 1
+visionImageTo3DFLiTo	musicMIDINoteOffset=-12	vision image-to-3d-flito 1 --output 1 --model 1 --format 1 --mesh --seed 1 --already-framed --dry-run --json 1
+visionImageTo3DFLiTo	musicTask=lego	vision image-to-3d-flito 1 --output 1 --model 1 --format 1 --mesh --seed 1 --already-framed --dry-run --json 1
+visionImageTo3DFLiTo	musicTask=repaint	vision image-to-3d-flito 1 --output 1 --model 1 --format 1 --mesh --seed 1 --already-framed --dry-run --json 1
+visionImageTo3DFLiTo	musicTrainingKind=lokr	vision image-to-3d-flito 1 --output 1 --model 1 --format 1 --mesh --seed 1 --already-framed --dry-run --json 1
+visionImageTo3DFLiTo	renderProfile=quality	vision image-to-3d-flito 1 --output 1 --model 1 --format 1 --mesh --seed 1 --already-framed --dry-run --json 1
+visionImageTo3DFLiTo	responseFormat=json_object	vision image-to-3d-flito 1 --output 1 --model 1 --format 1 --mesh --seed 1 --already-framed --dry-run --json 1
+visionImageTo3DFLiTo	responseFormat=text	vision image-to-3d-flito 1 --output 1 --model 1 --format 1 --mesh --seed 1 --already-framed --dry-run --json 1
+visionImageTo3DFLiTo	thinkingMode=automatic	vision image-to-3d-flito 1 --output 1 --model 1 --format 1 --mesh --seed 1 --already-framed --dry-run --json 1
+visionImageTo3DFLiTo	thinkingMode=hide	vision image-to-3d-flito 1 --output 1 --model 1 --format 1 --mesh --seed 1 --already-framed --dry-run --json 1
+visionImageTo3DFLiTo	thinkingMode=show	vision image-to-3d-flito 1 --output 1 --model 1 --format 1 --mesh --seed 1 --already-framed --dry-run --json 1
+visionImageTo3DFLiTo	videoOutputMode=audio-video	vision image-to-3d-flito 1 --output 1 --model 1 --format 1 --mesh --seed 1 --already-framed --dry-run --json 1
+visionImageTo3DFLiTo	videoOutputMode=video-only	vision image-to-3d-flito 1 --output 1 --model 1 --format 1 --mesh --seed 1 --already-framed --dry-run --json 1
+visionImageTo3DFLiTo	videoQuality=draft	vision image-to-3d-flito 1 --output 1 --model 1 --format 1 --mesh --seed 1 --already-framed --dry-run --json 1
+visionImageTo3DFLiTo	videoQuality=final	vision image-to-3d-flito 1 --output 1 --model 1 --format 1 --mesh --seed 1 --already-framed --dry-run --json 1
+visionImageTo3DFLiTo	voiceMode=clone	vision image-to-3d-flito 1 --output 1 --model 1 --format 1 --mesh --seed 1 --already-framed --dry-run --json 1
 visionImageTo3DIdol	default	vision image-to-3d-idol '' --output ~/Documents/mere.run/3D/idol-gaussian-splats-<stamp> --seed 42
 visionImageTo3DIdol	maximal	vision image-to-3d-idol 1 --model 1 --dino 1 --vae 1 --output 1 --mode 1 --already-framed --seed 1 --steps 51 --guidance 0.5 --time-shift 0.5 --num-gaussians 1 --dry-run --json 1
 visionImageTo3DIdol	maximal-booleans-off	vision image-to-3d-idol 1 --model 1 --dino 1 --vae 1 --output 1 --mode 1 --seed 1 --steps 51 --guidance 0.5 --time-shift 0.5 --num-gaussians 1 1

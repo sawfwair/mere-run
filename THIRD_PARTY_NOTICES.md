@@ -1000,6 +1000,31 @@ or distribute NVIDIA's separately proprietary FlexiCubes or renderer source;
 mesh topology is produced by mere.run's native marching-tetrahedra code and no
 FlexiCubes topology-parity claim is made.
 
+### FLiTo image-to-3D inference
+
+The Swift/MLX implementation in `Sources/MereRun3D/FLiTo/` follows
+[Apple's FLiTo reference](https://github.com/apple-aiml-research/ml-flito/tree/8eb704e8fc34c09b86e939cfe105ced95a1cb78c)
+and its published inference recipes. Reference software copyright (C) 2026
+Apple Inc. All Rights Reserved. See Apple's
+[software license](https://github.com/apple-aiml-research/ml-flito/blob/8eb704e8fc34c09b86e939cfe105ced95a1cb78c/LICENSE).
+The native implementation uses Apple Vision for opaque photographs and the
+shared Swift marching-tetrahedra extractor for the optional mesh.
+
+Apple Machine Learning Research Model is licensed under the Apple Machine
+Learning Research Model License Agreement. The [separately downloaded
+FLiTo weights](https://huggingface.co/apple/FLiTo/tree/b84cb6fe868b9724c27b9c832dccd743c9af7d9a)
+are restricted to research purposes under [that agreement](https://huggingface.co/apple/FLiTo/blob/b84cb6fe868b9724c27b9c832dccd743c9af7d9a/LICENSE).
+Managed installations retain the license. The encoder comes from
+[DINOv2 with registers](https://huggingface.co/facebook/dinov2-with-registers-large)
+and the sparse structure decoder from
+[TRELLIS-image-large](https://huggingface.co/microsoft/TRELLIS-image-large).
+This repository contains no FLiTo checkpoints.
+
+The native writer and Studio reader implement the
+[SPZ v3 format](https://github.com/nianticlabs/spz/tree/affd0ecea7fbb4c265ee119475af7ee5b2997482)
+and use system zlib. The [MIT-licensed reference codec](https://github.com/nianticlabs/spz/blob/affd0ecea7fbb4c265ee119475af7ee5b2997482/LICENSE)
+is copyright (c) 2024 Niantic Labs.
+
 ### AP-BWE
 
 - purpose: native Swift/MLX 16 kHz to 48 kHz speech bandwidth extension

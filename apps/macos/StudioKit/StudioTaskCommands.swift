@@ -25,7 +25,8 @@ extension CommandTemplateID {
         case .sfxClapScore: return .soundScore
         case .speechSynthesize: return .voiceSpeak
         case .speechProfileList, .speechProfileCreate, .speechProfileDelete: return .voiceVoices
-        case .imageReconstruct3D, .imageReconstruct3DTrellis2, .imageReconstruct3DMultiview, .visionImageTo3DIdol: return .threeDFromImage
+        case .imageReconstruct3D, .imageReconstruct3DTrellis2, .imageReconstruct3DMultiview,
+             .visionImageTo3DIdol, .visionImageTo3DFLiTo: return .threeDFromImage
         case .textChat: return .chatChat
         case .speechConverse: return .chatConversation
         case .textCode: return .chatCode

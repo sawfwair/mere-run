@@ -246,7 +246,7 @@ families include:
   `FaceAnalysis/`, `Pose/`, `OpticalFlow/`, `DepthAnything3/`, `VideoDepth/`,
   `MarigoldV2/`, `VisionGeometry/`, and `Geometry/`.
 - 3D reconstruction: `Asset3D/` (the shared mesh contract), `TripoSR/`,
-  `InstantMesh/`, and `Trellis2/`.
+  `InstantMesh/`, `Trellis2/`, `Idol/`, and `FLiTo/`.
 - Music and audio: `ACEStep/`, `YuE2/`, `MiniMaxMusic3/`, `MagentaRT2/`,
   `MuScriptor/`, `RoFormer/`, `APBWE/`, `UniverSR/`, `Woosh/`, `MMAudio/`, and
   `Drama3/`.

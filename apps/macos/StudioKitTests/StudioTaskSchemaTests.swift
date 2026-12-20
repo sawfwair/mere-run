@@ -106,6 +106,7 @@ final class StudioTaskSchemaTests: XCTestCase {
             CommandTemplateID.imageReconstruct3D.rawValue,
             CommandTemplateID.imageReconstruct3DMultiview.rawValue,
             CommandTemplateID.visionImageTo3DIdol.rawValue,
+            CommandTemplateID.visionImageTo3DFLiTo.rawValue,
         ])
         var draft = StudioTaskDraft(templateID: .imageReconstruct3DTrellis2)
         draft.setArgument(0, "/tmp/object.png")

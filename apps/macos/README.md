@@ -1316,9 +1316,9 @@ reference recording to keep its voice.
 
 **3D** ▸ From image is a Generate task on the shared task workspace for
 TripoSR, native TRELLIS.2 PBR reconstruction, ordered 4- and 6-view
-InstantMesh, and IDOL Gaussian splats. The labeled Engine chip picks the template;
+InstantMesh, and IDOL or FLiTo Gaussian splats. The labeled Engine chip picks the template;
 the Model chip chooses checkpoints for that engine. When a model is missing,
-**Change operation or model** offers all four engines, including IDOL, along with
+**Change operation or model** offers all five engines along with
 models for the selected engine. Choosing IDOL
 opens the inspector for its three local checkpoint folders. The
 well takes one picture (or InstantMesh's ordered views), the inspector shows
@@ -1341,11 +1341,20 @@ splat activations and reads a file larger than 300,000 Gaussians at a stride.
 `StudioUI/Renderers/StudioGaussianSplatRenderer.swift` draws each Gaussian as a
 screen-space ellipse with Gaussian falloff, blended back to front after a
 depth sort that runs off the main thread whenever the camera moves.
-`StudioUI/Renderers/StudioGaussianSplatView.swift` hosts it. The view stands
-the file upright, since 3DGS and IDOL PLY files put +y down, and starts from
-the input camera in `camera.json`. Drag to orbit, pinch to zoom, Shift-drag to
+`StudioUI/Renderers/StudioGaussianSplatView.swift` hosts it. For IDOL the
+viewer stands the Y-down file upright and starts from the input camera in
+`camera.json`. Drag to orbit, pinch to zoom, Shift-drag to
 pan, and double-click to reset. In the feed, a plain scroll scrolls the page
 and Command-scroll zooms. With Reduce Motion on, reset jumps instead of easing.
+
+FLiTo (`vision image-to-3d-flito`) offers a one-step research checkpoint
+and two four-step variants. The inspector selects PLY, SPZ v3 or both and can
+request a vertex-colored GLB. Studio prefers the full-precision PLY when
+both are present. `StudioKit/StudioSPZ.swift` streams the compressed attribute
+planes at the viewer's sampling stride. Both encodings preserve the Y-up
+frame, and the Metal shader evaluates the third-degree spherical harmonics
+as the camera moves. The card reports both Gaussian and optional mesh counts.
+
 InstantMesh's ordered views are reordered in the inspector, and its optional
 calibrated cameras are edited per view there
 (`StudioUI/StudioInstantMeshCameraEditor.swift`,

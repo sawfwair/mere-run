@@ -80,6 +80,8 @@ public struct MereRunModelManifest: Codable, Hashable, Sendable {
         case instantMesh = "instantmesh"
         /// Microsoft TRELLIS.2 image-to-PBR-mesh family.
         case trellis2 = "trellis2"
+        /// Apple FLiTo image-to-Gaussian generation.
+        case flito
         /// Qwen3 TTS family.
         case qwen3TTS = "qwen3-tts"
         case phononTTS = "phonon-tts"
@@ -314,6 +316,7 @@ public struct MereRunModelManifest: Codable, Hashable, Sendable {
         case imageTo3D = "image_to_3d"
         case multiViewReconstruction = "multi_view_reconstruction"
         case meshGeneration = "mesh_generation"
+        case gaussianSplatting = "gaussian_splatting"
     }
 
     public enum ComponentRef: Codable, Hashable, Sendable {

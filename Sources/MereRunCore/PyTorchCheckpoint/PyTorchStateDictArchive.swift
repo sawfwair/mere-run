@@ -122,7 +122,13 @@ public final class PyTorchStateDictArchive: @unchecked Sendable {
     /// `verifyEntryChecksums` must remain enabled for arbitrary input. It may
     /// be disabled only when the caller has just verified a trusted whole-file
     /// digest, which supersedes the much slower per-entry CRC32 pass.
-    public init(url: URL, verifyEntryChecksums: Bool = true) throws {
+    public convenience init(url: URL, verifyEntryChecksums: Bool = true) throws {
+        try self.init(url: url, verifyEntryChecksums: verifyEntryChecksums, lightning: false)
+    }
+
+    /// Opt in only for pinned Lightning releases. Keep the ordinary state-dict
+    /// reader's smaller opcode and root-type whitelist unchanged.
+    package init(url: URL, verifyEntryChecksums: Bool, lightning: Bool) throws {
         let zip = try MappedStoredZIP(
             url: url,
             verifyEntryChecksums: verifyEntryChecksums
@@ -146,7 +152,7 @@ public final class PyTorchStateDictArchive: @unchecked Sendable {
         guard pickle.count <= 64 * 1_024 * 1_024 else {
             throw PyTorchStateDictError.pickleTooLarge(pickle.count)
         }
-        var parser = RestrictedStateDictPickle(data: pickle)
+        var parser = RestrictedStateDictPickle(data: pickle, lightning: lightning)
         let parsedArchive = try parser.parse()
         var descriptors: [PyTorchTensorDescriptor] = []
         var lookup: [String: PyTorchTensorDescriptor] = [:]

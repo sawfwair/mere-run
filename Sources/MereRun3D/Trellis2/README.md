@@ -12,7 +12,9 @@ does not launch Python, PyTorch, or CUDA.
 2. `Trellis2FlowModel.swift` runs the 12-step sparse-structure, shape, and
    texture flow models. Texture sampling concatenates the normalized shape
    latent at every model evaluation.
-3. `Trellis2StructureDecoder.swift` produces occupied 32-grid coordinates.
+3. `Trellis2StructureDecoder.swift` runs both final 32-channel residual
+   blocks and projects dense 64³ logits. TRELLIS.2 pools positive scores to
+   32-grid coordinates. FLiTo shares the logits and applies LiTo's ZYX layout.
 4. `Trellis2SparseDecoder.swift` decodes the adaptive shape subdivision tree
    and the matching six-channel PBR O-Voxel field using native sparse
    submanifold convolutions.

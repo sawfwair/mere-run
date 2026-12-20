@@ -119,6 +119,16 @@ extension CommandCatalog {
             systemImage: "circle.hexagongrid",
             inputKind: .image,
             outputKind: .directory
+        ),
+        CommandTemplate(
+            id: .visionImageTo3DFLiTo,
+            category: .image,
+            title: "FLiTo Gaussian splats",
+            subtitle: "Generate a splat and optional color mesh in one or four sampling steps",
+            systemImage: "circle.hexagongrid.fill",
+            inputKind: .image,
+            outputKind: .directory,
+            defaultModel: "image-3d-flito-1step"
         )
     ]
 }
@@ -397,6 +407,21 @@ extension CommandArguments {
         if !draft.camerasPath.isBlank { args.option(F.cameras, draft.camerasPath) }
         args.option(F.resolution, String(draft.reconstructionResolution))
         if draft.noVertexColors { args.flag(F.noVertexColors) }
+        if draft.dryRun { args.flag(F.dryRun) }
+        if draft.json { args.flag(F.json) }
+        return args.arguments
+    }
+
+    package static func visionImageTo3DFLiTo(_ draft: CommandDraft) -> [String] {
+        typealias F = CommandFlags.VisionImageTo3DFLiTo
+        var args = ArgumentBuilder(F.self)
+        args.value(draft.inputPath)
+        if !draft.outputPath.isBlank { args.option(F.output, draft.outputPath) }
+        if !draft.model.isBlank { args.option(F.model, draft.model) }
+        if let format = draft.flitoFormat, !format.isBlank { args.optionUnlessDefault(F.format, format) }
+        if draft.flitoMesh == true { args.flag(F.mesh) }
+        if !draft.seed.isBlank { args.option(F.seed, draft.seed) }
+        if draft.alreadyFramed { args.flag(F.alreadyFramed) }
         if draft.dryRun { args.flag(F.dryRun) }
         if draft.json { args.flag(F.json) }
         return args.arguments

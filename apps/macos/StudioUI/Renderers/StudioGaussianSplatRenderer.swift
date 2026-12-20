@@ -24,7 +24,9 @@ private struct StudioSplatUniforms {
     var focal: SIMD2<Float>
     var viewport: SIMD2<Float>
     var tanHalf: SIMD2<Float>
-    var padding: SIMD2<Float> = .zero
+    var antialiased: UInt32
+    var padding: UInt32 = 0
+    var eyeAndSH: SIMD4<Float>
 }
 
 /// A back-to-front draw order for one eye position, held in a GPU buffer.
@@ -43,6 +45,8 @@ final class StudioGaussianSplatRenderer: @unchecked Sendable {
     let count: Int
     private let pipeline: MTLRenderPipelineState
     private let splats: MTLBuffer
+    private let harmonics: MTLBuffer?
+    private let antialiased: Bool
     private let positions: [SIMD3<Float>]
 
     /// Uploads `splat`, or nil when there is no Metal device or the shaders don't compile.
@@ -69,7 +73,17 @@ final class StudioGaussianSplatRenderer: @unchecked Sendable {
         self.device = device
         self.queue = queue
         self.pipeline = pipeline
+        antialiased = splat.antialiased
         splats = buffer
+        if splat.harmonics.isEmpty {
+            harmonics = nil
+        } else {
+            guard splat.harmonics.count == splat.count * 45,
+                  let sh = splat.harmonics.withUnsafeBytes({
+                      device.makeBuffer(bytes: $0.baseAddress!, length: $0.count, options: .storageModeShared)
+                  }) else { return nil }
+            harmonics = sh
+        }
         positions = splat.positions
         count = splat.count
     }
@@ -136,12 +150,16 @@ final class StudioGaussianSplatRenderer: @unchecked Sendable {
         let focal = (height / 2) / tanY
         var uniforms = StudioSplatUniforms(
             view: orbit.fileViewMatrix, focal: SIMD2(focal, focal), viewport: SIMD2(width, height),
-            tanHalf: SIMD2(tanY * width / max(height, 1), tanY)
+            tanHalf: SIMD2(tanY * width / max(height, 1), tanY),
+            antialiased: antialiased ? 1 : 0,
+            eyeAndSH: SIMD4(orbit.fileEye, harmonics == nil ? 0 : 1)
         )
         encoder.setRenderPipelineState(pipeline)
         encoder.setVertexBuffer(splats, offset: 0, index: 0)
         encoder.setVertexBuffer(order.buffer, offset: 0, index: 1)
         encoder.setVertexBytes(&uniforms, length: MemoryLayout<StudioSplatUniforms>.stride, index: 2)
+        // Bind an existing buffer for the unused argument of DC-only draws.
+        encoder.setVertexBuffer(harmonics ?? splats, offset: 0, index: 3)
         encoder.drawPrimitives(type: .triangleStrip, vertexStart: 0, vertexCount: 4, instanceCount: count)
         encoder.endEncoding()
     }
@@ -206,15 +224,37 @@ final class StudioGaussianSplatRenderer: @unchecked Sendable {
     using namespace metal;
 
     struct Splat { float4 position; float4 covA; float4 covB; float4 color; };
-    struct Uniforms { float4x4 view; float2 focal; float2 viewport; float2 tanHalf; float2 padding; };
+    struct Uniforms {
+        float4x4 view; float2 focal; float2 viewport; float2 tanHalf;
+        uint antialiased; uint padding; float4 eyeAndSH;
+    };
     struct Fragment { float4 position [[position]]; float2 local; half4 color; };
 
     constant float2 corners[4] = { float2(-1, -1), float2(1, -1), float2(-1, 1), float2(1, 1) };
 
+    // Real spherical harmonics in 3DGS order for degrees 1 through 3.
+    // The direction points from the eye to the Gaussian in the file's frame.
+    float3 directionalColor(float3 d, const device packed_float3 *sh) {
+        float x = d.x, y = d.y, z = d.z;
+        float xx = x*x, yy = y*y, zz = z*z;
+        float basis[15] = {
+            -0.488602512*y, 0.488602512*z, -0.488602512*x,
+            1.092548431*x*y, -1.092548431*y*z, 0.315391565*(2*zz-xx-yy),
+            -1.092548431*x*z, 0.546274215*(xx-yy),
+            -0.590043590*y*(3*xx-yy), 2.890611443*x*y*z,
+            -0.457045799*y*(4*zz-xx-yy), 0.373176333*z*(2*zz-3*xx-3*yy),
+            -0.457045799*x*(4*zz-xx-yy), 1.445305721*z*(xx-yy), -0.590043590*x*(xx-3*yy)
+        };
+        float3 rgb = 0;
+        for (int i = 0; i < 15; ++i) { rgb += basis[i] * float3(sh[i]); }
+        return rgb;
+    }
+
     vertex Fragment splatVertex(uint vid [[vertex_id]], uint iid [[instance_id]],
                                 const device Splat *splats [[buffer(0)]],
                                 const device uint *order [[buffer(1)]],
-                                constant Uniforms &u [[buffer(2)]]) {
+                                constant Uniforms &u [[buffer(2)]],
+                                const device packed_float3 *harmonics [[buffer(3)]]) {
         Fragment out;
         out.position = float4(0, 0, 2, 1);
         out.local = float2(0);
@@ -235,7 +275,16 @@ final class StudioGaussianSplatRenderer: @unchecked Sendable {
                               float3(-u.focal.x * tx / z2, -u.focal.y * ty / z2, 0));
         float3x3 t = j * w;
         float3x3 cov = t * sigma * transpose(t);
-        float a = cov[0][0] + 0.3, b = cov[0][1], c = cov[1][1] + 0.3;
+        // LiTo's 0.1-pixel² mip filter preserves the integral of a projected
+        // Gaussian. Classic 3DGS uses a 0.3-pixel² dilation at full opacity.
+        float variance = u.antialiased ? 0.1 : 0.3;
+        float a = cov[0][0] + variance, b = cov[0][1], c = cov[1][1] + variance;
+        float opacity = s.color.a;
+        if (u.antialiased) {
+            float before = cov[0][0] * cov[1][1] - b * b;
+            float after = a * c - b * b;
+            opacity *= sqrt(saturate(before / max(after, 1e-8)));
+        }
         float mid = 0.5 * (a + c);
         float spread = sqrt(max(0.0, mid * mid - (a * c - b * b)));
         float major = mid + spread, minor = max(mid - spread, 0.09);
@@ -246,7 +295,12 @@ final class StudioGaussianSplatRenderer: @unchecked Sendable {
         float2 center = u.focal * p.xy / p.z;
         out.position = float4((center + offset) / (0.5 * u.viewport), 0.5, 1.0);
         out.local = corner * 3.0;
-        out.color = half4(s.color);
+        float3 rgb = s.color.rgb;
+        if (u.eyeAndSH.w > 0) {
+            float3 direction = normalize(s.position.xyz - u.eyeAndSH.xyz);
+            rgb += directionalColor(direction, harmonics + order[iid] * 15);
+        }
+        out.color = half4(half3(saturate(rgb)), half(opacity));
         return out;
     }
 

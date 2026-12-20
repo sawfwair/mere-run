@@ -72,6 +72,7 @@ package enum CommandDefaults {
             .value(\.maxTokens, 2_097_152)
         ]),
         (.imageReconstruct3DMultiview, [.value(\.reconstructionResolution, 256)]),
+        (.visionImageTo3DFLiTo, [.contract(\.seed, CommandFlags.VisionImageTo3DFLiTo.seed)]),
         (.visionImageTo3DIdol, [
             .contract(\.seed, CommandFlags.VisionImageTo3DIdol.seed),
             .contract(\.steps, CommandFlags.VisionImageTo3DIdol.steps)

@@ -56,6 +56,51 @@ final class StudioGaussianSplatRendererTests: XCTestCase {
                        StudioCardRendering(rendering: .meshSummary(StudioMeshSummary(vertexCount: 8, triangleCount: 12)), placement: .belowOutputs))
     }
 
+    func testDegreeThreeColorsChangeWithTheFileSpaceViewingDirection() throws {
+        var coefficients = [Float](repeating: 0, count: 45)
+        coefficients[3] = 0.8   // red, degree 1, m = 0
+        coefficients[16] = 0.5  // green, degree 2, m = 0
+        coefficients[35] = -1   // blue, degree 3, m = 0
+        let splat = StudioGaussianSplat(
+            positions: [.zero], colors: [SIMD3(repeating: 0.5)], opacities: [1],
+            scales: [SIMD3(repeating: 0.15)], rotations: [simd_quatf(ix: 0, iy: 0, iz: 0, r: 1)],
+            harmonics: coefficients, yUp: true
+        )
+        let renderer = try XCTUnwrap(StudioGaussianSplatRenderer(splat: splat))
+        func center(at yaw: Float) throws -> NSColor {
+            let orbit = StudioGaussianSplatOrbit(yaw: yaw, pitch: 0, distance: 3, target: .zero, yUp: true)
+            let image = try XCTUnwrap(renderer.image(orbit: orbit, width: 65, height: 65))
+            return try XCTUnwrap(NSBitmapImageRep(cgImage: image).colorAt(x: 32, y: 32))
+        }
+        let front = try center(at: 0), back = try center(at: .pi)
+        XCTAssertLessThan(front.redComponent, 0.15)
+        XCTAssertGreaterThan(back.redComponent, 0.85)
+        XCTAssertEqual(front.greenComponent, 0.815, accuracy: 0.02)
+        XCTAssertEqual(front.greenComponent, back.greenComponent, accuracy: 0.01)
+        XCTAssertGreaterThan(front.blueComponent, 0.98)
+        XCTAssertLessThan(back.blueComponent, 0.02)
+    }
+
+    func testMipSplattingPreservesIntegratedOpacityAtSubpixelScale() throws {
+        let orbit = StudioGaussianSplatOrbit(yaw: 0, pitch: 0, distance: 3, target: .zero, yUp: true)
+        // With a projected variance of 0.1 pixels² in each direction, the
+        // 0.1 mip filter doubles the area and halves the center opacity.
+        let focal = 32.5 / tan(orbit.fieldOfView / 2)
+        let scale = sqrt(Float(0.1)) * orbit.distance / focal
+        func opacity(antialiased: Bool) throws -> CGFloat {
+            let splat = StudioGaussianSplat(
+                positions: [.zero], colors: [SIMD3(repeating: 1)], opacities: [1],
+                scales: [SIMD3(repeating: scale)], rotations: [simd_quatf(ix: 0, iy: 0, iz: 0, r: 1)],
+                yUp: true, antialiased: antialiased
+            )
+            let renderer = try XCTUnwrap(StudioGaussianSplatRenderer(splat: splat))
+            let image = try XCTUnwrap(renderer.image(orbit: orbit, width: 65, height: 65))
+            return try XCTUnwrap(NSBitmapImageRep(cgImage: image).colorAt(x: 32, y: 32)).alphaComponent
+        }
+        XCTAssertEqual(try opacity(antialiased: true), 0.5, accuracy: 0.01)
+        XCTAssertEqual(try opacity(antialiased: false), 0.99, accuracy: 0.01)
+    }
+
     /// The sort puts the farthest Gaussian first for any eye.
     func testTheSortDrawsBackToFront() throws {
         let rows = (0..<200).map { index in

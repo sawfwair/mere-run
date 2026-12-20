@@ -206,7 +206,7 @@ final class SpeechTranscribeCommandParsingTests: XCTestCase {
         XCTAssertEqual(visionNames, Set([
             "caption", "inspect", "embed", "ground", "segment", "face", "track", "track-live", "watch", "pose", "flow", "ocr",
             "depth", "depth-video", "geometry", "geometry-multiview", "image-to-3d", "image-to-3d-multiview",
-            "image-to-3d-trellis2", "image-to-3d-idol", "serve", "vectorize",
+            "image-to-3d-trellis2", "image-to-3d-idol", "image-to-3d-flito", "serve", "vectorize",
         ]))
 
         let videoNames = Set(Video.configuration.subcommands.map { $0.configuration.commandName })

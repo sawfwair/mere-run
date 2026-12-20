@@ -74,6 +74,7 @@ private indirect enum PickleValue {
     case integer(Int)
     case list([PickleValue])
     case marker
+    case lightningNone
     case storage(ParsedStorage)
     case string(String)
     case tensor(ParsedTensorValue)
@@ -96,11 +97,15 @@ private struct ParsedTensorValue {
 
 struct RestrictedStateDictPickle {
     let data: Data
+    private let lightning: Bool
     private var index = 0
     private var stack: [PickleValue] = []
     private var memo: [Int: PickleValue] = [:]
 
-    init(data: Data) { self.data = data }
+    init(data: Data, lightning: Bool = false) {
+        self.data = data
+        self.lightning = lightning
+    }
 
     mutating func parse() throws -> ParsedPickleArchive {
         guard try readByte() == 0x80 else { throw PyTorchStateDictError.unsupportedPickleProtocol(-1) }
@@ -123,6 +128,7 @@ struct RestrictedStateDictPickle {
             case 0x4D: try push(.integer(Int(readUInt16()))) // BININT2
             case 0x88: try push(.boolean(true)) // NEWTRUE
             case 0x89: try push(.boolean(false)) // NEWFALSE
+            case 0x4E where lightning: try push(.lightningNone) // NONE
             case 0x63: try push(.global(readGlobal())) // GLOBAL
             case 0x71: try memoize(Int(readByte())) // BINPUT
             case 0x72: try memoize(Int(readUInt32())) // LONG_BINPUT
@@ -278,6 +284,19 @@ struct RestrictedStateDictPickle {
         }
     }
 
+    /// Training settings are inert. Neither tensor references nor symbolic
+    /// globals are valid here, and no metadata controls the model graph.
+    private func isLightningMetadata(_ value: PickleValue, depth: Int = 0) -> Bool {
+        guard depth < 16 else { return false }
+        switch value {
+        case .boolean, .integer, .string, .lightningNone: return true
+        case .double(let number): return number.isFinite
+        case .list(let items): return items.allSatisfy { if case .string = $0 { true } else { false } }
+        case .dictionary(let entries): return entries.allSatisfy { isLightningMetadata($0.1, depth: depth + 1) }
+        default: return false
+        }
+    }
+
     private mutating func finish() throws -> ParsedPickleArchive {
         guard index == data.count, stack.count == 1 else {
             throw PyTorchStateDictError.malformedPickle("STOP did not terminate one state dictionary")
@@ -286,7 +305,14 @@ struct RestrictedStateDictPickle {
         var formatVersion: Int?
         var config: PyTorchCheckpointMetadata?
         switch stack[0] {
-        case .tensor:
+        case .dictionary(let fields) where lightning:
+            guard let state = fields.first(where: { $0.0 == "state_dict" }),
+                  case .dictionary(let tensors) = state.1, !tensors.isEmpty,
+                  fields.allSatisfy({ $0.0 == "state_dict" || isLightningMetadata($0.1) }) else {
+                throw PyTorchStateDictError.malformedPickle("expected a Lightning state_dict and inert metadata")
+            }
+            stateDictionary = tensors
+        case .tensor where !lightning:
             // `torch.save(tensor)` stores a bare tensor rather than a mapping.
             // It is still one rebuilt tensor over one whitelisted storage, so it
             // is admitted under the single reserved name.
@@ -358,7 +384,7 @@ struct RestrictedStateDictPickle {
                 result[key] = try metadataValue(from: entryValue)
             }
             return .dictionary(result)
-        case .global, .marker, .storage, .tensor:
+        case .global, .marker, .storage, .tensor, .lightningNone:
             throw PyTorchStateDictError.malformedPickle("checkpoint metadata contains a non-data object")
         }
     }

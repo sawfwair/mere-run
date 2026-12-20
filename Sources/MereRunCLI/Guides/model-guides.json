@@ -675,6 +675,17 @@
     "resourceName": "handbook-reconstruction3d.md"
   },
   {
+    "topic": "handbook-flito",
+    "title": "Native FLiTo Image to 3D",
+    "category": "Vision and reconstruction",
+    "models": [
+      "image-3d-flito-1step",
+      "image-3d-flito-4step-mfinit",
+      "image-3d-flito-4step-dmdinit"
+    ],
+    "resourceName": "vision-image-to-3d-flito.md"
+  },
+  {
     "topic": "handbook-ace-step",
     "title": "ACE-Step 1.5 (ACE-Step)",
     "category": "Music and audio",
