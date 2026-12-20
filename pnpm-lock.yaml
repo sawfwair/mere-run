@@ -10,13 +10,18 @@ overrides:
   postcss: 8.5.28
   vite: 6.4.6
 
+patchedDependencies:
+  vitepress@1.6.4:
+    hash: a6febdfb38fd7a067490a579450b7b2a628ac570750e36511a322d9ea13ea3dd
+    path: docs/.vitepress/patches/vitepress@1.6.4.patch
+
 importers:
 
   .:
     devDependencies:
       vitepress:
         specifier: 1.6.4
-        version: 1.6.4(@algolia/client-search@5.50.0)(postcss@8.5.28)(search-insights@2.17.3)
+        version: 1.6.4(patch_hash=a6febdfb38fd7a067490a579450b7b2a628ac570750e36511a322d9ea13ea3dd)(@algolia/client-search@5.50.0)(postcss@8.5.28)(search-insights@2.17.3)
 
 packages:
 
@@ -1639,7 +1644,7 @@ snapshots:
     optionalDependencies:
       fsevents: 2.3.3
 
-  vitepress@1.6.4(@algolia/client-search@5.50.0)(postcss@8.5.28)(search-insights@2.17.3):
+  vitepress@1.6.4(patch_hash=a6febdfb38fd7a067490a579450b7b2a628ac570750e36511a322d9ea13ea3dd)(@algolia/client-search@5.50.0)(postcss@8.5.28)(search-insights@2.17.3):
     dependencies:
       '@docsearch/css': 3.8.2
       '@docsearch/js': 3.8.2(@algolia/client-search@5.50.0)(search-insights@2.17.3)
