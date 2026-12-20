@@ -28,6 +28,12 @@ The format is based on Keep a Changelog.
   precision where available. [Previous IDs](docs/runtime/model-management.md#model-id-aliases)
   still work in commands and existing model stores. The JSON output of
   `model capabilities` lists them under `aliases`.
+- [NemoChonk Nano Preview](docs/runtime/text.md#nemochonk-nano-preview) now
+  runs image prompts on Metal by default on supported Macs. Use
+  `--context-size 1048576` for the full window, including images and output.
+  Metal processes longer prompts in larger batches on newer GPUs. By default,
+  `api serve` reuses matching text prefixes in memory for follow-up questions.
+  Set `MERERUN_NEMOCHONK_PREFIX_KV_CACHE=0` to disable reuse.
 
 ## 0.86.0 - 2026-12-16
 

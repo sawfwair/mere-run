@@ -168,6 +168,27 @@ When DSpark prefilled the prompt, the checkpoint also holds the draft's KV and
 last target features, and only a DSpark request reuses it. A reused prefix ends
 before the first image, because image positions hold placeholder tokens.
 
+### `MERERUN_NEMOCHONK_PREFIX_KV_CACHE`
+
+Native NemoChonk Metal reuses the last long text prompt by default in
+`mere.run api serve`. Set `0`, `false`, or `off` to disable reuse. One-shot
+commands leave it off by default. MLX, image prompts and requests with
+an explicit cache scope bypass this cache.
+
+A resident model keeps one text prefix in memory. For prompts of at least
+4,096 tokens it saves up to five restart points, including two near the end.
+A follow-up resumes from the latest point with identical token IDs, then
+processes the remaining text. Speculative decoding also checks the token
+after that point. Keeping the document in its own unchanged message lets
+the server reuse its tokenization too. If only the final question changes,
+the tokenizer can often re-encode just the ending.
+
+A different document, a short request or an image request can replace or
+clear the cached prefix. Unloading the model releases the cache. The server
+keeps this cache in memory only.
+`/runtime/status` shows how many tokens were reused. Prefill throughput
+counts only the tokens processed on that request.
+
 ### Continuous batching
 
 Use `MERERUN_GEMMA4_CONTINUOUS_BATCHING`,

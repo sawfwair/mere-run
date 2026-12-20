@@ -1,6 +1,6 @@
 #if os(macOS) && arch(arm64)
 enum NemoMetalSource {
-    static let library = [algebra, experts, attention, indexer, draft].joined(separator: "\n")
+    static let library = [algebra, experts, attention, indexer, radix, draft].joined(separator: "\n")
     static let common = """
     #include <metal_stdlib>
     using namespace metal;
@@ -9,11 +9,25 @@ enum NemoMetalSource {
       uint tid [[thread_index_in_threadgroup]], uint lane [[thread_index_in_simdgroup]]
     #define F device float *
     #define B device const bfloat *
+    constant uint hiddenRows = \(NemoMetalDecoder.hiddenRows);
     inline float bf(float x) { return float(bfloat(x)); }
     inline float sig(float x) { return 1.f / (1.f + exp(-x)); }
     inline float activation(float x) {
         float a = max(16.f * tanh(bf(x) / 16.f), 0.f);
         return bf(a*a);
+    }
+    // Short rows use full words. For striped selection lay out the high
+    // halves first so the first two radix passes read half as many bytes.
+    inline void storeRank(device uint *rank, uint4 d, uint r, uint p, float score) {
+        uint bits=as_type<uint>(score==0.f?0.f:score);
+        uint key=bits^((bits>>31)?0xffffffffu:0x80000000u);
+        uint i=r*d.z+p;
+        if(!d.w) {
+            rank[i]=key;
+        } else {
+            ((device ushort*)rank)[i]=ushort(key>>16);
+            ((device ushort*)rank)[d.x*d.z+i]=ushort(key);
+        }
     }
     inline float e2(uint q) {
         // Twice the eight E2M1 magnitudes in low-to-high nibble order.
@@ -46,7 +60,11 @@ enum NemoMetalSource {
         float inv=rsqrt(sum256(total,tid,sums)/3072.f + 1e-5f);
         for(uint j=0;j<12;j++) {
             uint i=tid+j*256;
-            out[(r+d.z)*3072+i]=bf(x[j]*inv*float(norm[i]));
+            // Keep the verifier's rows contiguous across a ring wrap.
+            uint row=r+d.z;
+            float value=bf(x[j]*inv*float(norm[i]));
+            out[row*3072+i]=value;
+            if(row>=hiddenRows) out[(row-hiddenRows)*3072+i]=value;
         }
     }
     kernel void writeWide(F streams, B retention, B weight, F a, F b, ARGS) {

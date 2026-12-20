@@ -40,7 +40,7 @@ extension NemoMetalSource {
         for(uint j=0;j<12;j++) {
             uint i=tid+256*j;
             e[j]=float(embedding[ids[p+1]*3072+i]);
-            h[j]=hidden[(d.z?0:p)*3072+i];
+            h[j]=hidden[(d.z?0:p%hiddenRows)*3072+i];
             es+=e[j]*e[j]; hs+=h[j]*h[j];
         }
         threadgroup float a[8], b[8];

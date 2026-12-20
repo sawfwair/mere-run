@@ -39,7 +39,11 @@ extension NativeChatRuntime {
                 prefixKVCacheEnabled: option(prefixKVCacheEnabled, "MERERUN_INKLING2_PREFIX_KV_CACHE")
             ), modelPath: modelPath ?? Inkling2Resources.localModelRoot(for: modelID) ?? ManagedModelResolver.resolveInstalledModel(id: modelID)?.path)
         case .textChatNemoChonk:
-            return .textChatNemoChonk(NemoChonkGenerator(), modelPath: modelPath ?? NemoChonkResources.localModelRoot(for: modelID) ?? ManagedModelResolver.resolveInstalledModel(id: modelID)?.path)
+            return .textChatNemoChonk(
+                NemoChonkGenerator(prefixKVCacheEnabled: option(prefixKVCacheEnabled, "MERERUN_NEMOCHONK_PREFIX_KV_CACHE")),
+                modelPath: modelPath ?? NemoChonkResources.localModelRoot(for: modelID)
+                    ?? ManagedModelResolver.resolveInstalledModel(id: modelID)?.path
+            )
         case .textChatFlint:
             return .textChatFlint(FlintGenerator(), modelPath: modelPath ?? FlintResources.localModelRoot(for: modelID) ?? ManagedModelResolver.resolveInstalledModel(id: modelID)?.path)
         case .textChatKolibri:

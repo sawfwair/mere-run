@@ -12,9 +12,8 @@ extension NemoMetalSource {
             float a=back<=r?x[(r-back)*d.z+i]:(back<=p?history[((p-back)%historyRows)*d.z+i]:0.f);
             v+=a*float(w[i*4+j]);
         }
-        // Only the final four samples survive. Wide batches of 64*m rows
-        // end at -4*m in the 68-slot ring (1 <= m <= 8), so these writes
-        // also stay clear of the three samples read at the start.
+        // Only the final four samples survive. The ring keeps these
+        // writes clear of the three samples read at the start.
         if(r+4>=d.x) history[(p%historyRows)*d.z+i]=x[gid];
         v=bf(v);
         float y=v*sig(v);

@@ -95,8 +95,9 @@ enum MereRunEnvironmentCatalog {
     ]
 
     static let textModelRuntimes: [MereRunEnvironmentVariable] = [
-        .init(name: "MERERUN_NEMOCHONK_NATIVE_METAL", category: .runtimeTuning, valueKind: .bool, owner: "nemochonk", summary: "Use native Metal by default for eligible text requests through 32,768 total tokens. Set to 0 for MLX."),
+        .init(name: "MERERUN_NEMOCHONK_NATIVE_METAL", category: .runtimeTuning, valueKind: .bool, owner: "nemochonk", summary: "Use native Metal by default for text and images through 1,048,576 total tokens on supported GPUs. Set to 0 for MLX."),
         .init(name: "MERERUN_NEMOCHONK_MTP", category: .runtimeTuning, valueKind: .bool, owner: "nemochonk", summary: "Use speculative decoding by default on native NemoChonk Metal. Set to 0 for target-only decoding."),
+        .init(name: "MERERUN_NEMOCHONK_PREFIX_KV_CACHE", category: .configuration, valueKind: .bool, owner: "nemochonk", summary: "Reuse matching long text prefixes in memory on native NemoChonk Metal. Enabled by default in api serve."),
         .init(name: "MERERUN_GEMMA4_COMPILED_SEGMENTS", category: .runtimeTuning, valueKind: .bool, owner: "gemma4", summary: "Runtime tuning knob for gemma4 (Gemma4FusedProjections)."),
         .init(name: "MERERUN_GEMMA4_CONTINUOUS_BATCHING", category: .runtimeTuning, valueKind: .bool, owner: "gemma4", summary: "Override Gemma4 continuous decode batching (1 forces on, 0 forces serial)."),
         .init(name: "MERERUN_GEMMA4_DECODE_TRACE", category: .diagnostics, valueKind: .bool, owner: "gemma4", summary: "Diagnostics toggle for gemma4 (Gemma4GeneratorState)."),

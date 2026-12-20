@@ -114,12 +114,14 @@ struct RuntimeControlPlaneCapabilities: Codable, Equatable, Sendable {
         q35PrefixKVCacheEnabled: Bool,
         lfm2ContinuousBatchingEnabled: Bool = false,
         lfm2PrefixKVCacheEnabled: Bool = false,
-        inkling2PrefixKVCacheEnabled: Bool = false
+        inkling2PrefixKVCacheEnabled: Bool = false,
+        nemoChonkPrefixKVCacheEnabled: Bool = false
     ) -> RuntimeControlPlaneCapabilities {
         let prefixKVCacheEnabled = gemma4PrefixKVCacheEnabled
             || q35PrefixKVCacheEnabled
             || lfm2PrefixKVCacheEnabled
             || inkling2PrefixKVCacheEnabled
+            || nemoChonkPrefixKVCacheEnabled
         let continuousBatchingEnabled = gemma4ContinuousBatchingEnabled
             || lagunaContinuousBatchingEnabled
             || q35ContinuousBatchingEnabled
@@ -133,7 +135,7 @@ struct RuntimeControlPlaneCapabilities: Codable, Equatable, Sendable {
             chunkedPrefill: RuntimeCapabilityStatus(
                 available: true,
                 enabled: true,
-                detail: "Gemma4, Laguna, Qwen-family, LFM2, and Inkling 2 models prefill long prompts in cancellable chunks."
+                detail: "Gemma4, Laguna, Qwen-family, LFM2, Inkling 2, and native NemoChonk Metal models prefill long prompts in cancellable chunks."
             ),
             continuousBatching: RuntimeCapabilityStatus(
                 available: true,
@@ -146,7 +148,7 @@ struct RuntimeControlPlaneCapabilities: Codable, Equatable, Sendable {
                 available: true,
                 enabled: prefixKVCacheEnabled,
                 detail: prefixKVCacheEnabled
-                    ? "In-memory prefix KV reuse is enabled for matching Gemma4, Qwen-family, LFM2, or Inkling 2 text token prefixes."
+                    ? "In-memory prefix KV reuse is enabled for matching Gemma4, Qwen-family, LFM2, Inkling 2, or native NemoChonk Metal text token prefixes."
                     : "In-memory prefix KV reuse is disabled by " +
                         "the per-engine MERERUN_*_PREFIX_KV_CACHE flags."
             ),
@@ -603,6 +605,7 @@ actor RuntimeModelPool {
     private let lfm2PrefixKVCacheEnabled: Bool
     private let lfm2ContinuousBatchingEnabled: Bool
     private let inkling2PrefixKVCacheEnabled: Bool
+    private let nemoChonkPrefixKVCacheEnabled: Bool
     private let currentDate: @Sendable () -> Date
     private let currentMemorySample: @Sendable () -> RuntimeMemorySample
     private let memoryPressurePolicy: RuntimeMemoryPressurePolicy
@@ -632,6 +635,7 @@ actor RuntimeModelPool {
         lfm2ContinuousBatchingEnabled: Bool =
             MereRunEnvironmentSwitch.isEnabled("MERERUN_LFM2_CONTINUOUS_BATCHING", default: false),
         inkling2PrefixKVCacheEnabled: Bool = MereRunEnvironmentSwitch.isEnabled("MERERUN_INKLING2_PREFIX_KV_CACHE", default: true),
+        nemoChonkPrefixKVCacheEnabled: Bool = MereRunEnvironmentSwitch.isEnabled("MERERUN_NEMOCHONK_PREFIX_KV_CACHE", default: true),
         currentDate: @escaping @Sendable () -> Date = { Date() },
         currentMemorySample: @escaping @Sendable () -> RuntimeMemorySample = { RuntimeMemorySample.current() },
         memoryPressurePolicy: RuntimeMemoryPressurePolicy = .default,
@@ -668,6 +672,7 @@ actor RuntimeModelPool {
         self.lfm2PrefixKVCacheEnabled = lfm2PrefixKVCacheEnabled
         self.lfm2ContinuousBatchingEnabled = lfm2ContinuousBatchingEnabled
         self.inkling2PrefixKVCacheEnabled = inkling2PrefixKVCacheEnabled
+        self.nemoChonkPrefixKVCacheEnabled = nemoChonkPrefixKVCacheEnabled
         self.currentDate = currentDate
         self.currentMemorySample = currentMemorySample
         self.memoryPressurePolicy = memoryPressurePolicy
@@ -872,7 +877,8 @@ actor RuntimeModelPool {
                 q35PrefixKVCacheEnabled: q35PrefixKVCacheEnabled,
                 lfm2ContinuousBatchingEnabled: lfm2ContinuousBatchingEnabled,
                 lfm2PrefixKVCacheEnabled: lfm2PrefixKVCacheEnabled,
-                inkling2PrefixKVCacheEnabled: inkling2PrefixKVCacheEnabled
+                inkling2PrefixKVCacheEnabled: inkling2PrefixKVCacheEnabled,
+                nemoChonkPrefixKVCacheEnabled: nemoChonkPrefixKVCacheEnabled
             ),
             memory: RuntimeMemorySnapshot(
                 physicalBytes: memorySample.physicalBytes,
@@ -1206,8 +1212,11 @@ actor RuntimeModelPool {
         case .textChatInkling2:
             prefixCache = inkling2PrefixKVCacheEnabled
             batching = nil
+        case .textChatNemoChonk:
+            prefixCache = nemoChonkPrefixKVCacheEnabled
+            batching = nil
         case .textCode, .textChatKlein, .textChatDiffusionGemma, .textChatDeepseekV4Flash,
-             .textChatMuseGlimmer, .textChatNemotronH, .textChatNemotronOmni, .textChatNemoChonk, .textChatFlint, .textChatKolibri:
+             .textChatMuseGlimmer, .textChatNemotronH, .textChatNemotronOmni, .textChatFlint, .textChatKolibri:
             prefixCache = nil
             batching = nil
         }
