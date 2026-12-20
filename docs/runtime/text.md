@@ -442,6 +442,10 @@ The default is seven proposals plus one anchor. Set
 Output budgets below 32 tokens and constrained generation use serial decoding.
 An existing 1.0 assistant cannot substitute for the 1.5 companion.
 
+See [Glimmer 1.5 INT4 on an M5 Max](../benchmarks/glimmer-1.5-m5-max.md)
+for measured throughput, checked answers and instructions for comparing
+the two local servers.
+
 #### Original Glimmer 30B
 
 `vision-chat-muse-glimmer-30b` installs Sawfwair's pinned 21.38 GB selective MLX

@@ -31,6 +31,7 @@ export default defineConfig({
   async buildEnd(config) {
     const rawAssets = [
       'benchmarks/receipts',
+      'benchmarks/glimmer-1.5-m5-max-summary.json',
       'benchmarks/lightonocr3-2026-10-08',
       'qualification/unlimited-ocr-2-metal-20261030',
       'benchmarks/embeddinggemma2-coreml-tokenizer-2026-10-13.json'
