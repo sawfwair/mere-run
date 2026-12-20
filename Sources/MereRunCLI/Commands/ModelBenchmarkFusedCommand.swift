@@ -1141,10 +1141,10 @@ struct FusedResolvedBenchmarkCase {
                 return [line.rstrip().split() for line in value.strip().splitlines()]
 
             for case in cases:
-                namespace = {\"__name__\": \"__main__\"}
-                namespace.update(vars(typing))
-                input_stream = io.StringIO(case[\"input\"])
-                output_stream = io.StringIO()
+                namespace = dict(vars(typing), __name__=\"__main__\")
+                input_stream = io.TextIOWrapper(io.BytesIO(case[\"input\"].encode(\"utf-8\")), encoding=\"utf-8\")
+                output_bytes = io.BytesIO()
+                output_stream = io.TextIOWrapper(output_bytes, encoding=\"utf-8\", write_through=True)
                 previous_stdin = sys.stdin
                 sys.stdin = input_stream
                 try:
@@ -1152,7 +1152,7 @@ struct FusedResolvedBenchmarkCase {
                         exec(compile(candidate_source, \"candidate.py\", \"exec\"), namespace)
                 finally:
                     sys.stdin = previous_stdin
-                assert normalize_output(output_stream.getvalue()) == normalize_output(case[\"output\"])
+                assert normalize_output(output_bytes.getvalue().decode(\"utf-8\")) == normalize_output(case[\"output\"])
             """
         case .functional:
             guard let entryPoint else {
@@ -1166,8 +1166,7 @@ struct FusedResolvedBenchmarkCase {
             candidate_source = base64.b64decode(\"\(encodedCandidate)\").decode(\"utf-8\")
             entry_point = base64.b64decode(\"\(encodedEntryPoint)\").decode(\"utf-8\")
             cases = json.loads(base64.b64decode(\"\(encodedTests)\").decode(\"utf-8\"))
-            namespace = {\"__name__\": \"candidate\"}
-            namespace.update(vars(typing))
+            namespace = dict(vars(typing), __name__=\"candidate\")
             exec(compile(candidate_source, \"candidate.py\", \"exec\"), namespace)
             for case in cases:
                 args = [json.loads(line) for line in case[\"input\"].splitlines()]

@@ -541,6 +541,43 @@ final class FusedBenchmarkSuiteTests: XCTestCase {
         }
     }
 
+    func testNemoChonkAndGlimmer15UseTheirPublishedSamplingAndDefaultEffort() throws {
+        let manifest = try FusedBenchmarkManifest.bundled()
+        let descriptor = try XCTUnwrap(manifest.cases.first { $0.id == "mere.chat.grounding.latest" })
+        let benchmark = try FusedResolvedBenchmarkCase.resolve(
+            descriptor: descriptor, manifest: manifest, imported: [:]
+        )
+        let expected = [
+            NemoChonkResources.modelID: FusedBenchmarkSamplingProfile(
+                name: "nemochonk-nano-native-high", temperature: 1, topP: 1, topK: 0, minP: 0.005,
+                reasoningEffort: 0.5, reasoningTier: "high", showThinking: false
+            ),
+            MuseGlimmerResources.glimmer15ModelId: FusedBenchmarkSamplingProfile(
+                name: "glimmer-1.5-native-xhigh", temperature: 1, topP: 0.95, topK: 64, minP: 0,
+                reasoningEffort: 1, reasoningTier: "xhigh", showThinking: false
+            ),
+        ]
+        for suite in FusedBenchmarkSuiteSelection.allCases {
+            for (id, profile) in expected {
+                let profiles = FusedBenchmarkSamplingProfile.nativeProfiles(modelID: id, suite: suite)
+                XCTAssertEqual(profiles, [profile])
+                let request = try XCTUnwrap(benchmark.request(
+                    profile: try XCTUnwrap(profiles.first), capture: .summary, maxTokens: nil, contextSize: 32_768
+                ))
+                XCTAssertEqual(request.temperature, profile.temperature)
+                XCTAssertEqual(request.topP, profile.topP)
+                XCTAssertEqual(request.topK, profile.topK)
+                XCTAssertEqual(request.minP, profile.minP)
+                XCTAssertEqual(request.reasoningEffort, profile.reasoningEffort)
+                XCTAssertFalse(request.showThinking)
+            }
+        }
+        let original = FusedBenchmarkSamplingProfile.nativeProfiles(
+            modelID: MuseGlimmerResources.modelId, suite: .lite
+        )
+        XCTAssertEqual(original.map(\.name), ["sampled-fallback"])
+    }
+
     func testQwenComprehensiveRunsEveryNativeReasoningTier() {
         let profiles = FusedBenchmarkSamplingProfile.nativeProfiles(
             modelID: Q35Resources.q38TwentySevenB4BitModelId,
@@ -786,20 +823,61 @@ final class FusedBenchmarkSuiteTests: XCTestCase {
             manifest: manifest,
             imported: [fixture.id: fixture]
         )
-        let source = "print(input().upper())"
-        let scoring = try resolved.score(
-            response: ChatResponse(response: source, tokensGenerated: 4),
-            visibleResponse: source,
-            allowCodeExecution: true,
-            python: "/usr/bin/python3",
-            sandbox: .none,
-            executionTimeout: 2
-        )
+        func score(_ source: String) throws -> FusedBenchmarkScoring {
+            try resolved.score(
+                response: ChatResponse(response: source, tokensGenerated: 4),
+                visibleResponse: source, allowCodeExecution: true,
+                python: "python3", sandbox: .auto, executionTimeout: 2
+            )
+        }
+        for source in [
+            "print(input().upper())",
+            """
+            import sys
+            def main(lines: List[bytes]):
+                sys.stdout.buffer.write(lines[0].upper())
 
+            if __name__ == "__main__":
+                main(sys.stdin.buffer.readlines())
+            """,
+        ] {
+            let scoring = try score(source)
+            XCTAssertEqual(scoring.passed, true, scoring.error ?? "")
+            XCTAssertEqual(scoring.score, 1)
+            XCTAssertEqual(scoring.answerCorrect, true)
+            XCTAssertNil(scoring.formatCompliant)
+        }
+        XCTAssertEqual(try score("print('MERE')").passed, false)
+    }
+
+    func testLiveCodeBenchSolutionUsesCandidateModuleNameWithTypingImports() throws {
+        let manifest = try FusedBenchmarkManifest.bundled()
+        let descriptor = try XCTUnwrap(manifest.cases.first { $0.id == "lcb.release-v5.stratum-3" })
+        let fixture = try FusedExternalBenchmarkCase(
+            id: descriptor.id, kind: .code, sourceVersion: "release_v5", originalID: descriptor.sourceCaseID,
+            messages: [ChatMessage(role: .user, content: "Sum the values.")],
+            tools: nil, requiredPhrases: nil, forbiddenPhrases: nil, expectedToolName: nil,
+            expectedArguments: nil, entryPoint: "total", tests: nil, imageSHA256: nil, contentSHA256: "",
+            sourceRevision: "dataset@0fe84c3912ea0c4d4a78037083943e8f0c4dd505",
+            codeEvaluation: .functional,
+            codeTests: [FusedExternalCodeTest(input: "[3,4]", output: "7")]
+        ).stamped()
+        let resolved = try FusedResolvedBenchmarkCase.resolve(
+            descriptor: descriptor, manifest: manifest, imported: [fixture.id: fixture]
+        )
+        let source = """
+        assert __name__ == "candidate"
+        class Solution:
+            def total(self, values: List[int]) -> int:
+                return sum(values)
+        """
+        let scoring = try resolved.score(
+            response: ChatResponse(response: source, tokensGenerated: 12),
+            visibleResponse: source, allowCodeExecution: true,
+            python: "python3", sandbox: .auto, executionTimeout: 2
+        )
         XCTAssertEqual(scoring.passed, true, scoring.error ?? "")
         XCTAssertEqual(scoring.score, 1)
-        XCTAssertEqual(scoring.answerCorrect, true)
-        XCTAssertNil(scoring.formatCompliant)
     }
 
     func testExternalFunctionHarnessPreservesCandidateNamedCheck() throws {
