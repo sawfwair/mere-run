@@ -70,10 +70,10 @@ public enum ChatRequestResolver {
             thinking = false
         }
         if NemoChonkResources.handles(modelSpec: modelSpec) {
-            temperature = 1
-            topP = 1
+            temperature = NemoChonkResources.recommendedTemperature
+            topP = NemoChonkResources.recommendedTopP
             topK = nil
-            minP = 0.005
+            minP = NemoChonkResources.recommendedMinP
             thinking = false
         }
         if flint {

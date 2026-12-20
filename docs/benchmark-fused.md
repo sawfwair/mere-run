@@ -278,6 +278,14 @@ under its published native sampling profile, shown in the following table:
 | Qwen3.8 | 1.0 | 0.95 | 20 | 0 |
 | Nemotron Lightning | 1.0 | 0.95 | disabled | 0 |
 | Laguna | 1.0 | 1.0 | 20 | 0.02 |
+| [NemoChonk Nano](https://huggingface.co/mistralai/NemoChonk-Nano-95B-A7B-Preview) | 1.0 | 1.0 | disabled | 0.005 |
+| [Muse Glimmer 1.5 INT4](https://huggingface.co/meta-models/Muse-Glimmer-1.5-30B-INT4) | 1.0 | 0.95 | 64 | 0 |
+
+Both suites use the default reasoning tier for each of these two models.
+NemoChonk Nano uses `high` and Glimmer 1.5 uses `xhigh`. The scorer only sees
+the visible answer. The generation budget includes reasoning, so a short
+budget can leave no answer to score. Use `--max-tokens` to set a common
+limit and `--trials 1` for a single pass.
 
 Other Qwen-family catalog models use their catalog-recommended sampling. Any
 other model uses a fallback of temperature 0.7 and top-p 0.9. The plan records the

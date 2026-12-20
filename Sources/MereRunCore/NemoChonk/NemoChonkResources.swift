@@ -6,6 +6,9 @@ public enum NemoChonkResources {
     public static let repository = "mistralai/NemoChonk-Nano-95B-A7B-Preview"
     public static let revision = "734979ee6f2e51b194a223139ce58b00f7a6dde2"
     public static let maximumContextLength = 1_048_576
+    public static let recommendedTemperature = 1.0
+    public static let recommendedTopP = 1.0
+    public static let recommendedMinP = 0.005
     static let required = ["params.json", "tekken.json", "consolidated.safetensors.index.json"] + NemoChonkCheckpoint.shards
     static let snapshotPatterns = required + ["LICENSE.md", "README.md"]
 

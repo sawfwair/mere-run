@@ -541,6 +541,43 @@ final class FusedBenchmarkSuiteTests: XCTestCase {
         }
     }
 
+    func testNemoChonkAndGlimmer15UseTheirPublishedSamplingAndDefaultEffort() throws {
+        let manifest = try FusedBenchmarkManifest.bundled()
+        let descriptor = try XCTUnwrap(manifest.cases.first { $0.id == "mere.chat.grounding.latest" })
+        let benchmark = try FusedResolvedBenchmarkCase.resolve(
+            descriptor: descriptor, manifest: manifest, imported: [:]
+        )
+        let expected = [
+            NemoChonkResources.modelID: FusedBenchmarkSamplingProfile(
+                name: "nemochonk-nano-native-high", temperature: 1, topP: 1, topK: 0, minP: 0.005,
+                reasoningEffort: 0.5, reasoningTier: "high", showThinking: false
+            ),
+            MuseGlimmerResources.glimmer15ModelId: FusedBenchmarkSamplingProfile(
+                name: "glimmer-1.5-native-xhigh", temperature: 1, topP: 0.95, topK: 64, minP: 0,
+                reasoningEffort: 1, reasoningTier: "xhigh", showThinking: false
+            ),
+        ]
+        for suite in FusedBenchmarkSuiteSelection.allCases {
+            for (id, profile) in expected {
+                let profiles = FusedBenchmarkSamplingProfile.nativeProfiles(modelID: id, suite: suite)
+                XCTAssertEqual(profiles, [profile])
+                let request = try XCTUnwrap(benchmark.request(
+                    profile: try XCTUnwrap(profiles.first), capture: .summary, maxTokens: nil, contextSize: 32_768
+                ))
+                XCTAssertEqual(request.temperature, profile.temperature)
+                XCTAssertEqual(request.topP, profile.topP)
+                XCTAssertEqual(request.topK, profile.topK)
+                XCTAssertEqual(request.minP, profile.minP)
+                XCTAssertEqual(request.reasoningEffort, profile.reasoningEffort)
+                XCTAssertFalse(request.showThinking)
+            }
+        }
+        let original = FusedBenchmarkSamplingProfile.nativeProfiles(
+            modelID: MuseGlimmerResources.modelId, suite: .lite
+        )
+        XCTAssertEqual(original.map(\.name), ["sampled-fallback"])
+    }
+
     func testQwenComprehensiveRunsEveryNativeReasoningTier() {
         let profiles = FusedBenchmarkSamplingProfile.nativeProfiles(
             modelID: Q35Resources.q38TwentySevenB4BitModelId,

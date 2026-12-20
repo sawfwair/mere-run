@@ -289,6 +289,30 @@ struct FusedBenchmarkSamplingProfile: Codable, Hashable {
                 )
             }
         }
+        if modelID == NemoChonkResources.modelID {
+            return [FusedBenchmarkSamplingProfile(
+                name: "nemochonk-nano-native-high",
+                temperature: NemoChonkResources.recommendedTemperature,
+                topP: NemoChonkResources.recommendedTopP,
+                topK: 0,
+                minP: NemoChonkResources.recommendedMinP,
+                reasoningEffort: 0.5,
+                reasoningTier: "high",
+                showThinking: false
+            )]
+        }
+        if modelID == MuseGlimmerResources.glimmer15ModelId {
+            return [FusedBenchmarkSamplingProfile(
+                name: "glimmer-1.5-native-xhigh",
+                temperature: MuseGlimmerResources.recommendedTemperature,
+                topP: MuseGlimmerResources.recommendedTopP,
+                topK: MuseGlimmerResources.recommendedTopK,
+                minP: 0,
+                reasoningEffort: 1,
+                reasoningTier: "xhigh",
+                showThinking: false
+            )]
+        }
         if NemotronHResources.handles(modelSpec: modelID) {
             return [FusedBenchmarkSamplingProfile(
                 name: "nemotron-lightning-native",
