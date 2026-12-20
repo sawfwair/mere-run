@@ -447,6 +447,13 @@ enum GuideRegistry {
             resourceName: "vision-image-to-3d-trellis2.md"
         ),
         GuideTopic(
+            topic: "vision-image-to-3d-flito",
+            title: "Native FLiTo Image to 3D",
+            commandPaths: [["vision", "image-to-3d-flito"]],
+            models: FLiToVariant.allCases.map(\.modelID),
+            resourceName: "vision-image-to-3d-flito.md"
+        ),
+        GuideTopic(
             topic: "vision-image-to-3d-multiview",
             title: "Native Multi-view Image to 3D",
             commandPaths: [

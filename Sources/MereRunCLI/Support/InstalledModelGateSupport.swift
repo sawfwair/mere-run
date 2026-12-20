@@ -3,6 +3,7 @@ import MereRunTextUtilities
 import MereRunVision
 @preconcurrency import MLX
 import MediaIO
+import MereRun3D
 import MereRunCore
 
 #if canImport(FoundationNetworking)
@@ -554,6 +555,11 @@ enum InstalledModelSmokePlans {
         case .trellis2:
             return direct(spec, route: "vision image-to-3d-trellis2") { runner in
                 try await runner.installedTrellisCheck(model: spec.id)
+            }
+
+        case .flito:
+            return direct(spec, route: "vision image-to-3d-flito") { runner in
+                try await runner.installedFLiToCheck(model: spec.id)
             }
 
         case .aceStep:
@@ -1673,6 +1679,26 @@ extension GateRunner {
         ]
         let run = try await exec(arguments, timeout: 3_600)
         return try directoryObservation(output, run: run, label: "InstantMesh artifacts")
+    }
+
+    func installedFLiToCheck(model: String) async throws -> GateObservation {
+        let image = try fixtureImage()
+        let output = workDirectory.appendingPathComponent("\(safeName(model))-splats", isDirectory: true)
+        let run = try await exec([
+            "vision", "image-to-3d-flito", image.path, "--model", model, "--already-framed",
+            "--seed", "7", "--output", output.path, "--json",
+        ], timeout: 3_600)
+        let manifest = try JSONDecoder().decode(FLiToRunManifest.self, from: Data(run.stdout.utf8))
+        guard manifest.status == "completed", manifest.modelID == model, manifest.variant.modelID == model,
+              manifest.steps == manifest.variant.steps, manifest.gaussianCount > 0,
+              let splats = manifest.artifacts.first(where: { $0.filename == "object.ply" }), splats.byteCount > 0 else {
+            throw GateError.invalidArtifact("FLiTo did not produce a populated Gaussian splat for \(model)")
+        }
+        _ = try splats.verify(in: output)
+        return GateObservation(
+            hash: splats.sha256, secondRunHash: nil, wallSeconds: run.wallSeconds,
+            decodeTps: nil, semanticFailure: nil
+        )
     }
 
     func installedTrellisCheck(model: String) async throws -> GateObservation {

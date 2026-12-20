@@ -24,6 +24,7 @@ struct Vision: ParsableCommand {
             VisionImageTo3D.self,
             VisionImageTo3DTrellis2.self,
             VisionImageTo3DIdol.self,
+            VisionImageTo3DFLiTo.self,
             VisionImageTo3DMultiview.self,
             VisionOCR.self,
             VisionVectorize.self,

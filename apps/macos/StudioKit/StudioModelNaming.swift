@@ -79,6 +79,7 @@ package enum StudioModelNaming {
         "3d": "3D", "hd": "HD", "sfx": "SFX", "ai": "AI", "gguf": "GGUF", "mlx": "MLX",
         "ace": "ACE", "q4": "Q4", "q8": "Q8", "fp8": "FP8", "bf16": "BF16", "int4": "INT4",
         "int8": "INT8", "triposr": "TripoSR", "trellis2": "TRELLIS.2", "instantmesh": "InstantMesh",
+        "flito": "FLiTo", "1step": "1-step", "4step": "4-step", "mfinit": "(MF init)", "dmdinit": "(DMD init)",
         "flux2": "FLUX.2", "zimage": "Z-Image", "glm": "GLM", "nvfp4": "NVFP4", "4bit": "4-bit",
         "8bit": "8-bit", "voicedesign": "VoiceDesign", "customvoice": "CustomVoice", "optiq": "OptiQ",
         "gemma4": "Gemma 4", "e4b": "E4B", "qwen36": "Qwen3.6"

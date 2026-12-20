@@ -595,7 +595,54 @@ extension ManagedModelCatalog {
                 recommended: 128
             )
         ),
-    ]
+    ] + FLiToVariant.allCases.map(flitoSpec)
+
+    private static func flitoSpec(_ variant: FLiToVariant) -> ManagedModelSpec {
+        let title: String = switch variant {
+        case .oneStep: "FLiTo 1-step"
+        case .fourStepMF: "FLiTo 4-step (MF init)"
+        case .fourStepDMD: "FLiTo 4-step (DMD init)"
+        }
+        return ManagedModelSpec(
+            id: variant.modelID,
+            category: .image3D,
+            installShape: .structuredRoot,
+            hubFallback: .init(
+                repoId: FLiToResources.repository, revision: FLiToResources.revision,
+                patterns: [variant.generator.filename, "LICENSE", "README.md"]
+            ),
+            mountedHubFallbacks: [
+                .init(destinationPath: "dependencies/dinov2", hubFallback: .init(
+                    repoId: FLiToResources.dinoRepository, revision: FLiToResources.dinoRevision,
+                    patterns: ["model.safetensors", "README.md", "config.json"]
+                )),
+                Trellis2Resources.structureDecoderMount,
+            ],
+            upstreamRepoId: FLiToResources.repository,
+            upstreamRevision: FLiToResources.revision,
+            usageRestriction: usageRestriction(
+                summary: "Apple limits FLiTo weights to noncommercial scientific research and academic development.",
+                license: "Apple Machine Learning Research Model License Agreement",
+                sourceRepoId: FLiToResources.repository,
+                sourceRevision: FLiToResources.revision,
+                licenseURL: "https://huggingface.co/apple/FLiTo/blob/\(FLiToResources.revision)/LICENSE"
+            ),
+            validationKind: .flito,
+            runtimeAutoDownloadAllowed: false,
+            estimatedDownloadBytes: variant.artifacts.reduce(Int64(0)) { $0 + $1.byteCount },
+            defaultCLICommands: ["vision image-to-3d-flito"],
+            apiAvailability: .cliOnly,
+            manifestTemplate: .init(
+                engine: .flito, family: .threeD, tier: .base, variant: .distilled, precision: .fp32,
+                supports: [.imageTo3D, .gaussianSplatting, .meshGeneration]
+            ),
+            capability: .init(
+                title,
+                "Generates view-dependent 3D Gaussian splats from one object image with native Swift/MLX.",
+                minimum: 16, recommended: 32
+            )
+        )
+    }
 
     static let geoExpansionSpecs: [ManagedModelSpec] = [
         ManagedModelSpec(

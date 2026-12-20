@@ -1106,6 +1106,7 @@ targets.append(
       "README.md",
       "Asset3D/README.md",
       "DepthAnything3/README.md",
+      "FLiTo/README.md",
       "Geometry/README.md",
       "Idol/README.md",
       "InstantMesh/README.md",

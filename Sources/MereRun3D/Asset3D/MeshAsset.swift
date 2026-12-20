@@ -166,7 +166,10 @@ public enum MeshNormals {
                 + normals[base + 1] * normals[base + 1]
                 + normals[base + 2] * normals[base + 2]
             )
-            if length > Float.ulpOfOne {
+            // Area-weighted sums can be tiny on a finely tessellated SDF.
+            // Their units are length squared, so a unit-scale cutoff leaves
+            // valid small triangles with non-unit glTF normals.
+            if length > 0 {
                 normals[base] /= length
                 normals[base + 1] /= length
                 normals[base + 2] /= length

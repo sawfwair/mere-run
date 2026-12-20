@@ -1888,6 +1888,7 @@ package enum StudioProgressParser {
             ("[image-to-3d]", "TripoSR"),
             ("[image-to-3d-trellis2]", "TRELLIS.2"),
             ("[image-to-3d-multiview]", "InstantMesh"),
+            ("[image-to-3d-flito]", "FLiTo"),
             ("[depth-video]", "Video depth"),
             ("[geometry]", "Geometry"),
             ("[geometry-multiview]", "Multi-view geometry"),

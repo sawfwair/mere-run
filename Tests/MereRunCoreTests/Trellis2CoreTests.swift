@@ -5,6 +5,44 @@ import MLX
 import XCTest
 
 final class Trellis2CoreTests: MereRunCoreTestCase {
+    func testStructureProjectionIncludesBothFinalResidualsBeforeChannelNorm() throws {
+        // Only the final resolution executes. Broadcast the earlier kernels
+        // for shape validation so this fixture needs no full-sized volumes.
+        func zeros(_ shape: [Int]) -> MLXArray { MLX.broadcast(MLXArray(Float(0)), to: shape) }
+        var weights = [
+            "input_layer.weight": zeros([512, 8, 3, 3, 3]),
+            "blocks.2.conv.weight": zeros([1_024, 512, 3, 3, 3]),
+            "blocks.5.conv.weight": zeros([256, 128, 3, 3, 3]),
+            "out_layer.0.weight": MLXArray.ones([32]),
+            "out_layer.0.bias": zeros([32]),
+        ]
+        for (name, width) in [
+            ("middle_block.0", 512), ("middle_block.1", 512), ("blocks.0", 512), ("blocks.1", 512),
+            ("blocks.3", 128), ("blocks.4", 128), ("blocks.6", 32), ("blocks.7", 32),
+        ] {
+            for n in 1...2 {
+                weights["\(name).conv\(n).weight"] = zeros([width, width, 3, 3, 3])
+                weights["\(name).norm\(n).weight"] = MLXArray.ones([width])
+                weights["\(name).norm\(n).bias"] = zeros([width])
+            }
+        }
+        var a = [Float](repeating: 0, count: 32)
+        var b = a
+        a[0] = 0.04
+        b[1] = 0.06
+        weights["blocks.6.conv2.bias"] = MLXArray(a)
+        weights["blocks.7.conv2.bias"] = MLXArray(b)
+        var kernel = [Float](repeating: 0, count: 32 * 27)
+        kernel[13] = 1
+        weights["out_layer.2.weight"] = MLXArray(kernel, [1, 32, 3, 3, 3])
+        let decoder = try Trellis2StructureDecoder(weights: weights)
+        let result = try decoder.projectOccupancy(MLXArray.zeros([1, 1, 1, 1, 32]))
+        let mean = (a[0] + b[1]) / 32
+        let variance = (a[0] * a[0] + b[1] * b[1]) / 32 - mean * mean
+        let normalized = (a[0] - mean) / sqrt(variance + 1e-5)
+        XCTAssertEqual(result.item(Float.self), normalized / (1 + exp(-normalized)), accuracy: 1e-5)
+    }
+
     func testProductionConfigurationsMatchPinned512Pipeline() {
         XCTAssertEqual(Trellis2FlowConfiguration.sparseStructure512.resolution, 16)
         XCTAssertEqual(Trellis2FlowConfiguration.sparseStructure512.inputChannels, 8)

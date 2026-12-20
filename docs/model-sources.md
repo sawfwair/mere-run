@@ -264,6 +264,9 @@ Use `mere.run guide --model text-chat-gemma4-26b-a4b-bf16` for its text workflow
 | `image-3d` | `image-3d-triposr` |
 | `image-3d` | `image-3d-instantmesh-base` |
 | `image-3d` | `image-3d-trellis2-4b` |
+| `image-3d` | `image-3d-flito-1step` |
+| `image-3d` | `image-3d-flito-4step-mfinit` |
+| `image-3d` | `image-3d-flito-4step-dmdinit` |
 | `music` | `music-yue2-vae-legacy` |
 | `music` | `music-sheetsage2` |
 | `music` | `music-yue2` |
@@ -396,6 +399,7 @@ validates all configured models before downloading any; both accept the same
 | `vision-embed-olmoearth-v12-{nano,tiny,small,base}` | OlmoEarth Artifact License; prohibited military, defense, intelligence, human-surveillance, policing, and listed extractive uses |
 | `video-minimax-h3-fl2va-mlx`, `video-minimax-h3-fl2va-bf16-mlx`, `video-minimax-h3-fl2va-8bit-mlx`, `video-minimax-h3-fasth3-vsa-datafree-mlx`, `video-minimax-h3-ref2va-mlx` | MiniMax-H3 Community License; use, distribution, and display are excluded in the United States, European Union, United Kingdom, and Republic of Korea, with downstream notice and safeguard obligations |
 | `image-3d-trellis2-4b` | the mounted DINOv3 encoder is gated under Meta's custom DINOv3 License |
+| `image-3d-flito-1step`, `image-3d-flito-4step-mfinit`, `image-3d-flito-4step-dmdinit` | [Apple FLiTo model license](https://huggingface.co/apple/FLiTo/blob/main/LICENSE) limits the weights to research use |
 | `music-yue2`, `music-yue2-vae-legacy` | CC BY-NC 4.0 for the pinned YuE2 weights; upstream separately publishes individual creator permissions |
 | `music-sheetsage2` | CC BY-NC 4.0 for the SheetSage2 adapter and MERT2 parent |
 | `music-minimax-music3` | MiniMax-Music3 Community License; product attribution, revenue-threshold authorization, and hosted-generation safeguards |

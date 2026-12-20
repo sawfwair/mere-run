@@ -205,6 +205,9 @@ public struct ManagedModelID: RawRepresentable, CaseIterable, Hashable, Sendable
     public static let image3DTripoSR = Self(.image3DTripoSR)
     public static let image3DInstantMeshBase = Self(.image3DInstantMeshBase)
     public static let image3DTrellis2 = Self(.image3DTrellis2)
+    public static let image3DFLiTo1Step = Self(.image3DFLiTo1Step)
+    public static let image3DFLiTo4StepMF = Self(.image3DFLiTo4StepMF)
+    public static let image3DFLiTo4StepDMD = Self(.image3DFLiTo4StepDMD)
     public static let aceStep = Self(.aceStep)
     public static let aceStepXLBase = Self(.aceStepXLBase)
     public static let aceStepXLSFT = Self(.aceStepXLSFT)
@@ -447,6 +450,9 @@ private enum KnownModelID: String, CaseIterable, Sendable {
     case image3DTripoSR = "image-3d-triposr"
     case image3DInstantMeshBase = "image-3d-instantmesh-base"
     case image3DTrellis2 = "image-3d-trellis2-4b"
+    case image3DFLiTo1Step = "image-3d-flito-1step"
+    case image3DFLiTo4StepMF = "image-3d-flito-4step-mfinit"
+    case image3DFLiTo4StepDMD = "image-3d-flito-4step-dmdinit"
     case aceStep = "music-acestep-1.5-turbo"
     case aceStepXLBase = "music-acestep-xl-base"
     case aceStepXLSFT = "music-acestep-xl-sft"

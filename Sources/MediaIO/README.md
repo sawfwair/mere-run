@@ -9,6 +9,11 @@ The target exposes small value types (`MediaImage`, `MediaAudioBuffer`, and
 model code should depend on these facades instead of importing AVFoundation,
 CoreGraphics, ImageIO, or CoreVideo directly.
 
+`MediaImageIO.decodeOriented` applies EXIF orientation for object conditioning
+on Apple platforms. `maskingForeground` uses Vision's on-device foreground
+instances to supply straight alpha for an opaque photo. FLiTo skips this
+step when the input already has transparency or the user supplies the framing.
+
 `MediaImageIO.bicubicResizedRGB` owns Pillow-compatible RGB bicubic resampling
 for Clef and FalconPerception preprocessing. Its separable antialiasing filter,
 fixed-point coefficients, intermediate byte rounding, and clipping are checked

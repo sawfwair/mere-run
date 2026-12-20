@@ -3,7 +3,7 @@ import Foundation
 public extension ManagedModelSpec {
     var usesPinnedGeometryArtifacts: Bool {
         switch validationKind {
-        case .moge2, .videoDepthAnything, .depthAnything3, .tripoSR, .instantMesh, .trellis2:
+        case .moge2, .videoDepthAnything, .depthAnything3, .tripoSR, .instantMesh, .trellis2, .flito:
             true
         default:
             false
@@ -304,6 +304,9 @@ public extension ManagedModelSpec {
             return Self.invalidPinnedArtifacts(pin.artifacts, in: rootURL, fileManager: fileManager)
         case .trellis2:
             return Trellis2Resources.validate(rootURL: rootURL, fileManager: fileManager)
+        case .flito:
+            guard let variant = FLiToVariant(modelID: id) else { return [rootURL] }
+            return Self.invalidPinnedArtifacts(variant.artifacts, in: rootURL, fileManager: fileManager)
         case .qwen3TTS:
             return Self.missingQwen3TTSPaths(in: rootURL, fileManager: fileManager)
         case .fishRealtimeATD, .fishRealtimeThinker:
@@ -541,6 +544,11 @@ public extension ManagedModelSpec {
                 pin.artifacts,
                 in: normalized,
                 fileManager: fileManager
+            )
+        case .flito:
+            guard let variant = FLiToVariant(modelID: id) else { return ["Unknown FLiTo model \(id)."] }
+            return Self.pinnedArtifactValidationMessages(
+                variant.artifacts, in: normalizedRootURL(rootURL, fileManager: fileManager), fileManager: fileManager
             )
         case .trellis2:
             return Trellis2Resources.validationMessages(

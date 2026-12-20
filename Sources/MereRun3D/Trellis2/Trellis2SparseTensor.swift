@@ -130,7 +130,12 @@ enum Trellis2SparseOperations {
         weights: Trellis2WeightStore,
         prefix: String
     ) throws -> Trellis2SparseTensor {
-        let weight = try weights.tensor("\(prefix).weight")
+        try convolution(input, kernel: weights.tensor("\(prefix).weight"), bias: weights.values["\(prefix).bias"])
+    }
+
+    static func convolution(
+        _ input: Trellis2SparseTensor, kernel weight: MLXArray, bias: MLXArray?, streamKernelRows: Bool = false
+    ) throws -> Trellis2SparseTensor {
         guard weight.ndim == 5,
               weight.dim(1) == 3,
               weight.dim(2) == 3,
@@ -164,9 +169,16 @@ enum Trellis2SparseOperations {
                     output = output.at[MLXArray(pairs.destinations)].add(updates)
                     kernelIndex += 1
                 }
+                if streamKernelRows {
+                    // The three Z offsets have different gather sizes. Finish
+                    // this row before allocating the next set of temporaries.
+                    MLX.eval(output)
+                    Memory.clearCache()
+                    try Task.checkCancellation()
+                }
             }
         }
-        if let bias = weights.values["\(prefix).bias"] {
+        if let bias {
             output = output + bias
         }
         return try input.replacing(features: output)

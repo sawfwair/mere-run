@@ -136,7 +136,8 @@ package enum StudioDomain: String, CaseIterable, Codable, Identifiable {
         case .imageGenerate, .imageUpscale, .imageDecompose, .imageTrainLoRA, .imageValidate, .imageDatasetDiscover, .imageRunPlan,
              .imageVisualizeRun:
             self = .image
-        case .imageReconstruct3D, .imageReconstruct3DTrellis2, .imageReconstruct3DMultiview, .visionImageTo3DIdol,
+        case .imageReconstruct3D, .imageReconstruct3DTrellis2, .imageReconstruct3DMultiview,
+             .visionImageTo3DIdol, .visionImageTo3DFLiTo,
              .visionDepth, .visionDepthVideo, .visionGeometry, .visionGeometryMultiview:
             self = .threeD
         case .videoGenerate, .videoRetake, .videoDubIt, .videoAnimate, .videoCosmos3, .videoPrepareMasks,

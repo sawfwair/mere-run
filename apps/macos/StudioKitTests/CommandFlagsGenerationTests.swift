@@ -62,7 +62,7 @@ enum CommandFlagsGenerator {
     /// Segments that read as acronyms, so `--progress-json` becomes `progressJSON` rather
     /// than `progressJson`.
     private static let acronyms = [
-        "3d": "3D", "ae": "AE", "api": "API", "dflash": "DFlash", "id": "ID", "json": "JSON",
+        "3d": "3D", "ae": "AE", "api": "API", "dflash": "DFlash", "flito": "FLiTo", "id": "ID", "json": "JSON",
         "jsonl": "JSONL", "kv": "KV", "lm": "LM", "lora": "LoRA", "mtp": "MTP", "ocr": "OCR",
         "olmoearth": "OlmoEarth", "sfx": "SFX", "ttl": "TTL", "url": "URL", "vae": "VAE",
         "vlm": "VLM", "webui": "WebUI"

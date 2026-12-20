@@ -6,6 +6,13 @@ The format is based on Keep a Changelog.
 
 ## Unreleased
 
+- Generate Gaussian splats from one object photo with [native FLiTo](docs/runtime/vision.md#flito-object-splats)
+  in the CLI and macOS Studio. The three research-only checkpoints support
+  PLY and SPZ v3 export, an optional vertex-colored GLB, and directional
+  color in Studio's Metal preview.
+- Run the last two residual blocks of the shared TRELLIS structure decoder
+  before extracting occupied cells. This can change TRELLIS.2 reconstruction
+  results for the same input and seed.
 - **Swift SDK migration.** `ManagedModelID` (also `ModelResolver.ModelID`) is
   now a struct. [Add a `default` branch](docs/repository-tour.md#matching-managed-model-ids-in-swift)
   to exhaustive switches once so future model additions keep compiling.

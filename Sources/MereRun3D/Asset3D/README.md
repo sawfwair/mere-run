@@ -7,6 +7,9 @@ PLY, and binary glTF writers used by native reconstruction runtimes.
 
 - `MeshAsset` validates topology, optional normals, vertex colors, texture
   coordinates, units, and coordinate-system metadata before export.
+- `MarchingTetrahedra` extracts an indexed surface from a deformed grid.
+  InstantMesh visits the dense grid and FLiTo supplies active cells from
+  its sparse signed distance field.
 - `MeshArtifactExporter` writes into a staging directory and publishes an
   artifact manifest only after every file has been hashed.
 - Input identity records are supplied by the inference boundary after immutable
@@ -27,8 +30,8 @@ PLY, and binary glTF writers used by native reconstruction runtimes.
   `MeshGLBWriter` writes them as core glTF material factors and defaults to a
   fully rough dielectric when absent.
 
-Model-specific inference and provenance belong in `TripoSR`, `InstantMesh`, and
-`Trellis2`. TRELLIS.2 additionally writes its six-channel sparse PBR field as a
+Model-specific inference and provenance belong in `TripoSR`, `InstantMesh`,
+`Trellis2` and `FLiTo`. TRELLIS.2 additionally writes its six-channel sparse PBR field as a
 model-specific `.pbrvox` sidecar because the canonical mesh contract stores
 vertex color, not a texture atlas; its field-median metallic and roughness
 ride along as the canonical GLB's uniform material factors, and a separate

@@ -139,6 +139,7 @@ enum CLIInferenceAdmissionClassifier {
                 "geometry-multiview",
                 "image-to-3d",
                 "image-to-3d-trellis2",
+                "image-to-3d-flito",
                 "depth-video",
             ].contains(subcommand)
             return MachineInferenceRequest(label: label, resourceClass: large ? .large : .standard)

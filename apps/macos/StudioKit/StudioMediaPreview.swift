@@ -66,7 +66,7 @@ package enum StudioOutputFileKind: Equatable {
     ]
 
     private static let knownModel3DExtensions: Set<String> = [
-        "3mf", "dae", "glb", "gltf", "obj", "ply", "stl", "usdz"
+        "3mf", "dae", "glb", "gltf", "obj", "ply", "spz", "stl", "usdz"
     ]
 }
 

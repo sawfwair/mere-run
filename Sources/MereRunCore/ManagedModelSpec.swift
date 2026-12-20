@@ -122,6 +122,7 @@ public enum ManagedModelValidationKind: String, Hashable, Sendable {
     case tripoSR
     case instantMesh
     case trellis2
+    case flito
     case aceStep
     case aceStepLM
     case miniMaxMusic3

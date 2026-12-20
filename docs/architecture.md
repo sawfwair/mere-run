@@ -327,12 +327,14 @@ Native object reconstruction:
 - CLI:
   - `Sources/MereRunCLI/Commands/VisionImageTo3DCommand.swift`
   - `Sources/MereRunCLI/Commands/VisionImageTo3DTrellis2Command.swift`
+  - `Sources/MereRunCLI/Commands/VisionImageTo3DFLiToCommand.swift`
   - `Sources/MereRunCLI/Commands/ImageReconstruct3DMultiviewCommand.swift`
 - Shared mesh contract: `Sources/MereRun3D/Asset3D`
 - Native runtimes:
   - `Sources/MereRun3D/TripoSR/TripoSRGenerator.swift`
   - `Sources/MereRun3D/Trellis2/Trellis2Generator.swift`
   - `Sources/MereRun3D/InstantMesh/InstantMeshGenerator.swift`
+  - `Sources/MereRun3D/FLiTo/FLiToGenerator.swift`
 
 `MereRunUnlimitedSVGModel` runs Baidu Unlimited-SVG with the SAM and CLIP
 encoder shared with Unlimited-OCR-2. The SVG decoder uses causal attention and

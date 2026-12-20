@@ -222,40 +222,6 @@ public enum InstantMeshIsosurfaceExtractor {
         return true
     }
 
-    private struct GridPoint: Hashable {
-        let x: Int
-        let y: Int
-        let z: Int
-    }
-
-    private struct EdgeKey: Hashable {
-        let lower: Int
-        let upper: Int
-
-        init(_ a: Int, _ b: Int) {
-            lower = min(a, b)
-            upper = max(a, b)
-        }
-    }
-
-    private struct Vertex3 {
-        let x: Float
-        let y: Float
-        let z: Float
-
-        static func + (lhs: Vertex3, rhs: Vertex3) -> Vertex3 {
-            Vertex3(x: lhs.x + rhs.x, y: lhs.y + rhs.y, z: lhs.z + rhs.z)
-        }
-
-        static func - (lhs: Vertex3, rhs: Vertex3) -> Vertex3 {
-            Vertex3(x: lhs.x - rhs.x, y: lhs.y - rhs.y, z: lhs.z - rhs.z)
-        }
-
-        static func * (lhs: Vertex3, rhs: Float) -> Vertex3 {
-            Vertex3(x: lhs.x * rhs, y: lhs.y * rhs, z: lhs.z * rhs)
-        }
-    }
-
     static func polygonize(
         signedDistance: [Float],
         positions: [Float],
@@ -263,132 +229,19 @@ public enum InstantMeshIsosurfaceExtractor {
     ) throws -> MeshAsset {
         precondition(signedDistance.count == pointsPerAxis * pointsPerAxis * pointsPerAxis)
         precondition(positions.count == signedDistance.count * 3)
-        let cornerOffsets = [
-            GridPoint(x: 0, y: 0, z: 0), GridPoint(x: 1, y: 0, z: 0),
-            GridPoint(x: 1, y: 1, z: 0), GridPoint(x: 0, y: 1, z: 0),
-            GridPoint(x: 0, y: 0, z: 1), GridPoint(x: 1, y: 0, z: 1),
-            GridPoint(x: 1, y: 1, z: 1), GridPoint(x: 0, y: 1, z: 1),
-        ]
-        let tetrahedra = [
-            [0, 5, 1, 6], [0, 1, 2, 6], [0, 2, 3, 6],
-            [0, 3, 7, 6], [0, 7, 4, 6], [0, 4, 5, 6],
-        ]
-        var vertices: [Float] = []
-        var indices: [UInt32] = []
-        var vertexByEdge: [EdgeKey: UInt32] = [:]
-
-        func pointIndex(_ point: GridPoint) -> Int {
-            flat(point.x, point.y, point.z, pointsPerAxis: pointsPerAxis)
-        }
-
-        func pointPosition(_ point: GridPoint) -> Vertex3 {
-            let offset = pointIndex(point) * 3
-            return Vertex3(x: positions[offset], y: positions[offset + 1], z: positions[offset + 2])
-        }
-
-        func vertex(
-            pointA: GridPoint,
-            pointB: GridPoint,
-            valueA: Float,
-            valueB: Float
-        ) throws -> UInt32 {
-            let indexA = pointIndex(pointA)
-            let indexB = pointIndex(pointB)
-            let key = EdgeKey(indexA, indexB)
-            if let existing = vertexByEdge[key] { return existing }
-            guard vertices.count / 3 < Int(UInt32.max) else {
-                throw InstantMeshIsosurfaceError.meshTooLarge
-            }
-            let delta = valueB - valueA
-            let fraction = abs(delta) < 1e-12 ? Float(0.5) : min(1, max(0, -valueA / delta))
-            let a = pointPosition(pointA)
-            let b = pointPosition(pointB)
-            let position = a + (b - a) * fraction
-            let index = UInt32(vertices.count / 3)
-            vertices.append(contentsOf: [position.x, position.y, position.z])
-            vertexByEdge[key] = index
-            return index
-        }
-
-        func outputPosition(_ index: UInt32) -> Vertex3 {
-            let offset = Int(index) * 3
-            return Vertex3(x: vertices[offset], y: vertices[offset + 1], z: vertices[offset + 2])
-        }
-
-        func dot(_ a: Vertex3, _ b: Vertex3) -> Float { a.x * b.x + a.y * b.y + a.z * b.z }
-        func cross(_ a: Vertex3, _ b: Vertex3) -> Vertex3 {
-            Vertex3(
-                x: a.y * b.z - a.z * b.y,
-                y: a.z * b.x - a.x * b.z,
-                z: a.x * b.y - a.y * b.x
-            )
-        }
-
-        func appendTriangle(_ a: UInt32, _ b: UInt32, _ c: UInt32, insideCenter: Vertex3) {
-            let pa = outputPosition(a)
-            let pb = outputPosition(b)
-            let pc = outputPosition(c)
-            let normal = cross(pb - pa, pc - pa)
-            let centroid = (pa + pb + pc) * (1 / 3)
-            if dot(normal, centroid - insideCenter) >= 0 {
-                indices.append(contentsOf: [a, b, c])
-            } else {
-                indices.append(contentsOf: [a, c, b])
-            }
-        }
-
-        for x in 0..<(pointsPerAxis - 1) {
-            for y in 0..<(pointsPerAxis - 1) {
-                for z in 0..<(pointsPerAxis - 1) {
-                    let points = cornerOffsets.map {
-                        GridPoint(x: x + $0.x, y: y + $0.y, z: z + $0.z)
-                    }
-                    let values = points.map { signedDistance[pointIndex($0)] }
-                    let insideCount = values.reduce(0) { $0 + ($1 >= 0 ? 1 : 0) }
-                    if insideCount == 0 || insideCount == 8 { continue }
-                    for tetrahedron in tetrahedra {
-                        let inside = tetrahedron.filter { values[$0] >= 0 }
-                        let outside = tetrahedron.filter { values[$0] < 0 }
-                        if inside.isEmpty || outside.isEmpty { continue }
-                        let insideCenter = inside.map { pointPosition(points[$0]) }
-                            .reduce(Vertex3(x: 0, y: 0, z: 0), +) * (1 / Float(inside.count))
-                        if inside.count == 1 || inside.count == 3 {
-                            let loneInside = inside.count == 1
-                            let lone = loneInside ? inside[0] : outside[0]
-                            let others = loneInside ? outside : inside
-                            let intersections = try others.map {
-                                try vertex(
-                                    pointA: points[lone], pointB: points[$0],
-                                    valueA: values[lone], valueB: values[$0]
-                                )
-                            }
-                            appendTriangle(intersections[0], intersections[1], intersections[2], insideCenter: insideCenter)
-                        } else {
-                            let a = inside[0]
-                            let b = inside[1]
-                            let c = outside[0]
-                            let d = outside[1]
-                            let ac = try vertex(pointA: points[a], pointB: points[c], valueA: values[a], valueB: values[c])
-                            let ad = try vertex(pointA: points[a], pointB: points[d], valueA: values[a], valueB: values[d])
-                            let bc = try vertex(pointA: points[b], pointB: points[c], valueA: values[b], valueB: values[c])
-                            let bd = try vertex(pointA: points[b], pointB: points[d], valueA: values[b], valueB: values[d])
-                            appendTriangle(ac, bc, ad, insideCenter: insideCenter)
-                            appendTriangle(ad, bc, bd, insideCenter: insideCenter)
-                        }
-                    }
+        do {
+            return try MarchingTetrahedra.extract(
+                pointsPerAxis: pointsPerAxis,
+                value: { signedDistance[$0] },
+                position: { index in
+                    let i = index * 3
+                    return SIMD3(positions[i], positions[i + 1], positions[i + 2])
                 }
-            }
-        }
-        guard !vertices.isEmpty, !indices.isEmpty else {
+            )
+        } catch MarchingTetrahedra.Failure.emptySurface {
             throw InstantMeshIsosurfaceError.emptySurface(gridResolution: pointsPerAxis - 1)
+        } catch MarchingTetrahedra.Failure.meshTooLarge {
+            throw InstantMeshIsosurfaceError.meshTooLarge
         }
-        return try MeshAsset(
-            vertices: vertices,
-            indices: indices,
-            normals: MeshNormals.generate(vertices: vertices, indices: indices),
-            coordinateSystem: .modelXRightYUpZForward,
-            units: .normalizedObjectSpace,
-            inferredUnseenGeometry: true
-        )
     }
 }

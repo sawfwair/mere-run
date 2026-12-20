@@ -90,6 +90,7 @@ against the CLI and fails if they disagree.
   - `mere.run vision image-to-3d` — Reconstruct a colored object mesh from one image with native TripoSR.
   - `mere.run vision image-to-3d-trellis2` — Reconstruct a 512-resolution PBR O-Voxel mesh with native MLX TRELLIS.2.
   - `mere.run vision image-to-3d-idol` — Generate object Gaussian splats with native MLX IDOL.
+  - `mere.run vision image-to-3d-flito` — Generate 3D Gaussian splats from one object image with native Swift/MLX FLiTo.
   - `mere.run vision image-to-3d-multiview` — VFX alias for native four-view or six-view InstantMesh reconstruction.
   - `mere.run vision ocr` — Extract text from images using LightOnOCR, GLM-OCR, Infinity-Parser2, or Unlimited-OCR-2.
   - `mere.run vision vectorize` — Convert a raster image to editable SVG with native Unlimited-SVG.
@@ -364,7 +365,8 @@ install state, run `mere.run model list`. Common managed IDs by area:
   `image-qwen-edit-2511-lightning`, `image-ideogram4-sdnq-uint4`, `image-ideogram4-6-dev`, `image-ideogram4-6-dev-mlx-8bit`,
   `image-cosmos3-super-t2i-4step`
 - Image to 3D: `image-3d-triposr`, `image-3d-trellis2-4b`,
-  `image-3d-instantmesh-base`
+  `image-3d-instantmesh-base`, `image-3d-flito-1step`,
+  `image-3d-flito-4step-mfinit`, `image-3d-flito-4step-dmdinit`
 - Text chat: `text-chat-gemma4`, `text-chat-gemma4-12b-4bit`,
   `text-chat-diffusiongemma-26b-optiq-4bit`, `text-chat-laguna-s-2-1`,
   `text-chat-laguna-xs-2-1`, `text-chat-inkling-small`,
@@ -2295,6 +2297,28 @@ without loading weights), and `--json`. Other options:
 - InstantMesh: repeat `--view` four or six times in order. `--cameras` reads an
   optional camera JSON file, `--resolution` sets the SDF grid from 2 through
   256 (default `128`), and `--no-vertex-colors` skips vertex colors.
+
+### `mere.run vision image-to-3d-flito`
+
+Generate a Gaussian splat from one image on Apple Silicon. Review
+[Apple's research model license](https://huggingface.co/apple/FLiTo/blob/main/LICENSE)
+before installing. If you accept its terms, run the following.
+
+```bash
+mere.run model pull image-3d-flito-1step --accept-model-license
+mere.run vision image-to-3d-flito ./chair.png -o ./chair-3d --format both --mesh
+```
+
+`--output` (`-o`) must be a new directory. `--format` accepts `ply` (default),
+`spz` or `both`. `--mesh` also writes a vertex-colored GLB. Use `--model`
+to select another installed FLiTo variant or a pinned local checkpoint.
+The checkpoint determines the number of sampling steps. `--seed` defaults
+to `42`. `--already-framed` skips background selection and cropping.
+
+`--dry-run` validates the image header and local checkpoints and prints a
+plan. A completed run prints the path to the manifest. Add `--json` to print
+the manifest itself. See [FLiTo object splats](./runtime/vision.md#flito-object-splats)
+for the file layout and validation limits.
 
 ### `mere.run vision ocr`
 

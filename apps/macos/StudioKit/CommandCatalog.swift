@@ -50,6 +50,7 @@ package enum CommandTemplateID: String, CaseIterable, Codable {
     case imageReconstruct3DTrellis2
     case imageReconstruct3DMultiview
     case visionImageTo3DIdol
+    case visionImageTo3DFLiTo
     case textChat
     case textCode
     case textEmbed
@@ -210,6 +211,7 @@ package enum CommandTemplateID: String, CaseIterable, Codable {
         case .imageReconstruct3DTrellis2: return "image.reconstruct-3d-trellis2"
         case .imageReconstruct3DMultiview: return "image.reconstruct-3d-multiview"
         case .visionImageTo3DIdol: return "vision.image-to-3d-idol"
+        case .visionImageTo3DFLiTo: return "vision.image-to-3d-flito"
         case .textChat: return "text.chat"
         case .textCode: return "text.code"
         case .textEmbed: return "text.embed"
@@ -646,6 +648,8 @@ package struct CommandDraft: Equatable, Codable {
     package var idolGuidance: Double?
     package var idolTimeShift: Double?
     package var idolGaussianCount: Int?
+    package var flitoFormat: String?
+    package var flitoMesh: Bool?
     package var durationSeconds = 10.0
     // Music production workspace. Empty strings intentionally mean "let the CLI quality
     // preset choose" for optional numeric overrides.
@@ -1293,7 +1297,7 @@ extension CommandTemplate {
              .imageReconstruct3D,
              .imageReconstruct3DTrellis2,
              .imageReconstruct3DMultiview,
-             .visionImageTo3DIdol:
+             .visionImageTo3DIdol, .visionImageTo3DFLiTo:
             return .createImage
 
         case .textChat, .textEmbed, .textAnonymize, .textDecide, .textClassify, .textExtract, .textTrainLoRA:

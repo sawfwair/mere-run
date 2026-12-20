@@ -35,7 +35,8 @@ Core retains resource loading and generation for these families.
   compatibility shared by image, text, video, and evaluation adapters.
 - 3D reconstruction, geometry, and depth generation operations (`TripoSR`,
   `InstantMesh`, `Trellis2`, `DepthAnything3`, `MoGe2`, `MarigoldV2`, `VDA`,
-  `Idol`) live in `MereRun3D`; Core retains their checkpoint pin/resource metadata.
+  `Idol`, `FLiTo`) live in `MereRun3D`. Core retains their checkpoint pins
+  and resource metadata.
 - Music, SFX, stem separation, and audio restoration runtimes (`ACEStep`,
   `MiniMaxMusic3`, `YuE2`, `MagentaRT2`, `MuScriptor`, `RoFormer`, `MMAudio`,
   `Woosh`, `APBWE`, `UniverSR`) live in `MereRunMusic`; Core retains their

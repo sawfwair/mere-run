@@ -4,6 +4,57 @@ import MLX
 import XCTest
 
 final class PyTorchStateDictArchiveTests: XCTestCase {
+    func testLightningEnvelopeIsOptInAndKeepsOnlyTensorState() throws {
+        var pickle = Data([0x80, 0x02, 0x7D, 0x28])
+        appendUnicode("state_dict", to: &pickle)
+        pickle.append(stateDictPickle(shape: [1], stride: [1], storageElementCount: 1).dropFirst(2).dropLast())
+        appendUnicode("hyper_parameters", to: &pickle)
+        pickle.append(contentsOf: [0x7D, 0x28])
+        appendUnicode("trainable", to: &pickle)
+        pickle.append(0x88)
+        appendUnicode("optional", to: &pickle)
+        pickle.append(0x4E)
+        appendUnicode("scale", to: &pickle)
+        pickle.append(contentsOf: [0x47, 0x3F, 0xF0, 0, 0, 0, 0, 0, 0])
+        appendUnicode("phases", to: &pickle)
+        pickle.append(contentsOf: [0x5D, 0x28])
+        appendUnicode("train", to: &pickle)
+        appendUnicode("eval", to: &pickle)
+        pickle.append(contentsOf: [0x65, 0x75, 0x75, 0x2E])
+
+        let url = try writeCheckpoint(pickle: pickle, storage: floatData([7]))
+        defer { try? FileManager.default.removeItem(at: url) }
+        XCTAssertThrowsError(try PyTorchStateDictArchive(url: url))
+        let archive = try PyTorchStateDictArchive(url: url, verifyEntryChecksums: true, lightning: true)
+        XCTAssertNil(archive.formatVersion)
+        XCTAssertNil(archive.configMetadata)
+        XCTAssertEqual(archive.tensors.map(\.name), ["weight"])
+        XCTAssertEqual(try archive.rawData(named: "weight"), floatData([7]))
+    }
+
+    func testLightningReaderRejectsExecutableOrTensorMetadataAndWrongRoots() throws {
+        let state = stateDictPickle(shape: [1], stride: [1], storageElementCount: 1)
+        var parser = RestrictedStateDictPickle(data: state, lightning: true)
+        XCTAssertThrowsError(try parser.parse())
+        var envelope = Data([0x80, 0x02, 0x7D, 0x28])
+        appendUnicode("state_dict", to: &envelope)
+        envelope.append(state.dropFirst(2).dropLast())
+        appendUnicode("release", to: &envelope)
+        let invalid: [Data] = [
+            Data("cos\nsystem\n".utf8),
+            Data("ctorch\nFloatStorage\n".utf8),
+            Data(state.dropFirst(2).dropLast()),
+            Data([0x5D, 0x28, 0x88, 0x65]),
+            Data([0x5D, 0x88, 0x61]),
+            Data([0x47, 0x7F, 0xF0, 0, 0, 0, 0, 0, 0]), // BINFLOAT +infinity
+            Data([0x47, 0]),
+        ]
+        for metadata in invalid {
+            parser = RestrictedStateDictPickle(data: envelope + metadata + Data([0x75, 0x2E]), lightning: true)
+            XCTAssertThrowsError(try parser.parse())
+        }
+    }
+
     func testLoadsWhitelistedProtocolTwoFloatTensor() throws {
         let url = try writeCheckpoint(
             pickle: stateDictPickle(shape: [2], stride: [1], storageElementCount: 2),

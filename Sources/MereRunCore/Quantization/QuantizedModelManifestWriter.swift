@@ -84,7 +84,7 @@ public enum QuantizedModelManifestWriter {
             case .moge2, .depthAnything3: return .geometry
             case .videoDepthAnything: return .depth
             case .marigoldV2: return .depth
-            case .tripoSR, .instantMesh, .trellis2: return .threeD
+            case .tripoSR, .instantMesh, .trellis2, .flito: return .threeD
             case .qwen3TTS, .breezeTTS, .drama3TTS, .phononTTS: return .tts
             case .qwen3ASR, .parakeetASR, .whistleASR, .nemotronTranscribeASR, .sovTranscribeASR, .cohereTranscribeASR: return .asr
             case .sortformer: return .asr
@@ -203,6 +203,8 @@ public enum QuantizedModelManifestWriter {
                     return [.relativeDepth]
                 case .tripoSR, .trellis2:
                     return [.imageTo3D, .meshGeneration]
+                case .flito:
+                    return [.imageTo3D, .gaussianSplatting, .meshGeneration]
                 case .instantMesh:
                     return [.multiViewReconstruction, .meshGeneration]
                 case .fishRealtimeATD:
@@ -356,7 +358,7 @@ public enum QuantizedModelManifestWriter {
             case .samSegmentation, .falconPerception, .terramindFlood, .terramindFire, .tessera,
                  .olmoEarth, .insightFace, .moge2,
                  .videoDepthAnything, .depthAnything3, .marigoldV2,
-                 .tripoSR, .instantMesh, .trellis2:
+                 .tripoSR, .instantMesh, .trellis2, .flito:
                 break
             case .laya, .clef, .clairic, .d1, .nemotronDecision, .gliner25Decide, .qwen3TTS, .breezeTTS, .drama3TTS, .phononTTS, .qwen3ASR, .parakeetASR, .whistleASR, .nemotronTranscribeASR, .sovTranscribeASR, .cohereTranscribeASR, .sortformer, .qwen3Embedding, .embeddingGemma2, .embeddingGemma2CoreML, .pplxEmbedV2, .openAIPrivacyFilter,
                  .qwen3Coder, .northMiniCode, .lightOnOCR, .unlimitedOCR, .unlimitedSVG, .woosh, .mmaudio, .psiChat, .deepseekV4Flash,
