@@ -40,3 +40,30 @@ struct MuseGlimmerTokenBytes: Sendable {
         return result
     }()
 }
+
+/// Decode the official ByteLevel vocabulary once, preserving code whitespace.
+/// Keep only the incomplete UTF-8 suffix out of the recipient parser. A token
+/// may complete a scalar, contain several more, then start another one.
+struct MuseGlimmerByteStream {
+    private var bytes: [UInt8] = []
+    private var emitted = 0
+
+    var text: String { String(decoding: bytes, as: UTF8.self) }
+
+    mutating func append(_ token: [UInt8], final: Bool = false) -> String {
+        bytes.append(contentsOf: token)
+        var end = bytes.count
+        if !final, let lead = bytes[emitted...].suffix(3).lastIndex(where: { $0 & 0xC0 != 0x80 }) {
+            let size: Int
+            switch bytes[lead] {
+            case 0xC2...0xDF: size = 2
+            case 0xE0...0xEF: size = 3
+            case 0xF0...0xF4: size = 4
+            default: size = 1
+            }
+            if end - lead < size { end = lead }
+        }
+        defer { emitted = end }
+        return String(decoding: bytes[emitted..<end], as: UTF8.self)
+    }
+}

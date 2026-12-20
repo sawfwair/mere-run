@@ -4,18 +4,37 @@ public struct MuseGlimmerQuantizationConfig: Codable, Sendable, Hashable {
     public let groupSize: Int
     public let bits: Int
     public let mode: String
+    public var isFractionalQ4: Bool { mode == "fractional_q4" }
 
     private enum CodingKeys: String, CodingKey {
         case groupSize = "group_size"
         case bits
         case mode
+        case method = "quant_method"
+        case format
+    }
+
+    public func encode(to encoder: Encoder) throws {
+        var container = encoder.container(keyedBy: CodingKeys.self)
+        try container.encode(groupSize, forKey: .groupSize)
+        try container.encode(bits, forKey: .bits)
+        try container.encode(mode, forKey: isFractionalQ4 ? .method : .mode)
+        if isFractionalQ4 { try container.encode("packed", forKey: .format) }
     }
 
     public init(from decoder: Decoder) throws {
         let container = try decoder.container(keyedBy: CodingKeys.self)
         groupSize = try container.decode(Int.self, forKey: .groupSize)
         bits = try container.decode(Int.self, forKey: .bits)
-        mode = try container.decodeIfPresent(String.self, forKey: .mode) ?? "affine"
+        mode = try container.decodeIfPresent(String.self, forKey: .method)
+            ?? container.decodeIfPresent(String.self, forKey: .mode) ?? "affine"
+        let format = try container.decodeIfPresent(String.self, forKey: .format)
+        if isFractionalQ4 || format == "packed" {
+            guard isFractionalQ4, bits == 4, groupSize == 256, format == "packed" else {
+                throw DecodingError.dataCorruptedError(forKey: .format, in: container,
+                    debugDescription: "Muse Glimmer fractional_q4 requires packed INT4 with groups of 256.")
+            }
+        }
     }
 }
 
@@ -231,10 +250,10 @@ public struct MuseGlimmerDFlash2Config: Decodable, Sendable, Hashable {
         blockSize = try container.decode(Int.self, forKey: .blockSize)
         convGroupSize = try container.decode(Int.self, forKey: .convGroupSize)
         convKernelSize = try container.decode(Int.self, forKey: .convKernelSize)
-        finalLogitSoftcapping = try container.decode(Float.self, forKey: .finalLogitSoftcapping)
+        finalLogitSoftcapping = try container.decodeIfPresent(Float.self, forKey: .finalLogitSoftcapping) ?? 0
         inputEmbeddingScale = try container.decodeIfPresent(Float.self, forKey: .inputEmbeddingScale) ?? 1
         maskTokenId = try container.decode(Int.self, forKey: .maskTokenId)
-        outputMultiplier = try container.decode(Float.self, forKey: .outputMultiplier)
+        outputMultiplier = try container.decodeIfPresent(Float.self, forKey: .outputMultiplier) ?? 1
         selectorRank = try container.decode(Int.self, forKey: .selectorRank)
         selectorTopK = try container.decode(Int.self, forKey: .selectorTopK)
         targetLayerIds = try container.decode([Int].self, forKey: .targetLayerIds)
@@ -267,6 +286,12 @@ public struct MuseGlimmerAssistantConfig: Decodable, Sendable, Hashable {
     public let isCausal: Bool?
     public let dflash2: MuseGlimmerDFlash2Config?
     public let quantization: MuseGlimmerQuantizationConfig?
+
+    var isPackedDFlash2: Bool {
+        isDFlash2 && quantization?.isFractionalQ4 == true && isCausal == false
+            && dflash2?.outputMultiplier == 1 && dflash2?.inputEmbeddingScale == 1
+            && dflash2?.finalLogitSoftcapping == 0
+    }
 
     public var isDFlash2: Bool {
         architectures.contains("DFlash2DraftModel")
@@ -320,7 +345,11 @@ public struct MuseGlimmerAssistantConfig: Decodable, Sendable, Hashable {
         hiddenActivation = try container.decode(String.self, forKey: .hiddenActivation)
         vocabSize = try container.decodeIfPresent(Int.self, forKey: .vocabSize)
         bosTokenId = try container.decodeIfPresent(Int.self, forKey: .bosTokenId)
-        eosTokenId = try container.decodeIfPresent(Int.self, forKey: .eosTokenId)
+        if let ids = try? container.decode([Int].self, forKey: .eosTokenId) {
+            eosTokenId = ids.first
+        } else {
+            eosTokenId = try container.decodeIfPresent(Int.self, forKey: .eosTokenId)
+        }
         padTokenId = try container.decodeIfPresent(Int.self, forKey: .padTokenId)
         dflash2 = try container.decodeIfPresent(MuseGlimmerDFlash2Config.self, forKey: .dflash2)
         blockSize = try container.decodeIfPresent(Int.self, forKey: .blockSize)
@@ -389,6 +418,14 @@ struct MuseGlimmerGenerationConfig: Decodable {
     let eosTokenIds: [Int]
     let padTokenId: Int?
     let maxLength: Int?
+
+    func tokenizerLimit(for model: MuseGlimmerConfig) -> Int {
+        let positions = model.textConfig.maxPositionEmbeddings
+        // A missing generation limit in the packed release leaves the full
+        // position range available to an explicit context-size request.
+        let fallback = model.quantization?.isFractionalQ4 == true ? positions : MuseGlimmerResources.defaultContextLength
+        return min(maxLength ?? fallback, positions)
+    }
 
     private enum CodingKeys: String, CodingKey {
         case bosTokenId = "bos_token_id"

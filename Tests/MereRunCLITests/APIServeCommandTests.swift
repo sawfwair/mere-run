@@ -3244,6 +3244,91 @@ final class APIServeCommandTests: XCTestCase {
         XCTAssertEqual(delta.tool_calls?.first?.function?.name, "read")
     }
 
+    func testGlimmer15PreservesTextAndImagesInOneUserTurn() throws {
+        let model = MuseGlimmerResources.glimmer15ModelId
+        let body = """
+        {"model":"\(model)","messages":[{"role":"user","content":[
+            {"type":"text","text":"Before"},
+            {"type":"image_url","image_url":{"url":"file:///tmp/a.png"}},
+            {"type":"text","text":"After"},
+            {"type":"image_url","image_url":{"url":"file:///tmp/b.png"}}
+        ]}]}
+        """
+        let request = try JSONDecoder().decode(OpenAIChatRequest.self, from: Data(body.utf8))
+        func convert(_ served: String, _ capabilities: APIEngineCapabilities) throws -> ChatRequest {
+            try APIServerContract.chatRequest(
+                from: request, fallbackLoraPath: nil, contextSize: 32_768,
+                capabilities: capabilities, servedModelID: served
+            )
+        }
+        let vision = RuntimeServingEngine.textChatMuseGlimmer.openAICompatibility
+        let messages = try convert(model, vision).messages
+        XCTAssertEqual(messages.map(\.role), [.user])
+        XCTAssertEqual(messages.first?.contentBlocks, [
+            .text("Before"), .image(reference: "file:///tmp/a.png", identity: "file:///tmp/a.png"),
+            .text("After"), .image(reference: "file:///tmp/b.png", identity: "file:///tmp/b.png"),
+        ])
+        XCTAssertThrowsError(try convert(MuseGlimmerResources.modelId, vision))
+        XCTAssertThrowsError(try convert(model, .localText))
+    }
+
+    func testGlimmer15ServingBudgetLeavesSpaceForTheAnswerAfterReasoning() throws {
+        let model = MuseGlimmerResources.glimmer15ModelId
+        func budget(_ context: Int, served: String, explicit: Int? = nil) throws -> Int {
+            var request = OpenAIChatRequest(
+                model: model, messages: [OpenAIChatMessage(role: "user", content: "Write a parser.")]
+            )
+            request.max_tokens = explicit
+            return try APIServerContract.chatRequest(
+                from: request, fallbackLoraPath: nil, contextSize: context,
+                capabilities: RuntimeServingEngine.textChatMuseGlimmer.openAICompatibility, servedModelID: served
+            ).maxTokens
+        }
+        XCTAssertEqual(try budget(32_768, served: model), 16_384)
+        XCTAssertEqual(try budget(8_192, served: model), 8_192)
+        XCTAssertEqual(try budget(32_768, served: model, explicit: 2_048), 2_048)
+        XCTAssertThrowsError(try budget(8_192, served: model, explicit: 8_193))
+        XCTAssertEqual(try budget(32_768, served: MuseGlimmerResources.modelId), APIServerContract.defaultMaxTokens)
+    }
+
+    func testGlimmer15StreamsReasoningBeforeTheAnswerAtEveryEffort() throws {
+        let model = MuseGlimmerResources.glimmer15ModelId
+        let engine = RuntimeServingEngine.textChatMuseGlimmer
+        let channels = CodeGenServer.usesOpenAIChannels(engine: engine, modelID: model)
+        for effort: String? in [nil, "low", "medium", "high", "xhigh"] {
+            var request = OpenAIChatRequest(
+                model: model,
+                messages: [OpenAIChatMessage(role: "user", content: "What is 7 x 8?")],
+                stream: true
+            )
+            request.reasoning_effort = effort
+            let chat = try APIServerContract.chatRequest(
+                from: request, fallbackLoraPath: nil, contextSize: 4_096,
+                capabilities: engine.openAICompatibility, servedModelID: model
+            )
+            let delta = try XCTUnwrap(CodeGenServer.openAIProgressDelta(
+                .init(stage: .generating, event: .reasoning("working")),
+                useChannels: channels, showThinking: chat.showThinking
+            ))
+            XCTAssertEqual(delta.reasoning_content, "working")
+            XCTAssertNil(delta.content)
+        }
+    }
+
+    func testGlimmer15StreamsRecipientEventsOnceWithoutStatusMessages() {
+        let channels = CodeGenServer.usesOpenAIChannels(engine: .textChatMuseGlimmer, modelID: MuseGlimmerResources.glimmer15ModelId)
+        let progress: [ChatProgress] = [
+            .init(stage: .generating, message: "Muse DFlash active"),
+            .init(stage: .generating, event: .reasoning("private")),
+            .init(stage: .generating, event: .text("京都")),
+            .init(stage: .generating, event: .text(" 🌸")),
+            .init(stage: .generating, message: "京都 🌸"),
+        ]
+        let deltas = progress.compactMap { CodeGenServer.openAIProgressDelta($0, useChannels: channels, showThinking: false) }
+        XCTAssertEqual(deltas.compactMap(\.content), ["京都", " 🌸"])
+        XCTAssertTrue(deltas.compactMap(\.reasoning_content).isEmpty)
+    }
+
     func testQwenStreamUsesNativeChannelsOnceAndHonorsHiddenReasoning() {
         let raw = ChatProgress(stage: .generating, message: "work</think>42")
         let reason = ChatProgress(stage: .generating, event: .reasoning("work"))
@@ -3641,6 +3726,18 @@ final class APIServeCommandTests: XCTestCase {
         XCTAssertEqual(usage.prompt_tokens, 0)
         XCTAssertEqual(usage.completion_tokens, 7)
         XCTAssertEqual(usage.total_tokens, 7)
+    }
+
+    func testGlimmer15TimingReportsSpeculationWithoutExposingLocalDraftPath() {
+        var response = ChatResponse(response: "ready", tokensGenerated: 25, timing: ChatTiming(decodeSeconds: 0.5))
+        XCTAssertNil(CodeGenServer.openAITimingHeaders(for: response)["x-mere-speculative-rounds"])
+        response.acceleration = .init(route: "dflash2-speculative", draftModel: "/private/weights",
+                                      rounds: 5, draftedTokens: 35, acceptedDraftTokens: 20)
+        let headers = CodeGenServer.openAITimingHeaders(for: response)
+        XCTAssertEqual(headers["x-mere-speculative-rounds"], "5")
+        XCTAssertEqual(headers["x-mere-drafted-tokens"], "35")
+        XCTAssertEqual(headers["x-mere-accepted-draft-tokens"], "20")
+        XCTAssertFalse(headers.values.contains { $0.contains("/private/weights") })
     }
 
     func testOpenAITimingHeadersExposeRequestPhasesAndThroughput() {

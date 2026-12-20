@@ -9,6 +9,9 @@ MLXRandom. It does not load models or tokenize prompts.
 - `SamplingDistribution.swift` supplies device-side normalized distributions
   matching the pipelined sampler's filtering and top-p prefilter policy for
   speculative verification.
+- `SpeculativeTopK.swift` verifies a block of sparse proposals in one batch.
+  It retains ties at the top-k threshold and falls back to the full sampler
+  if the retained columns cannot represent the complete support.
 - `SamplingPenalties.swift` applies repetition, presence, and frequency penalties.
 - `NoRepeatNGram.swift` computes generated-token n-gram bans within an explicit window.
 - `SamplingLogprobs.swift` measures raw and policy distributions through opt-in

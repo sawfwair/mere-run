@@ -98,6 +98,93 @@ final class MuseGlimmerCheckpointQualificationTests: MereRunCoreTestCase {
         }
     }
 
+    func testPackedTemplateMatchesOfficialTokenizerAcrossEfforts() async throws {
+        guard let path = ProcessInfo.processInfo.environment["MERERUN_GLIMMER_QUALIFICATION_ROOT"] else {
+            throw XCTSkip("Set Glimmer qualification root to the official INT4 snapshot")
+        }
+        let root = URL(fileURLWithPath: path)
+        let config = try JSONDecoder().decode(MuseGlimmerConfig.self, from: Data(contentsOf: root.appendingPathComponent("config.json")))
+        guard config.quantization?.isFractionalQ4 == true else { throw XCTSkip("Requires the 1.5 template") }
+        let tokenizer = try await loadTokenizer(root)
+        // Generated independently with the pinned Hugging Face Jinja template and tokenizer.json.
+        // All four lengths are equal, so token counts alone cannot detect an ignored effort.
+        for (effort, strength) in [("low", 36), ("medium", 1271), ("high", 6506), ("xhigh", 14274)] {
+            let ids = try tokenizer.encodeForGeneration(messages: [.init(role: .user, content: "Return exactly 京都 🌸.")],
+                reasoningStrength: effort, currentDate: "2026-12-18", maxLength: 2048, truncate: false)
+            XCTAssertEqual(ids.count, 158)
+            XCTAssertEqual(ids.dropFirst(46).first, strength, effort)
+            XCTAssertEqual(Array(ids.suffix(13)), [200008, 200022, 1556, 200023, 9586, 11114, 159132, 85275, 129, 26, 200008, 200022, 140680])
+            var stream = MuseGlimmerByteStream()
+            let rendered = ids.map { stream.append(tokenizer.bytes(token: $0)) }.joined()
+            XCTAssertEqual(rendered, tokenizer.decode(tokens: ids))
+            XCTAssertTrue(rendered.contains("Return exactly 京都 🌸."))
+        }
+    }
+
+    func testPackedVerificationUsesOnlyAcceptedHistory() async throws {
+        guard let path = ProcessInfo.processInfo.environment["MERERUN_GLIMMER_QUALIFICATION_ROOT"] else {
+            throw XCTSkip("Set Glimmer qualification root to the official INT4 snapshot")
+        }
+        let root = URL(fileURLWithPath: path)
+        let config = try JSONDecoder().decode(MuseGlimmerConfig.self, from: Data(contentsOf: root.appendingPathComponent("config.json")))
+        guard config.quantization?.isFractionalQ4 == true else { throw XCTSkip("Requires Glimmer 1.5 INT4") }
+        let lease = try await checkpointAdmission()
+        defer { lease.release() }
+        let tokenizer = try await loadTokenizer(root)
+        let text = (0..<220).map { "In row \($0), list the first three multiples of \($0 + 2) in increasing order." }.joined(separator: "\n")
+        let tokens = try tokenizer.encodeForGeneration(messages: [.init(role: .user, content: text)],
+            reasoningStrength: "high", currentDate: "2026-12-18", maxLength: 8192)
+        let target = try loadTarget(root, config: config)
+        defer { Memory.clearCache() }
+        for context in [192, 2048] {
+            let cache = target.makeCache()
+            let prefix = MLXArray(tokens.prefix(context).map(Int32.init)).reshaped(1, context)
+            MLX.eval(try target.forwardPrefillDetailed(inputIds: prefix, imageBatch: nil, cache: cache).logits)
+            evaluateGemma4CacheStorage(cache)
+            var agreement = 0
+            var divergence: Float = 0
+            for start in stride(from: context, to: context + 64, by: 8) {
+                let ids = Array(tokens[start..<(start + 8)]).map(Int32.init)
+                let block = MLXArray(ids).reshaped(1, 8)
+                let branch = cache.map { $0.fork() }
+                let verified = target.forward(block, cache: branch).logits
+                MLX.eval(verified)
+                if start == context {
+                    // Change all rejected proposals. Neither early logits nor a subsequent
+                    // verification from the committed prefix may depend on those tokens.
+                    let alternate = cache.map { $0.fork() }
+                    let changed = MLXArray(Array(ids.prefix(4)) + [21, 22, 23, 24]).reshaped(1, 8)
+                    let other = target.forward(changed, cache: alternate).logits
+                    XCTAssertTrue((verified[0..., ..<4, 0...] .== other[0..., ..<4, 0...]).all().item(Bool.self))
+                    let next = [branch, alternate].map { candidate in
+                        let committed = MuseGlimmerDFlashDecoder.commitCandidatePrefix(base: cache, candidate: candidate, tokenCount: 4)
+                        return target.forward(block, cache: committed).logits
+                    }
+                    XCTAssertTrue((next[0] .== next[1]).all().item(Bool.self))
+                }
+                // Feed identical histories even when different BF16 attention reductions
+                // would select different tokens in an unconstrained greedy continuation.
+                let rows = ids.map { id in
+                    let row = target(MLXArray([id]).reshaped(1, 1), cache: cache)
+                    MLX.eval(row)
+                    return row
+                }
+                let serial = concatenated(rows, axis: 1)
+                if M5GlimmerAttention.isSupported {
+                    XCTAssertTrue((verified .== serial).all().item(Bool.self), "verification at position \(start)")
+                }
+                agreement += (argMax(verified, axis: -1) .== argMax(serial, axis: -1)).sum().item(Int.self)
+                let p = softmax(serial, axis: -1)
+                let logRatio = (serial - logSumExp(serial, axis: -1, keepDims: true))
+                    - (verified - logSumExp(verified, axis: -1, keepDims: true))
+                divergence += (p * logRatio).sum().item(Float.self)
+            }
+            XCTAssertTrue(divergence.isFinite)
+            let report = "context=\(context) agreement=\(agreement)/64 meanKL=\(divergence / 64)"
+            FileHandle.standardError.write(Data("[glimmer-verification] \(report)\n".utf8))
+        }
+    }
+
     func testNativeDecodeSweep() async throws {
         let env = ProcessInfo.processInfo.environment
         guard let rootPath = env["MERERUN_GLIMMER_QUALIFICATION_ROOT"],
@@ -121,10 +208,11 @@ final class MuseGlimmerCheckpointQualificationTests: MereRunCoreTestCase {
         defer { Memory.clearCache() }
         let sampling = GenerationConfig(maxTokens: plan.outputTokens, temperature: plan.temperature ?? 0,
             topK: plan.topK ?? 0, topP: plan.topP ?? 1, minP: 0, repetitionPenalty: 1)
+        let fractional = config.quantization?.isFractionalQ4 == true
         // Materialize production serial/speculative kernels outside measured trials.
         let schedulings = plan.schedulings ?? [.eager]
         for scheduling in schedulings {
-            _ = try MuseGlimmerGenerator.warmUp(model: target, assistant: assistant, speculativeTokens: 3, scheduling: scheduling)
+            _ = try MuseGlimmerGenerator.warmUp(model: target, assistant: assistant, speculativeTokens: fractional ? 7 : 3, scheduling: scheduling)
         }
         let preparationSeconds = Date().timeIntervalSince(preparationStart)
         for prompt in plan.prompts {
@@ -158,7 +246,7 @@ final class MuseGlimmerCheckpointQualificationTests: MereRunCoreTestCase {
                             let prefill = Date().timeIntervalSince(start)
                             var row = Record(kind: "decode", modelRoot: rootPath, bits: config.quantization?.bits, id: prompt.id,
                                 width: width, chunk: chunk, repetition: repetition, promptTokens: tokens.count, prefillSeconds: prefill)
-                            row.verificationKernel = env["MERERUN_MUSE_GLIMMER_Q8_VERIFY"] ?? "native"
+                            row.verificationKernel = fractional ? "fractional_q4" : env["MERERUN_MUSE_GLIMMER_Q8_VERIFY"] ?? "native"
                             row.fusedNormalization = env["MERERUN_MUSE_GLIMMER_FUSED_NORM"] == "1"
                             row.fallback = (plan.fallback ?? .selected).rawValue
                             row.scheduling = scheduling.rawValue
@@ -176,7 +264,7 @@ final class MuseGlimmerCheckpointQualificationTests: MereRunCoreTestCase {
                                     generationConfig: sampling, eosTokens: [], tokenBudget: plan.outputTokens, historySeedTokens: tokens,
                                     speculativeTokens: width, assistantModelPath: env["MERERUN_GLIMMER_QUALIFICATION_ASSISTANT"],
                                     checkCancellation: { try Task.checkCancellation() }, scheduling: scheduling,
-                                    minimumAcceptanceRate: plan.minimumAcceptance ?? MuseGlimmerDFlashPolicy.minimumAcceptanceRate(),
+                                    minimumAcceptanceRate: plan.minimumAcceptance ?? MuseGlimmerDFlashPolicy.minimumAcceptanceRate(packed: fractional),
                                     acceptanceEvaluationRounds: plan.acceptanceRounds ?? MuseGlimmerDFlashPolicy.defaultAcceptanceEvaluationRounds,
                                     fallback: plan.fallback ?? .selected, observer: observer,
                                     acceptanceDraw: {
@@ -198,7 +286,7 @@ final class MuseGlimmerCheckpointQualificationTests: MereRunCoreTestCase {
                             row.text = tokenizer.decode(tokens: row.tokens ?? [])
                             row.activeBytes = Memory.activeMemory
                             row.thermalState = ProcessInfo.processInfo.thermalState.rawValue
-                            row.activationDType = String(describing: target.model.languageModel.embedTokens.weight.dtype)
+                            row.activationDType = fractional ? "bfloat16" : String(describing: target.model.languageModel.embedTokens.weight.dtype)
                             row.peakBytes = Memory.peakMemory
                             row.prefillRoute = densePrefill ? "dense-activation-reconstruction" : "native"
                             XCTAssertEqual(row.outputTokens, plan.outputTokens)
@@ -334,7 +422,9 @@ final class MuseGlimmerCheckpointQualificationTests: MereRunCoreTestCase {
     func loadTarget(_ root: URL, config: MuseGlimmerConfig) throws -> MuseGlimmerModel {
         let target = MuseGlimmerModel(config: config)
         let index = root.appendingPathComponent("model.safetensors.index.json")
-        if let quantization = config.quantization {
+        if config.quantization?.isFractionalQ4 == true {
+            try MuseGlimmerPackedWeights.load(indexURL: index, into: target)
+        } else if let quantization = config.quantization {
             try HFSafetensorsWeightsLoader.applyQuantizedWeights(indexURL: index, to: target,
                 groupSize: quantization.groupSize, bits: quantization.bits,
                 keyMapper: MuseGlimmerWeightKeys.normalized, mapper: MuseGlimmerWeightKeys.mapped)
@@ -343,6 +433,7 @@ final class MuseGlimmerCheckpointQualificationTests: MereRunCoreTestCase {
         }
         FileHandle.standardError.write(Data("[glimmer-qualification-loaded] \(root.lastPathComponent)\n".utf8))
         let formats = Dictionary(grouping: target.namedModules().compactMap { _, module -> String? in
+            if module is FractionalQ4Linear { return "bits=4,group=256,scales=float16,mode=fractional" }
             guard let q = module as? QuantizedLinear else { return nil }
             return "bits=\(q.bits),group=\(q.groupSize),scales=\(q.scales.dtype)"
         }, by: { $0 }).mapValues(\.count)
@@ -383,8 +474,13 @@ final class MuseGlimmerCheckpointQualificationTests: MereRunCoreTestCase {
         let root = URL(fileURLWithPath: try XCTUnwrap(env["MERERUN_GLIMMER_QUALIFICATION_ASSISTANT"]))
         let config = try JSONDecoder().decode(MuseGlimmerAssistantConfig.self, from: Data(contentsOf: root.appendingPathComponent("config.json")))
         let assistant = MuseGlimmerAssistantModel(config: config)
-        try HFSafetensorsWeightsLoader.applyWeights(url: root.appendingPathComponent("model.safetensors"), to: assistant,
-            mapper: MuseGlimmerDFlash2WeightKeys.mapped)
+        if config.quantization?.isFractionalQ4 == true {
+            try MuseGlimmerPackedWeights.load(indexURL: root.appendingPathComponent("model.safetensors.index.json"),
+                                              into: assistant, assistant: true)
+        } else {
+            try HFSafetensorsWeightsLoader.applyWeights(url: root.appendingPathComponent("model.safetensors"), to: assistant,
+                mapper: MuseGlimmerDFlash2WeightKeys.mapped)
+        }
         return assistant
     }
 

@@ -49,9 +49,11 @@ package final class DFlash2GroupedDynamicCausalConv: Module {
     @ModuleInfo(key: "kernel_projection") var kernelProjection: Linear
 
     private let groupSize: Int
+    private let accumulateInFloat32: Bool
     package var convolutionWeights: (base: MLXArray, projection: Linear) { (baseKernel, kernelProjection) }
 
-    package init(hiddenSize: Int, kernelSize: Int, groupSize: Int) {
+    package init(hiddenSize: Int, kernelSize: Int, groupSize: Int, accumulateInFloat32: Bool = false) {
+        self.accumulateInFloat32 = accumulateInFloat32
         self.groupSize = groupSize
         let groups = hiddenSize / groupSize
         self._baseKernel.wrappedValue = MLXArray.zeros([2, kernelSize, hiddenSize])
@@ -73,23 +75,23 @@ package final class DFlash2GroupedDynamicCausalConv: Module {
             groups
         )
         return (
-            dflash2GroupedDynamicConvolution(
-                hidden: hidden,
-                dynamic: projected[0..., 0..., 0, 0..., 0...],
-                base: baseKernel[0, 0..., 0...],
-                groupSize: groupSize
-            ),
+            convolve(hidden, dynamic: projected[0..., 0..., 0, 0..., 0...], side: 0),
             projected[0..., 0..., 1, 0..., 0...]
         )
     }
 
     package func finish(_ hidden: MLXArray, dynamic: MLXArray) -> MLXArray {
-        dflash2GroupedDynamicConvolution(
-            hidden: hidden,
-            dynamic: dynamic,
-            base: baseKernel[1, 0..., 0...],
+        convolve(hidden, dynamic: dynamic, side: 1)
+    }
+
+    private func convolve(_ hidden: MLXArray, dynamic: MLXArray, side: Int) -> MLXArray {
+        let result = dflash2GroupedDynamicConvolution(
+            hidden: accumulateInFloat32 ? hidden.asType(.float32) : hidden,
+            dynamic: accumulateInFloat32 ? dynamic.asType(.float32) : dynamic,
+            base: baseKernel[side, 0..., 0...],
             groupSize: groupSize
         )
+        return accumulateInFloat32 ? result.asType(hidden.dtype) : result
     }
 }
 

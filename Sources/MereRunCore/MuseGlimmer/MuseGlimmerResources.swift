@@ -1,6 +1,16 @@
 import Foundation
 
 public struct MuseGlimmerResources: Sendable, Hashable {
+    public static let glimmer15ModelId = "vision-chat-muse-glimmer-1.5-30b-int4"
+    public static let glimmer15RepoId = "meta-models/Muse-Glimmer-1.5-30B-INT4"
+    public static let glimmer15Revision = "a40eef960bfbb0afd41ced4ba1fc168f46d968bf"
+    public static let glimmer15ContextLength = 1_048_576
+    /// muse-inference's serving budget includes reasoning and the final answer.
+    public static let glimmer15DefaultOutputTokens = 16_384
+    public static let glimmer15AssistantId = "vision-chat-muse-glimmer-1.5-30b-int4-dflash2"
+    public static let glimmer15AssistantRepoId = "meta-models/Muse-Glimmer-1.5-30B-INT4-assistant"
+    public static let glimmer15AssistantRevision = "1966a87abdb368b106ae19d1382667ecf6d0b928"
+
     public static let modelId = "vision-chat-muse-glimmer-30b"
     public static let upstreamRepoId = "meta-models/Muse-Glimmer-30B"
     public static let upstreamRevision = "f84ecc3a0ea984a4c04542a84269e3d065350a6e"
@@ -77,6 +87,33 @@ public struct MuseGlimmerResources: Sendable, Hashable {
             missing.append(modelIndexURL)
         }
         return missing
+    }
+
+    /// Both official 1.5 repositories publish an index, including the single-file
+    /// assistant. A partial snapshot must not qualify as an installed model.
+    func missingPackedFiles(assistant: Bool, fileManager: FileManager) -> [URL] {
+        var missing = assistant ? [] : [generationConfigURL, processorConfigURL, tokenizerURL,
+                                        tokenizerConfigURL, chatTemplateURL]
+            .filter { !fileManager.fileExists(atPath: $0.path) }
+        let matches: Bool
+        do {
+            let data = try Data(contentsOf: configURL)
+            if assistant {
+                let config = try JSONDecoder().decode(MuseGlimmerAssistantConfig.self, from: data)
+                matches = config.isPackedDFlash2
+            } else {
+                let config = try JSONDecoder().decode(MuseGlimmerConfig.self, from: data)
+                matches = config.modelType == "muse_glimmer" && config.quantization?.isFractionalQ4 == true
+            }
+        } catch {
+            matches = false
+        }
+        if !matches { missing.append(configURL) }
+        guard let index = try? MuseGlimmerPackedWeights.index(at: modelIndexURL) else {
+            return missing + [modelIndexURL]
+        }
+        let shards = index.shardFilenames.map { rootURL.appending(path: $0) }
+        return missing + shards.filter { !fileManager.fileExists(atPath: $0.path) }
     }
 
     public static func handles(modelSpec raw: String) -> Bool {

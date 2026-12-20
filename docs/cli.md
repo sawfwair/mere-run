@@ -376,7 +376,8 @@ install state, run `mere.run model list`. Common managed IDs by area:
   `text-chat-lfm25-a1b-8bit`, `text-chat-lfm25-24b-a2b-bf16`
 - Vision chat: `vision-chat-gemma4-12b`, `vision-chat-q38-27b`,
   `vision-chat-q38-27b-4bit`, `vision-chat-q38-flash-next-4bit`,
-  `vision-chat-ornith-35b`, `vision-chat-muse-glimmer-30b`,
+  `vision-chat-ornith-35b`, `vision-chat-muse-glimmer-1.5-30b-int4`,
+  `vision-chat-muse-glimmer-30b`,
   `vision-chat-lfm25-3b-8bit`, `vision-chat-lfm25-3b-bf16`,
   `omni-chat-nemotron3-nano-30b-a3b-bf16`
 - Text code and agents: `text-agent-qwen35-9b`, `text-agent-ornith-9b`,
@@ -1204,6 +1205,10 @@ with at least 64 GiB of unified memory default to `omni-chat-sov-omni-1-mini-mix
 Install it first with `mere.run model pull omni-chat-sov-omni-1-mini-mixed`.
 Other families include DiffusionGemma, Laguna 2.1, Inkling-Small, Nemotron, Muse Glimmer,
 Qwen3.6, Qwen3.8, Bonsai, Ornith, LFM2.5, and GLM-4.7-Flash.
+
+For [Muse Glimmer 1.5](./runtime/text.md#glimmer-1-5-int4), pull
+`vision-chat-muse-glimmer-1.5-30b-int4` to install both the official INT4
+checkpoint and its DFlash-2 assistant. Pass `--stats` to see draft acceptance.
 
 ```bash
 swift run mere.run text chat --prompt "<text>" [options]
@@ -4806,8 +4811,11 @@ Security defaults:
   JSON-safe whitespace heartbeats while the final object remains buffered, and
   finish with declared HTTP trailers. Those trailers include standard
   `Server-Timing` entries for load, prefill, KV packing, decode, and TTFT plus
-  `x-mere-*` token, throughput, KV-mode, and final runtime-status fields. This
-  lets an outbound disconnect cancel native generation without leaking partial
+  `x-mere-*` token, throughput, KV-mode, and final runtime-status fields.
+  When the runtime reports speculative decoding counts, the trailers also
+  include `x-mere-speculative-rounds`, `x-mere-drafted-tokens`, and
+  `x-mere-accepted-draft-tokens`. The heartbeat lets an outbound disconnect
+  cancel native generation without leaking partial
   text or malformed tool calls. Closing either a streaming or non-streaming
   client releases its active-request slot; `/runtime/status` records the
   disconnect receipt, cancellation completion, and slot release separately.

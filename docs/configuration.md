@@ -248,17 +248,18 @@ entries, and the typed ledger lives under
 
 ### `MERERUN_MUSE_GLIMMER_DFLASH`
 
-Muse Glimmer DFlash is enabled by default when a managed assistant companion is
-installed. The runtime prefers DFlash2, then falls back to an existing original
-DFlash or local Q4 companion. Set this to `0`, `false`, `no`, or `off` to force
-target-only decode. The runtime uses the assistant after both text and image
-prefill and verifies every proposal with the target.
+Muse Glimmer uses DFlash by default when the matching assistant is installed.
+Set this to `0`, `false`, `no`, or `off` to force target-only decoding.
+The runtime can use the assistant after both text and image prefill. The
+target checks every proposed token. Constrained generation uses the target
+alone.
 
 ### `MERERUN_MUSE_GLIMMER_DFLASH_TOKENS`
 
-Overrides proposals per DFlash round. Both Muse assistants support up to `15`;
-the measured affine-Q4 MLX default is `3`, and values are clamped to the active
-assistant's supported range.
+Overrides the number of proposals the target verifies per round. The
+[Glimmer 1.5 INT4](./runtime/text.md#glimmer-1-5-int4) default is `7`. The
+original affine-Q4 default is `3`. The runtime clamps the override to the
+active assistant's supported range, up to `15`.
 
 ### `MERERUN_MUSE_GLIMMER_DFLASH_MIN_OUTPUT`
 
@@ -267,16 +268,18 @@ context and enters speculative decode. Defaults to `32` tokens.
 
 ### `MERERUN_MUSE_GLIMMER_DFLASH_MIN_ACCEPTANCE`
 
-Minimum cumulative draft acceptance retained after the first two DFlash
-rounds. Defaults to `0.4`; lower acceptance triggers a lossless target-only
-fallback for the rest of the request.
+Minimum cumulative draft acceptance after the first two DFlash rounds.
+The default is `0` for Glimmer 1.5 INT4 and `0.4` for the original Glimmer.
+A positive threshold allows the runtime to switch to target-only decoding
+when acceptance is low.
 
 ### `MERERUN_MUSE_GLIMMER_DFLASH_PATH`
 
-Selects an explicit local Muse Glimmer assistant directory. When unset, the
-runtime prefers managed DFlash2, then an existing managed original DFlash
-install, then the optional local `vision-chat-muse-glimmer-30b-assistant-q4`
-conversion.
+Selects a local Muse Glimmer assistant directory. Glimmer 1.5 INT4 requires
+the matching packed assistant and looks for the managed
+`vision-chat-muse-glimmer-1.5-30b-int4-dflash2` when this variable is unset.
+The original Glimmer prefers managed DFlash2, then managed original DFlash,
+then the optional local `vision-chat-muse-glimmer-30b-assistant-q4` conversion.
 
 ### DSpark and DFlash speculation
 

@@ -18,6 +18,8 @@ final class ModelMetadataTests: XCTestCase {
         XCTAssertEqual(ManagedModelID(rawValue: "image-flux2-klein-4b-4bit"), .kleinNano)
         XCTAssertEqual(ManagedModelID(rawValue: "image-klein-nano")?.rawValue, "image-flux2-klein-4b-4bit")
         XCTAssertEqual(ManagedModelID(rawValue: "image-klein-nano"), .kleinNano)
+        XCTAssertEqual(ManagedModelID(rawValue: "vision-chat-muse-glimmer-1.5-30b-int4"), .museGlimmer15)
+        XCTAssertEqual(ManagedModelID(rawValue: "vision-chat-muse-glimmer-1.5-30b-int4-dflash2"), .museGlimmer15DFlash2)
         for selector in ["", "unknown-model", "IMAGE-KLEIN-NANO", "image-klein-nano ", "./image-klein-nano"] {
             XCTAssertNil(ManagedModelID(rawValue: selector), selector)
         }

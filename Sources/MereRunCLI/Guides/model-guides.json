@@ -257,7 +257,8 @@
     "title": "Muse Glimmer (Meta)",
     "category": "Text and multimodal",
     "models": [
-      "vision-chat-muse-glimmer-30b"
+      "vision-chat-muse-glimmer-30b",
+      "vision-chat-muse-glimmer-1.5-30b-int4"
     ],
     "resourceName": "handbook-muse-glimmer.md"
   },

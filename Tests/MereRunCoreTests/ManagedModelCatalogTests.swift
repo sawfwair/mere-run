@@ -434,6 +434,8 @@ final class ManagedModelCatalogTests: XCTestCase {
             "vision-embed-olmoearth-v12-small",
             "vision-embed-olmoearth-v12-base",
             MuseGlimmerResources.modelId,
+            MuseGlimmerResources.glimmer15ModelId,
+            MuseGlimmerResources.glimmer15AssistantId,
             NemotronOmniResources.modelID,
             "image-3d-trellis2-4b",
             "image-3d-flito-1step",

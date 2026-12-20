@@ -8,6 +8,9 @@ public enum MuseGlimmerDFlashPolicy {
     /// The checkpoint supports up to 15, but longer blocks become compute-bound
     /// on Apple GPU quantized matmuls before their extra matches pay back.
     public static let defaultSpeculativeTokens = 3
+    /// The official packed pair drafts a full block, then verifies one prefix.
+    /// Seven proposals plus their anchor fit the short-query attention path.
+    public static let packedSpeculativeTokens = 7
     public static let defaultMinimumOutputTokens = 32
     public static let defaultMinimumAcceptanceRate = 0.4
     public static let defaultAcceptanceEvaluationRounds = 2
@@ -20,11 +23,19 @@ public enum MuseGlimmerDFlashPolicy {
     }
 
     static func speculativeTokens(
+        for config: MuseGlimmerAssistantConfig,
+        environment: [String: String] = ProcessInfo.processInfo.environment
+    ) -> Int {
+        speculativeTokens(maximum: config.blockSize - 1, packed: config.isPackedDFlash2, environment: environment)
+    }
+
+    static func speculativeTokens(
         maximum: Int,
+        packed: Bool = false,
         environment: [String: String] = ProcessInfo.processInfo.environment
     ) -> Int {
         let configured = environment["MERERUN_MUSE_GLIMMER_DFLASH_TOKENS"].flatMap(Int.init)
-            ?? defaultSpeculativeTokens
+            ?? (packed ? packedSpeculativeTokens : defaultSpeculativeTokens)
         return min(max(1, configured), maximum)
     }
 
@@ -39,11 +50,14 @@ public enum MuseGlimmerDFlashPolicy {
     }
 
     static func minimumAcceptanceRate(
+        packed: Bool = false,
         environment: [String: String] = ProcessInfo.processInfo.environment
     ) -> Double {
         let configured = environment["MERERUN_MUSE_GLIMMER_DFLASH_MIN_ACCEPTANCE"]
             .flatMap(Double.init)
-        return min(max(configured ?? defaultMinimumAcceptanceRate, 0), 1)
+        // A few rejected proposals can still be faster than serial decoding.
+        // The affine model's two-round heuristic does not apply to packed tiles.
+        return min(max(configured ?? (packed ? 0 : defaultMinimumAcceptanceRate), 0), 1)
     }
 }
 
@@ -134,7 +148,6 @@ enum MuseGlimmerDFlashEvent {
 }
 
 private struct MuseGlimmerPreparedGreedyRound {
-    let anchor: Int
     let proposals: [Int]
     let targetTokens: [Int]
     let candidateTargetCache: [Gemma4AttentionCache]
@@ -186,7 +199,9 @@ enum MuseGlimmerDFlashDecoder {
             speculativeTokens: speculativeTokens
         )
         var assistantActive = true
-        var pendingSampledAnchor: Int?
+        var pendingAnchor: Int?
+        let greedyBlock = generationConfig.temperature == 0 && !generationConfig.hasActivePenalties
+            && generationConfig.bannedTokens.isEmpty
 
         func emit(_ token: Int) {
             generatedTokens.append(token)
@@ -227,35 +242,14 @@ enum MuseGlimmerDFlashDecoder {
                 speculativeTokens,
                 min(assistant.config.blockSize - 1, max(0, remainingAfterAnchor))
             )
-            let prepared: MuseGlimmerPreparedGreedyRound?
-            if assistantActive,
-               draftCount > 0,
-               generationConfig.temperature == 0,
-               generationConfig.repetitionPenalty.map({ $0 == 1 }) ?? true,
-               generationConfig.bannedTokens.isEmpty {
-                prepared = prepareGreedyRound(
-                    logits: logits,
-                    target: target,
-                    targetCache: targetCache,
-                    assistant: assistant,
-                    assistantCache: assistantCache,
-                    draftCount: draftCount,
-                    captureLayers: captureLayers,
-                    knownAnchor: scheduling == .deferred ? pendingSampledAnchor : nil,
-                    scheduling: scheduling,
-                    observer: observer
-                )
-            } else {
-                prepared = nil
-            }
-            let anchor = prepared?.anchor
-                ?? pendingSampledAnchor
-                ?? sampleToken(
-                    logits: logits[0, -1, 0...],
-                    config: generationConfig,
-                    previousTokens: repetitionHistory
-                )
-            pendingSampledAnchor = nil
+            // The target has already selected the anchor. Deliver it before
+            // starting the next round so a stop or cancellation costs no draft.
+            let anchor = pendingAnchor ?? sampleToken(
+                logits: logits[0, -1, 0...],
+                config: generationConfig,
+                previousTokens: repetitionHistory
+            )
+            pendingAnchor = nil
             guard !eosTokens.contains(anchor) else { break }
             emit(anchor)
             if shouldContinue?() == false { return result() }
@@ -273,17 +267,32 @@ enum MuseGlimmerDFlashDecoder {
                 continue
             }
 
+            let anchorTokens = MLXArray([Int32(anchor)]).reshaped(1, 1)
             let proposals: [Int]
+            let greedyTargets: [Int]?
+            var sampledDecision: SpeculativeTopK.Decision?
             var proposalDistributions: [MuseGlimmerProposalDistribution] = []
             let candidateTargetCache: [Gemma4AttentionCache]
             let candidate: MuseGlimmerForwardOutput
-            if let prepared {
+            if greedyBlock {
+                let prepared = prepareGreedyRound(
+                    anchor: anchorTokens,
+                    target: target,
+                    targetCache: targetCache,
+                    assistant: assistant,
+                    assistantCache: assistantCache,
+                    draftCount: draftCount,
+                    captureLayers: captureLayers,
+                    scheduling: scheduling,
+                    observer: observer
+                )
+                greedyTargets = prepared.targetTokens
                 proposals = prepared.proposals
                 candidateTargetCache = prepared.candidateTargetCache
                 candidate = prepared.candidate
             } else {
+                greedyTargets = nil
                 let candidateAssistantCache = assistantCache.map { $0.fork() }
-                let anchorTokens = MLXArray([Int32(anchor)]).reshaped(1, 1)
                 let draft = assistant.draft(
                     anchorTokens: anchorTokens,
                     speculativeTokenCount: draftCount,
@@ -303,26 +312,14 @@ enum MuseGlimmerDFlashDecoder {
                 } else {
                     selectorDraft = draft
                 }
-                if let selection = assistant.selectDFlash2Candidates(
+                let selection = assistant.selectDFlash2Candidates(
                     draft: selectorDraft,
                     anchorTokens: anchorTokens,
                     temperature: generationConfig.temperature
-                ) {
-                    if let probabilities = selection.candidateProbabilities {
-                        MLX.eval(selection.tokens, selection.candidateTokenIds, probabilities)
-                    } else {
-                        MLX.eval(selection.tokens, selection.candidateTokenIds)
-                    }
-                    proposals = selection.tokens.asArray(Int32.self).map(Int.init)
-                    if let probabilities = selection.candidateProbabilities {
-                        proposalDistributions.reserveCapacity(draftCount)
-                        for index in 0..<draftCount {
-                            proposalDistributions.append(MuseGlimmerProposalDistribution(
-                                probabilities: probabilities[0, index, 0...],
-                                candidateTokenIds: selection.candidateTokenIds[0, index, 0...]
-                            ))
-                        }
-                    }
+                )
+                let proposalTokens: MLXArray
+                if let selection {
+                    proposalTokens = selection.tokens
                 } else {
                     MLX.eval(draft.logits)
                     var sampled: [Int] = []
@@ -343,21 +340,35 @@ enum MuseGlimmerDFlashDecoder {
                         ))
                         proposalHistory.append(token)
                     }
-                    proposals = sampled
+                    proposalTokens = MLXArray(sampled.map(Int32.init)).reshaped(1, draftCount)
                 }
-                observer?(.drafted([]))
+                observer?(.drafted([proposalTokens]))
                 candidateTargetCache = targetCache.map { $0.fork() }
                 candidate = target.forward(
-                    MLXArray(([anchor] + proposals).map(Int32.init))
-                        .reshaped(1, proposals.count + 1),
+                    concatenated([anchorTokens, proposalTokens], axis: 1),
                     cache: candidateTargetCache,
                     captureLayerIndices: captureLayers
                 )
                 observer?(.verificationSubmitted)
-                MLX.eval(
-                    [candidate.logits]
-                        + Array(candidate.capturedHiddenStates.values)
-                )
+                if let selection, let probabilities = selection.candidateProbabilities {
+                    if assistant.config.isPackedDFlash2,
+                       let block = SpeculativeTopK(logits: candidate.logits, config: generationConfig) {
+                        sampledDecision = block.verify(tokens: proposalTokens, candidates: selection.candidateTokenIds,
+                                                       draft: probabilities)
+                    }
+                    if sampledDecision == nil {
+                        proposalDistributions = (0..<draftCount).map { index in
+                            MuseGlimmerProposalDistribution(
+                                probabilities: probabilities[0, index, 0...],
+                                candidateTokenIds: selection.candidateTokenIds[0, index, 0...]
+                            )
+                        }
+                    }
+                }
+                if sampledDecision == nil {
+                    MLX.eval([candidate.logits, proposalTokens] + Array(candidate.capturedHiddenStates.values))
+                }
+                proposals = proposalTokens.asArray(Int32.self).map(Int.init)
                 if scheduling == .eager { evaluateGemma4CacheStorage(candidateTargetCache) }
                 observer?(.verified)
             }
@@ -371,13 +382,18 @@ enum MuseGlimmerDFlashDecoder {
             for (index, proposal) in proposals.enumerated() {
                 let targetLogits = candidate.logits[0, index, 0...]
                 if generationConfig.temperature == 0 {
-                    let targetToken = prepared?.targetTokens[index] ?? sampleToken(
+                    let targetToken = greedyTargets?[index] ?? sampleToken(
                         logits: targetLogits,
                         config: generationConfig,
                         previousTokens: verificationHistory
                     )
                     guard targetToken == proposal else {
                         replacement = targetToken
+                        break
+                    }
+                } else if let sampledDecision {
+                    guard acceptanceDraw() < sampledDecision.acceptance[index] else {
+                        replacement = sampledDecision.replacements[index]
                         break
                     }
                 } else {
@@ -404,7 +420,7 @@ enum MuseGlimmerDFlashDecoder {
                         1,
                         targetProbabilities[proposal].item(Float.self) / draftProbability
                     )
-                    guard acceptanceDraw() <= acceptanceProbability else {
+                    guard acceptanceDraw() < acceptanceProbability else {
                         if let candidateTokenIds = draftDistribution.candidateTokenIds {
                             replacement = sampleToken(probabilities: sparseRejectionDistribution(
                                 target: targetProbabilities,
@@ -421,24 +437,25 @@ enum MuseGlimmerDFlashDecoder {
                     }
                 }
                 accepted += 1
+                // A verified stop token ends the path. No proposal to its right
+                // is part of this generation or its measured acceptance.
+                if eosTokens.contains(proposal) { break }
                 verificationHistory.append(proposal)
             }
             stats.acceptedTokens += accepted
             observer?(.accepted(accepted))
 
+            if accepted == proposals.count { stats.fullAcceptanceRounds += 1 }
+            for proposal in proposals.prefix(accepted) {
+                guard !eosTokens.contains(proposal) else { return result() }
+                emit(proposal)
+                if shouldContinue?() == false { return result() }
+                guard generatedTokens.count < tokenBudget else { return result() }
+            }
             if accepted == proposals.count {
-                stats.fullAcceptanceRounds += 1
-                for proposal in proposals {
-                    guard !eosTokens.contains(proposal) else { return result() }
-                    emit(proposal)
-                    if shouldContinue?() == false { return result() }
-                    guard generatedTokens.count < tokenBudget else { return result() }
-                }
                 targetCache = candidateTargetCache
                 logits = candidate.logits[0..., (candidate.logits.dim(1) - 1)..., 0...]
-                if scheduling == .deferred, let prepared {
-                    pendingSampledAnchor = prepared.targetTokens.last
-                }
+                pendingAnchor = greedyTargets?.last ?? sampledDecision?.replacements.last
                 assistant.appendTargetContext(
                     candidate.capturedHiddenStates,
                     cache: assistantCache
@@ -446,12 +463,6 @@ enum MuseGlimmerDFlashDecoder {
                 if scheduling == .eager { evaluateGemma4CacheStorage(assistantCache) }
             } else {
                 stats.rejectedTokens += 1
-                for proposal in proposals.prefix(accepted) {
-                    guard !eosTokens.contains(proposal) else { return result() }
-                    emit(proposal)
-                    if shouldContinue?() == false { return result() }
-                    guard generatedTokens.count < tokenBudget else { return result() }
-                }
                 guard let replacement, !eosTokens.contains(replacement) else { break }
                 let committedCount = accepted + 1
                 targetCache = commitCandidatePrefix(
@@ -475,9 +486,7 @@ enum MuseGlimmerDFlashDecoder {
                 assistant.appendTargetContext(committedStates, cache: assistantCache)
                 if scheduling == .eager { evaluateGemma4CacheStorage(assistantCache) }
                 logits = candidate.logits[0..., accepted..<(accepted + 1), 0...]
-                if generationConfig.temperature != 0 || scheduling == .deferred {
-                    pendingSampledAnchor = replacement
-                }
+                pendingAnchor = replacement
             }
             observer?(.committed((targetCache + assistantCache).flatMap { $0.storageArraysForEvaluation() }))
 
@@ -535,21 +544,16 @@ enum MuseGlimmerDFlashDecoder {
     }
 
     private static func prepareGreedyRound(
-        logits: MLXArray,
+        anchor: MLXArray,
         target: MuseGlimmerModel,
         targetCache: [Gemma4AttentionCache],
         assistant: MuseGlimmerAssistantModel,
         assistantCache: [Gemma4AttentionCache],
         draftCount: Int,
         captureLayers: Set<Int>,
-        knownAnchor: Int?,
         scheduling: MuseGlimmerDFlashScheduling,
         observer: ((MuseGlimmerDFlashEvent) -> Void)?
     ) -> MuseGlimmerPreparedGreedyRound {
-        let anchor = (knownAnchor.map { MLXArray(Int32($0)) }
-            ?? MLX.argMax(logits[0, -1, 0...], axis: -1))
-            .asType(.int32)
-            .reshaped(1, 1)
         let draft = assistant.draft(
             anchorTokens: anchor,
             speculativeTokenCount: draftCount,
@@ -569,25 +573,23 @@ enum MuseGlimmerDFlashDecoder {
             captureLayerIndices: captureLayers
         )
         observer?(.verificationSubmitted)
-        let targetTokens = MLX.argMax(
-            candidate.logits[0, 0..<(draftCount + (scheduling == .deferred ? 1 : 0)), 0...],
-            axis: -1
-        ).asType(.int32)
+        // The last row is the next anchor on full acceptance. A rejection
+        // carries the target token at the first mismatch instead.
+        let targetTokens = MLX.argMax(candidate.logits[0], axis: -1).asType(.int32)
         let values: [Int]
         if scheduling == .deferred {
-            values = concatenated([anchor.reshaped(-1), proposalTokens.reshaped(-1), targetTokens.reshaped(-1)])
+            values = concatenated([proposalTokens.reshaped(-1), targetTokens.reshaped(-1)])
                 .asArray(Int32.self).map(Int.init)
         } else {
-            MLX.eval([anchor, proposalTokens, targetTokens, candidate.logits] + Array(candidate.capturedHiddenStates.values))
+            MLX.eval([proposalTokens, targetTokens, candidate.logits] + Array(candidate.capturedHiddenStates.values))
             evaluateGemma4CacheStorage(candidateTargetCache)
-            values = [Int(anchor.item(Int32.self))] + proposalTokens.asArray(Int32.self).map(Int.init)
+            values = proposalTokens.asArray(Int32.self).map(Int.init)
                 + targetTokens.asArray(Int32.self).map(Int.init)
         }
         observer?(.verified)
         return MuseGlimmerPreparedGreedyRound(
-            anchor: values[0],
-            proposals: Array(values[1..<(draftCount + 1)]),
-            targetTokens: Array(values.dropFirst(draftCount + 1)),
+            proposals: Array(values.prefix(draftCount)),
+            targetTokens: Array(values.dropFirst(draftCount)),
             candidateTargetCache: candidateTargetCache,
             candidate: candidate
         )

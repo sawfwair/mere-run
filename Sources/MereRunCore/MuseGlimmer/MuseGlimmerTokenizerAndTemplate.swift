@@ -75,6 +75,7 @@ public final class MuseGlimmerTokenizerAndTemplate: @unchecked Sendable {
             tools: toolSpecs,
             additionalContext: [
                 "reasoning_strength": reasoningStrength,
+                "reasoning_effort": reasoningStrength,
                 "current_date": currentDate,
             ]
         )

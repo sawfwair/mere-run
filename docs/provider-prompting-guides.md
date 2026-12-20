@@ -668,6 +668,14 @@ Table 7 lists provider sources and local recipes for video models.
 
 ## Families added after the snapshot
 
+**Muse Glimmer 1.5 INT4** (`vision-chat-muse-glimmer-1.5-30b-int4`) shares the
+[Muse Glimmer guide](https://github.com/sawfwair/mere-run/blob/main/Sources/MereRunCLI/Guides/handbook-muse-glimmer.md).
+The [official model card](https://huggingface.co/meta-models/Muse-Glimmer-1.5-30B-INT4)
+and [chat template](https://huggingface.co/meta-models/Muse-Glimmer-1.5-30B-INT4/blob/a40eef960bfbb0afd41ced4ba1fc168f46d968bf/chat_template.jinja)
+have Reference status as of December 19, 2026. The runtime tests check the
+four reasoning levels. The guide’s control-panel example still needs review
+against a labeled image.
+
 The following managed families joined the catalog after the September 4, 2026
 snapshot. Each has a bundled local recipe, but this tracker hasn't recorded
 their provider sources yet. When you inventory a family, move it into the

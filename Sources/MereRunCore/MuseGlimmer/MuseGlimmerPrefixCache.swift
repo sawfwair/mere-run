@@ -56,7 +56,7 @@ extension MuseGlimmerGenerator {
             return try tokenizerAndTemplate.encodeForGeneration(
                 messages: request.outputConstraint == nil ? [] : MuseGlimmerTokenizerAndTemplate.requestMessages(prefix),
                 tools: NativeChatToolPolicy.templateTools(prefix),
-                reasoningStrength: Self.reasoningStrength(request.reasoningEffort), currentDate: formatter.string(from: Date()),
+                reasoningStrength: resolvedReasoningStrength(request.reasoningEffort), currentDate: formatter.string(from: Date()),
                 maxLength: Int.max, truncate: false, addGenerationPrompt: false)
         }
         if let ttl = policy.toolPrefixTTL {
@@ -86,7 +86,7 @@ extension MuseGlimmerGenerator {
             prefixRequest.messages = Array(request.messages.prefix(boundary.messageIndex)) + [message]
             let prefixMessages = MuseGlimmerTokenizerAndTemplate.requestMessages(prefixRequest)
             let prefix = try tokenizerAndTemplate.encodeForGeneration(messages: prefixMessages, tools: NativeChatToolPolicy.templateTools(request),
-                reasoningStrength: Self.reasoningStrength(request.reasoningEffort), currentDate: formatter.string(from: Date()),
+                reasoningStrength: resolvedReasoningStrength(request.reasoningEffort), currentDate: formatter.string(from: Date()),
                 maxLength: Int.max, truncate: false, addGenerationPrompt: false)
             // Rendered image placeholders are expanded before comparing with the
             // real prompt. Their pixels are authenticated separately on lookup.

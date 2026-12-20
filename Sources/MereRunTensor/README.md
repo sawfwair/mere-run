@@ -7,6 +7,18 @@ Checkpoint loading, quantized modules, and shared tensor kernels.
   applies full-precision or quantized parameters.
 - `DenseLayer.swift`, `PortableQuantizedMatmul.swift`, and
   `ResidualQuantizedLinear.swift` own shared projection and embedding modules.
+- `FractionalQ4.swift` preserves group-256 weight grids, scales and fractional offsets.
+  `M5FractionalQ4.swift` uses Metal 4.1 matrix operations with INT8 or BF16 inputs.
+  Signed nibble storage changes each code from `q` to `q - 8`, so the kernel uses
+  `offset + 8` for the per-group correction. At load time the same group from
+  64 adjacent outputs is placed together for contiguous matrix-tile reads.
+  Projections with an odd number of 32-row tiles use 32 outputs per panel.
+- `FractionalQ4Cache.swift` packs 32 global keys or values into four code words
+  and a fifth word for the FP16 scale and offset. Its reader respects head
+  strides in partially filled cache views.
+- `M5GlimmerAttention.swift` uses the same 16-head groups and fixed reduction
+  order for single queries and verification blocks. Each query sees only its
+  causal prefix, including when the block crosses the 2,048-token window.
 - `SmallBatchAffineQMV.swift` and `DynamicSparseAttention.swift` own tensor kernels.
 - `SafetensorsStreamingLoader.swift` reads typed headers and selected arrays.
 - `FusedQuantizedProjection.swift` and `SmallBatchAffineGatherQMV.swift` share

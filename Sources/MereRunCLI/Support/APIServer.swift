@@ -1924,6 +1924,9 @@ actor CodeGenServer {
         "x-mere-prefill-tokens-per-second",
         "x-mere-decode-tokens-per-second",
         "x-mere-kv-cache",
+        "x-mere-speculative-rounds",
+        "x-mere-drafted-tokens",
+        "x-mere-accepted-draft-tokens",
         "x-mere-runtime-status",
     ]
 
@@ -2295,8 +2298,7 @@ actor CodeGenServer {
             defer { heartbeatTask.cancel() }
             do {
                 let streamedContent = StreamingContentTracker()
-                let useChannels = Q35Resources.isQ38ModelId(modelID) || modelID == Q35Resources.qwen4ThirtyFiveB4BitModelId
-                    || modelID == NemoChonkResources.modelID
+                let useChannels = Self.usesOpenAIChannels(engine: session.engine, modelID: modelID)
                 let shouldBufferForToolCalls = request.tools?.isEmpty == false
                 let result = try await session.chat { progress in
                     guard !shouldBufferForToolCalls else { return }
@@ -2539,6 +2541,12 @@ actor CodeGenServer {
         return ChatReasoningMarkup.splitThinkBlocks(in: result.response).visibleContent
     }
 
+    nonisolated static func usesOpenAIChannels(engine: RuntimeServingEngine, modelID: String) -> Bool {
+        engine == .textChatMuseGlimmer || Q35Resources.isQ38ModelId(modelID)
+            || modelID == Q35Resources.qwen4ThirtyFiveB4BitModelId
+            || modelID == NemoChonkResources.modelID
+    }
+
     nonisolated static func openAIProgressDelta(
         _ progress: ChatProgress, useChannels: Bool, showThinking: Bool
     ) -> OpenAIChatDelta? {
@@ -2612,6 +2620,12 @@ actor CodeGenServer {
         }
         if let kvCache = timing.decodeKVCache {
             headers["x-mere-kv-cache"] = kvCache
+        }
+        if let acceleration = result.acceleration, let rounds = acceleration.rounds,
+           let drafted = acceleration.draftedTokens, let accepted = acceleration.acceptedDraftTokens {
+            headers["x-mere-speculative-rounds"] = String(rounds)
+            headers["x-mere-drafted-tokens"] = String(drafted)
+            headers["x-mere-accepted-draft-tokens"] = String(accepted)
         }
         if let diffusion = result.diffusion {
             headers["x-mere-diffusion-seed"] = String(diffusion.seed)

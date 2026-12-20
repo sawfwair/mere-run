@@ -2,6 +2,46 @@
 
 Native Swift/MLX text-and-image inference for Meta Muse Glimmer 30B.
 
+## Glimmer 1.5
+
+The official INT4 target and DFlash-2 assistant use separate pinned IDs.
+`MuseGlimmerPackedWeights.swift` joins indexed shard fragments, checks shapes
+and dtypes against the modules, and installs packed linear and embedding layers.
+The vision encoder mixes affine INT4 and symmetric INT8 with group size 32.
+Its projection weights are restored to BF16 once at load time.
+
+The language model uses `FractionalQ4Input` to share per-token INT8 activation
+codes across projections. On M5 with macOS 27 or later, the loader flips
+each linear weight nibble’s sign bit so the matrix accelerator can multiply
+INT8 by signed INT4. The kernel adds eight to the offset in FP32, preserving
+the original grid. Embedding lookups use the unsigned codes. Other devices
+use MLX affine matmul with the same group-256 grid replicated over four
+group-64 subgroups. Global K/V use the trained group-32 Q4 grid. Local K/V
+stay in BF16.
+
+On that M5 path, `M5GlimmerAttention` groups the 16 queries sharing a K/V
+head. Serial decoding and block verification visit each query’s causal
+prefix in the same order. This matters when the sliding cache wraps and
+when several draft tokens share one target forward. The checkpoint test
+compares every logit with single-token decoding on a fixed history.
+
+Keep the Hugging Face Q and K rows in their original order and use half-split
+RoPE. [Meta’s export converter](https://github.com/pytorch/executorch/blob/3c0b0e2a0cee5d5915c3f3c3ab3261b74d01d574/examples/models/muse-glimmer/loaders/convert_hf_checkpoint.py)
+permutes those rows for its interleaved rotation.
+
+The assistant receives raw target embeddings and unscaled head logits. It
+attends to the full 16-position block even when verifying a shorter prefix.
+The default verification forward processes one anchor and seven proposals.
+For sampled decoding, `SpeculativeTopK` computes the target probabilities
+and the positive part of the target minus draft distribution on the GPU.
+It falls back to full-vocabulary sampling for wide ties and history penalties.
+The ByteLevel decoder retains incomplete UTF-8 scalars across token boundaries
+before sending text and reasoning to separate recipient channels.
+See the [runtime guide](../../../docs/runtime/text.md#glimmer-1-5-int4)
+for installation and sampler settings.
+
+## Original Glimmer 30B
+
 The audited converter supports Q4 and Q8 and defaults to a selective Q4 layout that leaves the token
 embedding and complete vision tower in BF16. A smaller `compact` scope is
 available for explicit low-memory experiments. The loader discovers quantized

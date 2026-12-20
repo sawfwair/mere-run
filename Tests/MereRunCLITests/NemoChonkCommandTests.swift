@@ -10,6 +10,7 @@ final class NemoChonkCommandTests: XCTestCase {
         let serve = try APIServe.parse(["--engine", "text-chat-nemochonk"])
         XCTAssertEqual(serve.engine.runtimeServingEngine, .textChatNemoChonk)
         XCTAssertEqual(serve.defaultRuntimeModelID(modelPath: nil), id)
+        XCTAssertTrue(CodeGenServer.usesOpenAIChannels(engine: .textChatNemoChonk, modelID: id))
         let profile = try XCTUnwrap(ManagedModelCatalog.apiProfile(for: id))
         let capabilities = APIEngineCapabilities.catalog(profile)
         XCTAssertTrue(capabilities.usesNativeToolHistory)

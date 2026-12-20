@@ -29,6 +29,8 @@ extension APIServerContract {
         let maxTokens = try resolveMaxTokens(
             maxTokens: openaiRequest.max_tokens,
             maxCompletionTokens: openaiRequest.max_completion_tokens,
+            defaultMaxTokens: servedModelID == MuseGlimmerResources.glimmer15ModelId
+                ? MuseGlimmerResources.glimmer15DefaultOutputTokens : defaultMaxTokens,
             contextSize: contextSize,
             capabilities: capabilities
         )
@@ -47,6 +49,7 @@ extension APIServerContract {
             )
         }
         let preserveImageOrder = servedModelID == NemoChonkResources.modelID
+            || (servedModelID == MuseGlimmerResources.glimmer15ModelId && capabilities.supportsVisionContentParts)
         var messages = try openaiRequest.messages.flatMap { msg -> [ChatMessage] in
             if rawPrompt || (preserveImageOrder && !msg.imageURLs.isEmpty), let parts = msg.decodedParts {
                 var message = try chatMessage(from: msg, capabilities: capabilities, imageURL: msg.imageURLs.first)
@@ -616,6 +619,7 @@ extension APIServerContract {
     private static func resolveMaxTokens(
         maxTokens: Int?,
         maxCompletionTokens: Int?,
+        defaultMaxTokens: Int,
         contextSize: Int,
         capabilities: APIEngineCapabilities
     ) throws -> Int {
