@@ -28,6 +28,56 @@ public enum LTXHDRVideoWriter {
         audioSampleRate: Int = 24_000,
         sourceAudio: MediaAudioBuffer? = nil
     ) throws -> URL {
+        let needsMux = writeHLGMaster && (audioWaveform != nil || sourceAudio != nil)
+        let videoURL = needsMux
+            ? FileManager.default.temporaryDirectory.appendingPathComponent("mererun-ltx-hlg-\(UUID().uuidString).mp4")
+            : outputURL
+        defer {
+            if needsMux { try? FileManager.default.removeItem(at: videoURL) }
+        }
+        let exrDirectory = try writePicture(
+            output, colorSpace: colorSpace, fps: fps,
+            for: outputURL, masterURL: writeHLGMaster ? videoURL : nil
+        )
+        guard writeHLGMaster else { return exrDirectory }
+
+        let prepared: (interleaved: [Float], channels: Int, sampleRate: Int)
+        if let sourceAudio {
+            prepared = try LTXVideoMP4Writer.prepareSourceAudio(sourceAudio)
+        } else if let audioWaveform {
+            let generated = try LTXVideoMP4Writer.prepareAudio(audioWaveform)
+            prepared = (generated.interleaved, generated.channels, audioSampleRate)
+        } else {
+            return exrDirectory
+        }
+        let temporaryAudioURL = FileManager.default.temporaryDirectory
+            .appendingPathComponent("mererun-ltx-hlg-\(UUID().uuidString).wav")
+        defer { try? FileManager.default.removeItem(at: temporaryAudioURL) }
+        try MediaAudioIO.writeFloatWAV(
+            samples: prepared.interleaved,
+            sampleRate: prepared.sampleRate,
+            channels: prepared.channels,
+            to: temporaryAudioURL
+        )
+        try MediaVideoIO.mux(
+            videoURL: videoURL,
+            audioURL: temporaryAudioURL,
+            outputURL: outputURL,
+            audioBitRate: LTXVideoMP4Writer.defaultAudioBitRate
+        )
+        return exrDirectory
+    }
+
+    /// Keep the EXR sequence beside the final output even if the silent
+    /// master is a temporary file awaiting its soundtrack.
+    @discardableResult
+    static func writePicture(
+        _ output: LTXHDROutputFrames,
+        colorSpace: LTXHDRColorSpace,
+        fps: Double,
+        for outputURL: URL,
+        masterURL: URL?
+    ) throws -> URL {
         let shape = output.exr.shape
         guard output.exr.ndim == 4,
               output.exr.dim(0) > 0,
@@ -69,21 +119,7 @@ public enum LTXHDRVideoWriter {
             try MediaHDRImageIO.writeEXR(image, metadata: metadata, to: frameURL)
         }
 
-        guard writeHLGMaster else { return exrDirectory }
-
-        let temporaryVideoURL: URL
-        if audioWaveform == nil, sourceAudio == nil {
-            temporaryVideoURL = outputURL
-        } else {
-            temporaryVideoURL = FileManager.default.temporaryDirectory
-                .appendingPathComponent("mererun-ltx-hlg-\(UUID().uuidString)")
-                .appendingPathExtension("mp4")
-        }
-        defer {
-            if temporaryVideoURL != outputURL {
-                try? FileManager.default.removeItem(at: temporaryVideoURL)
-            }
-        }
+        guard let masterURL else { return exrDirectory }
         try MediaHDRVideoIO.writeHLGMP4(
             rgbFloatFrameAt: { frameIndex in
                 output.hlg[frameIndex, 0..., 0..., 0...]
@@ -94,35 +130,9 @@ public enum LTXHDRVideoWriter {
             width: width,
             height: height,
             frameCount: frameCount,
-            fps: Double(fps),
-            to: temporaryVideoURL
+            fps: fps,
+            to: masterURL
         )
-
-        if audioWaveform != nil || sourceAudio != nil {
-            let prepared: (interleaved: [Float], channels: Int, sampleRate: Int)
-            if let sourceAudio {
-                prepared = try LTXVideoMP4Writer.prepareSourceAudio(sourceAudio)
-            } else {
-                let generated = try LTXVideoMP4Writer.prepareAudio(audioWaveform!)
-                prepared = (generated.interleaved, generated.channels, audioSampleRate)
-            }
-            let temporaryAudioURL = FileManager.default.temporaryDirectory
-                .appendingPathComponent("mererun-ltx-hlg-\(UUID().uuidString)")
-                .appendingPathExtension("wav")
-            defer { try? FileManager.default.removeItem(at: temporaryAudioURL) }
-            try MediaAudioIO.writeFloatWAV(
-                samples: prepared.interleaved,
-                sampleRate: prepared.sampleRate,
-                channels: prepared.channels,
-                to: temporaryAudioURL
-            )
-            try MediaVideoIO.mux(
-                videoURL: temporaryVideoURL,
-                audioURL: temporaryAudioURL,
-                outputURL: outputURL,
-                audioBitRate: LTXVideoMP4Writer.defaultAudioBitRate
-            )
-        }
         return exrDirectory
     }
 

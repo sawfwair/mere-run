@@ -1,4 +1,7 @@
 import Foundation
+#if os(Linux)
+import Glibc
+#endif
 
 public enum MediaVideoSamplingStrategy: Sendable {
     case fullTimeline
@@ -174,6 +177,21 @@ public enum MediaVideoIO {
         fps: Double,
         to outputURL: URL
     ) throws {
+        try writeMP4(
+            bgra32FrameAt: frameProvider, width: width, height: height,
+            frameCount: frameCount, fps: fps, to: outputURL, forPassthrough: false
+        )
+    }
+
+    package static func writeMP4(
+        bgra32FrameAt frameProvider: BGRAFrameProvider,
+        width: Int,
+        height: Int,
+        frameCount: Int,
+        fps: Double,
+        to outputURL: URL,
+        forPassthrough: Bool
+    ) throws {
         #if canImport(AVFoundation)
         do {
             try FFmpegMediaIO.writeMP4(
@@ -195,7 +213,8 @@ public enum MediaVideoIO {
             height: height,
             frameCount: frameCount,
             fps: fps,
-            to: outputURL
+            to: outputURL,
+            forPassthrough: forPassthrough
         )
         #else
         try FFmpegMediaIO.writeMP4(
@@ -238,6 +257,48 @@ public enum MediaVideoIO {
             audioBitRate: audioBitRate
         )
         #endif
+    }
+
+    /// Combine the rendered picture with the original first audio track. Never
+    /// encode, pad, or trim that track, even when its duration differs from the video.
+    package static func muxCopyingAudio(videoURL: URL, audioURL: URL, outputURL: URL) async throws {
+        let directory = outputURL.deletingLastPathComponent()
+        let files = FileManager.default
+        try files.createDirectory(at: directory, withIntermediateDirectories: true)
+        // Publish only a completed movie. The output can also be the input file.
+        let staged = directory.appendingPathComponent(".mererun-mux-\(UUID().uuidString)")
+            .appendingPathExtension(outputURL.pathExtension)
+        defer { try? files.removeItem(at: staged) }
+        do {
+            #if os(macOS)
+            // Match writeMP4's backend selection, including explicit tool overrides.
+            do {
+                try FFmpegMediaIO.muxCopyingAudio(videoURL: videoURL, audioURL: audioURL, outputURL: staged)
+            } catch MediaIOError.missingTool where ProcessInfo.processInfo.environment["MERERUN_FFMPEG"] == nil
+                && ProcessInfo.processInfo.environment["MERERUN_FFPROBE"] == nil {
+                try await AppleMediaVideoIO.muxCopyingAudio(videoURL: videoURL, audioURL: audioURL, outputURL: staged)
+            }
+            #elseif canImport(AVFoundation)
+            try await AppleMediaVideoIO.muxCopyingAudio(videoURL: videoURL, audioURL: audioURL, outputURL: staged)
+            #else
+            try FFmpegMediaIO.muxCopyingAudio(videoURL: videoURL, audioURL: audioURL, outputURL: staged)
+            #endif
+        } catch let error as CancellationError {
+            throw error
+        } catch {
+            let reason = if case MediaIOError.videoOperationFailed(let details) = error {
+                details
+            } else {
+                error.localizedDescription
+            }
+            throw MediaIOError.videoOperationFailed(
+                "Could not copy the source audio track unchanged to \(outputURL.lastPathComponent). \(reason)"
+            )
+        }
+        try Task.checkCancellation()
+        guard rename(staged.path, outputURL.path) == 0 else {
+            throw NSError(domain: NSPOSIXErrorDomain, code: Int(errno))
+        }
     }
 
     public static func extractFrames(

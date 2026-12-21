@@ -3662,7 +3662,9 @@ Key options:
   also needs `--frame-rate`)
 - `--start-time`, `--end-time`: required inclusive start and exclusive end in
   seconds
-- `--preserve-video`, `--preserve-audio`: retake only audio or only video
+- `--preserve-audio` retakes only the picture and copies the first audio
+  track without re-encoding it. The output container must support that track.
+- `--preserve-video` retakes only the audio.
 - `--model`, `-m`: official LTX 2.5 id or local root; defaults to
   `video-ltx25-distilled-bf16`. `--model-root` sets an explicit root.
 - `--output`, `-o`: output MP4 path

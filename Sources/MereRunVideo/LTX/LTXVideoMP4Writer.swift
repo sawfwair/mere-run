@@ -119,6 +119,28 @@ public enum LTXVideoMP4Writer {
         try writeVideoOnly(frames: frames, fps: fps, to: outputURL)
     }
 
+    /// A picture-only retake needs the complete compressed soundtrack, including
+    /// its timing and encoder priming. A decoded audio buffer can't reproduce it.
+    package static func writeRetake(
+        _ result: LTXUnifiedVideoGenerationResult,
+        copyingAudioFrom sourceURL: URL,
+        hdrColorSpace: LTXHDRColorSpace?,
+        to outputURL: URL
+    ) async throws {
+        let videoURL = FileManager.default.temporaryDirectory
+            .appendingPathComponent("mererun-retake-\(UUID().uuidString).mp4")
+        defer { try? FileManager.default.removeItem(at: videoURL) }
+        if let hdrOutput = result.hdrOutput, let hdrColorSpace {
+            try LTXHDRVideoWriter.writePicture(
+                hdrOutput, colorSpace: hdrColorSpace, fps: result.playbackFPS,
+                for: outputURL, masterURL: videoURL
+            )
+        } else {
+            try writeVideoOnly(frames: result.frames, fps: result.playbackFPS, to: videoURL, forPassthrough: true)
+        }
+        try await MediaVideoIO.muxCopyingAudio(videoURL: videoURL, audioURL: sourceURL, outputURL: outputURL)
+    }
+
     /// Writes generated frames with a decoded source-audio segment. This path
     /// never routes the soundtrack through the LTX audio VAE or vocoder.
     public static func writeMP4(
@@ -176,7 +198,8 @@ public enum LTXVideoMP4Writer {
     private static func writeVideoOnly(
         frames: MLXArray,
         fps: Double,
-        to outputURL: URL
+        to outputURL: URL,
+        forPassthrough: Bool = false
     ) throws {
         guard fps.isFinite, fps >= 1 else {
             throw WriterError.invalidFPS(fps)
@@ -209,7 +232,8 @@ public enum LTXVideoMP4Writer {
                 height: height,
                 frameCount: frameCount,
                 fps: fps,
-                to: outputURL
+                to: outputURL,
+                forPassthrough: forPassthrough
             )
         } catch {
             throw WriterError.writerCreationFailed(outputURL)

@@ -543,6 +543,21 @@ enum FFmpegMediaIO {
         )
     }
 
+    static func muxCopyingAudio(videoURL: URL, audioURL: URL, outputURL: URL) throws {
+        // An MP4 movie clock in milliseconds rounds edit-list offsets even
+        // with -copyts. Use the track's sample rate to represent each tick.
+        let audio = try probeAudio(audioURL)
+        _ = try FFmpegProcess.run(
+            tool: MediaTool.ffmpegPath,
+            arguments: [
+                "-v", "error", "-y", "-copyts",
+                "-i", videoURL.path, "-i", audioURL.path,
+                "-map", "0:v:0", "-map", "1:a:0",
+                "-c", "copy", "-movie_timescale", "\(audio.sampleRate)", outputURL.path,
+            ]
+        )
+    }
+
     private static func videoDurationSeconds(_ url: URL) throws -> Double {
         let result = try FFmpegProcess.run(
             tool: MediaTool.ffprobePath,

@@ -132,8 +132,19 @@ struct VideoRetake: AsyncParsableCommand {
         }
     }
 
+    var retakeOptions: LTXRetakeOptions {
+        LTXRetakeOptions(
+            sourceVideoURL: URL(fileURLWithPath: source),
+            startTime: startTime,
+            endTime: endTime,
+            regenerateVideo: !preserveVideo,
+            regenerateAudio: !preserveAudio
+        )
+    }
+
     mutating func run() async throws {
-        let sourceURL = URL(fileURLWithPath: source).standardizedFileURL
+        let retake = retakeOptions
+        let sourceURL = retake.sourceVideoURL
         guard FileManager.default.fileExists(atPath: sourceURL.path) else {
             throw ValidationError("Source video not found: \(sourceURL.path)")
         }
@@ -141,8 +152,8 @@ struct VideoRetake: AsyncParsableCommand {
         if isEXRSource, hdrColorSpace == nil {
             throw ValidationError("An EXR-frame source directory requires --hdr.")
         }
-        if preserveAudio, (isEXRSource || !MediaVideoIO.hasAudioTrack(sourceURL)) {
-            throw ValidationError("--preserve-audio requires a source audio track.")
+        if !retake.regenerateAudio, (isEXRSource || !MediaVideoIO.hasAudioTrack(sourceURL)) {
+            throw ValidationError("--preserve-audio requires a source video with a readable audio track.")
         }
 
         let frameCount: Int
@@ -200,8 +211,9 @@ struct VideoRetake: AsyncParsableCommand {
         guard isLTX25ModelRoot(root) else {
             throw ValidationError("video retake requires an official LTX 2.5 checkpoint.")
         }
+        let isFull = isLTX25FullModelRoot(root)
         let loras = try parseLoRAs(
-            baseModelID: isLTX25FullModelRoot(root)
+            baseModelID: isFull
                 ? ModelResolver.ModelID.ltxVideo25FullBF16.rawValue
                 : ModelResolver.ModelID.ltxVideo25DistilledBF16.rawValue
         )
@@ -228,78 +240,89 @@ struct VideoRetake: AsyncParsableCommand {
             CLIStderr.write("Region: \(startTime)s...\(endTime)s\n")
             CLIStderr.write("Source: \(sourceURL.path)\n")
         }
+        let options = LTXUnifiedAVGenerationOptions(
+            prompt: generationPrompt,
+            negativePrompt: negativePrompt,
+            width: sourceWidth,
+            height: sourceHeight,
+            numFrames: frameCount,
+            fps: fps,
+            seed: seed,
+            inferenceSteps: steps,
+            videoGuidance: LTXMultiModalGuidance(
+                classifierFreeScale: videoCFGScale,
+                spatioTemporalScale: videoSTGScale,
+                rescale: videoRescale,
+                modalityScale: videoModalityScale,
+                spatioTemporalBlocks: Set(videoSTGBlocks),
+                skipStep: videoSkipStep
+            ),
+            audioGuidance: LTXMultiModalGuidance(
+                classifierFreeScale: audioCFGScale,
+                spatioTemporalScale: audioSTGScale,
+                rescale: audioRescale,
+                modalityScale: audioModalityScale,
+                spatioTemporalBlocks: Set(audioSTGBlocks),
+                skipStep: audioSkipStep
+            ),
+            loras: loras,
+            sigmas: sigmas.isEmpty ? nil : sigmas,
+            hdrColorSpace: hdrColorSpace,
+            hdrTransfer: hdrTransfer,
+            retake: retake
+        )
         let generator = LTXUnifiedAVGenerator()
         do {
-            if isLTX25FullModelRoot(root) {
-                try await generator.loadFull(
-                    modelRoot: root,
-                    videoDecoder: videoDecoder,
-                    videoDecoderDType: hdrColorSpace == nil ? nil : .float32
-                )
-            } else {
-                try await generator.load(
-                    modelRoot: root,
-                    videoDecoder: videoDecoder,
-                    videoDecoderDType: hdrColorSpace == nil ? nil : .float32
-                )
-            }
-            let result = try await generator.generate(
-                options: LTXUnifiedAVGenerationOptions(
-                    prompt: generationPrompt,
-                    negativePrompt: negativePrompt,
-                    width: sourceWidth,
-                    height: sourceHeight,
-                    numFrames: frameCount,
-                    fps: fps,
-                    seed: seed,
-                    inferenceSteps: steps,
-                    videoGuidance: LTXMultiModalGuidance(
-                        classifierFreeScale: videoCFGScale,
-                        spatioTemporalScale: videoSTGScale,
-                        rescale: videoRescale,
-                        modalityScale: videoModalityScale,
-                        spatioTemporalBlocks: Set(videoSTGBlocks),
-                        skipStep: videoSkipStep
-                    ),
-                    audioGuidance: LTXMultiModalGuidance(
-                        classifierFreeScale: audioCFGScale,
-                        spatioTemporalScale: audioSTGScale,
-                        rescale: audioRescale,
-                        modalityScale: audioModalityScale,
-                        spatioTemporalBlocks: Set(audioSTGBlocks),
-                        skipStep: audioSkipStep
-                    ),
-                    loras: loras,
-                    sigmas: sigmas.isEmpty ? nil : sigmas,
-                    hdrColorSpace: hdrColorSpace,
-                    hdrTransfer: hdrTransfer,
-                    retake: LTXRetakeOptions(
-                        sourceVideoURL: sourceURL,
-                        startTime: startTime,
-                        endTime: endTime,
-                        regenerateVideo: !preserveVideo,
-                        regenerateAudio: !preserveAudio
+            if !retake.regenerateAudio {
+                // Keep audio conditioning for cross-attention. Skip waveform synthesis.
+                if isFull {
+                    try await generator.loadFullVideoOnly(
+                        modelRoot: root, videoDecoder: videoDecoder,
+                        videoDecoderDType: hdrColorSpace == nil ? nil : .float32
                     )
-                )
-            )
-            await generator.unload()
-            if let hdrOutput = result.hdrOutput, let hdrColorSpace {
-                try LTXHDRVideoWriter.write(
-                    hdrOutput,
-                    colorSpace: hdrColorSpace,
-                    fps: result.playbackFPS,
-                    to: outputURL,
-                    audioWaveform: result.audioWaveform,
-                    audioSampleRate: result.audioSampleRate
+                } else {
+                    try await generator.loadVideoOnly(
+                        modelRoot: root, videoDecoder: videoDecoder,
+                        videoDecoderDType: hdrColorSpace == nil ? nil : .float32
+                    )
+                }
+                let result = try await generator.generateVideoOnly(options: options)
+                await generator.unload()
+                try await LTXVideoMP4Writer.writeRetake(
+                    result, copyingAudioFrom: sourceURL, hdrColorSpace: hdrColorSpace, to: outputURL
                 )
             } else {
-                try LTXVideoMP4Writer.writeMP4(
-                    frames: result.frames,
-                    fps: result.playbackFPS,
-                    to: outputURL,
-                    audioWaveform: result.audioWaveform,
-                    audioSampleRate: result.audioSampleRate
-                )
+                if isFull {
+                    try await generator.loadFull(
+                        modelRoot: root, videoDecoder: videoDecoder,
+                        videoDecoderDType: hdrColorSpace == nil ? nil : .float32
+                    )
+                } else {
+                    try await generator.load(
+                        modelRoot: root, videoDecoder: videoDecoder,
+                        videoDecoderDType: hdrColorSpace == nil ? nil : .float32
+                    )
+                }
+                let result = try await generator.generate(options: options)
+                await generator.unload()
+                if let hdrOutput = result.hdrOutput, let hdrColorSpace {
+                    try LTXHDRVideoWriter.write(
+                        hdrOutput,
+                        colorSpace: hdrColorSpace,
+                        fps: result.playbackFPS,
+                        to: outputURL,
+                        audioWaveform: result.audioWaveform,
+                        audioSampleRate: result.audioSampleRate
+                    )
+                } else {
+                    try LTXVideoMP4Writer.writeMP4(
+                        frames: result.frames,
+                        fps: result.playbackFPS,
+                        to: outputURL,
+                        audioWaveform: result.audioWaveform,
+                        audioSampleRate: result.audioSampleRate
+                    )
+                }
             }
         } catch {
             await generator.unload()

@@ -6,6 +6,10 @@ The format is based on Keep a Changelog.
 
 ## Unreleased
 
+- Fix [#745](https://github.com/sawfwair/mere-run/issues/745). LTX 2.5
+  `video retake --preserve-audio` now copies the original soundtrack without
+  re-encoding it. This applies to standard and HDR output.
+
 - **Open WebUI setup change.** The quickstart now defaults to loopback,
   enables sign-in, and disables public registration. Set
   `MERERUN_OPEN_WEBUI_ADMIN_PASSWORD` for the admin account. The CLI
