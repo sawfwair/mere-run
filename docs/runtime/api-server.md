@@ -1,12 +1,15 @@
 # Local API server
 
-For native Messages endpoints and Claude Code setup, see the
-[local Messages API](./messages-api.md).
+Run `mere.run api serve` to use a model from an editor, a script, or
+Open WebUI. For a client on the same Mac, use the address for its API.
 
-Start `mere.run api serve` to use a supported model from an editor, a script,
-or Open WebUI. For a client on the same Mac, use `http://127.0.0.1:8080/v1`
-as the OpenAI-compatible base URL. For a Messages client, use the server
-origin without `/v1`. Check the client's other network connections separately.
+| Client | Base URL |
+| --- | --- |
+| OpenAI-compatible client | `http://127.0.0.1:8080/v1` |
+| [Messages client or Claude Code](./messages-api.md) | `http://127.0.0.1:8080` |
+
+A local server handles requests sent to that address. Check your client’s
+other network connections separately.
 
 ## Commands
 
@@ -65,29 +68,23 @@ to work with saved runs. The API does not expose an HTTP history endpoint.
 
 ## macOS Server domain
 
-MereRun Studio exposes this control plane as the **Server** domain in its
-sidebar (Go ▸ Server, `Option-Command-4`). It is an operational client of the
-public CLI and HTTP contracts, not a second runtime. The API task provides:
+In Studio, choose **Go > Server** or press **Option-Command-4**. Open
+**API** to check your settings before you start a server. You can also
+connect to a server you started in Terminal.
 
-- API preflight, app-owned start, stop, restart, and reconnection to a server
-  started outside Studio
-- Explicit loopback and local area network (LAN) authentication safety; Studio blocks a non-loopback
-  app-owned launch until an API key is configured
-- Live text, image, speech, transcription, and embedding sidecar pools,
-  readiness, activity, queues, pinning, TTLs, aliases, model settings, and
-  text-model load/unload controls
-- Unified-memory guard pressure, process CPU, Metal allocation and
-  recommended working set, and macOS thermal/power state where available
-- Observed request totals, failures, tokens, latency, throughput, prefix reuse,
-  decode batching, and MTP counters
-- Typed Pi readiness, install, configure, and start flows, plus copyable OpenAI software development kit (SDK),
-  curl, BYOA, and Open WebUI connection setup
-- A sanitized lifecycle and activity feed that excludes prompts, messages, media,
-  and generated content
+- Start, stop, or restart a server from Studio. To listen outside the Mac,
+  configure an API key first. Studio passes it through `MERERUN_API_KEY`.
+- Check which models are ready, see queued requests, and set aliases and
+  idle timeouts. You can load and unload text models here.
+- Inspect unified memory, CPU use, Metal allocations, and available thermal
+  and power readings. Compare request counts, failures, tokens, latency,
+  throughput, prefix reuse, decode batching, and multi-token prediction
+  (MTP) counters.
+- Install and configure Pi, use guided setup for Codex or Claude (BYOA),
+  or copy the connection settings for the OpenAI SDK, curl, or Open WebUI.
 
-Server launches and agent setup sessions use the normal Studio Library
-lifecycle. API keys still cross the process boundary only through
-`MERERUN_API_KEY`.
+The activity feed omits prompts, messages, media, and generated content.
+Studio records server launches and agent setup sessions in the Library.
 
 ## HTTP routes
 
@@ -168,6 +165,56 @@ Chat leaves models that `text chat` can't run, such as
 `text-agent-deepseek-v4-flash`, to the server, which serves them under their
 own engines. The other routes (embeddings, decisions, and the vision geometry,
 3D, and depth routes) run one model family with no options to scope.
+
+## Generate the yellow coupe
+
+Try the [same prompt in Studio, Terminal, and the local API](https://mere.run/#interfaces).
+The car in this exercise comes from a short prompt. The [object detection tutorial](../showcase.md)
+uses a different photograph with a cactus and a doorway.
+
+Follow the [FLUX 3 Klein setup](./image.md#flux-3-klein) to check memory,
+review the model license, and install the weights. If you only want the image,
+run this command in a new folder.
+
+```bash
+mere.run image generate \
+  --model image-flux3-klein \
+  --prompt 'A yellow coupe against a pink concrete wall' \
+  --width 1280 --height 720 \
+  --seed 2632 --output coupe.png
+```
+
+To try the API, use a local server that's already running on port 8080 or
+start one with an installed chat model. The server loads that model at
+startup. The image request selects FLUX 3 Klein separately, so allow memory
+for both. We used [Flint INT4](./flint.md) on a Mac with 128 GB of unified
+memory. Substitute the engine and model you have installed.
+
+```bash
+mere.run api serve --engine text-chat-flint --model text-chat-flint-4bit
+```
+
+Send the request from another terminal on the same Mac. If the server
+requires a key, add `-H "Authorization: Bearer $MERERUN_API_KEY"` and set
+that variable to the server's key in the client terminal.
+
+```bash
+curl http://127.0.0.1:8080/v1/images/generations \
+  -H 'Content-Type: application/json' \
+  -d '{
+    "model": "image-flux3-klein",
+    "prompt": "A yellow coupe against a pink concrete wall",
+    "size": "1280x720", "seed": 2632,
+    "response_format": "url"
+  }'
+```
+
+Open the local `file://` URL in `data[0].url`. Save a copy if you want to keep it.
+In our run, the response file and `coupe.png` were byte-for-byte identical.
+[Open the 1280 × 720 result](https://mere.run/coupe.png).
+A different model revision, runtime build, or device can change the pixels.
+If you started the server for this exercise, press Control-C in its terminal
+when you finish.
 
 ## Generate a video
 
@@ -659,8 +706,7 @@ default loopback listener.
   `custom`). Elevated pressure pauses extra concurrent admissions and evicts the
   least-recently-used idle unpinned model; critical pressure evicts every idle
   unpinned model. Active requests are never evicted.
-- `mere.run status` is the preferred quick check before you connect an editor or
-  agent to a local server.
+- Run `mere.run status` before you connect an editor or agent to a local server.
 - The server is local-first and has no relay or hosted-infrastructure layer.
 - Non-loopback binds require an API key, and the OpenAI-compatible routes
   support basic rate limiting.
@@ -763,6 +809,10 @@ limits. A server started from an explicit uncataloged path uses a conservative
 profile for its selected serving engine.
 
 ## OpenAI chat compatibility
+
+[Inspect a local chat request and reply](https://mere.run/workflow/#api).
+In the Night Jazz example, a workflow removes a fictional customer’s contact
+details before Gemma writes a one-line hold slip.
 
 `POST /v1/chat/completions` accepts the common Chat Completions request shape:
 
@@ -912,6 +962,8 @@ chunk before `[DONE]`.
 
 ## Raw text completions
 
+[Explore an Inkling continuation](https://mere.run/showcase/#next-word) and compare the probabilities of the alternatives.
+
 `POST /v1/completions` continues a raw prompt with
 `vision-chat-inkling-2-mini-base`. It accepts the legacy OpenAI completion
 fields `model`, `prompt` (one string), `max_tokens`, `temperature`, `top_p`,
@@ -967,7 +1019,7 @@ curl http://127.0.0.1:8080/v1/completions -H 'Content-Type: application/json' -d
 - `encoding_format`: omitted or `float`
 - `user`: accepted as request context
 
-One request may contain at most 256 texts and 2 MiB of UTF-8 input. The native
+Limit each request to 256 texts and 2 MiB of UTF-8 input. The native
 runtime caps each row at 8,192 tokens, length-packs rows into sequential batches
 with at most 8,192 padded tokens, and restores response order after evaluation.
 
@@ -1017,8 +1069,8 @@ the Klein manifest defaults and promotes its input image to a reference. Set
 across the two entry points. Legacy Qwen edit installations without manifest
 defaults use 20 steps and guidance 4.
 
-Masks are accepted for client compatibility. Native edit models use
-whole-image conditioning rather than strict masked inpainting.
+The API accepts masks for compatibility with clients. Native edit models
+use the whole image as a reference and can change areas outside the mask.
 
 `POST /v1/audio/speech` accepts:
 
@@ -1037,8 +1089,8 @@ whole-image conditioning rather than strict masked inpainting.
 - `response_format`: `wav`, `mp3`, `opus`, `aac`, or `flac`; non-WAV formats
   require `ffmpeg`
 
-The normalized input and voice instructions may total at most 32 KiB of UTF-8
-text.
+Keep the normalized input and voice instructions within a combined limit
+of 32 KiB of UTF-8 text.
 
 `temperature` defaults to 0.6 and must be finite and between 0 and 2. `speed`
 defaults to 1 and accepts finite values from 0.25 through 4 for compatibility.

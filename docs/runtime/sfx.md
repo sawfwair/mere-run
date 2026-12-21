@@ -1,16 +1,15 @@
 # SFX runtime
 
-Generate Foley from a sentence or silent video. Describe the sound you want to
-create, or provide a clip so the runtime can align the generated sound with the
-on-screen action.
+Describe a sound in words or give the model a silent video. With a video,
+the model can time the sound to movements in the picture.
 
 ## Commands
 
 | Command | What it does |
 | --- | --- |
 | `mere.run sfx generate` | Generate a sound effect from a text prompt. |
-| `mere.run sfx video generate` | Generate an 8-second sound effect from a video or Synchformer features. |
-| `mere.run sfx clap score` | Score a text prompt against an audio file, to rank takes. |
+| `mere.run sfx video generate` | Generate sound from video or precomputed Synchformer features. |
+| `mere.run sfx clap score` | Rank takes by how closely the audio matches the prompt. |
 | `mere.run sfx condition text` | Encode a prompt with the Woosh text conditioner. |
 | `mere.run sfx ae encode` | Encode audio into normalized Woosh-AE latents. |
 | `mere.run sfx ae decode` | Decode normalized Woosh-AE latents into audio. |
@@ -27,25 +26,28 @@ on-screen action.
 
 ## macOS Studio
 
-The **Sound** domain covers all six commands in four tasks. **Sound ▸ Generate**
-is the prompt task for text-to-audio, with negative-conditioning and renoise
-controls, and **Sound ▸ Video Foley** synchronizes to a clip. **Sound ▸
-Latents** has three variants: Encode and Decode run the Woosh-AE, and Condition
-exports a text-conditioning tensor that later runs can reuse. **Sound ▸ Score**
-runs CLAP prompt and audio scoring. Generated audio and source video are
-reviewable in place. Encoded NPY results show their data type, shape, NumPy
-version, layout, and size. Progress and every output stay durable in the
-Library.
+In Studio, open **Sound** and choose a task. Use the Library to check
+progress and play the results.
+
+| Task | What you can do |
+| --- | --- |
+| **Generate** | Describe a sound and adjust negative conditioning and the amount of noise to add back. |
+| **Video Foley** | Add sound to a clip and review it with the source video. |
+| **Latents** | Encode or decode audio with Woosh-AE, or save a text conditioning tensor to use again. For NPY files, inspect the data type, shape, NumPy version, layout, and size. |
+| **Score** | Compare how closely each recording matches the prompt with CLAP. |
 
 ## Writing prompts
 
-Woosh is trained on the AudioCaps, WavCaps, and Freesound caption datasets, where
-every label is a natural-language clause describing an event, and Sony's own
-examples follow that form ("A crowd applauds", "An engine humming and brakes
-squealing"). Keyword lists usually work too, but caption phrasing is more
-reliable, and for some sounds it is the difference between audio and silence.
+Compare [typewriter keys generated from a sentence](https://mere.run/showcase/#bell) with
+[an engine generated from a silent rally clip](https://mere.run/showcase/#synced-sound).
+Both examples include the prompt and WAV file.
 
-Measured on `sfx-woosh-dflow`, seed 7, peak amplitude of the generated WAV:
+Describe an event in a short sentence, such as “A crowd applauds.”
+Woosh learned from captions in AudioCaps, WavCaps, and Freesound.
+A list of keywords can produce a much quieter recording.
+
+The table shows peak amplitudes of WAV files generated with
+`sfx-woosh-dflow` and seed 7.
 
 | Prompt | Peak |
 | --- | --- |

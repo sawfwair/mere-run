@@ -1,14 +1,13 @@
 # Vision runtime
 
-The vision runtime analyzes images and video on your machine. Use it to caption
-or question a photo, embed images for retrieval, read a document, find and mask
-named objects, follow them through a video, analyze faces, measure pose and
-motion, recover depth and camera geometry, or reconstruct a textured 3D mesh.
-Every model runs locally, and most run natively in Swift and MLX.
+To find a named object in a photo, use `vision ground`. You can save its
+outline as a mask or [track the object through a video](#track-objects-through-a-video).
+Other vision commands read documents, measure motion, and reconstruct 3D
+shapes. The models run locally, most with Swift and MLX.
 
-To chat with a vision-language model about an image, use `text chat --image`
-instead. For more information, see [Vision input](./text.md#image-input) in
-the text runtime and [Nemotron 3.5 Bolt](./nemotron-bolt.md).
+To ask a follow-up question about a photo, use `text chat --image`.
+See [Image input](./text.md#image-input) and
+[Nemotron 3.5 Bolt](./nemotron-bolt.md).
 
 ## Commands
 
@@ -263,25 +262,29 @@ Some downloads require you to acknowledge upstream terms with
 
 ## macOS Studio
 
-The macOS Studio app exposes the same commands through its shared capability
-contract, as the nine tasks of the **Vision** domain. **Read** runs inspection
-and captioning. **Read**, **Find**, **Segment**, and **Track** show the answer
-beside the input: boxes drawn over the picture, masks composited on it, track
-spans under the video's scrubber, and the raw result document one segment away.
-**Document** runs `vision ocr` with every backend: Unlimited-OCR-2 reads several
-page images as one document, and LightOnOCR, GLM-OCR, and Infinity-Parser2 read
-each page. **Pose**, **Faces**, **Flow**, and **Live** cover native pose and
-optical flow, Buffalo-L detection, embedding, comparison and batch analysis, and
-live camera tracking. They draw face and pose overlays and direction-colored
-flow vectors, play annotated video, report request-scoped progress, and keep
-structured and visual sidecars in the Library.
+Open **Vision** in Studio, then choose a task for your image, document, or
+video. You can inspect the result beside the input or open the raw output.
+Studio saves the files in the **Library**.
 
-Depth, geometry, and managed image-to-3D commands live in the **3D** domain, so
-the app has one reconstruction flow. **3D ▸ Depth** covers still and video depth
-and plays depth video. **3D ▸ Geometry** covers single- and multi-view geometry
-and embeds orbitable point clouds. The grounding server has its own
-**Server ▸ Vision** task. The **Command view** (⌥⌘C) and the **Command Console**
-show and run the raw command for any of these tasks.
+| Task | What to look for |
+| --- | --- |
+| **Read** | Inspect an image or generate a caption. |
+| **Find** | Check the boxes that mark objects matching your description. |
+| **Segment** | Inspect the masks over the original image. |
+| **Track** | Follow an object through a video. The timeline shows when each track appears. |
+| **Document** | Extract text with `vision ocr`. Unlimited-OCR-2 can read several images as one document. LightOnOCR, GLM-OCR, and Infinity-Parser2 process one page at a time. |
+| **Pose** | Check how the estimated pose lines up with the person in the image. |
+| **Faces** | Use Buffalo-L to detect, embed, or compare faces. You can also analyze a batch. |
+| **Flow** | Play the annotated video. The color of each vector shows the direction of motion. |
+| **Live** | Record a camera clip and track objects in it. |
+
+For a depth map or depth video, open **3D > Depth**. To inspect a point cloud
+from one or more views, open **3D > Geometry** and rotate the preview. The
+**3D** section also includes image-to-3D models.
+
+To start a grounding server, open **Server > Vision**. Press
+**Option-Command-C** to check the command for your settings. You can also
+run it in **Window > Command Console**.
 
 ## Understand images
 
@@ -325,6 +328,8 @@ descriptive task, and `inspect` is question-driven; they share vision-language
 support code but serve different intents.
 
 ### Embed text and images
+
+Try [four queries on eight pictures](https://mere.run/showcase/#embedding-map). The download includes the batch, output vectors, and a Python script that ranks the images by cosine similarity.
 
 `vision embed` produces L2-normalized vectors in one shared space for text,
 images, and mixed text-and-image records. Use them for semantic retrieval,
@@ -370,6 +375,8 @@ For text, code, image, audio, and video vectors from one Google model, see
 [EmbeddingGemma 2](./embeddinggemma2.md).
 
 ### Extract text with OCR
+
+In the [Night Jazz study](https://mere.run/showcase/#ticket), compare the poster with the raw layout tags and see how the model groups two lines of type.
 
 `vision ocr` reads one or more images and prints the text on stdout, or writes
 `.txt` files with `--output-dir`. Render PDF pages to upright images before you
@@ -476,6 +483,8 @@ forwards a configuration file.
 ## Find, isolate, and follow objects
 
 ### Ground objects with Falcon Perception
+
+Try [three queries on one street scene](https://mere.run/showcase/#detections). The [step-by-step tutorial](../showcase.md#find-objects) explains why the model returned four masks.
 
 `vision ground` finds the regions that match one or more text queries and
 optionally exports a mask for each detection.
@@ -601,6 +610,8 @@ detections with `label`, `score`, `box`, `maskAreaPixels`, and optional
 --json` inspects the request without loading SAM.
 
 ### Track objects through a video
+
+[Follow the dancer](https://mere.run/showcase/#ltx25-unified-av) through all 97 frames of a turn. The study includes the first-frame box and the number of visible masks per frame.
 
 `vision track` seeds objects on one frame with text, box, or point prompts and
 propagates them through later frames.
@@ -731,6 +742,8 @@ command rejects images with different dimensions.
 
 ## Estimate depth and geometry
 
+Use a [spiral staircase](https://mere.run/showcase/#geometry) to compare depth, surface normals, and the original view. The study includes the estimated camera matrix.
+
 These commands share a pattern: `--output` names the output directory,
 `--dry-run` verifies inputs and the checkpoint and prints the plan without
 running inference, and `--json` prints the structured result on stdout. For
@@ -847,6 +860,8 @@ scene manifest.
 ## Reconstruct 3D objects
 
 ### Reconstruct a PBR object with TRELLIS.2
+
+The [tin robot study](https://mere.run/showcase/#image-to-3d) includes a prepared cutout. Download it to skip segmentation, or follow the full sequence from the first image to a GLB you can rotate.
 
 `vision image-to-3d-trellis2` reconstructs one isolated object as a
 512-resolution O-Voxel mesh with base color, metallic, roughness, and alpha.

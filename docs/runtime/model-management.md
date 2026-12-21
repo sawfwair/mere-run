@@ -1,10 +1,11 @@
 # Model management
 
-Use the model-management commands to download, locate, inspect, and remove
-models. `mere.run` keeps one writable model store, resolves every model by a
-canonical ID, and checks whether the machine can run a model before it
-downloads it. Storage reports count shared payloads once and identify data
-that's safe to delete.
+Run `mere.run model capabilities --recommended` to find models that fit
+your Mac. Before a download, mere.run checks your hardware against the
+model's requirements.
+
+Each model has a canonical ID. Downloads go to one writable store. Storage
+reports count shared files once and identify what you can remove.
 
 ## Commands
 
@@ -140,15 +141,14 @@ that ID. Both commands preserve every payload byte.
 
 ## macOS Studio
 
-Open **Models ▸ Installed** and use **Download…** to choose any model that isn't
-installed and download it directly. Studio streams the underlying
-`model pull` output, keeps canceled partial downloads resumable, and refreshes
-the inventory after a successful install. Models with restricted third-party
-terms show their source links and require an explicit acceptance
-(**Accept and Download**, here or when a download starts from a
-composer's readiness card) before transfer. Continuing confirms that you
-reviewed and accept the listed terms and agree to comply. **Open model store in
-Finder** opens the configured store; it does not start a download.
+1. Open **Models > Installed** and choose **Download…**.
+2. Choose a model. If the model has additional terms, follow the links to
+   review them. Choose **Accept and Download** only if you agree to comply.
+   The same terms apply when you start a download from the composer.
+3. Follow the progress of `model pull` in Studio. If you cancel the download,
+   you can resume it later. Studio refreshes the list after installation.
+
+Choose **Open model store in Finder** to see where Studio saves your models.
 
 ## Canonical model IDs
 

@@ -225,8 +225,22 @@ body {
   border: 1px solid var(--line);
 }
 
-/* Keep a name for the icon-only button when VitePress hides its text. */
-@media (max-width: 767px) {
+/* Compact search before the full navigation runs out of space, including
+   the sidebar layout at 960px. Keep the accessible name in both modes. */
+@media (min-width: 768px) and (max-width: 1099px) {
+  .VPNavBar .VPNavBarSearch { padding-left: 12px; }
+  .VPNavBarSearch .DocSearch-Button {
+    width: 44px;
+    min-width: 44px;
+    height: 44px;
+    padding: 0;
+    justify-content: center;
+  }
+  .VPNavBarSearch .DocSearch-Button-Keys { display: none; }
+  .VPNavBarMenu .VPNavBarMenuLink, .VPNavBarMenuGroup .button { padding-inline: 8px; }
+}
+
+@media (max-width: 1099px) {
   .VPNavBarSearch .DocSearch-Button .DocSearch-Button-Placeholder {
     display: block;
     position: absolute;
@@ -1221,7 +1235,7 @@ body {
 
 .VPHome .VPFeatures .items {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 28px 4%;
   margin: 0;
   padding: clamp(26px, 3.4vw, 52px) 0;
@@ -1302,19 +1316,13 @@ body {
   .mere-doc-signal-links span { display: none; }
   .vp-doc [class*='language-'] code { padding-inline: 16px; }
   .vp-doc div[class*='language-'] { margin-inline: 0; }
-  .vp-doc div[class*='language-'] > button.copy { opacity: 1; }
-  .vp-doc div[class*='language-'] > span.lang { display: none; }
-}
-
-/* ── Reduced motion ─────────────────────────────────────────────────── */
-
-@media (prefers-reduced-motion: reduce) {
-  *,
-  *::before,
-  *::after {
-    scroll-behavior: auto !important;
-    transition-duration: 0.01ms !important;
-    animation-duration: 0.01ms !important;
-    animation-iteration-count: 1 !important;
+  /* Keep the copy button clear of the first line on narrow screens. */
+  .vp-doc div[class*='language-'] > button.copy { opacity: 1; top: 6px; right: 7px; }
+  .vp-doc div[class*='language-'] > span.lang { left: 16px; top: 11px; right: auto; opacity: 1; }
+  .vp-doc [class*='language-'] pre { padding-block: 48px 17px; }
+  .vp-doc :is(.language-bash, .language-sh) code {
+    width: 100%;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
   }
 }

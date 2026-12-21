@@ -1,17 +1,17 @@
 # Audio runtime
 
-The `audio` command group generates, edits, and restores audio on your Mac:
+Choose a command based on what you want to change in the recording.
 
-- `audio enhance` extends narrowband speech or bandwidth-limited general audio
-  to 48 kHz with native Swift/MLX ports of AP-BWE and UniverSR.
-- `audio generate` writes audio from a text prompt with the LTX 2.5 audio-only
-  pipeline.
-- `audio edit` generates or edits speech from a natural-language instruction
-  with the experimental AuK runtime.
+- To [extend the bandwidth](#enhance-audio-bandwidth) of speech or other
+  audio, use `audio enhance`. AP-BWE and UniverSR produce 48 kHz audio.
+- To [generate audio from a description](#generate-audio-from-text), use
+  `audio generate` with LTX 2.5.
+- To [generate or edit speech](#generate-or-edit-speech-with-auk), use
+  `audio edit` with the experimental AuK model.
 
-For stem separation, reverb removal, and noise removal, see
-[`music separate`](./music.md). For sound effects, see the
-[SFX runtime](./sfx.md).
+To isolate instruments, reduce reverb, or remove noise, see
+[Separate a recording](./music.md#source-separation-and-restoration). To add sounds to a silent clip, see
+[Sound effects](./sfx.md).
 
 ## Commands
 
@@ -33,6 +33,9 @@ For stem separation, reverb removal, and noise removal, see
 | `audio-auk-thinker` | `audio edit` (the required Qwen2.5-Omni-3B encoder) |
 
 ## Enhance audio bandwidth
+
+In Studio, open **Audio > Enhance** and attach a narrowband recording.
+The output has a sample rate of 48 kHz.
 
 Both enhancement runtimes run locally, verify their pinned artifacts before
 loading, and keep machine-readable results on stdout.
@@ -128,6 +131,9 @@ It writes the WAV path to stdout and progress to stderr. Run
 [LTX 2.5 upstream parity record](../ltx25-upstream-parity.md) for its scope.
 
 ## Generate or edit speech with AuK
+
+In Studio, open **Voice > Edit**. Describe what the speaker should say and
+how it should sound. Attach a recording to use its voice as a reference.
 
 `audio edit` runs Tencent's AuK base or Flash checkpoint with an instruction
 such as "Remove background noise while preserving the speaker." Both

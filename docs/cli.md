@@ -1,30 +1,20 @@
 # mere.run CLI reference
 
-Use the command tree to find a command and the reference to check common
-options, defaults, and outputs. Media commands are grouped by what they work on.
-The media families are
-`image`, `text`, `speech`, `vision`, `geo`, `audio`, `music`, `sfx`, `video`,
-and `world`. Separate families cover portable graphs, executors, run
-artifacts, evaluation, models, adapters, configuration, serving, plugins, and
-setup.
+Find a command in the [command tree](#overview) or start with a
+[workflow example](#common-workflows). For your first run on a Mac, see
+[Getting started](/getting-started).
 
-The `--help` output of each command is the authoritative list of its options.
-For per-command advice, including prompting patterns, important flags, and
-troubleshooting, read the offline [command cookbooks](/cookbooks) with
-`mere.run guide <command path>`.
-
-If you're new to mere.run, start with [Getting started](/getting-started).
+Run `mere.run COMMAND --help` to check the options in your installed
+version. For prompts and troubleshooting advice, read an
+[offline cookbook](/cookbooks) with `mere.run guide <command path>`.
 
 ## Overview
 
-To print the top-level command list, run:
+To list the top-level commands, run `mere.run --help`. From a source
+checkout, use `swift run mere.run --help`.
 
-```bash
-swift run mere.run --help
-```
-
-The following tree is generated from the binary. The repository tests it
-against the CLI and fails if they disagree.
+The CLI generates this command tree. A repository test checks that it
+matches the commands in the source tree.
 
 <!-- BEGIN GENERATED: CLI TREE -->
 - [`mere.run guide`](/cookbooks) — Read offline mere.run command cookbooks.
@@ -623,8 +613,8 @@ mere.run text chat \
 
 ### `mere.run guide`
 
-Read the offline command cookbooks and model handbooks bundled with the CLI.
-Pass a command path to read its cookbook.
+Read examples and model guides without a network connection. Pass a command
+path to open its cookbook.
 
 ```bash
 mere.run guide --list
@@ -633,34 +623,35 @@ mere.run guide music generate --model music-minimax-music3
 mere.run guide --list-models
 ```
 
-- `--list`: list guide topics; add `--markdown` to render the list as a
-  Markdown table
-- `--list-models`: list model handbook families and their managed model ids
-- `--model <id>`: focus the guide on one managed model
-- `--json`: emit JSON instead of Markdown
+| Option | What it does |
+| --- | --- |
+| `--list` | List topics. Add `--markdown` for a Markdown table. |
+| `--list-models` | List model families and their managed model IDs. |
+| `--model <id>` | Show the guide for one managed model. |
+| `--json` | Print the output as JSON. |
 
 For the topic list, see [Cookbooks](/cookbooks).
 
 ### `mere.run catalog show`
 
-Print the machine-readable command capability contract, or one capability by
-id. `mere.run catalog` with no subcommand runs `catalog show`.
+Run `mere.run catalog` or `mere.run catalog show` to list command IDs and
+titles. Pass an ID to see the options for a specific command.
 
 ```bash
 mere.run catalog show
 mere.run catalog show video.generate --json
 ```
 
-`--json` emits stable JSON. For what the contract declares about receipts,
-progress, and outputs, see
+Add `--json` for machine-readable output. To check how a command reports
+progress and records its results, see
 [Machine-readable receipts and progress](#machine-readable-receipts-and-progress).
 
 <a name="mere-run-catalog-resolve"></a>
 ### `mere.run catalog resolve`
 
-Report which runtime family a command line runs, and what the
-[model scope check](#model-scope-check) decides for it. Pass the command line
-after `--`, without `mere.run`:
+Check which runtime a command uses and which options the
+[model scope check](#model-scope-check) rejects or ignores. Place the
+command after `--` and omit the `mere.run` prefix.
 
 ```bash
 mere.run catalog resolve -- music analyze song.wav --model music-acestep-1.5-turbo
@@ -5238,8 +5229,9 @@ before it starts. Key options:
 
 ### Machine-readable receipts and progress
 
-Long-running generation commands share two machine-readable surfaces, so
-wrappers and the Studio app don't need to probe the file system or parse prose.
+For long runs, use `--progress-json` to follow progress and `--receipt`
+to find the output files. Both options give scripts and Studio structured
+results.
 
 `--receipt` appends one final JSON line to stdout after the command's normal
 output. Human output before it is unchanged, so parse the last line and ignore
@@ -5289,10 +5281,9 @@ One convention holds for every lane:
   and `speech synthesize`. The native LTX video lanes and the ACE-Step music
   pipeline expose no cheap per-step callback and emit no progress events.
 
-`mere.run catalog --json` declares both flags per capability and carries the
-additive option metadata (`default_value`, `group`, `tier`, `range`,
-`depends_on`) that shells use to build forms without a second copy of the
-command surface.
+Run `mere.run catalog --json` to check which commands support these flags.
+To build a form from the catalog, use each option’s `default_value`, `group`,
+`tier`, `range`, and `depends_on` fields.
 
 Each capability's `output` describes what one successful run leaves behind.
 `kind` covers the run with no destination named: `text` prints to stdout,

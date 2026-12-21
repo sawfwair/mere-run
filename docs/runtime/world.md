@@ -1,13 +1,11 @@
 # Persistent world runtime
 
-Use the persistent world runtime to navigate a generated place. Send a camera
-move to receive a video chunk. Send another move to continue from the previous
-endpoint with the same corridor, light, and scene. The session uses a
-navigation graph, so an exact inverse move replays the arrival edge instead of
-generating a different room on the return path.
+Start a local server and send it camera movements. Each response includes a
+short clip that begins where the previous one ended. When you retrace an
+exact move, the server replays the path it saved.
 
-The runtime is a long-lived, loopback-first local HTTP server that keeps one
-warm session. To render standalone clips instead, see
+The HTTP server keeps one session in memory and listens on the loopback
+interface by default. To generate a standalone clip, see
 [Video runtime](./video.md).
 
 ## Choose a backend
@@ -61,6 +59,10 @@ Every root must already be installed or supplied as a local directory. The
 server never downloads model components while it starts or serves requests.
 
 ## Start a session
+
+In [A turn in the canyon](https://mere.run/showcase/#worlds), the camera turns right, returns to a
+saved checkpoint, and turns left. Download `pass.webp` and `fork.py` to
+try the same route. Both turns in `routes.json` share a `previous_state_id`.
 
 To start a DreamX session, run the following command:
 
@@ -449,14 +451,18 @@ structural evidence, never a quality claim.
 
 ## macOS Studio
 
-In the macOS Studio app, open **Server ▸ World** to run this server. Choose
-DreamX World or Cosmos3 Edge, the world model and an optional base model, an
-optional state folder that keeps the world between restarts, and an API key.
-Turn on **Load models before the first request** to warm the models at start.
-The page starts, stops, and restarts the server, shows its live log, and copies
-the endpoint. The **Command Console** also runs `world serve` with every option
-in the capability contract. Studio passes API keys through `MERERUN_API_KEY`
-so they don't appear in the child process argument list.
+Open **Server > World** to run a world server on your Mac.
+
+1. Choose DreamX World or Cosmos3 Edge. Select a world model and, if needed,
+   a base model.
+2. To keep the world between restarts, choose a folder for its state.
+3. Enter an API key. Studio passes the key through `MERERUN_API_KEY` to keep
+   it out of the child process’s argument list.
+4. To load the models at startup, turn on **Load models before the first
+   request**. Start the server and copy its endpoint.
+
+You can follow the log, stop the server, or restart it from the same page.
+For all `world serve` options, open **Window > Command Console**.
 
 ## Runtime entrypoints
 

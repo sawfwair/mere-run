@@ -1,10 +1,9 @@
 # Companion plugins
 
-Official plugins extend `mere.run` without loading code into its process. Each
-plugin is a separate executable shipped outside the Swift package. Plugins can
-add operational integrations and typed workflow-graph nodes, but they run
-out of process and speak one fixed protocol. A plugin manifest can't inject a
-shell command into your workflow bundle.
+Use [official plugins](https://plugins.mere.run/) to add tools and workflow
+nodes. Each plugin runs as a separate executable outside the Swift package.
+It communicates with mere.run through a fixed protocol. A plugin manifest
+can't insert a shell command into your workflow bundle.
 
 For task-based setup, see [Business use cases](./business/index.md). The guides
 cover research and records, editable media, local adapter training, geospatial
@@ -14,8 +13,10 @@ and readiness checks.
 
 ## Discover plugins
 
-The CLI reads the public plugin catalog and returns either a human-readable
-list or machine-readable JSON:
+[See a document plugin in a graph](https://mere.run/workflow/#plugin). The example passes text from an RTF file to two built-in nodes.
+
+List the plugins in the public catalog or inspect one by name. Add `--json`
+to use the results in a script.
 
 ```bash
 mere.run plugin list

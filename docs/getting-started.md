@@ -1,10 +1,12 @@
 # Getting started
 
-On an Apple Silicon Mac running macOS 15 or later, you can use Studio, the
-terminal, or both. This guide walks you through generating a short speech
-clip and checking the result. You'll need an internet connection for the
-initial download. To use the terminal examples, choose a directory where
-you can write the output files.
+Make a recording of “Hello from my Mac” with Phonon 31m. You can use
+[Studio](#make-a-speech-clip-in-studio) or [Terminal](#pull-a-model). The
+model download is about 103 MB.
+
+You need an Apple Silicon Mac running macOS 15 or later and an internet
+connection for the first download. For the terminal commands, open a folder
+where you can save files.
 
 - [Install Studio and the CLI](#install-studio-and-the-cli) for the signed Mac build.
 - [Build the package](#build-the-package) if you're working in a source checkout.
@@ -15,9 +17,10 @@ you can write the output files.
 
 1. Download the signed disk image from [mere.run releases](https://mere.run/releases).
 2. Open the disk image, drag `MereRun.app` to **Applications**, and open the app.
-3. To use the terminal examples, choose **Settings > Advanced > Install CLI**.
-   Studio uses its bundled CLI even if you skip this step.
-4. Open a new terminal and check which executable your shell finds.
+3. If you plan to use only Studio, [make a speech clip](#make-a-speech-clip-in-studio).
+   Studio includes its own copy of the command-line interface (CLI).
+4. To use Terminal, choose **Settings > Advanced > Install CLI** in Studio.
+5. Open a new terminal window and check which executable your shell finds.
 
    ```bash
    command -v mere.run
@@ -29,17 +32,16 @@ If the first command returns no path, check the CLI status and installation
 path in **Settings > Advanced**. If the path points to an older copy, check
 `type -a mere.run` and the order of directories in your shell's `PATH`.
 
-These docs describe the source tree. A signed build may have a different
-command set or model catalog. Check `mere.run COMMAND --help` for an installed
-command and `mere.run model list` for model IDs. See the
+Your installed version might differ from the source tree. To check an
+installed command, run `mere.run COMMAND --help`. For model IDs, run
+`mere.run model list`. See the
 [model ID migration table](./runtime/model-management.md#model-id-aliases)
 for renamed checkpoints. You can leave existing model directories in place.
 See [Troubleshoot on Mac](./troubleshooting.md) for setup and download errors.
 
 ## Make a speech clip in Studio
 
-You can try Phonon 31m, a 103 MB English speech model, entirely in Studio.
-If you prefer the terminal, [pull the model with the CLI](#pull-a-model).
+Use the default English voice for your first clip.
 
 1. In **Models**, select **Download…** and search for `Phonon`. If the
    model is already installed, skip to step 3.
@@ -54,9 +56,8 @@ recording, choose a [speech model that supports it](./runtime/speech.md#synthesi
 
 ## Pull a model
 
-Phonon 31m synthesizes English speech. The download is about 103 MB. If
-you want to use an external drive, [choose the model store](#choose-a-model-store-location)
-before the first download.
+If you plan to use an external drive, [choose the model store](#choose-a-model-store-location)
+before you download Phonon 31m.
 
 1. Check the download plan. This command reports the source, support,
    disk requirements, and install state without fetching the weights.
@@ -312,7 +313,7 @@ brew install swiftlint ripgrep
 The check script prepares the pinned MLX sources, selects Xcode's Metal
 toolchain, builds the package, and runs tests and CLI checks. For a
 [development build](./development-workflow.md) with a configured toolchain,
-you can build just the CLI.
+you can build the CLI alone.
 
 ```bash
 python3 scripts/prepare_mlx.py
@@ -340,11 +341,13 @@ app_path="$(./scripts/build_mere_run_app.sh debug)"
 open "$app_path"
 ```
 
-Choose a task in the sidebar. Use the composer to start a run and the
-Library to inspect saved results. Press **Option-Command-C** to see the
-command for a generation in Command View. Open **Window > Command Console** to run a CLI
-command in Studio. **Settings > Advanced** shows the CLI path and lets
-you install the optional `use-mere-run` skill.
+Choose a task in the sidebar and start a run in the composer. Open the
+**Library** to inspect your results.
+
+- Press **Option-Command-C** to see the command for your current settings.
+- Choose **Window > Command Console** to run a CLI command in Studio.
+- Open **Settings > Advanced** to check the CLI path or install the optional
+  `use-mere-run` skill.
 
 For signed builds, use **MereRun > Check for Updates…** to check for an
 update. The app and its bundled CLI update together. Check the terminal

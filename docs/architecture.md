@@ -1,9 +1,8 @@
 # Architecture reading map
 
-Start at the CLI surface, and then follow one runtime family at a time. This
-map gives you a reading order for the source without explaining every model
-detail. For what each directory and target owns, see the
-[repository tour](./repository-tour.md).
+Start with the CLI entry point. Pick one command and follow it from argument
+parsing to the model that runs it. The [repository tour](./repository-tour.md)
+lists the directories and Swift package targets involved.
 
 ## Start here
 

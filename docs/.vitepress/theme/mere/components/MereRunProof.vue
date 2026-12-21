@@ -6,36 +6,36 @@ const views = [
   {
     label: 'Still',
     model: 'FLUX 3 Klein',
-    file: 'crossing.webp',
-    alt: 'A yellow ferry passes a lighthouse. Two gulls hang over the bow.',
+    file: 'apex.webp',
+    alt: 'A yellow coupe, a cactus, and a dark doorway against a pink wall.',
   },
   {
     label: 'Detections',
     model: 'Falcon Perception',
     file: 'detections.webp',
-    alt: 'Falcon Perception marks the yellow boat, the lighthouse and two seagulls.',
+    alt: 'Falcon Perception marks the coupe, the cactus, and two different doors.',
   },
   {
     label: 'Depth',
     model: 'MoGe-2',
     file: 'depth.webp',
-    alt: 'Estimated depth from the ferry in the foreground to the distant headland.',
+    alt: 'The pavement and coupe are bright in the depth estimate. The recessed entrance is dark.',
   },
 ]
 const view = ref(views[0])
 </script>
 
 <template>
-  <figure class="crossing">
+  <figure class="proof">
     <img
-      :src="withBase('/crossing/' + view.file)"
+      :src="withBase('/annual/' + view.file)"
       :alt="view.alt"
       width="1280"
       height="720"
       fetchpriority="high"
     >
     <figcaption>
-      <div role="group" aria-label="Compare the ferry images">
+      <div role="group" aria-label="Compare the coupe images">
         <button
           v-for="item in views"
           :key="item.file"
@@ -52,14 +52,14 @@ const view = ref(views[0])
 </template>
 
 <style scoped>
-.crossing {
+.proof {
   width: 100%;
   margin: 0;
   color: var(--mere-ink-muted);
   font-size: 15px;
   letter-spacing: -.02em;
 }
-.crossing img {
+.proof img {
   display: block;
   width: 100%;
   aspect-ratio: 16 / 9;

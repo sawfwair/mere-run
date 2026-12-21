@@ -1,8 +1,8 @@
 # Configuration
 
-Configure `mere.run` with persisted settings or environment variables.
-Persisted settings apply across shells; environment variables apply to one
-process. This page also marks the settings that contain secrets.
+Use `mere.run config` to save settings across shell sessions. To change
+a setting for one command, set an environment variable when you run it.
+Check which settings contain secrets before you share a configuration.
 
 ## Persisted settings: `mere.run config`
 

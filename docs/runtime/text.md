@@ -1,15 +1,15 @@
 # Text runtime
 
-The `mere.run text` commands run language models locally. Use them to stream
-chat, run a sandboxed tool loop, ask about an image, produce a grammar-checked
-JSON object, and fine-tune a LoRA adapter on your own conversations. Separate
-commands generate code from GGUF models, create embeddings for local search,
-answer typed decision questions, classify and extract text, and redact
-personally identifiable information (PII).
+For a conversation, start with [local chat](#run-a-chat). You can stream
+responses, ask about an image, call tools in a sandbox, or constrain the
+response to a JSON grammar.
 
-This page lists the commands and models, then covers chat behavior by model
-family. Models with their own guide are listed in
-[Model guides](#model-guides).
+Use separate commands to generate code from GGUF models, create embeddings for
+search, and train a LoRA adapter on your conversations. You can also classify
+text, extract fields, redact personally identifiable information (PII), or
+score a set of possible answers.
+
+Check the [model guides](#model-guides) for supported inputs and settings.
 
 ## Commands
 
@@ -134,29 +134,28 @@ groups the chat model IDs by family:
 
 ## macOS Studio
 
-The macOS app compiles against the same `MereRunContract` that
-`mere.run catalog --json` emits.
+In Studio, open **Chat > Chat** and choose a model. Use the inspector to
+set the context length, sampling, and key-value (KV) cache quantization. You
+can load a LoRA adapter by catalog ID or from a local file.
 
-- **Chat ▸ Chat** has an inspector for text or constrained `json_object`
-  output; model-default, shown, or disabled reasoning; context and sampling
-  controls; key-value (KV) cache quantization; a catalog adapter ID or local
-  LoRA file; tool permissions; preflight; and installed-model enforcement. The
-  controls render from the contract's own option metadata.
-- **Text ▸ Embed** is a vector explorer with dimensions, norms, previews,
-  and cosine similarity. Select EmbeddingGemma 2 to add image, audio, video, or
-  mixed JSON inputs. Sending media from another Studio page to Embed
-  selects a compatible managed model.
-- **Text ▸ Anonymize** shows the original and protected text with labeled PII
-  spans.
-- **Text ▸ Decide**, **Text ▸ Classify**, and **Text ▸ Extract** build Laya
-  and GLiNER requests; see the [Laya](./laya.md) and
-  [GLiNER2.5 Decide](./gliner25-decide.md) guides.
-- **Chat ▸ Train** opens a text-dataset preview, preflight, live metrics,
-  artifacts, history, and run comparison for native LoRA.
+- Choose plain text or `json_object` for the response.
+- Keep the model’s default reasoning setting, show reasoning, or turn it off.
+- Review tool permissions. You can require an installed model and run a
+  preflight check before sending the prompt.
 
-The Command view and the Command Console keep the raw command surface. The
-repository gate checks every generated flag against the public ArgumentParser
-help.
+For other tasks, choose a page in the sidebar.
+
+| Task | Where to start |
+| --- | --- |
+| Compare embeddings | In **Text > Embed**, inspect dimensions, norms, and cosine similarity. Choose EmbeddingGemma 2 for images, audio, video, or mixed JSON inputs. If you send media from another page, Studio selects a compatible managed model. |
+| Remove personal information | In **Text > Anonymize**, compare the original with the redacted text. Labels identify each span of personal information. |
+| Score choices, classify text, or extract fields | In **Text**, choose **Decide**, **Classify**, or **Extract**. See the [Laya](./laya.md) and [GLiNER2.5 Decide](./gliner25-decide.md) guides. |
+| Train a LoRA adapter | In **Chat > Train**, preview the dataset and check the training settings. Watch live metrics, inspect the saved files, and compare runs in your history. |
+
+Press **Option-Command-C** to see the CLI command for your settings.
+Use **Window > Command Console** to run commands directly. Studio uses
+the same options as `mere.run catalog --json`. The repository checks these
+options against the CLI help.
 
 ## Chat
 
@@ -245,6 +244,9 @@ swift run mere.run text chat \
 ```
 
 ### Image input
+
+Download the [Last Wash image](https://mere.run/showcase/#story) and use the writing prompt in
+the run record. Change the narrator and see which details Glimmer keeps.
 
 `text chat --image` accepts a local file path or a `data:image/...` URI for
 vision-capable chat models such as Bonsai 27B or `vision-chat-gemma4-12b`. The
@@ -693,13 +695,12 @@ text-chat-laguna-xs-2-1`. Laguna XS also supports
 Thinking Machines Lab's released Inkling-Small checkpoint. The 256 routed
 experts in each sparse layer use MLX affine 2-bit quantization with group size
 128. Attention, embeddings, routers, shared experts, dense MLPs, and norms keep
-the released BF16 precision. The artifact is very large, so inference commands
-never download it; pull it explicitly on a Mac with 128 GB of unified memory.
+the released BF16 precision. On a Mac with 128 GB of unified memory, download
+the 84.56 GB checkpoint with `mere.run model pull` before running inference.
 
 The released model is a 276B-total, 12B-active multimodal MoE with a
-1,048,576-token architecture limit. This runtime loads only the
-`language_model.*` weights in native Swift/MLX and doesn't claim the image and
-audio towers. The operational context defaults to 32,768 tokens to leave room
+1,048,576-token architecture limit. The native Swift/MLX runtime loads only the
+`language_model.*` weights, so you can use this checkpoint for text only. The operational context defaults to 32,768 tokens to leave room
 for weights, KV cache, and macOS on a 128 GB Mac. `--context-size` accepts larger
 values when the host has the additional memory. `--reasoning-effort` accepts 0
 through 0.99.
@@ -991,6 +992,8 @@ quality and throughput comparison is available; see the
 
 ## Code generation
 
+The [Swift study](https://mere.run/showcase/#swift) includes the complete program, its prompt, and the SVG it draws. Inspect generated source before compiling it.
+
 ```bash
 swift run mere.run text code \
   --prompt "Write a Swift function that reverses a string."
@@ -1054,6 +1057,8 @@ request from `--input` or stdin:
 Each command has `--preflight` to check token budgets without loading weights.
 
 ## PII anonymization
+
+[Box office](https://mere.run/showcase/#box-office) shows how Privacy Filter marked a name, email address, and phone number. The graph retains the input, so check which file you share.
 
 `text anonymize` runs the OpenAI Privacy Filter token-classification model
 through the native MLX runtime. It prints redacted text by default, or

@@ -1,12 +1,12 @@
 # Image runtime
 
-The image runtime generates pictures from text, edits existing pictures with
-input images, references, or masks, and trains low-rank adaptation (LoRA)
-adapters on your own image-caption sets. It can also replay a saved generation
-plan and reconstruct a textured three-dimensional (3D) mesh from object
-photos. Every model runs locally in native Swift and MLX on Apple Silicon.
+Start with a prompt or edit a photo. You can use a mask to change one
+region, combine reference images, or train a low-rank adaptation (LoRA)
+adapter on captioned examples. The runtime also supports replaying a saved
+plan and reconstructing a textured 3D mesh from photos.
 
-To generate your first image with the default model, run:
+The models run locally with Swift and MLX on Apple Silicon. To try the
+default image model, run these commands.
 
 ```bash
 mere.run model pull image-zimage-turbo-4bit
@@ -19,7 +19,9 @@ stderr.
 
 ## Decompose an image into layers
 
-Ming Image 0.2 Design Layer runs locally on Apple silicon through Swift and
+[Take the Night Jazz poster apart](https://mere.run/showcase/#layers). The example includes the flat poster, the four PNGs, and an editable Photoshop file.
+
+Ming Image 0.2 Design Layer runs locally on Apple Silicon through Swift and
 MLX. The managed 4-bit checkpoint uses about 20.5 GB of disk space. Start with
 the 512 resolution bucket for previews and use 1024 for finer detail.
 
@@ -401,6 +403,9 @@ follow cover what differs: install steps, defaults, accepted inputs, and
 known limits.
 
 ### FLUX 3 Klein
+
+Generate the [Vermilion cover photograph](https://mere.run/showcase/#still) from a prompt, or
+[combine two references](https://mere.run/showcase/#references) to set a teapot on a sunlit table.
 
 `image-flux3-klein` runs the distilled FLUX 3 Image Klein model and loads the
 original BF16 transformer, Qwen3-VL-4B text encoder, and autoencoder directly.
@@ -909,6 +914,10 @@ Use one of the returned candidate paths as `--data`. Add
 
 ### Train a Klein adapter
 
+Train an adapter for 180 steps on [eight captioned prints](https://mere.run/showcase/#train).
+Compare [the same lamp at three checkpoints](https://mere.run/showcase/#adapter), then
+[compare three adapters on the same teapot](https://mere.run/showcase/#klein-lora-img2img).
+
 `--recipe klein-fast-style` trains `image-flux2-klein-base-9b` for 1,000 steps at
 learning rate `0.00005` and max side 512, with disk-backed latent caching
 (`--low-ram`), `--no-compile`, 250-step checkpoints, and the `fal-klein-fast`
@@ -1052,33 +1061,34 @@ aliases and TRELLIS.2 output artifacts.
 
 ## Use macOS Studio
 
-**Image ▸ Generate** covers text-to-image, image-to-image, multi-reference
-editing, and a mask editor for masks and outpaint padding. Its settings include
-negative prompts, size and sampling, edit strength, HiDream aspect
-preservation, structured-prompt expansion, LoRA catalog IDs or local
-safetensors, and Krea conditioning and quantization controls. The two to four
-most important settings sit as chips under the prompt; the rest are in the
-inspector (⌥⌘I), rendered from the capability contract.
+In Studio, choose **Image** in the sidebar. Press **Option-Command-I** to
+open the inspector. The settings you use most often also appear under the
+prompt.
 
-**Image ▸ Train** is the trainer: image-caption previews, Krea 2 and FLUX.2
-Klein recipes, memory and schedule controls, preflight, launch and resume, live
-loss charts, samples, checkpoints, history, and run comparison.
+- In **Generate**, start with a prompt, edit a photo, or combine references.
+  Use the mask editor to mark an area or extend the canvas. Set the size,
+  sampling, edit strength, and negative prompt. You can expand a structured
+  prompt or load a LoRA adapter by catalog ID or from a local safetensors file.
+  HiDream can preserve the aspect ratio. Krea has separate conditioning and
+  quantization controls.
+- In **Layers**, [separate an image into layers](#decompose-an-image-into-layers)
+  and reposition individual parts of the design.
+- In **Datasets**, review the datasets Studio found, validate the images and
+  captions, and check a saved plan before writing the files to disk.
+- In **Train**, preview the images with their captions. Choose a Krea 2 or
+  FLUX.2 Klein recipe, set a memory budget and schedule, and run the preflight
+  check. During training, compare the loss chart with the samples. You can
+  resume from a checkpoint or compare runs in your history.
 
-**Image ▸ Datasets** covers deterministic validation, dataset-discovery
-candidate cards, and saved-plan preflight and materialization with durable
-paths.
+For reconstruction, choose **3D**. TripoSR and TRELLIS.2 take one image.
+InstantMesh takes four or six views. Arrange the views in order and check the
+settings before you run the model. Each run has a separate output folder.
+Open the **Library** to check progress, review the manifest, or find meshes,
+textures, and voxels. You can rotate GLB, OBJ, and PLY previews.
 
-Reconstruction lives in the **3D** domain: single-image TripoSR and TRELLIS.2
-flows, ordered and reorderable four- and six-view InstantMesh inputs, every
-engine-specific control, preflight, immutable output directories, manifest
-statistics, and orbitable GLB, OBJ, and PLY previews. Progress and every mesh,
-texture, voxel, and manifest artifact stay in the Library.
-
-The **Command view** (⌥⌘C) shows the exact command your settings build, and
-the **Command Console** window runs any image command the contract declares,
-including ones without a designed surface. The app runs the public CLI for all
-work. `mere.run catalog --json` and the shared contract tests keep every form
-field aligned with the CLI help.
+Press **Option-Command-C** to see the CLI command for your settings.
+Choose **Window > Command Console** to run any image command listed in
+`mere.run catalog --json`.
 
 ## Tune memory and throughput
 

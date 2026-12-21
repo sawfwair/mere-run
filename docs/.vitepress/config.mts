@@ -25,8 +25,14 @@ function resolveBase(): string {
 
 export default defineConfig({
   title: 'mere.run',
-  description: 'Local multimodal inference, portable workflow graphs, and headless executors from one public Swift CLI.',
+  description: 'Run AI models on your Mac with Studio or the mere.run CLI. Find setup instructions, model requirements, and examples.',
   base: resolveBase(),
+  head: [
+    ['meta', { property: 'og:site_name', content: 'mere.run Docs' }],
+    ['meta', { property: 'og:image', content: 'https://mere.run/docs-cover.jpg' }],
+    ['meta', { property: 'og:image:alt', content: 'A yellow coupe and a tall cactus from the hands-on vision tutorial.' }],
+    ['meta', { name: 'twitter:card', content: 'summary_large_image' }]
+  ],
   cleanUrls: true,
   lastUpdated: true,
   async buildEnd(config) {
@@ -70,16 +76,18 @@ export default defineConfig({
     nav: [
       { text: 'Guides', items: [
         { text: 'Get started', link: '/getting-started' },
-        { text: 'Recreate the crossing', link: '/showcase' },
-        { text: 'Create media', link: '/runtime/image' },
-        { text: 'Analyze files', link: '/runtime/vision' },
+        { text: 'How many doors?', link: '/showcase' },
+        { text: 'Generate images', link: '/runtime/image' },
+        { text: 'Analyze images and video', link: '/runtime/vision' },
         { text: 'Automate a workflow', link: '/workflows' },
         { text: 'For business', link: '/business/' },
-        { text: 'Serve a model', link: '/runtime/api-server' }
+        { text: 'Serve a model', link: '/runtime/api-server' },
+        { text: 'Graph Studio, Relay, and Plugins', link: 'https://mere.run/#ecosystem' }
       ] },
       { text: 'Models', link: '/runtime/model-management' },
       { text: 'CLI reference', link: '/cli' },
-      { text: 'Showcase', link: 'https://mere.run/showcase/' }
+      { text: 'Capabilities', link: 'https://mere.run/capabilities/' },
+      { text: 'Annual', link: 'https://mere.run/showcase/' }
     ],
     sidebar: [
       {
@@ -87,7 +95,7 @@ export default defineConfig({
         items: [
           { text: 'Docs home', link: '/' },
           { text: 'Getting started', link: '/getting-started' },
-          { text: 'Recreate the crossing', link: '/showcase' },
+          { text: 'How many doors?', link: '/showcase' },
           { text: 'Troubleshoot on Mac', link: '/troubleshooting' },
           { text: 'macOS deep links', link: '/macos-deep-links' },
           { text: 'Linux quickstart', link: '/linux-quickstart' },

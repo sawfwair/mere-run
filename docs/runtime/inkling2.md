@@ -54,11 +54,17 @@ count for new tokens, and each earlier pass's view of every token. See
 
 ### Write with Mini Base in macOS Studio
 
+[The next word](https://mere.run/showcase/#next-word) shows how
+two words change the ending of a story. Compare the recorded choices in your
+browser or download the [Studio draft](https://mere.run/showcase/annual/last-wash-studio.zip).
+The draft includes all 12 endings. To open it in Write, follow the instructions
+in the archive. Keep the original filename so Studio can find the draft.
+
 Studio's **Write** page is a branching writer for Mini Base. Type an opening
-and press ⌘↩ to generate several continuations at once; they appear side by
+and press ⌘↩ to generate several continuations. They appear side by
 side under the draft. Use ← and → to compare them, ↓ to continue from one,
-and ↑ to step back. Nothing is lost: editing a passage that others continue
-adds an edited branch beside it.
+and ↑ to step back. If you edit a passage that has continuations, Studio
+adds a branch and keeps the original.
 
 Click any generated word to see the words the model almost chose and branch
 from one of them. **Odds** tints words by how unlikely they were. With
