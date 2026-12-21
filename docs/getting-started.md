@@ -373,33 +373,33 @@ the [CLI reference](./cli.md). For options in your build, run
 <!-- BEGIN GENERATED: CLI TOP LEVEL -->
 | Command | Purpose |
 | --- | --- |
-| [`mere.run guide`](/cookbooks) | Read command examples and model guides offline. |
-| [`mere.run catalog`](/cli) | List commands and check which options a model supports. |
-| [`mere.run image`](/runtime/image) | Generate and edit images, train adapters, and validate image models. |
-| [`mere.run text`](/runtime/text) | Chat, write code, embed text, redact personal information, and classify or extract data. |
-| [`mere.run speech`](/runtime/speech) | Generate speech, transcribe recordings, label speakers, and manage voice profiles. |
-| [`mere.run vision`](/runtime/vision) | Find objects, read text, estimate depth, and build 3D models from images. |
-| [`mere.run geo`](/runtime/geo) | Analyze satellite observations stored on this machine. |
+| [`mere.run guide`](/cookbooks) | Read offline mere.run command cookbooks. |
+| [`mere.run catalog`](/cli) | Inspect the machine-readable command capability contract. |
+| [`mere.run image`](/runtime/image) | Generate and validate image models. |
+| [`mere.run text`](/runtime/text) | Run local chat, code, embedding, anonymization, classification, and decision workflows. |
+| [`mere.run speech`](/runtime/speech) | Synthesize, transcribe, diarize, converse, and manage voice profiles. |
+| [`mere.run vision`](/runtime/vision) | Analyze visual media, extract text, and convert raster images to SVG. |
+| [`mere.run geo`](/runtime/geo) | Run native geospatial inference models on local Earth-observation data. |
 | [`mere.run audio`](/runtime/audio) | Generate, edit, and enhance audio locally. |
-| [`mere.run music`](/runtime/music) | Compose music, add accompaniment, transcribe notes, and separate tracks. |
-| [`mere.run sfx`](/runtime/sfx) | Generate sound effects from a description or video. |
-| [`mere.run video`](/runtime/video) | Generate, edit, and analyze video locally. |
-| [`mere.run world`](/runtime/world) | Start a server that remembers where you are as you move through a generated scene. |
-| [`mere.run graph`](/workflows) | Check a workflow, package its inputs, and run it locally or remotely. |
-| [`mere.run executor`](/workflows#executor-profiles) | Manage the machines that run workflows locally, over SSH, or through Relay. |
-| [`mere.run relay`](/workflows#direct-relay-relay-serve) | Host the Relay API on this machine. |
-| [`mere.run run`](/workflows#run-directories) | Find past runs and inspect their reports and output files. |
-| [`mere.run eval`](/evaluation-packs) | Compare models on the same set of evaluation cases. |
-| [`mere.run model`](/runtime/model-management) | Find, download, and manage local models. |
-| [`mere.run adapter`](/runtime/model-management) | Find and download verified LoRA adapters. |
-| [`mere.run status`](/runtime/model-management) | Check the local server and see which models are installed or loaded. |
+| [`mere.run music`](/runtime/music) | Generate, accompany, analyze, transcribe, and separate music locally. |
+| [`mere.run sfx`](/runtime/sfx) | Generate sound effects locally. |
+| [`mere.run video`](/runtime/video) | Generate and understand video with native Swift/MLX pipelines. |
+| [`mere.run world`](/runtime/world) | Run persistent local conditioned-video world sessions. |
+| [`mere.run graph`](/workflows) | Validate, materialize, run, and submit portable workflow graphs. |
+| [`mere.run executor`](/workflows#executor-profiles) | Manage local, SSH, and relay workflow executors. |
+| [`mere.run relay`](/workflows#direct-relay-relay-serve) | Host the relay API surface directly on this machine. |
+| [`mere.run run`](/workflows#run-directories) | Inspect durable mere.run workflow reports and run directories. |
+| [`mere.run eval`](/evaluation-packs) | Run reproducible evaluations from external, content-addressed packs. |
+| [`mere.run model`](/runtime/model-management) | List, pull, locate, remove, inspect, optimize, and clean up models. |
+| [`mere.run adapter`](/runtime/model-management) | List and pull verified LoRA adapters. |
+| [`mere.run status`](/runtime/model-management) | Show local server, loaded model, and installed model status. |
 | [`mere.run gate`](/gate) | Run the end-to-end quality gate against installed models. |
-| [`mere.run config`](/configuration) | Read or change saved settings, such as your Hugging Face token. |
-| [`mere.run api`](/runtime/api-server) | Serve local models through the OpenAI-compatible API and the Messages API. |
-| [`mere.run open-webui`](/runtime/api-server#open-webui-companion) | Connect Open WebUI to the local mere.run server. |
+| [`mere.run config`](/configuration) | Get and set persisted mere.run configuration (e.g. Hugging Face token). |
+| [`mere.run api`](/runtime/api-server) | Serve local models through API surfaces. |
+| [`mere.run open-webui`](/runtime/api-server#open-webui-companion) | Start the optional Open WebUI companion against a local mere.run API. |
 | [`mere.run plugin`](/plugins) | Discover and install official mere.run companion plugins. |
-| [`mere.run setup`](/getting-started) | Set up mere.run manually, with the built-in agent, or with your own agent. |
-| [`mere.run agent`](/getting-started) | Install and start the local setup agent. |
+| [`mere.run setup`](/getting-started) | Choose a guided, BYOA, or manual mere.run setup path. |
+| [`mere.run agent`](/getting-started) | Install and start the optional guided local setup agent. |
 <!-- END GENERATED: CLI TOP LEVEL -->
 
 ## What to read next

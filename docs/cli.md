@@ -17,11 +17,11 @@ The CLI generates this command tree. A repository test checks that it
 matches the commands in the source tree.
 
 <!-- BEGIN GENERATED: CLI TREE -->
-- [`mere.run guide`](/cookbooks) — Read command examples and model guides offline.
-- [`mere.run catalog`](/cli) — List commands and check which options a model supports.
-  - `mere.run catalog show` — List command IDs and titles, or show the options for one command.
-  - `mere.run catalog resolve` — Identify the runtime and any options it rejects or ignores.
-- [`mere.run image`](/runtime/image) — Generate and edit images, train adapters, and validate image models.
+- [`mere.run guide`](/cookbooks) — Read offline mere.run command cookbooks.
+- [`mere.run catalog`](/cli) — Inspect the machine-readable command capability contract.
+  - `mere.run catalog show` — Print the capability contract, or one capability by id (the default).
+  - `mere.run catalog resolve` — Show which runtime family a command line would run, and the options it rejects or ignores.
+- [`mere.run image`](/runtime/image) — Generate and validate image models.
   - `mere.run image dataset` — Inspect image training datasets.
     - `mere.run image dataset discover` — Find image-caption dataset candidates under a root directory.
   - `mere.run image generate` — Generate images with local image models.
@@ -34,7 +34,7 @@ matches the commands in the source tree.
   - `mere.run image upscale` — Enhance or upscale an image with native Kandinsky ImageSR 2.0.
   - `mere.run image visualize-run` — Open a local LoRA training run viewer.
   - `mere.run image validate` — Run advanced deterministic validation for local image model families.
-- [`mere.run text`](/runtime/text) — Chat, write code, embed text, redact personal information, and classify or extract data.
+- [`mere.run text`](/runtime/text) — Run local chat, code, embedding, anonymization, classification, and decision workflows.
   - `mere.run text chat` — Run local chat with text chat models.
   - `mere.run text code` — Run local code generation with GGUF models via llama.cpp.
   - `mere.run text embed` — Generate native text, multimodal, or PPLX multi-vector embeddings.
@@ -43,7 +43,7 @@ matches the commands in the source tree.
   - `mere.run text classify` — Classify text with native GLiNER2.5 Decide.
   - `mere.run text extract` — Run native GLiNER2.5 Decide or Clairic extraction.
   - `mere.run text train-lora` — Train a native text or image-conditioned LoRA adapter from chat-style SFT JSONL.
-- [`mere.run speech`](/runtime/speech) — Generate speech, transcribe recordings, label speakers, and manage voice profiles.
+- [`mere.run speech`](/runtime/speech) — Synthesize, transcribe, diarize, converse, and manage voice profiles.
   - `mere.run speech synthesize` — Generate speech from text using a native TTS model.
   - `mere.run speech transcribe` — Transcribe or translate speech to text using native ASR backends.
   - `mere.run speech diarize` — Identify who spoke when in an audio file with native MLX diarization.
@@ -57,7 +57,7 @@ matches the commands in the source tree.
     - `mere.run speech profile list` — List saved speech voice profiles.
     - `mere.run speech profile create` — Create a speech profile from reference audio.
     - `mere.run speech profile delete` — Delete a speech profile by ID.
-- [`mere.run vision`](/runtime/vision) — Find objects, read text, estimate depth, and build 3D models from images.
+- [`mere.run vision`](/runtime/vision) — Analyze visual media, extract text, and convert raster images to SVG.
   - `mere.run vision embed` — Generate shared text/image embeddings with native Qwen3-VL.
   - `mere.run vision caption` — Generate training-friendly captions for images.
   - `mere.run vision inspect` — Describe or answer questions about an image using Qwen3-VL.
@@ -85,7 +85,7 @@ matches the commands in the source tree.
   - `mere.run vision image-to-3d-multiview` — VFX alias for native four-view or six-view InstantMesh reconstruction.
   - `mere.run vision ocr` — Extract text from images using LightOnOCR, GLM-OCR, Infinity-Parser2, or Unlimited-OCR-2.
   - `mere.run vision vectorize` — Convert a raster image to editable SVG with native Unlimited-SVG.
-- [`mere.run geo`](/runtime/geo) — Analyze satellite observations stored on this machine.
+- [`mere.run geo`](/runtime/geo) — Run native geospatial inference models on local Earth-observation data.
   - `mere.run geo flood` — Run native TerraMind Flood tile inference with MLX on Apple Silicon.
   - `mere.run geo fire` — Run native TerraMind Fire tile inference with MLX on Apple Silicon.
   - `mere.run geo tessera` — Encode local Sentinel-1/2 time series with a native TESSERA v2 student.
@@ -94,7 +94,7 @@ matches the commands in the source tree.
   - `mere.run audio generate` — Generate audio from text with the native LTX-2.5 audio-only model.
   - `mere.run audio enhance` — Extend speech or general-audio bandwidth to 48 kHz.
   - `mere.run audio edit` — Generate or edit speech with native AuK instruction conditioning.
-- [`mere.run music`](/runtime/music) — Compose music, add accompaniment, transcribe notes, and separate tracks.
+- [`mere.run music`](/runtime/music) — Generate, accompany, analyze, transcribe, and separate music locally.
   - `mere.run music accompany` — Generate Magenta RealTime 3 accompaniment from a file or live audio.
   - `mere.run music ace` — Generate music with native ACE Music V1 Flash.
   - `mere.run music ace-serve` — Run a local queue for native ACE Music generation.
@@ -119,7 +119,7 @@ matches the commands in the source tree.
     - `mere.run music yue2 export` — Copy a verified native YuE2 pipeline for offline use.
     - `mere.run music yue2 batch` — Run independent YuE2 JSONL requests and retain per-request failures.
     - `mere.run music yue2 serve` — Serve queued native YuE2 jobs with reusable artifacts.
-- [`mere.run sfx`](/runtime/sfx) — Generate sound effects from a description or video.
+- [`mere.run sfx`](/runtime/sfx) — Generate sound effects locally.
   - `mere.run sfx ae` — Encode or decode Woosh audio autoencoder latents.
     - `mere.run sfx ae encode` — Encode audio into normalized Woosh-AE latents.
     - `mere.run sfx ae decode` — Decode normalized Woosh-AE latents into audio.
@@ -130,7 +130,7 @@ matches the commands in the source tree.
   - `mere.run sfx generate` — Generate a sound effect from a text prompt.
   - `mere.run sfx video` — Generate sound effects from video conditioning.
     - `mere.run sfx video generate` — Generate an 8-second sound effect from a video or Synchformer features.
-- [`mere.run video`](/runtime/video) — Generate, edit, and analyze video locally.
+- [`mere.run video`](/runtime/video) — Generate and understand video with native Swift/MLX pipelines.
   - `mere.run video animate` — Animate or replace a masked subject with native Swift/MLX SCAIL-2.
   - `mere.run video cosmos3` — Run native NVIDIA Cosmos3 generation and action modes.
   - `mere.run video dub-it` — Generate synchronized video and audio identity from one LTX 2.5 IC-LoRA reference.
@@ -139,9 +139,9 @@ matches the commands in the source tree.
   - `mere.run video prepare-masks` — Prepare reviewable, palette-safe SCAIL-2 masks with native SAM 3.1.
   - `mere.run video retake` — Regenerate a timed video/audio region with native LTX 2.5.
   - `mere.run video session` — Keep an LTX 2.3 or LTX 2.5 runtime resident for JSONL generation requests.
-- [`mere.run world`](/runtime/world) — Start a server that remembers where you are as you move through a generated scene.
+- [`mere.run world`](/runtime/world) — Run persistent local conditioned-video world sessions.
   - `mere.run world serve` — Serve one warm native world-model session over HTTP.
-- [`mere.run graph`](/workflows) — Check a workflow, package its inputs, and run it locally or remotely.
+- [`mere.run graph`](/workflows) — Validate, materialize, run, and submit portable workflow graphs.
   - `mere.run graph catalog` — List registered workflow node contracts.
   - `mere.run graph dataset` — Discover graph-ready datasets without loading model runtimes.
     - `mere.run graph dataset discover` — Find and rank image-caption dataset directories under a root.
@@ -166,7 +166,7 @@ matches the commands in the source tree.
     - `mere.run graph worker execute` — Execute a materialized job bundle.
     - `mere.run graph worker inspect` — Inspect a worker run manifest.
     - `mere.run graph worker cancel` — Request cooperative worker cancellation.
-- [`mere.run executor`](/workflows#executor-profiles) — Manage the machines that run workflows locally, over SSH, or through Relay.
+- [`mere.run executor`](/workflows#executor-profiles) — Manage local, SSH, and relay workflow executors.
   - `mere.run executor add` — Add an executor profile.
     - `mere.run executor add ssh` — Add an SSH executor.
     - `mere.run executor add relay` — Add a relay executor.
@@ -180,21 +180,21 @@ matches the commands in the source tree.
   - `mere.run executor node-refresh` — Ask a connected relay node to rescan its capabilities and installed models.
   - `mere.run executor node-configure` — Update relay scheduling policy for a fleet node.
   - `mere.run executor remove` — Remove an executor profile.
-- [`mere.run relay`](/workflows#direct-relay-relay-serve) — Host the Relay API on this machine.
+- [`mere.run relay`](/workflows#direct-relay-relay-serve) — Host the relay API surface directly on this machine.
   - `mere.run relay serve` — Serve the relay graph-job API from this machine and run submitted jobs locally.
-- [`mere.run run`](/workflows#run-directories) — Find past runs and inspect their reports and output files.
+- [`mere.run run`](/workflows#run-directories) — Inspect durable mere.run workflow reports and run directories.
   - `mere.run run list` — Find durable run directories, structured reports, and run plans under a root.
   - `mere.run run inspect` — Inspect a run directory, structured report, or run plan.
   - `mere.run run watch` — Watch the worker event stream for an SSH or relay graph job.
   - `mere.run run fetch` — Fetch a remote graph run into the standard local run-directory format.
   - `mere.run run cancel` — Cancel a graph run.
   - `mere.run run retry` — Retry a recorded image or transcription run, or an immutable relay graph job.
-- [`mere.run eval`](/evaluation-packs) — Compare models on the same set of evaluation cases.
+- [`mere.run eval`](/evaluation-packs) — Run reproducible evaluations from external, content-addressed packs.
   - `mere.run eval pack` — Inspect external evaluation packs without running models.
     - `mere.run eval pack validate` — Validate and hash an external evaluation pack.
   - `mere.run eval run` — Run a matched, adapter-aware evaluation from an external pack.
   - `mere.run eval promote` — Create a content-addressed receipt for a complete, gate-passing report.
-- [`mere.run model`](/runtime/model-management) — Find, download, and manage local models.
+- [`mere.run model`](/runtime/model-management) — List, pull, locate, remove, inspect, optimize, and clean up models.
   - `mere.run model list` — List all known models with install status.
   - `mere.run model location` — Manage read-only model catalog locations.
     - `mere.run model location list` — List the writable store, search roots, and explicit bindings.
@@ -232,22 +232,22 @@ matches the commands in the source tree.
     - `mere.run model benchmark vlm` — Compare vision-language chat models on synthetic or lmms-eval datasets.
     - `mere.run model benchmark h3-image` — Measure cold and warm native H3-Image generation with retained models.
   - `mere.run model repair-manifests` — Write missing mererun_model.json for known models in the local mere.run model store.
-- [`mere.run adapter`](/runtime/model-management) — Find and download verified LoRA adapters.
+- [`mere.run adapter`](/runtime/model-management) — List and pull verified LoRA adapters.
   - `mere.run adapter list` — List cataloged LoRA adapters and their install state.
   - `mere.run adapter pull` — Download and verify a cataloged LoRA adapter.
-- [`mere.run status`](/runtime/model-management) — Check the local server and see which models are installed or loaded.
+- [`mere.run status`](/runtime/model-management) — Show local server, loaded model, and installed model status.
 - [`mere.run gate`](/gate) — Run the end-to-end quality gate against installed models.
-- [`mere.run config`](/configuration) — Read or change saved settings, such as your Hugging Face token.
+- [`mere.run config`](/configuration) — Get and set persisted mere.run configuration (e.g. Hugging Face token).
   - `mere.run config set` — Set a config value.
   - `mere.run config get` — Print a config value (secrets masked).
   - `mere.run config unset` — Remove a config value.
   - `mere.run config list` — Show all config values (secrets masked).
   - `mere.run config path` — Print the config file path.
-- [`mere.run api`](/runtime/api-server) — Serve local models through the OpenAI-compatible API and the Messages API.
+- [`mere.run api`](/runtime/api-server) — Serve local models through API surfaces.
   - `mere.run api serve` — Serve local models through OpenAI and Messages APIs.
   - `mere.run api connect` — Preview or apply client connection settings.
     - `mere.run api connect claude-code` — Connect Claude Code to a local Messages server.
-- [`mere.run open-webui`](/runtime/api-server#open-webui-companion) — Connect Open WebUI to the local mere.run server.
+- [`mere.run open-webui`](/runtime/api-server#open-webui-companion) — Start the optional Open WebUI companion against a local mere.run API.
   - `mere.run open-webui quickstart` — Start mere.run, run the official Open WebUI Docker image, and configure the connection.
 - [`mere.run plugin`](/plugins) — Discover and install official mere.run companion plugins.
   - `mere.run plugin list` — List official plugins from the live catalog.
@@ -257,8 +257,8 @@ matches the commands in the source tree.
   - `mere.run plugin run` — Run an installed plugin without changing PATH.
   - `mere.run plugin rollback` — Restore a retained signed plugin bundle.
   - `mere.run plugin uninstall` — Remove a managed plugin bundle and all its entrypoints.
-- [`mere.run setup`](/getting-started) — Set up mere.run manually, with the built-in agent, or with your own agent.
-- [`mere.run agent`](/getting-started) — Install and start the local setup agent.
+- [`mere.run setup`](/getting-started) — Choose a guided, BYOA, or manual mere.run setup path.
+- [`mere.run agent`](/getting-started) — Install and start the optional guided local setup agent.
   - `mere.run agent onboard` — Summarize this machine's model capabilities and prepare the optional Pi agent.
   - `mere.run agent status` — Inspect local agent, Pi, provider, and model readiness.
   - `mere.run agent install-pi` — Install the most recent published Pi coding-agent release for use with mere.run.
