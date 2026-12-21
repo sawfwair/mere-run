@@ -380,9 +380,14 @@ mere.run video retake "the guitarist turns toward the camera and smiles" \
   --output ./performance-retake.mp4
 ```
 
-`--preserve-audio` keeps the source audio and retakes only the video;
-`--preserve-video` does the reverse. The default model is
-`video-ltx25-distilled-bf16` with seed 10. With `video-ltx25-full-bf16`,
+`--preserve-audio` retakes only the picture. LTX uses the source audio to
+guide the motion. The writer copies the first audio track into the output
+without re-encoding it. The full soundtrack keeps its original start time and
+duration, including the part inside the edit. The source must have an audio
+track that the output container supports. If the writer can't copy the track,
+the retake fails. Use `--preserve-video` to retake only the audio.
+
+The default model is `video-ltx25-distilled-bf16` with seed 10. With `video-ltx25-full-bf16`,
 `--steps` (default 30), `--negative-prompt`, and the video and audio guidance
 options take effect.
 

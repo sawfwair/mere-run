@@ -275,6 +275,9 @@ final class VideoCommandTests: XCTestCase {
         XCTAssertEqual(command.endTime, 3.5)
         XCTAssertTrue(command.preserveAudio)
         XCTAssertFalse(command.preserveVideo)
+        XCTAssertTrue(command.retakeOptions.regenerateVideo)
+        XCTAssertFalse(command.retakeOptions.regenerateAudio)
+        XCTAssertEqual(command.retakeOptions.sourceVideoURL, URL(fileURLWithPath: "/tmp/source.mp4"))
         XCTAssertEqual(command.videoDecoder, .convolutional)
         XCTAssertEqual(command.steps, 24)
         XCTAssertEqual(command.sigmas, [1, 0.5, 0])
@@ -295,8 +298,18 @@ final class VideoCommandTests: XCTestCase {
         ])
 
         XCTAssertEqual(command.seed, 10)
+        XCTAssertTrue(command.retakeOptions.regenerateVideo)
+        XCTAssertTrue(command.retakeOptions.regenerateAudio)
         XCTAssertEqual(command.videoSTGBlocks, [28])
         XCTAssertEqual(command.audioSTGBlocks, [28])
+    }
+
+    func testVideoRetakePreserveVideoStillGeneratesAudio() throws {
+        let arguments = ["edit", "--source", "clip.mp4", "--start-time", "0", "--end-time", "1", "--preserve-video"]
+        let command = try VideoRetake.parse(arguments)
+        XCTAssertFalse(command.retakeOptions.regenerateVideo)
+        XCTAssertTrue(command.retakeOptions.regenerateAudio)
+        XCTAssertThrowsError(try VideoRetake.parse(arguments + ["--preserve-audio"]))
     }
 
     func testVideoDubItParsesNativeLTX25ReferenceSurface() throws {
