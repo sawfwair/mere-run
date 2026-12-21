@@ -1,28 +1,21 @@
 # Model sources
 
-For provider cookbooks, prompt formats, and research gaps by managed model, see
-the [provider prompting guide tracker](./provider-prompting-guides.md).
+Run `mere.run model list --json` to see the models that the CLI recognizes,
+including companion checkpoints. To check the disk space and terms for a
+download, run `mere.run model pull <id> --preflight --json`.
 
-Weights reach `mere.run` in three ways, all local-first:
+| Where are your model files? | How to use them |
+| --- | --- |
+| In a Hugging Face snapshot in the catalog | Run `mere.run model pull <id>` to install the snapshot in the local model store. |
+| In a folder you want to keep in place | Use `mere.run model location` to register a read-only search path or associate a folder with a model ID. |
+| In a folder for a single run | Pass its path with `--model`, `--model-root`, or the equivalent option for the command. |
 
-- **Managed pulls**: cataloged Hugging Face snapshots that `mere.run model pull`
-  installs into the local model store.
-- **Registered locations**: read-only search roots or explicit canonical-ID
-  bindings that you manage with `mere.run model location`.
-- **Local paths**: a directory that you pass with `--model`, `--model-root`, or
-  the command's equivalent option.
+Local files can differ from the managed snapshot. When sharing results,
+include the source and revision or file hashes. For prompt formats and
+examples, see the [provider guides](./provider-prompting-guides.md).
 
-Use `mere.run model list --json` to see the inventory your CLI recognizes,
-including companion checkpoints. Check `mere.run model pull <id> --preflight --json`
-for download requirements. A local path can contain different weights from
-a managed snapshot. When sharing results, include the checkpoint source and
-the revision or file hashes you actually used.
-
-The canonical local model store is:
-
-```text
-~/Library/Application Support/MereRun/models
-```
+On macOS, the default model store is
+`~/Library/Application Support/MereRun/models`.
 
 To use a different store, set `MERERUN_MODELS_DIR` or pass `--models-root`.
 

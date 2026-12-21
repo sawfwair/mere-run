@@ -6,61 +6,76 @@ The format is based on Keep a Changelog.
 
 ## Unreleased
 
-- Fix [#745](https://github.com/sawfwair/mere-run/issues/745). LTX 2.5
-  `video retake --preserve-audio` now copies the original soundtrack without
-  re-encoding it. This applies to standard and HDR output.
+## 1.0.0 - 2026-12-21
 
-- **Open WebUI setup change.** The quickstart now defaults to loopback,
-  enables sign-in, and disables public registration. Set
-  `MERERUN_OPEN_WEBUI_ADMIN_PASSWORD` for the admin account. The CLI
-  generates a new API key for a local pair if you omit it. Reusing a
-  service or exposing the API beyond loopback requires your own key.
-  Plans and child process arguments omit credentials. Follow the
-  [migration instructions](docs/runtime/api-server.md#upgrade-an-existing-installation)
-  before reusing an older installation.
+### Upgrading from 0.86.0 on Mac
 
-- Generate Gaussian splats from one object photo with [native FLiTo](docs/runtime/vision.md#flito-object-splats)
-  in the CLI and macOS Studio. The three research-only checkpoints support
-  PLY and SPZ v3 export, an optional vertex-colored GLB, and directional
-  color in Studio's Metal preview.
-- Run the last two residual blocks of the shared TRELLIS structure decoder
-  before extracting occupied cells. This can change TRELLIS.2 reconstruction
-  results for the same input and seed.
-- **Swift SDK migration.** `ManagedModelID` (also `ModelResolver.ModelID`) is
-  now a struct. [Add a `default` branch](docs/repository-tour.md#matching-managed-model-ids-in-swift)
-  to exhaustive switches once so future model additions keep compiling.
-  Swift constant names and `allCases` order are unchanged. The `rawValue`
-  property returns the current catalog ID. Apply the same switch migration to
-  manifest engines, families and capabilities, `TextChatFamily`,
-  `ManagedModelValidationKind`, and `RuntimeServingEngine`.
-- `NativeChatRuntime` keeps its existing constructors. Replace associated-value
-  patterns with [typed generator access](docs/repository-tour.md#accessing-a-native-chat-generator),
+- **Installed models.** Leave your model folders and manifests in place.
+  All 228 previous IDs still work. The catalog keeps 204 names and maps
+  24 to [new checkpoint names](https://docs.mere.run/runtime/model-management#model-id-aliases).
+  Use the new names in scripts you write today. Run
+  `mere.run model capabilities --all --json` to see each model’s aliases.
+- **Open WebUI.** Back up your Docker volume. If you previously disabled
+  sign-in, start with a fresh volume. The quickstart now listens on loopback,
+  requires sign-in, and disables public registration. Set
+  `MERERUN_OPEN_WEBUI_ADMIN_PASSWORD` for the admin account. The CLI can
+  generate a key for a new local pair. Supply your own key to reuse a service
+  or expose the API beyond loopback. See [Upgrade an existing installation](https://docs.mere.run/runtime/api-server#upgrade-an-existing-installation).
+- **Swift SDK.** `ManagedModelID` (also `ModelResolver.ModelID`) is now a
+  struct. Its constants and `allCases` order stay the same. Its `rawValue`
+  returns the current catalog ID. [Add a default branch](https://docs.mere.run/repository-tour#matching-managed-model-ids-in-swift)
+  to exhaustive switches on model IDs, manifest engines, families and
+  capabilities, `TextChatFamily`, `ManagedModelValidationKind`, and
+  `RuntimeServingEngine`. Keep your `NativeChatRuntime` constructors.
+  Replace associated-value patterns with [typed generator access](https://docs.mere.run/repository-tour#accessing-a-native-chat-generator),
   `modelPath`, and `useStandalone`.
-- `TextChatFamily(managedModel:)` and capability routing now recognize previous
-  managed IDs through the same alias table as `ManagedModelID`.
-- Separate stereo music into 12 instrument-family stems (`drums`, `bass`,
-  `vocals`, `piano`, `ac_guitar`, `e_guitar`, `wind`, `pitched_perc`, `keys`,
-  `sitar`, `sfx`, `strings`) locally with Meta FAIR’s
-  [DeFormer](docs/runtime/music.md#source-separation-and-restoration) models
-  (`music separate --model music-separate-deformer-m`, `-s`, `-paper`, and
-  `-paper-adv`). The native Swift/MLX runtime reads Meta’s `.pt` checkpoints
-  directly with no Python or PyTorch runtime and supports `float16`,
-  `bfloat16`, and `float32` compute.
-- Run [Nemotron 3.5 Decision 8B](docs/runtime/nemotron-decision.md) on text or
-  JSON with `text decide --model text-decide-nemotron-3.5-8b-nvfp4`. The native
-  Swift runtime reads NVIDIA’s mixed NVFP4 and FP8 checkpoint. Each question
-  has an independent read by default. You can also share the state across
-  questions in a request.
-- The model catalog now names checkpoints by family, size, variant, and
-  precision where available. [Previous IDs](docs/runtime/model-management.md#model-id-aliases)
-  still work in commands and existing model stores. The JSON output of
-  `model capabilities` lists them under `aliases`.
-- [NemoChonk Nano Preview](docs/runtime/text.md#nemochonk-nano-preview) now
-  runs image prompts on Metal by default on supported Macs. Use
-  `--context-size 1048576` for the full window, including images and output.
-  Metal processes longer prompts in larger batches on newer GPUs. By default,
-  `api serve` reuses matching text prefixes in memory for follow-up questions.
+
+### Voice conversations
+
+- Talk hands-free in **Chat → Voice Router** in Studio. Interrupt a spoken
+  reply, link built-in or custom tools, and ask for confirmation before a
+  tool runs. Studio can read replies aloud with a local or system voice.
+- Open **Audio → Fish Realtime** or use `speech realtime` with
+  [Fish Audio Realtime1-Mini](https://docs.mere.run/runtime/speech#fish-realtime1-mini).
+  ATD detects when someone finishes speaking. Thinker answers questions
+  directly from the recording.
+- Use [Dialog-DCN](https://docs.mere.run/runtime/speech#classify-a-spoken-turn-with-dialog-dcn)
+  with `speech decide --voice-turn` or Voice Router to check whether the
+  speaker has finished, who they’re addressing, and their tone. The model
+  runs locally with Core ML.
+
+### Chat and decisions
+
+- Ask [Muse Glimmer 1.5 INT4](https://docs.mere.run/runtime/text#glimmer-1-5-int4)
+  about text or images. The native Swift and MLX runtime reads Meta’s packed
+  weights directly. One pull installs the model and its DFlash-2 assistant.
+- Run [NemoChonk Nano Preview](https://docs.mere.run/runtime/text#nemochonk-nano-preview)
+  on text and images. Supported Macs use Metal by default for image prompts.
+  Set `--context-size 1048576` for the full window, including images and output.
+  The API server reuses matching text prefixes in memory by default.
   Set `MERERUN_NEMOCHONK_PREFIX_KV_CACHE=0` to disable reuse.
+- Classify text or JSON with [Nemotron 3.5 Decision 8B](https://docs.mere.run/runtime/nemotron-decision)
+  using `text decide --model text-decide-nemotron-3.5-8b-nvfp4`. Each question
+  gets an independent read by default. You can share state across questions.
+- [Fused benchmarks](https://docs.mere.run/benchmark-fused) use native
+  profiles for NemoChonk and Glimmer. This release also fixes Python scoring.
+
+### Creative tools
+
+- Change the picture in an [LTX 2.5 retake](https://docs.mere.run/runtime/video#retake-a-region)
+  with `video retake --preserve-audio`. Standard and HDR exports now copy
+  the first audio track without re-encoding it. This fixes [#745](https://github.com/sawfwair/mere-run/issues/745).
+- Split stereo music into 12 instrument stems with [DeFormer](https://docs.mere.run/runtime/music#source-separation-and-restoration).
+  Run `music separate --model music-separate-deformer-m` or choose the model
+  in Studio. The Swift and MLX runtime reads Meta’s checkpoints directly.
+- Turn one object photo into a Gaussian splat with [FLiTo](https://docs.mere.run/runtime/vision#flito-object-splats).
+  The three research-only checkpoints support PLY and SPZ v3 export,
+  an optional vertex-colored GLB, and directional color in Studio.
+  TRELLIS.2 now runs the final two residual blocks of its structure decoder,
+  which can change the result for the same input and seed.
+- Try the [Creative Annual](https://mere.run/showcase/). Explore 28 studies,
+  follow a [ticket request](https://mere.run/workflow/) through a local workflow,
+  or [find two doors in a photo](https://docs.mere.run/showcase) on your Mac.
 
 ## 0.86.0 - 2026-12-16
 

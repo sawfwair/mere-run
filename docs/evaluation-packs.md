@@ -1,10 +1,10 @@
 # External evaluation packs
 
-External evaluation packs let a separate repository use `mere.run`'s local model
-runtime, adapters, logprobs, scoring lifecycle, gates, and promotion receipts
-without moving that repository's content into `mere.run`.
+Keep test cases in your own repository and point `mere.run` at the pack.
+You can compare local models and adapters on the same questions, inspect
+token log probabilities, and save the scores and promotion decision.
 
-Packs draw an ownership boundary, not a packaging convention:
+The pack and the runtime have separate responsibilities.
 
 - `mere.run` owns the generic schema, validation, execution, checkpointing,
   calibration, and receipt formats.
@@ -21,6 +21,8 @@ grounding, segmentation, optical character recognition (OCR), and training use
 separate commands.
 
 ## Lifecycle
+
+Try the [Press 9 evaluation](https://mere.run/showcase/#evaluation-receipts) on a fictional print-shop job sheet. The same eight questions run twice with different token limits. Download both reports to inspect the visible answers and grades.
 
 Validate and content-address a pack without loading a model:
 
@@ -215,6 +217,8 @@ uses the shared structured-output capability checks. Omit `response_format`,
 or set it to `text`, for unconstrained text.
 
 ## Scorers and gates
+
+[Compare two evaluation reports](https://mere.run/showcase/#evaluation-receipts) against the same gate. One promotion failed. The other produced a receipt.
 
 The built-in assertion scorer doesn't launch another process. An
 `external-process` scorer must be a declared, executable file inside the pack,

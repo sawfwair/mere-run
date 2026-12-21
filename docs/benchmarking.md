@@ -1,14 +1,12 @@
 # Benchmarking
 
-Use the `mere.run model benchmark` lanes to answer one question: on *this*
-machine, is this model better than the alternative? They compare installed
-models, verify runtime changes, and catch regressions before you claim
-support.
+To compare installed models or test a runtime change on your Mac, choose a
+benchmark that measures the task you care about. Run it with the same inputs
+and settings for each model. Results describe that machine and workload.
 
-They aren't public leaderboards and don't try to be. This page helps you pick a
-lane and read its results. For every flag, see the generated
-[CLI reference](./cli.md) or run `mere.run model benchmark <lane> --help`.
-Completed runs are listed in [Benchmark reports](#benchmark-reports).
+See [Benchmark reports](#benchmark-reports) for completed runs. For the
+options each benchmark accepts, see the [CLI reference](./cli.md) or run
+`mere.run model benchmark <lane> --help`.
 
 ## Benchmark map
 
@@ -98,8 +96,9 @@ two checksum-verified repository recordings and scores transcripts against their
 references. Its default two sessions reverse model and recording order. Run
 `--dry-run` to inspect paths and commands; missing checkpoints and failed runs
 are reported explicitly. Use `--keep-awake` to hold temporary macOS display and
-system idle-sleep assertions while each benchmark process runs. Word error rates from two recordings are a local
-sanity check, not a corpus-wide model ranking.
+system idle-sleep assertions while each benchmark process runs. Use the word error rates from these two recordings to check
+your setup. To compare models across speakers and recording conditions,
+test them on a larger collection.
 
 ## H3-Image timing
 

@@ -283,6 +283,12 @@ error.
 
 ### Confirm tool calls across recorded turns
 
+In [Make that Friday](https://mere.run/showcase/#friday), the
+speaker changes the rehearsal date before confirming a note. Compare the
+returned calls with a cancellation. The recordings use synthetic speech
+and a [Mac source build](https://github.com/sawfwair/mere-run/commit/f52e94ee0cdeface49f23bc342c60970e9bffe9c).
+The hands-free Studio update landed after the 0.86.0 release.
+
 To use a tool session in Studio's **Route recorded conversation** view or
 from the CLI, add a nonempty `tools` array and `"tool_session": {}` to the
 conversation manifest. Leave `tool_choice` unset or set it to `"auto"`.
@@ -300,6 +306,11 @@ decline it without a Gemma request. A correction uses one request and requires
 a new confirmation. A brief ambiguous reply such as “go” repeats the same
 confirmation question. An unrelated answer, a missing draft, or a changed
 confirmation question cannot release an earlier draft.
+
+Use a direct reply such as “Confirm” or “Cancel that” when testing this flow.
+The router checks the whole transcript. In the Night Jazz example, “Yes,
+confirm” produced another confirmation question. A longer refusal got a
+written reply with the status `answered`. Neither reply released a call.
 
 Read `tool_session_status` and `model_requests` in the result. Only dispatch
 `reply.tool_calls` when the status is `confirmed`. Keep the returned state

@@ -1,12 +1,14 @@
 # Speech runtime
 
-Read text aloud, clone a voice from a short reference clip and save it for
-reuse, transcribe a file or a live microphone, and identify who spoke when in a
-recording. Four automatic speech recognition (ASR) backends and two
-speaker-diarization backends are available. Every operation runs locally, so
-the audio doesn't leave the machine.
+Use `speech synthesize` to read a script aloud. To reuse a voice, save a
+profile from a reference clip you have permission to use.
 
-Two ASR backends have their own pages:
+You can transcribe a file or microphone input and label the speakers in a
+recording. Local inference keeps the audio on your machine. Choose from
+four automatic speech recognition (ASR) backends and two speaker
+diarization backends.
+
+Two ASR guides cover model-specific setup.
 
 - [Native Whistle](./whistle.md) covers the compact seven-language model,
   beam search, keyword biasing, and live transcription.
@@ -21,7 +23,7 @@ example, a voice assistant can check whether someone has finished speaking
 and whether they're talking to the assistant. Use [transcription](#transcribe-audio)
 if you need the spoken words.
 
-On an Apple silicon Mac running macOS 15 or later, save a recording as
+On an Apple Silicon Mac running macOS 15 or later, save a recording as
 `caller.wav` and install the Core ML checkpoint. The first inference can
 take longer while Core ML compiles the model for this Mac.
 
@@ -274,35 +276,40 @@ audio path as JSON on stdout. Haru-4B downloads about 10.56 GB.
 
 ## macOS Studio
 
-**Voice ▸ Speak** is the prompt task for
-synthesis, styled or cloned: attaching a reference recording to its composer
-well (or picking a saved voice in the inspector) is clone mode, with streaming
-chunk controls and language selection. For Breeze TTS 2 cloning, enter the exact
-reference transcript in the inspector. Breeze TTS 2 also accepts a voice
-instruction with a reference recording for voice direction. With the CustomVoice
-model selected, the inspector offers its named speakers. **Voice ▸ Voices** is the Manage page
-for saved voices — a list, a detail that plays the reference and shows its
-transcript, Delete behind a confirmation, and New voice, which records or
-attaches a reference and runs `speech profile create`.
+To make a speech clip, open **Voice > Speak** and enter the text. Choose a
+language and adjust the streaming chunk size. For CustomVoice, pick a speaker
+in the inspector.
 
-**Audio ▸ Transcribe** shows the timestamped transcript beside the recording's
-waveform, with a Timeline and a raw JSON view, and saves the transcript as a
-durable artifact. **Audio ▸ Speakers** is `speech diarize` on the same
-surface: the recording in the well, Sortformer or Nemotron 3 from the model
-chip, the output format and Nemotron 3 input buffer as chips, the segment
-controls in the inspector, and a JSON or RTTM timeline drawn as speaker lanes
-and turn rows. **Audio ▸ Live** is a Session page over `speech listen`
-transcription and `speech diarize-live` speaker activity: it lists capture
-devices through the CLI, streams results as they arrive, stops the CLI the way
-Ctrl-C does, and files the session's text as the run's artifact. Every run
-uses the public CLI contract and stays in the Library.
+To clone a voice, attach a reference recording or choose a saved voice in the
+inspector. If you use Breeze TTS 2, enter the exact transcript of the recording.
+You can also give Breeze instructions about how to deliver the lines.
 
-The packaged app declares `NSMicrophoneUsageDescription` and signs both the app
-and embedded CLI with the audio-input entitlement. Recording is local; granting
-microphone access does not enable a network upload path.
+Open **Voice > Voices** to play a saved reference, read its transcript, or
+delete it after confirming. To add a voice, choose **New voice** and record or
+attach a sample. Studio runs `speech profile create`.
 
-Cohere Transcribe 2 and Nano use the original BF16 checkpoints for native MLX file
-transcription. Install either model explicitly with `mere.run model pull`:
+To change a recording with a written instruction, use
+[Voice > Edit](./audio.md#generate-or-edit-speech-with-auk).
+
+To work with a recording, choose **Audio** in the sidebar.
+
+| Task | What you can do |
+| --- | --- |
+| **Transcribe** | Match the timestamped transcript to the waveform. Check the timeline or open the raw JSON. |
+| **Speakers** | Choose Sortformer or Nemotron 3 for `speech diarize`. Select JSON or RTTM, set the Nemotron 3 input buffer if needed, and adjust the segments in the inspector. The timeline shows each speaker’s turns. |
+| **Fish Realtime** | [Detect turns or respond to a recording](#fish-realtime1-mini). |
+| **Enhance** | [Extend the bandwidth of a recording](./audio.md#enhance-audio-bandwidth). |
+| **Live** | Choose a capture device. Follow the transcript from `speech listen` or speaker activity from `speech diarize-live`. Stopping the session has the same effect as pressing **Control-C** in Terminal. |
+
+The **Library** keeps each run, including the text from a live session.
+Microphone recordings stay on your Mac. The packaged app declares
+`NSMicrophoneUsageDescription`. Both the app and its bundled CLI have the
+audio input entitlement.
+
+### Transcribe a file with Cohere
+
+Cohere Transcribe 2 and Nano use the original BF16 checkpoints with MLX.
+Install the model you want to use before transcribing the recording.
 
 ```bash
 mere.run model pull speech-asr-cohere-transcribe-2-nano
@@ -315,8 +322,8 @@ mere.run speech transcribe meeting.wav --model speech-asr-cohere-transcribe-2 --
 Use a local snapshot directory or either published Hugging Face repository ID
 with `--model`. `--backend cohere` defaults to Nano. Verbatim transcription and
 word timestamps are enabled by default. Use `--cohere-mode clean` to remove
-disfluencies or `--no-timestamps` to return just the transcript. Omitting
-`--language` lets the model recognize the spoken language automatically.
+disfluencies or `--no-timestamps` to return only the transcript. Omit
+`--language` to detect the language automatically.
 
 SOV-Transcribe-1 provides native file transcription in seven European languages
 with natural-language instructions and optional DFlash decoding. Install its
@@ -374,6 +381,8 @@ swift run mere.run speech synthesize \
 ```
 
 ### Transcribe audio
+
+Compare [a listening exercise and its transcript](https://mere.run/showcase/#announcement). Download the synthesized WAV to test the same phrase with another speech recognizer.
 
 The [November 2026 transcription comparison](../qualification/asr-comparison-2026-11-13.md)
 reports latency and word errors for five model families on two recordings.
@@ -625,6 +634,8 @@ speaker activity during capture, use Nemotron 3 with
 [`speech diarize-live`](#diarize-live-audio).
 
 ### Diarize with Nemotron 3
+
+[Listen to two synthetic speakers](https://mere.run/showcase/#announcement). Select a line to seek to the segment that Nemotron assigned to that speaker.
 
 Pull the released Nemotron 3 checkpoint after reviewing its OpenMDW-1.1 terms:
 

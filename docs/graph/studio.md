@@ -1,15 +1,13 @@
 # Graph Studio
 
-Use Mere Graph Studio to build workflows on a canvas instead of writing JSON by
-hand. Graph Studio is the visual editor and run console for the `mere.run`
-Graph v2 runtime. Use either the hosted app at
-[studio.mere.run](https://studio.mere.run/) or the cross-platform Tauri 2
-desktop build for macOS, Windows, and Linux.
+Build a workflow on the [Graph Studio canvas](https://studio.mere.run/).
+You can use the web app or install the Tauri 2 desktop app on macOS, Windows,
+or Linux.
 
-Studio is a client, not a second engine. It authors exactly the typed graph,
-inputs, and immutable job bundle that the CLI validates and executes locally,
-over SSH, or through Relay. A workflow that you draw in Studio runs headless
-everywhere else, unchanged.
+Graph Studio edits workflows and monitors runs. The Graph v2 runtime executes
+them. You can run the same workflow from the CLI without opening Studio.
+The CLI validates the graph and inputs, then runs the job bundle on this
+machine, over SSH, or through Relay.
 
 ## Graph v2 versus `schema_version: 1`
 
@@ -90,6 +88,13 @@ platform configuration directory, and authenticates its Relay WebSocket with
 a bearer token. Desktop local mode does none of this.
 
 ## The project model
+
+[Download the Night Jazz project](https://mere.run/workflow/#graph)
+to compare a saved canvas with its JSON graph. To run it in desktop Studio,
+select `request.rtf` for the `booking` input. The
+[setup instructions](https://mere.run/workflow/#run) cover the
+document plugin and model downloads. You can also run the exported graph
+with the CLI.
 
 Studio keeps editor state outside the executable graph:
 

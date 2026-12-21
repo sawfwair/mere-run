@@ -1,13 +1,12 @@
 # Portable workflows
 
-Describe a job once as a typed graph. The same bundle then runs on your laptop,
-over Secure Shell (SSH) on a graphics processing unit (GPU) host, or across a
-relay fleet with the same resolved seeds, fingerprints, and execution contract.
+Build a workflow in [Graph Studio](./graph/studio.md) or write the graph in
+JSON. Run the same job on your Mac, on another machine over Secure Shell
+(SSH), or on a Relay node.
 
-Workflows are immutable and headless. Executor profiles, tokens, URLs, and
-machine paths stay outside the bundle. Visual editors such as
-[Graph Studio](./graph/studio.md) author these documents, but this page, not
-the canvas, defines how they execute.
+The CLI packages the graph and its inputs in an immutable bundle. It keeps
+the same seeds and fingerprints on every host. Executor profiles, tokens,
+URLs, and machine-specific paths stay outside the bundle.
 
 ## Graph v2 runtime and v1 contract
 
@@ -428,6 +427,12 @@ For independent input sets, use [fleet workflow batches](./workflow-batches.md).
 
 ## Relay execution
 
+[Follow a ticket request through Relay](https://mere.run/workflow/#relay). The example pairs a client and a worker on the same Mac and verifies the returned file.
+
+The [Relay example](https://relay.mere.run/) shows how a job reaches a machine
+with the required models. To edit a workflow before you submit it, open the
+[Graph Studio canvas](https://studio.mere.run/).
+
 ```bash
 mere.run graph submit workflow.json \
   --inputs-json inputs.json \
@@ -523,14 +528,16 @@ It identifies every connected device and reports concrete blockers such as a
 legacy worker, fleet policy, busy state, contract or worker version, missing
 node kind or model, accelerator backend or memory, and available disk.
 
-The macOS Studio app exposes this as the **Runs** domain in its sidebar. It
-discovers local run folders and structured reports, lists recent Relay jobs,
-polls inspection state, shows artifact inventories, reveals local runs, and
-offers verified fetch, cancellation, and immutable Relay retry. The Command
-Console window remains available for raw arguments and JSON streaming.
+In Studio on macOS, open **Runs** to inspect a local run or download the
+results of a Relay job. Studio checks for updates and lists the files each
+run produced. You can reveal a local run in Finder, cancel a job, or retry it
+with the original bundle. Studio verifies downloaded files.
 
-Relay profile setup and device authorization also stay on the public
-`executor add relay`, `executor auth-status`, and `executor login` contracts.
+To enter CLI arguments or watch JSON output, open **Command Console**.
+
+Studio uses the same CLI commands for Relay profiles and device authorization
+as the terminal does (`executor add relay`, `executor auth-status`, and
+`executor login`).
 Studio streams the CLI's approval URL, opens it after you choose **Sign
 In**, and never reads or stores bearer credentials itself.
 

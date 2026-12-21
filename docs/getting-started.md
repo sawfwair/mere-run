@@ -1,10 +1,12 @@
 # Getting started
 
-On an Apple Silicon Mac running macOS 15 or later, you can use Studio, the
-terminal, or both. This guide walks you through generating a short speech
-clip and checking the result. You'll need an internet connection for the
-initial download. To use the terminal examples, choose a directory where
-you can write the output files.
+Make a recording of “Hello from my Mac” with Phonon 31m. You can use
+[Studio](#make-a-speech-clip-in-studio) or [Terminal](#pull-a-model). The
+model download is about 103 MB.
+
+You need an Apple Silicon Mac running macOS 15 or later and an internet
+connection for the first download. For the terminal commands, open a folder
+where you can save files.
 
 - [Install Studio and the CLI](#install-studio-and-the-cli) for the signed Mac build.
 - [Build the package](#build-the-package) if you're working in a source checkout.
@@ -15,9 +17,10 @@ you can write the output files.
 
 1. Download the signed disk image from [mere.run releases](https://mere.run/releases).
 2. Open the disk image, drag `MereRun.app` to **Applications**, and open the app.
-3. To use the terminal examples, choose **Settings > Advanced > Install CLI**.
-   Studio uses its bundled CLI even if you skip this step.
-4. Open a new terminal and check which executable your shell finds.
+3. If you plan to use only Studio, [make a speech clip](#make-a-speech-clip-in-studio).
+   Studio includes its own copy of the command-line interface (CLI).
+4. To use Terminal, choose **Settings > Advanced > Install CLI** in Studio.
+5. Open a new terminal window and check which executable your shell finds.
 
    ```bash
    command -v mere.run
@@ -29,17 +32,16 @@ If the first command returns no path, check the CLI status and installation
 path in **Settings > Advanced**. If the path points to an older copy, check
 `type -a mere.run` and the order of directories in your shell's `PATH`.
 
-These docs describe the source tree. A signed build may have a different
-command set or model catalog. Check `mere.run COMMAND --help` for an installed
-command and `mere.run model list` for model IDs. See the
+Your installed version might differ from the source tree. To check an
+installed command, run `mere.run COMMAND --help`. For model IDs, run
+`mere.run model list`. See the
 [model ID migration table](./runtime/model-management.md#model-id-aliases)
 for renamed checkpoints. You can leave existing model directories in place.
 See [Troubleshoot on Mac](./troubleshooting.md) for setup and download errors.
 
 ## Make a speech clip in Studio
 
-You can try Phonon 31m, a 103 MB English speech model, entirely in Studio.
-If you prefer the terminal, [pull the model with the CLI](#pull-a-model).
+Use the default English voice for your first clip.
 
 1. In **Models**, select **Download…** and search for `Phonon`. If the
    model is already installed, skip to step 3.
@@ -54,9 +56,8 @@ recording, choose a [speech model that supports it](./runtime/speech.md#synthesi
 
 ## Pull a model
 
-Phonon 31m synthesizes English speech. The download is about 103 MB. If
-you want to use an external drive, [choose the model store](#choose-a-model-store-location)
-before the first download.
+If you plan to use an external drive, [choose the model store](#choose-a-model-store-location)
+before you download Phonon 31m.
 
 1. Check the download plan. This command reports the source, support,
    disk requirements, and install state without fetching the weights.
@@ -312,7 +313,7 @@ brew install swiftlint ripgrep
 The check script prepares the pinned MLX sources, selects Xcode's Metal
 toolchain, builds the package, and runs tests and CLI checks. For a
 [development build](./development-workflow.md) with a configured toolchain,
-you can build just the CLI.
+you can build the CLI alone.
 
 ```bash
 python3 scripts/prepare_mlx.py
@@ -340,11 +341,13 @@ app_path="$(./scripts/build_mere_run_app.sh debug)"
 open "$app_path"
 ```
 
-Choose a task in the sidebar. Use the composer to start a run and the
-Library to inspect saved results. Press **Option-Command-C** to see the
-command for a generation in Command View. Open **Window > Command Console** to run a CLI
-command in Studio. **Settings > Advanced** shows the CLI path and lets
-you install the optional `use-mere-run` skill.
+Choose a task in the sidebar and start a run in the composer. Open the
+**Library** to inspect your results.
+
+- Press **Option-Command-C** to see the command for your current settings.
+- Choose **Window > Command Console** to run a CLI command in Studio.
+- Open **Settings > Advanced** to check the CLI path or install the optional
+  `use-mere-run` skill.
 
 For signed builds, use **MereRun > Check for Updates…** to check for an
 update. The app and its bundled CLI update together. Check the terminal
@@ -370,33 +373,33 @@ the [CLI reference](./cli.md). For options in your build, run
 <!-- BEGIN GENERATED: CLI TOP LEVEL -->
 | Command | Purpose |
 | --- | --- |
-| [`mere.run guide`](/cookbooks) | Read offline mere.run command cookbooks. |
-| [`mere.run catalog`](/cli) | Inspect the machine-readable command capability contract. |
-| [`mere.run image`](/runtime/image) | Generate and validate image models. |
-| [`mere.run text`](/runtime/text) | Run local chat, code, embedding, anonymization, classification, and decision workflows. |
-| [`mere.run speech`](/runtime/speech) | Synthesize, transcribe, diarize, converse, and manage voice profiles. |
-| [`mere.run vision`](/runtime/vision) | Analyze visual media, extract text, and convert raster images to SVG. |
-| [`mere.run geo`](/runtime/geo) | Run native geospatial inference models on local Earth-observation data. |
+| [`mere.run guide`](/cookbooks) | Read command examples and model guides offline. |
+| [`mere.run catalog`](/cli) | List commands and check which options a model supports. |
+| [`mere.run image`](/runtime/image) | Generate and edit images, train adapters, and validate image models. |
+| [`mere.run text`](/runtime/text) | Chat, write code, embed text, redact personal information, and classify or extract data. |
+| [`mere.run speech`](/runtime/speech) | Generate speech, transcribe recordings, label speakers, and manage voice profiles. |
+| [`mere.run vision`](/runtime/vision) | Find objects, read text, estimate depth, and build 3D models from images. |
+| [`mere.run geo`](/runtime/geo) | Analyze satellite observations stored on this machine. |
 | [`mere.run audio`](/runtime/audio) | Generate, edit, and enhance audio locally. |
-| [`mere.run music`](/runtime/music) | Generate, accompany, analyze, transcribe, and separate music locally. |
-| [`mere.run sfx`](/runtime/sfx) | Generate sound effects locally. |
-| [`mere.run video`](/runtime/video) | Generate and understand video with native Swift/MLX pipelines. |
-| [`mere.run world`](/runtime/world) | Run persistent local conditioned-video world sessions. |
-| [`mere.run graph`](/workflows) | Validate, materialize, run, and submit portable workflow graphs. |
-| [`mere.run executor`](/workflows#executor-profiles) | Manage local, SSH, and relay workflow executors. |
-| [`mere.run relay`](/workflows#direct-relay-relay-serve) | Host the relay API surface directly on this machine. |
-| [`mere.run run`](/workflows#run-directories) | Inspect durable mere.run workflow reports and run directories. |
-| [`mere.run eval`](/evaluation-packs) | Run reproducible evaluations from external, content-addressed packs. |
-| [`mere.run model`](/runtime/model-management) | List, pull, locate, remove, inspect, optimize, and clean up models. |
-| [`mere.run adapter`](/runtime/model-management) | List and pull verified LoRA adapters. |
-| [`mere.run status`](/runtime/model-management) | Show local server, loaded model, and installed model status. |
+| [`mere.run music`](/runtime/music) | Compose music, add accompaniment, transcribe notes, and separate tracks. |
+| [`mere.run sfx`](/runtime/sfx) | Generate sound effects from a description or video. |
+| [`mere.run video`](/runtime/video) | Generate, edit, and analyze video locally. |
+| [`mere.run world`](/runtime/world) | Start a server that remembers where you are as you move through a generated scene. |
+| [`mere.run graph`](/workflows) | Check a workflow, package its inputs, and run it locally or remotely. |
+| [`mere.run executor`](/workflows#executor-profiles) | Manage the machines that run workflows locally, over SSH, or through Relay. |
+| [`mere.run relay`](/workflows#direct-relay-relay-serve) | Host the Relay API on this machine. |
+| [`mere.run run`](/workflows#run-directories) | Find past runs and inspect their reports and output files. |
+| [`mere.run eval`](/evaluation-packs) | Compare models on the same set of evaluation cases. |
+| [`mere.run model`](/runtime/model-management) | Find, download, and manage local models. |
+| [`mere.run adapter`](/runtime/model-management) | Find and download verified LoRA adapters. |
+| [`mere.run status`](/runtime/model-management) | Check the local server and see which models are installed or loaded. |
 | [`mere.run gate`](/gate) | Run the end-to-end quality gate against installed models. |
-| [`mere.run config`](/configuration) | Get and set persisted mere.run configuration (e.g. Hugging Face token). |
-| [`mere.run api`](/runtime/api-server) | Serve local models through API surfaces. |
-| [`mere.run open-webui`](/runtime/api-server#open-webui-companion) | Start the optional Open WebUI companion against a local mere.run API. |
+| [`mere.run config`](/configuration) | Read or change saved settings, such as your Hugging Face token. |
+| [`mere.run api`](/runtime/api-server) | Serve local models through the OpenAI-compatible API and the Messages API. |
+| [`mere.run open-webui`](/runtime/api-server#open-webui-companion) | Connect Open WebUI to the local mere.run server. |
 | [`mere.run plugin`](/plugins) | Discover and install official mere.run companion plugins. |
-| [`mere.run setup`](/getting-started) | Choose a guided, BYOA, or manual mere.run setup path. |
-| [`mere.run agent`](/getting-started) | Install and start the optional guided local setup agent. |
+| [`mere.run setup`](/getting-started) | Set up mere.run manually, with the built-in agent, or with your own agent. |
+| [`mere.run agent`](/getting-started) | Install and start the local setup agent. |
 <!-- END GENERATED: CLI TOP LEVEL -->
 
 ## What to read next

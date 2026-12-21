@@ -1,14 +1,15 @@
 # Geospatial runtime
 
-`mere.run geo` runs Earth-observation models on tensors you prepare. It
-produces flood and fire class scores for satellite tiles, and embeddings for
-Sentinel time series and multisensor imagery. You can carry the resulting
-candidates or embeddings into your own evidence process.
+Use `mere.run geo` to score satellite tiles for flood or fire classes. For
+a time series or an image from multiple sensors, you can also generate
+embeddings for comparison.
 
-Your workflow owns acquisition, cloud masking, reprojection, tiling,
-georeferencing, source citations, and analyst review. mere.run owns immutable
-model provenance, native Swift/MLX execution, hardware-aware model selection,
-and machine-readable outputs.
+Prepare the input tensors before running a model. You need to acquire the
+imagery, mask clouds, reproject and tile the data, and keep the geographic
+coordinates and citations. Review the results against other evidence.
+
+mere.run selects a model for your hardware, records its source and revision,
+and runs it locally with Swift and MLX.
 
 ## Commands and models
 
@@ -140,7 +141,7 @@ ceiling below 32 GB of unified memory.
 
 `geo olmoearth` accepts one or more primary OlmoEarth imagery modalities and
 emits a spatial feature grid for each one. You can try the
-[harbour example](https://mere.run/showcase/#earth-observation-proof)
+[Map fields in western Kansas](https://mere.run/showcase/#earth-observation-proof)
 with a Sentinel-2 input.
 
 The managed pull supplies the upstream PyTorch weights. Convert them once
