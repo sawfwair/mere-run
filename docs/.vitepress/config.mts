@@ -2,6 +2,7 @@ import { defineConfig } from 'vitepress'
 import { existsSync } from 'node:fs'
 import { cp } from 'node:fs/promises'
 import { join } from 'node:path'
+import { fileURLToPath } from 'node:url'
 import { checkSite } from './check-site.mjs'
 import { mereMarkdown } from './theme/mere/markdown'
 
@@ -51,6 +52,11 @@ export default defineConfig({
         { recursive: true }
       )
     }
+    await cp(
+      fileURLToPath(new URL('../../design/nouveau/fonts', import.meta.url)),
+      join(config.outDir, 'fonts'),
+      { recursive: true, filter: path => !path.endsWith('.woff2') }
+    )
     await checkSite(config)
   },
   srcExclude: [

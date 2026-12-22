@@ -14,6 +14,7 @@ mere-run/
   apps/
     macos/              optional macOS Studio (StudioKit, StudioUI, MereRunStudio)
     ios/                XcodeGen-managed iOS Studio app
+  design/nouveau/       colors, fonts, and wordmark shared by the docs and mere.run
   docs/                 VitePress documentation site
   scripts/              validation, packaging, conversion, and qualification scripts
   vendor/               vendored native runtimes and the MLX shader bundle
