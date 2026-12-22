@@ -119,7 +119,7 @@ jobs:
               ios_required=false
               for path in "${changed_files[@]}"; do
                 case "$path" in
-                  docs/*|README.md|CHANGELOG.md|CODEBASE.md|CONTRIBUTING.md|SECURITY.md|LICENSE|package.json|pnpm-lock.yaml|pnpm-workspace.yaml|.github/workflows/docs.yml)
+                  docs/*|design/*|README.md|CHANGELOG.md|CODEBASE.md|CONTRIBUTING.md|SECURITY.md|LICENSE|package.json|pnpm-lock.yaml|pnpm-workspace.yaml|.github/workflows/docs.yml)
                     ;;
                   *)
                     code_required=true
@@ -185,7 +185,7 @@ jobs:
                     ;;
                   # The documentation checks are platform independent and run in
                   # the macOS job in both lanes.
-                  docs/*|*.md|LICENSE|package.json|pnpm-lock.yaml|pnpm-workspace.yaml)
+                  docs/*|design/*|*.md|LICENSE|package.json|pnpm-lock.yaml|pnpm-workspace.yaml)
                     record_category docs
                     ;;
                   # Not compiled by Package.swift; the app bundle build in both

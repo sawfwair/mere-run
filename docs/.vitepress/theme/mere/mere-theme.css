@@ -1,27 +1,28 @@
 /* Nouveau in VitePress. The same tokens also apply to the search dialog,
    which VitePress mounts outside the theme layout. */
+@import '../../../../design/nouveau/nouveau.css';
 @import './fonts.css';
 
 :root {
   --mere-canvas: var(--paper);
-  --mere-paper: #fffdf9;
-  --mere-surface: #f4f1e9;
-  --mere-surface-raised: #eeebe2;
-  --mere-surface-muted: #ebe7dc;
+  --mere-paper: var(--sheet);
+  --mere-surface: var(--surface);
+  --mere-surface-raised: var(--raised);
+  --mere-surface-muted: var(--inset);
   --mere-ink: var(--ink);
   --mere-ink-soft: var(--soft);
   --mere-ink-muted: var(--faint);
   --mere-line: var(--line);
   --mere-line-soft: color-mix(in srgb, var(--line) 72%, transparent);
-  --mere-line-strong: #aea797;
+  --mere-line-strong: var(--line-strong);
   --mere-accent: var(--accent);
   --mere-accent-soft: color-mix(in srgb, var(--accent) 9%, transparent);
-  --mere-accent-hover: #103f2e;
-  --mere-accent-contrast: var(--paper);
-  --mere-warning: #805819;
-  --mere-danger: #A84E2C;
+  --mere-accent-hover: var(--accent-hover);
+  --mere-accent-contrast: var(--on-accent);
+  --mere-warning: var(--warning);
+  --mere-danger: var(--danger);
   --mere-plum: #6E3878;
-  --mere-focus: #1C7373;
+  --mere-focus: var(--focus);
   --mere-shadow: 0 24px 64px color-mix(in oklch, var(--mere-ink) 13%, transparent);
   --mere-shadow-soft: 0 12px 32px color-mix(in oklch, var(--mere-ink) 8%, transparent);
 
@@ -32,7 +33,7 @@
   --mere-code-ink: #DCDAD1;
   --mere-code-muted: #939C90;
   --mere-code-faint: #adb3a5;
-  --mere-code-key: var(--mere-key-dark, #8dd7ac);
+  --mere-code-key: var(--mere-key-dark, var(--accent-on-dark));
   --mere-code-green: #A6D9AE;
   --mere-code-red: #EC9E92;
   --mere-code-gold: #E5C97F;
@@ -98,24 +99,8 @@
 }
 
 .dark {
-  --paper: #1c1d19;
-  --ink: #faf6ea;
-  --soft: #d4cfc2;
-  --faint: #b4b1a4;
-  --line: #464941;
-  --accent: #8dd7ac;
-  --mere-paper: #242620;
-  --mere-surface: #292b25;
-  --mere-surface-raised: #30332b;
-  --mere-surface-muted: #363930;
-  --mere-line-strong: #77796e;
-  --mere-accent-hover: #b8edcc;
-  --mere-accent-contrast: var(--paper);
   --mere-accent-soft: color-mix(in srgb, var(--accent) 12%, transparent);
-  --mere-warning: oklch(78% 0.1 72);
-  --mere-danger: oklch(72% 0.13 30);
   --mere-plum: oklch(75% 0.09 320);
-  --mere-focus: oklch(75% 0.09 190);
   --mere-shadow: 0 18px 42px color-mix(in oklch, oklch(7% 0.01 165) 46%, transparent);
   --mere-shadow-soft: 0 10px 26px color-mix(in oklch, oklch(7% 0.01 165) 30%, transparent);
 
@@ -129,8 +114,8 @@
 
 .mere-docs-theme {
   --mere-accent: var(--mere-key, var(--accent));
-  --mere-accent-hover: var(--mere-key-hover, #103f2e);
-  --mere-accent-contrast: var(--mere-key-contrast, #FCFCFB);
+  --mere-accent-hover: var(--mere-key-hover, var(--accent-hover));
+  --mere-accent-contrast: var(--mere-key-contrast, var(--on-accent));
   --mere-accent-soft: color-mix(in oklch, var(--mere-accent) 11%, transparent);
   --vp-c-brand-1: var(--mere-accent);
   --vp-c-brand-2: var(--mere-accent-hover);
@@ -143,8 +128,8 @@
 
 .dark .mere-docs-theme {
   --mere-accent: var(--mere-key-dark, var(--accent));
-  --mere-accent-hover: var(--mere-key-dark-hover, #b8edcc);
-  --mere-accent-contrast: var(--mere-key-dark-contrast, #171714);
+  --mere-accent-hover: var(--mere-key-dark-hover, var(--accent-hover));
+  --mere-accent-contrast: var(--mere-key-dark-contrast, var(--on-accent));
   --mere-accent-soft: color-mix(in oklch, var(--mere-accent) 15%, transparent);
 }
 

@@ -1,4 +1,7 @@
 import { inject, type App, type InjectionKey } from 'vue'
+import nouveau from '../../../../design/nouveau/tokens.json'
+
+const { accent, 'accent-hover': accentHover, 'on-accent': onAccent } = nouveau.color
 
 export type MereAtlasAccent = 'green' | 'blue' | 'plum' | 'copper'
 
@@ -51,7 +54,9 @@ export const mereDocsKeyColors = {
   projects: defineMereDocsKeyColor('#7A5B2A', '#614820', '#D8B876', '#E7D09B'),
   zone: defineMereDocsKeyColor('#733E93', '#5B3175', '#C9A0EC', '#DDC0F4'),
   deliver: defineMereDocsKeyColor('#A1661B', '#805014', '#E6BE6D', '#F0D493', '#171714', '#171714'),
-  run: defineMereDocsKeyColor('#185e43', '#103f2e', '#8dd7ac', '#b8edcc', '#faf8f3', '#14241a'),
+  run: defineMereDocsKeyColor(
+    accent.light, accentHover.light, accent.dark, accentHover.dark, onAccent.light, onAccent.dark,
+  ),
 } satisfies Record<string, MereDocsKeyColor>
 
 export type MereDocsKeyColorName = keyof typeof mereDocsKeyColors
