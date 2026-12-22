@@ -26,8 +26,8 @@ without SwiftUI and the views can be rendered without the app's scenes:
   unit-testable without hosting a view.
 - `StudioUI/` — library, SwiftUI: the shell, `NavigationModel`, the
   boards (feed, inspector, Command view, analyze, converse, session, project,
-  manage), `ContractForm`, the theme (which owns the bundled Caveat wordmark
-  font), the controls, and the result renderers.
+  manage), `ContractForm`, the theme (the shared Nouveau colors, with the bundled
+  wordmark and display fonts), the controls, and the result renderers.
 - `MereRunStudio/` — the `mere.run.app` executable:
   `MereRunApp`, the app delegate, the menu bar commands, the menu bar extra, the
   Settings scene, and the Sparkle wiring. Everything else it does, it does by composing the two

@@ -238,7 +238,7 @@ struct StudioPluginsView: View {
             VStack(alignment: .leading, spacing: 6) {
                 HStack {
                     Image(systemName: plugin.installed ? "checkmark.seal.fill" : "puzzlepiece")
-                        .foregroundStyle(plugin.verified ? MereRunTheme.green : MereRunTheme.accent)
+                        .foregroundStyle(plugin.verified ? MereRunTheme.green : MereRunTheme.textMuted)
                     Text(plugin.name)
                         .font(.system(size: 12.5, weight: .semibold))
                     Spacer()
@@ -445,7 +445,7 @@ struct StudioPluginsView: View {
                 ? "exclamationmark.triangle.fill" : "arrow.down.circle"
         )
         .font(.system(size: 11.5, weight: .semibold))
-        .foregroundStyle(plugin.verified ? MereRunTheme.green : plugin.installed ? MereRunTheme.red : MereRunTheme.accent)
+        .foregroundStyle(plugin.verified ? MereRunTheme.green : plugin.installed ? MereRunTheme.red : MereRunTheme.textMuted)
         .padding(.horizontal, 10)
         .padding(.vertical, 6)
         .background(MereRunTheme.surface)

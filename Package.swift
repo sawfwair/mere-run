@@ -1688,7 +1688,7 @@ if !isLinuxPackage {
       path: "apps/macos/StudioUI",
       exclude: ["README.md"],
       resources: [
-        // Caveat (OFL 1.1) for the sidebar wordmark; registered at launch by MereRunTheme.Brand.
+        // Caveat and Instrument Serif (OFL 1.1); registered at launch by MereRunTheme.Brand.
         .copy("Resources/Fonts")
       ],
       linkerSettings: [

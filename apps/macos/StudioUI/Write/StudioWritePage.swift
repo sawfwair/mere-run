@@ -94,7 +94,7 @@ struct StudioWritePage: View {
             Text(StudioTask.writeDraft.presentation.emptyTitle).font(MereRunTheme.displaySmallFont)
             Text(StudioTask.writeDraft.presentation.emptyMessage)
                 .foregroundStyle(MereRunTheme.textSecondary).multilineTextAlignment(.center).frame(maxWidth: 420)
-            Button("New Draft", action: newDocument).buttonStyle(.borderedProminent)
+            Button("New Draft", action: newDocument).buttonStyle(.merePrimary)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
@@ -270,7 +270,7 @@ struct StudioWriteEditor: View {
                     .keyboardShortcut(.cancelAction)
             } else {
                 Button("Generate", action: generate)
-                    .buttonStyle(.borderedProminent)
+                    .buttonStyle(.merePrimary)
                     .disabled(readiness != .ready)
                     .help("Write \(session.document.sampling.branches) continuations (\u{2318}\u{21A9})")
             }

@@ -265,7 +265,7 @@ private struct AdapterCatalogPreview: View {
                                         : "arrow.down.circle"
                                 )
                                 .font(MereRunTheme.captionFont)
-                                .foregroundStyle(adapter.installed ? MereRunTheme.green : MereRunTheme.accent)
+                                .foregroundStyle(adapter.installed ? MereRunTheme.green : MereRunTheme.textMuted)
                             }
                             Text(adapter.id)
                                 .font(MereRunTheme.monoFont)

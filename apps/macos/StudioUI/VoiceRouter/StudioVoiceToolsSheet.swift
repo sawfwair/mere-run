@@ -312,7 +312,7 @@ private struct StudioVoiceToolEditorSheet: View {
                             Spacer()
                             Text(isSchemaValid ? "Valid JSON" : "Invalid JSON or empty name")
                                 .font(MereRunTheme.captionFont)
-                                .foregroundStyle(isSchemaValid ? Color.green : MereRunTheme.red)
+                                .foregroundStyle(isSchemaValid ? MereRunTheme.green : MereRunTheme.red)
                         }
                         TextEditor(text: $draft.parametersJSON)
                             .font(.system(.callout, design: .monospaced))
