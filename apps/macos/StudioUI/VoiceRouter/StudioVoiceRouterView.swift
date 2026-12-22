@@ -142,7 +142,7 @@ struct StudioVoiceRouterView: View {
     private var serverBadge: some View {
         HStack(spacing: 8) {
             Circle()
-                .fill(localServer.phase.isServing ? Color.green : (localServer.phase == .starting ? Color.orange : Color.secondary))
+                .fill(localServer.phase.isServing ? MereRunTheme.green : (localServer.phase == .starting ? MereRunTheme.yellow : MereRunTheme.textMuted))
                 .frame(width: 8, height: 8)
             Text(localServer.phase.isServing ? "Local Server Ready" : localServer.phase.title)
                 .font(MereRunTheme.captionFont)
@@ -192,13 +192,13 @@ struct StudioVoiceRouterView: View {
             switch session.decisionPhase {
             case .ready:
                 if let ms = session.decisionEngine.lastLatencyMs {
-                    return (.green, String(format: "ANE · %.0fms", ms))
+                    return (MereRunTheme.green, String(format: "ANE · %.0fms", ms))
                 }
-                return (.green, "ANE · Dialog-DCN Ready")
+                return (MereRunTheme.green, "ANE · Dialog-DCN Ready")
             case .loading:
-                return (.orange, "ANE · Loading…")
+                return (MereRunTheme.yellow, "ANE · Loading…")
             case .failed:
-                return (.red, "ANE · Unavailable")
+                return (MereRunTheme.red, "ANE · Unavailable")
             case .off:
                 return (.secondary, "ANE · Dialog-DCN")
             }
@@ -256,7 +256,7 @@ struct StudioVoiceRouterView: View {
         return HStack(spacing: 6) {
             Image(systemName: "timer")
                 .font(.caption)
-                .foregroundStyle(Color.orange)
+                .foregroundStyle(MereRunTheme.yellow)
             Text("\(timer.label) · \(StudioVoiceToolExecutor.formatDuration(remaining))")
                 .font(MereRunTheme.captionFont.monospacedDigit())
             Button {
@@ -270,7 +270,7 @@ struct StudioVoiceRouterView: View {
         }
         .padding(.horizontal, 10)
         .padding(.vertical, 5)
-        .background(Color.orange.opacity(0.14), in: Capsule())
+        .background(MereRunTheme.yellow.opacity(0.14), in: Capsule())
     }
 
     // MARK: - Empty State & Turn Cards
@@ -279,11 +279,11 @@ struct StudioVoiceRouterView: View {
         VStack(spacing: 16) {
             ZStack {
                 Circle()
-                    .fill(session.isLiveConversationActive ? Color.green.opacity(0.16) : MereRunTheme.accentSoft)
+                    .fill(session.isLiveConversationActive ? MereRunTheme.green.opacity(0.16) : MereRunTheme.accentSoft)
                     .frame(width: 78, height: 78)
                 Image(systemName: session.isLiveConversationActive ? "waveform.circle.fill" : "waveform")
                     .font(.system(size: 34, weight: .medium))
-                    .foregroundStyle(session.isLiveConversationActive ? Color.green : MereRunTheme.accent)
+                    .foregroundStyle(session.isLiveConversationActive ? MereRunTheme.green : MereRunTheme.accent)
             }
             .accessibilityHidden(true)
 
@@ -303,8 +303,7 @@ struct StudioVoiceRouterView: View {
                     Button("End Voice Chat", systemImage: "stop.circle.fill") {
                         session.stopLiveConversation()
                     }
-                    .buttonStyle(.borderedProminent)
-                    .tint(.red)
+                    .buttonStyle(.merePrimary(tint: MereRunTheme.red))
                 } else {
                     Button(session.isStartingServer ? "Starting Local Server…" : "Start Voice Chat", systemImage: "mic.fill") {
                         session.startLiveConversation()
@@ -360,10 +359,10 @@ struct StudioVoiceRouterView: View {
                     if let decision = turn.aneDecision {
                         Label(decision.shortBadgeSummary, systemImage: "cpu")
                             .font(MereRunTheme.captionFont)
-                            .foregroundStyle(Color.green)
+                            .foregroundStyle(MereRunTheme.green)
                             .padding(.horizontal, 8)
                             .padding(.vertical, 3)
-                            .background(Color.green.opacity(0.12), in: Capsule())
+                            .background(MereRunTheme.green.opacity(0.12), in: Capsule())
                     }
                     if let note = turn.acousticNote, !note.isEmpty {
                         Label(formatAcousticBadge(note), systemImage: "ear.badge.waveform")
@@ -391,7 +390,7 @@ struct StudioVoiceRouterView: View {
                     if let requests = turn.modelRequests {
                         Text(requests == 0 ? "0 LLM reqs (bound confirm)" : "\(requests) LLM req")
                             .font(MereRunTheme.captionFont)
-                            .foregroundStyle(requests == 0 ? Color.green : MereRunTheme.textMuted)
+                            .foregroundStyle(requests == 0 ? MereRunTheme.green : MereRunTheme.textMuted)
                     } else if !turn.reason.isEmpty {
                         Text(turn.reason.replacingOccurrences(of: "_", with: " "))
                             .font(MereRunTheme.captionFont)
@@ -440,10 +439,10 @@ struct StudioVoiceRouterView: View {
         VStack(alignment: .leading, spacing: 10) {
             HStack(spacing: 8) {
                 Image(systemName: "hand.raised.fill")
-                    .foregroundStyle(Color.orange)
+                    .foregroundStyle(MereRunTheme.yellow)
                 Text(isActionable ? "Pending Action · Awaiting Confirmation" : "Staged Tool Draft")
                     .font(MereRunTheme.captionFont.weight(.semibold))
-                    .foregroundStyle(Color.orange)
+                    .foregroundStyle(MereRunTheme.yellow)
                 Spacer()
                 if isActionable {
                     Text("Say “yes”, revise aloud, or click Confirm")
@@ -483,15 +482,15 @@ struct StudioVoiceRouterView: View {
             }
         }
         .padding(12)
-        .background(Color.orange.opacity(0.08), in: RoundedRectangle(cornerRadius: 10))
+        .background(MereRunTheme.yellow.opacity(0.08), in: RoundedRectangle(cornerRadius: 10))
         .overlay(
             RoundedRectangle(cornerRadius: 10)
-                .stroke(Color.orange.opacity(0.35), lineWidth: 1)
+                .stroke(MereRunTheme.yellow.opacity(0.35), lineWidth: 1)
         )
     }
 
     private func toolExecutionCard(_ record: StudioVoiceToolExecutionRecord) -> some View {
-        let tint: Color = record.succeeded ? .green : MereRunTheme.red
+        let tint: Color = record.succeeded ? MereRunTheme.green : MereRunTheme.red
         return VStack(alignment: .leading, spacing: 6) {
             HStack(spacing: 8) {
                 Image(systemName: record.succeeded ? "checkmark.seal.fill" : "exclamationmark.triangle.fill")
@@ -526,7 +525,7 @@ struct StudioVoiceRouterView: View {
     }
 
     private func routePill(_ route: StudioVoiceRouteKind) -> some View {
-        let tint: Color = route == .compact ? .green : .orange
+        let tint: Color = route == .compact ? MereRunTheme.green : MereRunTheme.yellow
         return HStack(spacing: 5) {
             Circle().fill(tint).frame(width: 7, height: 7)
             Text(route.badgeTitle)
@@ -562,14 +561,13 @@ struct StudioVoiceRouterView: View {
                 } label: {
                     Label("End Voice Chat", systemImage: "stop.circle.fill")
                 }
-                .buttonStyle(.borderedProminent)
-                .tint(.red)
+                .buttonStyle(.merePrimary(tint: MereRunTheme.red))
 
                 liveLevelMeter
 
                 Text(session.liveStatusText)
                     .font(.callout.weight(.medium))
-                    .foregroundStyle(session.isHearingSpeech ? Color.green : MereRunTheme.textSecondary)
+                    .foregroundStyle(session.isHearingSpeech ? MereRunTheme.green : MereRunTheme.textSecondary)
 
                 if session.isHearingSpeech {
                     Button("Send now") {
@@ -649,7 +647,7 @@ struct StudioVoiceRouterView: View {
             ForEach(0..<weights.count, id: \.self) { index in
                 let barHeight = max(4, min(20, 4 + level * 18 * weights[index]))
                 Capsule()
-                    .fill(session.isHearingSpeech ? Color.green : MereRunTheme.accent.opacity(0.7))
+                    .fill(session.isHearingSpeech ? MereRunTheme.green : MereRunTheme.accent.opacity(0.7))
                     .frame(width: 3, height: barHeight)
                     .animation(.easeOut(duration: 0.08), value: level)
             }

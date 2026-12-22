@@ -70,6 +70,43 @@ final class StudioSnapshotTests: XCTestCase {
         }
     }
 
+    private static let pluginCatalog = """
+    {"contractVersion": "1", "updatedAt": "2026-09-03", "defaultChannel": "stable", "source": "remote", "plugins": [
+      {"id": "invoice", "name": "Invoice", "description": "Draft and send invoices.", "repo": "mere-run/invoice", "package": "invoice",
+       "subdirectory": "", "entrypoint": "invoice", "capabilities": ["invoice.create"], "channels": {}, "installed": true, "verified": true, "installedVersion": "1.2.0"},
+      {"id": "ledger", "name": "Ledger", "description": "Keep a local ledger.", "repo": "mere-run/ledger", "package": "ledger",
+       "subdirectory": "", "entrypoint": "ledger", "capabilities": ["ledger.read"], "channels": {}, "installed": false, "verified": false}
+    ]}
+    """
+
+    /// Installed beside not installed on the Adapters and Plugins pages, where the accent and the
+    /// status green sit closest together, plus the Voice Router's empty state. Write is left out:
+    /// its page opens the user's own drafts, so `StudioWriteTests` renders the editor instead.
+    func testCatalogAndVoiceRouterSnapshots() throws {
+        let adapters = ModelsInventoryScript.adapters.replacingOccurrences(
+            of: #""byteCount": 44000000, "installed": true"#, with: #""byteCount": 44000000, "installed": false"#)
+        let pages = try SnapshotFixture(outputDirectory: fixture.outputDirectory, seed: .mockup,
+            processRunner: SnapshotProcessRunner(script: [
+                .init(matches: { $0 == ["adapter", "list", "--json"] }, stdout: adapters, exitCode: 0),
+                .init(matches: { $0.starts(with: ["plugin", "list"]) }, stdout: Self.pluginCatalog, exitCode: 0)
+            ] + ModelsInventoryScript.readinessResponses))
+        defer { pages.tearDown() }
+        for task in [StudioTask.modelsAdapters, .pluginsCatalog, .chatVoiceRouter] {
+            for appearance in StudioSnapshotAppearance.allCases {
+                let navigation = NavigationModel()
+                let view = StudioRootView()
+                    .environmentObject(pages.controller)
+                    .environmentObject(pages.library)
+                    .environmentObject(navigation)
+                    .frame(width: Self.shellSize.width, height: Self.shellSize.height)
+                try pages.write(view, size: Self.shellSize, appearance: appearance,
+                    name: "page-\(task.rawValue)-\(appearance.rawValue)", settle: 2,
+                    afterAppear: { navigation.open(task: task) })
+                XCTAssertEqual(navigation.destination.task, task)
+            }
+        }
+    }
+
     func testVideoDirectionSnapshots() throws {
         let installed = [(id: StudioDraft.fullVideoModel, category: "video", title: "LTX 2.5 Full"),
                          (id: StudioDraft.distilledVideoModel, category: "video", title: "LTX 2.5 Distilled")]

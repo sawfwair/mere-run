@@ -1,8 +1,7 @@
-// Write nouveau.css from tokens.json. With --check, fail if it is out of date.
+// Write nouveau.css and Studio's NouveauTokens.swift from tokens.json. With --check, fail if either is out of date.
 import { readFile, writeFile } from 'node:fs/promises'
 
 const { color, font } = JSON.parse(await readFile(new URL('tokens.json', import.meta.url), 'utf8'))
-const output = new URL('nouveau.css', import.meta.url)
 const lines = (entries, line) => Object.entries(entries).map(line).join('\n')
 const colors = appearance => lines(color, ([name, value]) => `  --${name}: ${value[appearance]};`)
 
@@ -39,11 +38,24 @@ ${colors('dark')}
 }
 `
 
-if (process.argv.includes('--check')) {
-  if (await readFile(output, 'utf8') !== css) {
-    console.error('nouveau.css is out of date. Run: node design/nouveau/build.mjs')
-    process.exit(1)
+const swiftName = name => name.replace(/-(.)/g, (_, letter) => letter.toUpperCase())
+const swift = `// Nouveau. Generated from design/nouveau/tokens.json. Do not edit.
+
+/// The colors and typefaces Studio shares with the docs and mere.run.
+package enum Nouveau {
+${lines(color, ([name, { light, dark }]) => `    package static let ${swiftName(name)} = (light: "${light.slice(1)}", dark: "${dark.slice(1)}")`)}
+
+    package static let markFamily = "${font.mark.family}"
+    package static let displayFamily = "${font.display.family}"
+}
+`
+
+const outputs = { 'nouveau.css': css, '../../apps/macos/StudioUI/NouveauTokens.swift': swift }
+for (const [path, text] of Object.entries(outputs)) {
+  const output = new URL(path, import.meta.url)
+  if (!process.argv.includes('--check')) await writeFile(output, text)
+  else if (await readFile(output, 'utf8') !== text) {
+    console.error(`${path} is out of date. Run: node design/nouveau/build.mjs`)
+    process.exitCode = 1
   }
-} else {
-  await writeFile(output, css)
 }

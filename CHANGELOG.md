@@ -16,6 +16,11 @@ The format is based on Keep a Changelog.
   `--prompt-profile`, `--repetition-penalty`, and `--seed`. The default
   profile keeps the original tasks and scoring rules.
 
+### Changed
+
+- Studio for Mac uses the same colors and display type as the docs and
+  mere.run. The accent is green in place of bronze, in light and dark.
+
 ## 1.0.0 - 2026-12-21
 
 ### Upgrading from 0.86.0 on Mac

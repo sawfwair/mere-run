@@ -224,20 +224,21 @@ mkdir -p "$embedding_licenses"
 cp "${repo_root}/Sources/MereRunCoreMLModel/LICENSE" "${embedding_licenses}/LICENSE"
 cp "${repo_root}/Sources/MereRunCoreMLModel/NOTICE" "${embedding_licenses}/NOTICE"
 
-# The StudioUI target's SwiftPM resource bundle (the Caveat wordmark font) belongs in
+# The StudioUI target's SwiftPM resource bundle (the wordmark and display fonts) belongs in
 # Contents/Resources, where codesign seals it as data rather than nested code and
-# MereRunTheme.Brand looks for it first. Its absence would ship a fallback wordmark.
+# MereRunTheme.Brand looks for it first. Without it, the app would ship with fallback fonts.
 app_resource_bundle="${build_dir}/MereRun_StudioUI.bundle"
 if [[ ! -d "$app_resource_bundle" ]]; then
   echo "App resource bundle not found: ${app_resource_bundle}" >&2
   exit 66
 fi
-studio_font="Fonts/Caveat[wght].ttf"
-if [[ ! -f "${app_resource_bundle}/${studio_font}" \
-   && ! -f "${app_resource_bundle}/Contents/Resources/${studio_font}" ]]; then
-  echo "Wordmark font missing from the app resource bundle" >&2
-  exit 66
-fi
+for studio_font in "Fonts/Caveat[wght].ttf" "Fonts/InstrumentSerif-Regular.ttf"; do
+  if [[ ! -f "${app_resource_bundle}/${studio_font}" \
+     && ! -f "${app_resource_bundle}/Contents/Resources/${studio_font}" ]]; then
+    echo "Font missing from the app resource bundle: ${studio_font}" >&2
+    exit 66
+  fi
+done
 cp -R "$app_resource_bundle" "${resources}/MereRun_StudioUI.bundle"
 
 # Bundle the vendored DeepSeek V4 Flash inference binaries + Metal shaders.

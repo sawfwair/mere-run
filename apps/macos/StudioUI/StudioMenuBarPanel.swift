@@ -195,7 +195,7 @@ package struct StudioMenuBarPanel: View {
     private var header: some View {
         HStack(alignment: .firstTextBaseline, spacing: 8) {
             (Text("mere").foregroundStyle(MereRunTheme.textPrimary)
-                + Text(".").foregroundStyle(MereRunTheme.wordmarkGreen))
+                + Text(".").foregroundStyle(MereRunTheme.accent))
                 .font(MereRunTheme.Brand.font(size: 22))
                 .accessibilityLabel("mere.run")
             Spacer(minLength: 12)

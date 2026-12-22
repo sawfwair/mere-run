@@ -5,28 +5,32 @@ import SwiftUI
 
 package enum MereRunTheme {
     // Semantic tokens resolve per the view's effective appearance (light/dark) so the whole app —
-    // including AppKit-backed native controls — adapts when the system appearance changes. The dark
-    // values are the original palette; the light values are a warm paper palette tuned for contrast.
-    package static let background = dynamic(light: "FAF8F3", dark: "171614")
-    package static let surface = dynamic(light: "FFFFFF", dark: "23211D")
-    package static let surfaceRaised = dynamic(light: "F1EDE3", dark: "302D27")
-    package static let border = dynamic(light: "D8D2C6", dark: "4E493F")
-    package static let textPrimary = dynamic(light: "211C13", dark: "F1EDE3")
-    package static let textSecondary = dynamic(light: "5C564A", dark: "C9C1B3")
-    package static let textMuted = dynamic(light: "716959", dark: "A49B8D")
-    package static let accent = dynamic(light: "86671F", dark: "C9A65D")
-    /// A solid bronze wash for selection fills and the user chat bubble — solid (not
+    // including AppKit-backed native controls — adapts when the system appearance changes. The
+    // values are Nouveau, the theme the docs and mere.run share: change them in
+    // `design/nouveau/tokens.json`, not here.
+    package static let background = dynamic(Nouveau.paper)
+    package static let surface = dynamic(Nouveau.sheet)
+    package static let surfaceRaised = dynamic(Nouveau.raised)
+    package static let border = dynamic(Nouveau.line)
+    package static let textPrimary = dynamic(Nouveau.ink)
+    package static let textSecondary = dynamic(Nouveau.soft)
+    package static let textMuted = dynamic(Nouveau.faint)
+    package static let accent = dynamic(Nouveau.accent)
+    /// The accent washed into the paper, for selection fills and the user chat bubble — solid (not
     /// accent-at-opacity) so stacked layers never drift in tone.
-    package static let accentSoft = dynamic(light: "F0E7D2", dark: "39331F")
-    package static let green = dynamic(light: "5E7A45", dark: "8EAA74")
-    package static let yellow = dynamic(light: "9C7520", dark: "D2A24E")
-    package static let red = dynamic(light: "C2493B", dark: "D98072")
+    package static let accentSoft = dynamicNSColor(
+        light: wash(Nouveau.accent.light, into: Nouveau.paper.light, by: 0.12),
+        dark: wash(Nouveau.accent.dark, into: Nouveau.paper.dark, by: 0.16)
+    )
+    /// Ready, installed, success. Nouveau has no success color, and its accent is a green too, so
+    /// this one is Studio's own: a moss light enough to tell apart from the accent.
+    package static let green = dynamic((light: "5E7A45", dark: "8EAA74"))
+    package static let yellow = dynamic(Nouveau.warning)
+    package static let red = dynamic(Nouveau.danger)
     /// Glyphs and labels drawn on a solid `accent` fill (the selected sidebar row, primary buttons).
-    package static let onAccent = dynamic(light: "FFFFFF", dark: "1B160A")
+    package static let onAccent = dynamic(Nouveau.onAccent)
     /// The raised, selected segment of a segmented control sitting on `surfaceRaised`.
-    package static let segmentedSelection = dynamic(light: "FFFFFF", dark: "3A362E")
-    /// The wordmark's period — the one green that is brand, not status. Same in both appearances.
-    package static let wordmarkGreen = dynamic(light: "2D6A4F", dark: "2D6A4F")
+    package static let segmentedSelection = dynamic((light: Nouveau.sheet.light, dark: Nouveau.line.dark))
 
     /// Transient pointer-hover fill for rows and icon buttons.
     package static let hoverFill = dynamicNSColor(
@@ -47,16 +51,22 @@ package enum MereRunTheme {
     package static let bodyFont = Font.system(.body)
     package static let captionFont = Font.system(.caption, weight: .medium)
     package static let monoFont = Font.system(.callout, design: .monospaced)
-    // New York serif is reserved for short display moments (empty-state headlines, the welcome
-    // hero) — never controls or body copy. Serif-on-paper is a core identity element.
-    package static let displayFont = Font.system(.largeTitle, design: .serif, weight: .medium)
-    package static let displaySmallFont = Font.system(.title2, design: .serif, weight: .medium)
+    // Instrument Serif is reserved for short display moments (empty-state headlines, the welcome
+    // hero) — never controls or body copy. It is narrow with one weight, so it is set larger than
+    // the system styles it scales with. New York stands in if the bundled face is missing.
+    package static let displayFont = Brand.isDisplayAvailable
+        ? Font.custom(Nouveau.displayFamily, size: 34, relativeTo: .largeTitle)
+        : Font.system(.largeTitle, design: .serif, weight: .medium)
+    package static let displaySmallFont = Brand.isDisplayAvailable
+        ? Font.custom(Nouveau.displayFamily, size: 23, relativeTo: .title2)
+        : Font.system(.title2, design: .serif, weight: .medium)
 
-    /// The brand face: Caveat (SIL Open Font License 1.1), bundled under `Resources/Fonts` and
-    /// registered with Core Text on first use. Only the sidebar wordmark uses it.
+    /// The bundled faces (SIL Open Font License 1.1), registered with Core Text from
+    /// `Resources/Fonts` on first use: Caveat for the wordmark, Instrument Serif for display text.
     package enum Brand {
-        package static let familyName = "Caveat"
+        package static let familyName = Nouveau.markFamily
         package static let fontFileName = "Caveat[wght]"
+        package static let displayFontFileName = "InstrumentSerif-Regular"
         package static let wordmarkSize: CGFloat = 27
 
         /// Caveat Medium at `size`, or the system serif when the bundled face is unavailable so the
@@ -68,23 +78,22 @@ package enum MereRunTheme {
             return Font.system(size: size, weight: .medium, design: .serif)
         }
 
-        /// Whether Caveat can be drawn by this process — registered from the bundle by `register()`
-        /// or already installed on the machine.
-        package static var isAvailable: Bool {
-            register()
-            return NSFont(name: familyName, size: wordmarkSize) != nil
-        }
+        /// Whether each face can be drawn by this process — registered from the bundle or already
+        /// installed on the machine. The work happens once.
+        package static let isAvailable = register(family: familyName, file: fontFileName)
+        package static let isDisplayAvailable = register(family: Nouveau.displayFamily, file: displayFontFileName)
 
-        /// Registers the bundled font for this process. Safe to call repeatedly; the work happens
-        /// once. Returns true when Caveat is available afterwards.
+        /// Registers both faces for this process. Safe to call repeatedly. Returns true when both
+        /// are available afterwards.
         @discardableResult
         package static func register() -> Bool {
-            registration
+            let faces = [isAvailable, isDisplayAvailable]
+            return faces.allSatisfy { $0 }
         }
 
-        private static let registration: Bool = {
-            if NSFont(name: familyName, size: wordmarkSize) != nil { return true }
-            guard let url = fontURL() else { return false }
+        private static func register(family: String, file: String) -> Bool {
+            if NSFont(name: family, size: wordmarkSize) != nil { return true }
+            guard let url = fontURL(file) else { return false }
             var error: Unmanaged<CFError>?
             if CTFontManagerRegisterFontsForURL(url as CFURL, .process, &error) { return true }
             // Registered earlier by another bundle in this process still counts as available.
@@ -93,13 +102,13 @@ package enum MereRunTheme {
                 return true
             }
             return false
-        }()
+        }
 
-        /// The bundled font file, looked up in the SwiftPM resource bundle wherever this process
+        /// A bundled font file, looked up in the SwiftPM resource bundle wherever this process
         /// finds it: `Contents/Resources` of the packaged app, or beside the executable (or the
         /// test bundle) in a SwiftPM build directory. Never `Bundle.module`, whose accessor traps
         /// when the bundle is missing; a missing font must degrade, not crash.
-        package static func fontURL() -> URL? {
+        package static func fontURL(_ file: String = fontFileName) -> URL? {
             var roots: [URL] = []
             if let resources = Bundle.main.resourceURL { roots.append(resources) }
             roots.append(Bundle.main.bundleURL)
@@ -109,16 +118,16 @@ package enum MereRunTheme {
             let hostBundle = Bundle(for: BrandBundleLocator.self)
             roots.append(hostBundle.bundleURL.deletingLastPathComponent())
             if let hostResources = hostBundle.resourceURL { roots.append(hostResources) }
-            return fontURL(in: roots)
+            return fontURL(file, in: roots)
         }
 
         /// Foundation resolves both flat SwiftPM bundles and macOS bundles with
         /// a `Contents/Resources` directory.
-        package static func fontURL(in roots: [URL]) -> URL? {
+        package static func fontURL(_ file: String = fontFileName, in roots: [URL]) -> URL? {
             for root in roots {
                 let bundleURL = root.appendingPathComponent("MereRun_StudioUI.bundle", isDirectory: true)
                 if let resourceBundle = Bundle(url: bundleURL),
-                   let fontURL = resourceBundle.url(forResource: fontFileName, withExtension: "ttf", subdirectory: "Fonts") {
+                   let fontURL = resourceBundle.url(forResource: file, withExtension: "ttf", subdirectory: "Fonts") {
                     return fontURL
                 }
             }
@@ -161,8 +170,13 @@ package enum MereRunTheme {
     }
 
     /// A SwiftUI color that resolves to `light` or `dark` against the current appearance.
-    package static func dynamic(light: String, dark: String) -> Color {
-        dynamicNSColor(light: NSColor(hex: light), dark: NSColor(hex: dark))
+    package static func dynamic(_ token: (light: String, dark: String)) -> Color {
+        dynamicNSColor(light: NSColor(hex: token.light), dark: NSColor(hex: token.dark))
+    }
+
+    private static func wash(_ color: String, into base: String, by fraction: CGFloat) -> NSColor {
+        let base = NSColor(hex: base)
+        return base.blended(withFraction: fraction, of: NSColor(hex: color)) ?? base
     }
 
     package static func dynamicNSColor(light: NSColor, dark: NSColor) -> Color {
@@ -271,7 +285,7 @@ extension View {
     }
 
     /// An accent focus treatment for the element that currently owns keyboard input (the
-    /// composer): a warm ring plus a faint glow, fading with `active`.
+    /// composer): an accent ring plus a faint glow, fading with `active`.
     package func mereFocusRing(_ active: Bool, cornerRadius: CGFloat) -> some View {
         overlay {
             RoundedRectangle(cornerRadius: cornerRadius)

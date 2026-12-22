@@ -68,7 +68,7 @@ errors.
    the app says where. The library is a view onto those files, not a vault.
 6. **Local is a feature.** Surface the on-device story: model store, server status,
    "stays on this Mac" — as calm facts, not marketing.
-7. **Warmth over chrome.** The paper-and-bronze palette, serif display moments, and a
+7. **Warmth over chrome.** The paper-and-green Nouveau palette, serif display moments, and a
    few earned signature details (waveforms, streaming caret) carry the identity; the
    rest stays quiet.
 

@@ -2,7 +2,8 @@
 
 Visual system for the mere.run macOS Studio (`apps/macos/StudioUI`). The source of truth
 in code is `StudioUI/MereRunTheme.swift`; every color resolves dynamically for light and
-dark. The measurements are `StudioKit/StudioLayout.swift`, so a layout rule can be read
+dark. The colors and display type are [Nouveau](design/nouveau/README.md), the theme the docs
+and mere.run also use: change a shared value in `design/nouveau/tokens.json`, never in Swift. The measurements are `StudioKit/StudioLayout.swift`, so a layout rule can be read
 without SwiftUI.
 
 ## Boards
@@ -17,32 +18,35 @@ a change can be read against its board without launching the app.
 
 ## Theme
 
-Dual-appearance, warm-neutral. Light is a warm paper palette; dark is a warm charcoal.
-Never pure `#000`/`#fff`; every neutral is tinted toward the bronze brand hue. Theme
+Dual-appearance, warm-neutral. Light is a warm paper palette; dark is a green-tinted charcoal.
+Never pure `#000`/`#fff`. Theme
 choice follows the system appearance — the app never forces one.
 
 ## Color
 
-| Token | Light | Dark | Role |
-|---|---|---|---|
-| background | `FAF8F3` | `171614` | window base |
-| surface | `FFFFFF` | `23211D` | panels, fields |
-| surfaceRaised | `F1EDE3` | `302D27` | selected/raised fills |
-| border | `D8D2C6` | `4E493F` | hairlines (0.4–0.8 opacity; 0.53 for the shell's rules) |
-| textPrimary | `211C13` | `F1EDE3` | primary text |
-| textSecondary | `5C564A` | `C9C1B3` | supporting text |
-| textMuted | `716959` | `A49B8D` | captions, metadata |
-| accent | `86671F` | `C9A65D` | bronze/gold brand accent |
-| accentSoft | `F0E7D2` | `39331F` | selection washes (Library row, active header toggle), user chat bubble |
-| onAccent | `FFFFFF` | `1B160A` | glyphs and labels on a solid `accent` fill (selected sidebar row) |
-| segmentedSelection | `FFFFFF` | `3A362E` | the raised, selected segment of a segmented control |
-| wordmarkGreen | `2D6A4F` | `2D6A4F` | the wordmark's period only — brand, not status; the one token that does not change with appearance |
-| hoverFill | black @ 6% | white @ 7% | transient pointer hover on rows and icon buttons |
-| green | `5E7A45` | `8EAA74` | ready, installed, success |
-| yellow | `9C7520` | `D2A24E` | checking, queued, needs attention |
-| red | `C2493B` | `D98072` | unreachable, failed |
+| Token | Nouveau | Light | Dark | Role |
+|---|---|---|---|---|
+| background | `paper` | `FAF8F3` | `1C1D19` | window base |
+| surface | `sheet` | `FFFDF9` | `242620` | panels, fields |
+| surfaceRaised | `raised` | `EEEBE2` | `30332B` | selected/raised fills |
+| border | `line` | `D7D1C4` | `464941` | hairlines (0.4–0.8 opacity; 0.53 for the shell's rules) |
+| textPrimary | `ink` | `211C13` | `FAF6EA` | primary text |
+| textSecondary | `soft` | `514E45` | `D4CFC2` | supporting text |
+| textMuted | `faint` | `676155` | `B4B1A4` | captions, metadata, not installed |
+| accent | `accent` | `185E43` | `8DD7AC` | the green brand accent, the wordmark's period included |
+| accentSoft | `accent` over `paper` | 12% | 16% | selection washes (Library row, active header toggle), user chat bubble |
+| onAccent | `on-accent` | `FAF8F3` | `14241A` | glyphs and labels on a solid `accent` fill (selected sidebar row) |
+| segmentedSelection | `sheet`, `line` | `FFFDF9` | `464941` | the raised, selected segment of a segmented control |
+| hoverFill | — | black @ 6% | white @ 7% | transient pointer hover on rows and icon buttons |
+| green | — | `5E7A45` | `8EAA74` | ready, installed, success |
+| yellow | `warning` | `805819` | `DFAD6D` | checking, queued, needs attention |
+| red | `danger` | `A84E2C` | `EB8373` | unreachable, failed |
 
-Color strategy: **Restrained** — tinted neutrals plus the single bronze accent (≤10% of
+`green` is Studio's own. The accent is a green too, so never use the two as the only
+difference between two states: an item that is not installed is `textMuted`, not `accent`.
+Native switches and checkboxes keep the accent color chosen in System Settings.
+
+Color strategy: **Restrained** — tinted neutrals plus the single green accent (≤10% of
 any surface). Status colors appear only as status. Decoration is one faint diagonal wash behind
 the prompt workspace (`surfaceRaised` 28% → `background` → `surface` 20%); no gradient text, no
 glassmorphism. Material appears only where macOS supplies it: the `NavigationSplitView` sidebar
@@ -53,16 +57,16 @@ column. Everything else, the region under the hidden title bar included, paints 
 - UI: SF Pro via Dynamic-Type-relative tokens (`titleFont` `.title` semibold, `sectionFont`
   `.subheadline` semibold, `bodyFont` `.body`, `captionFont` `.caption` medium, `monoFont`
   `.callout` monospaced for command and code).
-- Display: New York (system serif) through `displayFont` (`.largeTitle` medium) and
-  `displaySmallFont` (`.title2` medium), for empty-state headlines and other short display
-  moments only — never for controls or body copy. This serif-on-paper pairing is a core
-  identity element.
-- Wordmark: `mere` plus a `wordmarkGreen` period in **Caveat Medium** at 27pt
+- Display: **Instrument Serif** through `displayFont` (34pt, scaling with `.largeTitle`) and
+  `displaySmallFont` (23pt, scaling with `.title2`), for empty-state headlines and other short
+  display moments only — never for controls or body copy. This serif-on-paper pairing is a core
+  identity element. Manuscript text in Write stays in New York, the system serif.
+- Wordmark: `mere` plus an `accent` period in **Caveat Medium** at 27pt
   (`MereRunTheme.Brand.font()`), the only place the face appears.
-  `StudioUI/Resources/Fonts/Caveat[wght].ttf` (OFL 1.1) ships as a StudioUI resource — the
-  packaged app carries it in `MereRun_StudioUI.bundle` — and is registered with Core Text for
-  the process from `MereRunApp.init()`, before the first window draws; if that fails the
-  wordmark falls back to the system serif at the same size.
+- Both faces (OFL 1.1) ship as StudioUI resources in `StudioUI/Resources/Fonts` — the
+  packaged app carries them in `MereRun_StudioUI.bundle` — and are registered with Core Text for
+  the process from `MereRunApp.init()`, before the first window draws. If that fails, the
+  system serif stands in.
 - Eyebrows (`MereEyebrow`): 10.5pt semibold, uppercase, 0.63pt kerning, `textMuted` —
   sidebar sections, Library days, panel groups.
 - Shell sizes are literal: sidebar rows 13pt medium (semibold when selected) with 13pt

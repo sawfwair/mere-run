@@ -96,11 +96,10 @@ struct StudioSpeakerLanes: View {
         count == 1 ? "1 turn" : "\(count) turns"
     }
 
-    /// The theme's accent and green for the first two speakers, then hues stepped around the
-    /// wheel from slate blue — never the theme's red, which means an error everywhere else.
+    /// The theme's accent for the first speaker, then hues stepped around the wheel from slate
+    /// blue — never the theme's red, which means an error everywhere else.
     static func color(for index: Int) -> Color {
-        let named = [MereRunTheme.accent, MereRunTheme.green]
-        if index < named.count { return named[index] }
-        return Color(hue: Double(index - named.count) * 0.17 + 0.6, saturation: 0.42, brightness: 0.66)
+        if index == 0 { return MereRunTheme.accent }
+        return Color(hue: Double(index - 1) * 0.17 + 0.6, saturation: 0.42, brightness: 0.66)
     }
 }
