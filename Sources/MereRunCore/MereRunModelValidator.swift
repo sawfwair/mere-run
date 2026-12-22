@@ -91,7 +91,7 @@ public enum MereRunModelValidator {
         // Root marker checks: diffusers-style models should have model_index.json, but allow fallback markers.
         let validationRoot = spec?.normalizedRootURL(rootURL, fileManager: fileManager) ?? rootURL
         let modelIndex = validationRoot.appendingPathComponent("model_index.json")
-        let rootConfig = validationRoot.appendingPathComponent("config.json")
+        let rootConfig = validationRoot.appendingPathComponent(spec?.validationKind == .nemoChonk ? "params.json" : "config.json")
         let sourceManifest = validationRoot.appendingPathComponent("manifest.json")
 
         let hasRootMarker = fileManager.fileExists(atPath: modelIndex.path)
@@ -105,13 +105,16 @@ public enum MereRunModelValidator {
             case .directoryRoot, .structuredRoot:
                 return spec.validationKind != .codegenGGUF
                     && spec.validationKind != .embeddingGemma2CoreML
+                    && spec.validationKind != .mingDesignLayer
                     && spec.validationKind != .laya
                     && spec.validationKind != .roFormer
+                    && spec.validationKind != .deformer
                     && spec.validationKind != .auk
                     && spec.validationKind != .apBWE
                     && spec.validationKind != .univerSR
                     && spec.validationKind != .deepseekV4FlashIMatrixGGUF
                     && spec.validationKind != .magentaRT2
+                    && spec.validationKind != .magentaRT3
                     && spec.validationKind != .woosh
                     && spec.validationKind != .wooshClap
                     && spec.validationKind != .wooshSynchformer
@@ -124,7 +127,9 @@ public enum MereRunModelValidator {
                     && spec.validationKind != .tripoSR
                     && spec.validationKind != .instantMesh
                     && spec.validationKind != .trellis2
+                    && spec.validationKind != .flito
                     && spec.validationKind != .dreamXCausalMLX
+                    && spec.id != Ideogram46Resources.mlx8BitModelID
             }
         }()
         if !hasRootMarker && !usesMFluxZImage && requiresRootMarker {
@@ -140,7 +145,23 @@ public enum MereRunModelValidator {
         let vaeDir: URL?
         let tokenizerDir: URL?
 
-        if spec?.validationKind == .codegenGGUF
+        if let manifest, manifest.engine == .nemotronImage, manifest.precision != .bf16 {
+            do { _ = try NemotronImageQuantization.expertBits(manifest) } catch { errors.append(error.localizedDescription) }
+            let community = NemotronImageCommunityPack.isPresent(at: rootURL)
+            let files = community ? NemotronImageCommunityPack.files : NemotronImageResources.supportFiles + NemotronImageQuantization.files
+            for name in files {
+                let url = rootURL.appending(path: name)
+                var directory: ObjCBool = false
+                if !fileManager.fileExists(atPath: url.path, isDirectory: &directory) || directory.boolValue {
+                    errors.append("Missing Nemotron Image file: \(name).")
+                }
+            }
+            transformerDir = nil
+            textEncoderDir = nil
+            vaeDir = nil
+            tokenizerDir = nil
+        } else if spec?.validationKind == .codegenGGUF
+            || spec?.validationKind == .lfm3
             || spec?.validationKind == .deepseekV4FlashIMatrixGGUF {
             errors.append(contentsOf: spec?.validationMessages(in: rootURL, fileManager: fileManager) ?? [])
             transformerDir = nil
@@ -148,6 +169,7 @@ public enum MereRunModelValidator {
             vaeDir = nil
             tokenizerDir = nil
         } else if spec?.validationKind == .gemma4MTPAssistant
+            || spec?.validationKind == .gemma4AcousticProjector
             || spec?.validationKind == .q35MTPAssistant
             || spec?.validationKind == .lagunaDFlash
             || spec?.validationKind == .museGlimmerAssistant
@@ -160,10 +182,13 @@ public enum MereRunModelValidator {
             tokenizerDir = nil
         } else if spec?.validationKind == .embeddingGemma2CoreML
             || spec?.validationKind == .laya
+            || spec?.validationKind == .clairic
+            || spec?.validationKind == .nemotronDecision
             || spec?.validationKind == .clef
             || spec?.validationKind == .gliner25Decide
             || spec?.validationKind == .qwenImage21
             || spec?.validationKind == .flux3
+            || spec?.validationKind == .nemotronImage
             || spec?.validationKind == .miniMaxH3Image
             || spec?.validationKind == .aceStep
             || spec?.validationKind == .aceStepLM
@@ -172,7 +197,12 @@ public enum MereRunModelValidator {
             || spec?.validationKind == .yue2VAE
             || spec?.validationKind == .sheetSage2
             || spec?.validationKind == .roFormer
+            || spec?.validationKind == .deformer
             || spec?.validationKind == .auk
+            || spec?.validationKind == .fishRealtimeATD
+            || spec?.validationKind == .fishRealtimeThinker
+            || spec?.validationKind == .dialogDCN17B
+            || spec?.validationKind == .dialogDCN17BSmall
             || spec?.validationKind == .aukThinker
             || spec?.validationKind == .apBWE
             || spec?.validationKind == .univerSR
@@ -181,6 +211,7 @@ public enum MereRunModelValidator {
             || spec?.validationKind == .sovTranscribe
             || spec?.validationKind == .sovTranscribeDFlash
             || spec?.validationKind == .magentaRT2
+            || spec?.validationKind == .magentaRT3
             || spec?.validationKind == .muScriptor
             || spec?.validationKind == .woosh
             || spec?.validationKind == .wooshClap
@@ -199,6 +230,7 @@ public enum MereRunModelValidator {
             || spec?.validationKind == .tripoSR
             || spec?.validationKind == .instantMesh
             || spec?.validationKind == .trellis2
+            || spec?.validationKind == .flito
             || spec?.validationKind == .wan22TI2VMLX
             || spec?.validationKind == .dreamXCausalMLX
             || spec?.validationKind == .terramindFlood
@@ -207,6 +239,7 @@ public enum MereRunModelValidator {
             || spec?.validationKind == .olmoEarth
             || spec?.validationKind == .nemotronOmni
             || spec?.validationKind == .nemotronBolt
+            || spec?.validationKind == .nemoChonk
             || spec?.validationKind == .inkling2
             || spec?.validationKind == .inkling {
             errors.append(contentsOf: spec?.validationMessages(in: rootURL, fileManager: fileManager) ?? [])
@@ -214,7 +247,7 @@ public enum MereRunModelValidator {
             textEncoderDir = nil
             vaeDir = nil
             tokenizerDir = nil
-        } else if spec?.validationKind == .ideogram4SDNQ {
+        } else if spec?.validationKind == .ideogram4SDNQ || spec?.validationKind == .ideogram46 {
             errors.append(contentsOf: spec?.validationMessages(in: rootURL, fileManager: fileManager) ?? [])
             transformerDir = nil
             textEncoderDir = nil
@@ -442,7 +475,7 @@ public enum MereRunModelValidator {
         warnings: inout [String],
         errors: inout [String]
     ) {
-        if let expectedModelID, manifest.id != expectedModelID {
+        if let expectedModelID = expectedModelID.map(ManagedModelID.canonicalID), manifest.id != expectedModelID {
             if manifestIDIsCompatible(expected: expectedModelID, actual: manifest.id) {
                 warnings.append("Resolved compatible manifest id: requested=\(expectedModelID) installed=\(manifest.id)")
             } else {
@@ -481,8 +514,8 @@ public enum MereRunModelValidator {
                 warnings.append("Manifest engine mismatch: family=ideogram expects ideogram-4.")
             case .gemma where engine != .gemma4:
                 warnings.append("Manifest engine mismatch: family=gemma expects gemma-4.")
-            case .liquid where engine != .lfm2:
-                warnings.append("Manifest engine mismatch: family=liquid expects lfm2.")
+            case .liquid where engine != .lfm2 && engine != .lfm3:
+                warnings.append("Manifest engine mismatch: family=liquid expects lfm2 or lfm3.")
             case .laguna where engine != .laguna:
                 warnings.append("Manifest engine mismatch: family=laguna expects laguna.")
             case .qwen where engine != .qwen35HybridMoE && engine != .qwenImageEdit && engine != .qwenImage21:
@@ -503,7 +536,7 @@ public enum MereRunModelValidator {
                 warnings.append("Manifest engine mismatch: family=face expects insightface.")
             case .tts where engine != .qwen3TTS && engine != .breezeTTS && engine != .phononTTS && engine != .drama3TTS:
                 warnings.append("Manifest engine mismatch: family=tts expects qwen3-tts, breeze-tts, phonon-tts, or drama3-tts.")
-            case .asr where engine != .qwen3ASR && engine != .parakeetASR && engine != .whistleASR && engine != .nemotronTranscribeASR && engine != .sovTranscribeASR && engine != .sortformer:
+            case .asr where engine != .qwen3ASR && engine != .parakeetASR && engine != .whistleASR && engine != .nemotronTranscribeASR && engine != .sovTranscribeASR && engine != .cohereTranscribeASR && engine != .sortformer:
                 warnings.append("Manifest engine mismatch: family=asr expects qwen3-asr, parakeet-asr, whistle-asr, or sortformer.")
             case .embed where engine != .qwen3Embedding && engine != .embeddingGemma2 && engine != .embeddingGemma2CoreML:
                 warnings.append("Manifest engine mismatch: family=embed expects qwen3-embedding, embeddinggemma2, or embeddinggemma2-coreml.")
@@ -513,16 +546,22 @@ public enum MereRunModelValidator {
                 warnings.append("Manifest engine mismatch: family=code expects qwen3-coder, north-mini-code, or qwen3.5-hybrid-moe.")
             case .ocr where engine != .lightOnOCR && engine != .qwen35HybridMoE && engine != .unlimitedOCR:
                 warnings.append("Manifest engine mismatch: family=ocr expects lighton-ocr, unlimited-ocr, or qwen3.5-hybrid-moe.")
+            case .vectorization where engine != .unlimitedSVG:
+                warnings.append("Manifest engine mismatch: family=vectorization expects unlimited-svg.")
             case .music where engine != .aceStep
                 && engine != .miniMaxMusic3
                 && engine != .yue2
                 && engine != .sheetSage2
                 && engine != .roFormer
+                && engine != .deformer
                 && engine != .magentaRT2
+                && engine != .magentaRT3
                 && engine != .muScriptor:
-                warnings.append("Manifest engine mismatch: family=music expects ace-step, minimax-music3, yue2, sheetsage2, bs-roformer, magenta-rt2, or muscriptor.")
-            case .audio where engine != .apBWE && engine != .univerSR && engine != .auk:
-                warnings.append("Manifest engine mismatch: family=audio expects ap-bwe, universr, or auk.")
+                warnings.append("Manifest engine mismatch: family=music expects ace-step, minimax-music3, yue2, sheetsage2, bs-roformer, deformer, magenta-rt2, magenta-rt3, or muscriptor.")
+            case .audio where engine != .apBWE && engine != .univerSR && engine != .auk
+                && engine != .fishRealtimeATD && engine != .fishRealtimeThinker
+                && engine != .dialogDCNCoreML:
+                warnings.append("Manifest engine mismatch: family=audio expects ap-bwe, universr, auk, Fish Realtime1-Mini, or Dialog-DCN Core ML.")
             case .sfx where engine != .woosh && engine != .mmaudio:
                 warnings.append("Manifest engine mismatch: family=sfx expects woosh or mmaudio.")
             case .video where engine != .ltxVideo && engine != .wanVideo && engine != .miniMaxH3:
@@ -597,6 +636,7 @@ public enum MereRunModelValidator {
         }()
         let skipsComponentValidation = {
             if ManagedModelCatalog.spec(for: manifest.id)?.validationKind == .gemma4MTPAssistant
+                || ManagedModelCatalog.spec(for: manifest.id)?.validationKind == .gemma4AcousticProjector
                 || ManagedModelCatalog.spec(for: manifest.id)?.validationKind == .q35MTPAssistant
                 || ManagedModelCatalog.spec(for: manifest.id)?.validationKind == .lagunaDFlash
                 || ManagedModelCatalog.spec(for: manifest.id)?.validationKind == .museGlimmerAssistant
@@ -605,9 +645,9 @@ public enum MereRunModelValidator {
                 return true
             }
             switch manifest.engine {
-            case .qwen3Coder?, .northMiniCode?, .inkling2?, .inkling?, .deepseekV4Flash?, .aceStep?, .miniMaxMusic3?, .yue2?, .sheetSage2?, .magentaRT2?, .muScriptor?, .roFormer?, .auk?, .apBWE?, .univerSR?, .woosh?, .mmaudio?, .ltxVideo?,
-                 .wanVideo?, .moge2?, .videoDepthAnything?, .depthAnything3?, .marigoldV2?, .tripoSR?, .instantMesh?, .trellis2?,
-                 .insightFace?, .sortformer?, .whistleASR?, .nemotronTranscribeASR?, .sovTranscribeASR?, .terramindFlood?, .terramindFire?, .tessera?, .olmoEarth?:
+            case .lfm3?, .qwen3Coder?, .northMiniCode?, .nemoChonk?, .inkling2?, .inkling?, .deepseekV4Flash?, .aceStep?, .miniMaxMusic3?, .yue2?, .sheetSage2?, .magentaRT2?, .magentaRT3?, .muScriptor?, .roFormer?, .deformer?, .auk?, .apBWE?, .univerSR?, .woosh?, .mmaudio?, .ltxVideo?,
+                 .wanVideo?, .moge2?, .videoDepthAnything?, .depthAnything3?, .marigoldV2?, .tripoSR?, .instantMesh?, .trellis2?, .flito?,
+                 .insightFace?, .sortformer?, .whistleASR?, .nemotronTranscribeASR?, .sovTranscribeASR?, .cohereTranscribeASR?, .terramindFlood?, .terramindFire?, .tessera?, .olmoEarth?:
                 return true
             default:
                 return false
@@ -622,6 +662,11 @@ public enum MereRunModelValidator {
             return
         }
 
+        if manifest.engine == .kandinskyImageSR {
+            if components.transformer == nil { errors.append("Manifest components missing transformer.") }
+            if components.vae == nil { errors.append("Manifest components missing vae.") }
+            return
+        }
         if components.tokenizer == nil { errors.append("Manifest components missing tokenizer.") }
         if supportsVisionModel {
             return
@@ -632,12 +677,12 @@ public enum MereRunModelValidator {
 
         if components.textEncoder == nil { errors.append("Manifest components missing text_encoder.") }
         if supportsImagePipeline && components.transformer == nil { errors.append("Manifest components missing transformer.") }
-        if manifest.engine == .ideogram4 && components.unconditionalTransformer == nil {
+        if manifest.engine == .ideogram4 && !manifest.usesIdeogram46 && components.unconditionalTransformer == nil {
             errors.append("Manifest components missing unconditional_transformer.")
         }
         if supportsImagePipeline && !usesUnifiedImageTransformer && components.vae == nil { errors.append("Manifest components missing vae.") }
         if supportsImagePipeline && !usesUnifiedImageTransformer && manifest.engine != .flux3
-            && manifest.engine != .miniMaxH3Image && components.scheduler == nil {
+            && manifest.engine != .miniMaxH3Image && manifest.engine != .nemotronImage && components.scheduler == nil {
             errors.append("Manifest components missing scheduler.")
         }
     }
@@ -657,7 +702,7 @@ public enum MereRunModelValidator {
 
     private static func inferFamily(from modelId: String) -> MereRunModelManifest.Family? {
         if modelId.hasPrefix("image-flux1-") { return .flux1 }
-        if modelId.hasPrefix("image-klein-") { return .klein }
+        if modelId.hasPrefix("image-flux2-klein-") || modelId.hasPrefix("image-klein-") { return .klein }
         if modelId.hasPrefix("image-flux2-") { return .klein }
         if modelId.hasPrefix("image-zimage-") { return .zimage }
         if modelId.hasPrefix("image-hidream-") { return .hidream }
@@ -686,7 +731,7 @@ public enum MereRunModelValidator {
         if modelId.hasPrefix("music-") { return .music }
         if modelId.hasPrefix("sfx-") { return .sfx }
         if modelId.hasPrefix("video-") { return .video }
-        if modelId.hasPrefix("text-chat-psi-") { return .psi }
+        if modelId == ManagedModelID.psiAgent.rawValue || modelId.hasPrefix("text-chat-psi-") { return .psi }
         if modelId == ModelResolver.ModelID.gemma4.rawValue
             || modelId == ModelResolver.ModelID.gemma4Nano.rawValue
             || modelId == ModelResolver.ModelID.gemma4Max.rawValue
@@ -694,10 +739,13 @@ public enum MereRunModelValidator {
             || modelId == ModelResolver.ModelID.gemma4TwelveB.rawValue
             || modelId == ModelResolver.ModelID.gemma4TwelveB4Bit.rawValue
             || modelId == ModelResolver.ModelID.ltxGemma3TwelveB4Bit.rawValue
-            || modelId == ModelResolver.ModelID.gemma4VisionTwelveB.rawValue {
+            || modelId == ModelResolver.ModelID.gemma4VisionTwelveB.rawValue
+            || Gemma4Resources.isMedGemma2(modelId) {
             return .gemma
         }
-        if modelId == ModelResolver.ModelID.lfm25A1B8Bit.rawValue
+        if modelId == ModelResolver.ModelID.lfm3TextQAD4Bit.rawValue
+            || modelId == ModelResolver.ModelID.lfm3VisionQAD4Bit.rawValue
+            || modelId == ModelResolver.ModelID.lfm25A1B8Bit.rawValue
             || modelId == ModelResolver.ModelID.lfm25Small1_2BBF16.rawValue
             || modelId == ModelResolver.ModelID.lfm25Small1_2BQAD4Bit.rawValue
             || modelId == ModelResolver.ModelID.lfm25Dense2_6B4Bit.rawValue
@@ -717,7 +765,8 @@ public enum MereRunModelValidator {
             || modelId == ModelResolver.ModelID.q38FlashNextMixed.rawValue
             || modelId == ModelResolver.ModelID.q38FlashNext3Bit.rawValue
             || modelId == ModelResolver.ModelID.q38FlashNext3BitNativePLE.rawValue
-            || modelId == ModelResolver.ModelID.q38FlashNext4Bit.rawValue {
+            || modelId == ModelResolver.ModelID.q38FlashNext4Bit.rawValue
+            || modelId == ModelResolver.ModelID.qwen4ThirtyFiveB4Bit.rawValue {
             return .qwen
         }
         return nil
@@ -730,7 +779,10 @@ public enum MereRunModelValidator {
         if modelId.hasSuffix("-medium") { return .medium }
         if modelId.hasSuffix("-large") { return .large }
         if modelId.hasSuffix("-max") { return .max }
-        if modelId.hasSuffix("-base") { return .base }
+        // In IDs such as Inkling 2 Mini Base, "base" names the training variant.
+        if modelId.hasSuffix("-base") {
+            return ManagedModelCatalog.spec(forExactID: modelId)?.manifestTemplate?.tier ?? .base
+        }
         return nil
     }
 

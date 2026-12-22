@@ -135,6 +135,14 @@ final class StudioSidebarTests: XCTestCase {
         XCTAssertNil(MereRunTheme.Brand.fontURL(in: [root]))
     }
 
+    func testBundledDisplayFontIsFoundAndRegisters() throws {
+        let url = try XCTUnwrap(MereRunTheme.Brand.fontURL(MereRunTheme.Brand.displayFontFileName), "Instrument Serif is not in the app resource bundle")
+        XCTAssertTrue(FileManager.default.fileExists(atPath: url.deletingLastPathComponent().appendingPathComponent("InstrumentSerif-OFL.txt").path),
+                      "the OFL license ships beside the font")
+        XCTAssertTrue(MereRunTheme.Brand.isDisplayAvailable)
+        XCTAssertEqual(NSFont(name: Nouveau.displayFamily, size: 34)?.familyName, "Instrument Serif")
+    }
+
     func testBundledWordmarkFontIsFoundAndRegisters() throws {
         let url = try XCTUnwrap(MereRunTheme.Brand.fontURL(), "Caveat[wght].ttf is not in the app resource bundle")
         XCTAssertEqual(url.lastPathComponent, "Caveat[wght].ttf")

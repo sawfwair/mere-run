@@ -77,5 +77,6 @@ extension StudioConsoleDraft {
             bindings[option.flag]?.write(&draft, value)
             if ["--prompt", "--text", "--query"].contains(option.flag) { draft.prompt = text }
         }
+        if templateID == .videoGenerate { applyVideoChanges(from: previous, to: &draft) }
     }
 }

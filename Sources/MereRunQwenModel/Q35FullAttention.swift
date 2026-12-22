@@ -2,6 +2,7 @@ import MereRunKVCache
 import MereRunTensor
 import MereRunTextEncoder
 import Foundation
+import MereRunEnvironment
 import MLX
 import MLXFast
 import MLXNN
@@ -16,24 +17,20 @@ final class Q35FullAttention: Module {
     @ModuleInfo(key: "indexer") var indexer: Q38QSAIndexer?
 
     /// Row-concatenated q/k/v quantized weights so each attention call issues
-    /// one quantized matmul instead of three (bit-identical: quantized
-    /// packing is per-output-row). Lives outside the module tree; invalidated
+    /// one quantized matmul instead of three. Lives outside the module tree; invalidated
     /// whenever the source modules are replaced. MERERUN_Q35_FUSED_QKV=0
     /// falls back to separate projections. Trades a second resident copy of
     /// the attention projection weights for the fused matmul.
     private let prismQKV = Q35PrismFusion()
     private var fusedQKV: FusedQuantizedProjection?
-    private static let fusedQKVEnabled: Bool = {
-        let raw = ProcessInfo.processInfo.environment["MERERUN_Q35_FUSED_QKV"]?
-            .trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
-        return raw != "0" && raw != "false" && raw != "off"
-    }()
+    private static let fusedQKVEnabled: Bool = MereRunEnvironmentSwitch.isEnabled("MERERUN_Q35_FUSED_QKV", default: true)
     private static let logFusionOnce: Void = {
         FileHandle.standardError.write(Data("[q35] fused_qkv=true\n".utf8))
     }()
 
-    private func resolvedFusedQKV() -> FusedQuantizedProjection? {
-        guard Self.fusedQKVEnabled else { return nil }
+    func resolvedFusedQKV() -> FusedQuantizedProjection? {
+        // The released checkpoint uses separate projections with different Metal tiling.
+        guard !usesReleasedQwen4, Self.fusedQKVEnabled else { return nil }
         if let fusedQKV, fusedQKV.matches([qProj, kProj, vProj]) {
             return fusedQKV
         }
@@ -44,6 +41,7 @@ final class Q35FullAttention: Module {
         return fusedQKV
     }
 
+    private let usesReleasedQwen4: Bool
     private let numHeads: Int
     private let numKVHeads: Int
     private let headDim: Int
@@ -54,8 +52,9 @@ final class Q35FullAttention: Module {
     private let mropeRotary: Qwen3VLRotaryEmbedding?
     private let verificationQueryLimit: Int
 
-    init(config: Q35Config) {
+    init(config: Q35Config, useFloat32NormScale: Bool = false) {
         let text = config.textConfig
+        self.usesReleasedQwen4 = config.usesReleasedQwen4
         self.numHeads = text.numAttentionHeads
         self.numKVHeads = text.numKeyValueHeads
         self.headDim = text.headDim
@@ -75,14 +74,18 @@ final class Q35FullAttention: Module {
         self._qNorm.wrappedValue = Q35RMSNorm(
             dimensions: text.headDim,
             eps: text.rmsNormEps,
-            zeroCenteredWeight: !text.isQwen4Exp && config.modelType != "prism_hadamard_qwen35"
+            zeroCenteredWeight: !text.usesQwen4Architecture && config.modelType != "prism_hadamard_qwen35",
+            useFloat32Scale: useFloat32NormScale || config.modelType == "haru",
+            addOffsetInFloat32: useFloat32NormScale
         )
         self._kNorm.wrappedValue = Q35RMSNorm(
             dimensions: text.headDim,
             eps: text.rmsNormEps,
-            zeroCenteredWeight: !text.isQwen4Exp && config.modelType != "prism_hadamard_qwen35"
+            zeroCenteredWeight: !text.usesQwen4Architecture && config.modelType != "prism_hadamard_qwen35",
+            useFloat32Scale: useFloat32NormScale || config.modelType == "haru",
+            addOffsetInFloat32: useFloat32NormScale
         )
-        self._indexer.wrappedValue = text.isQwen4Exp ? Q38QSAIndexer(config: config) : nil
+        self._indexer.wrappedValue = text.usesQwen4Architecture ? Q38QSAIndexer(config: config) : nil
 
         let ropeDims = max(1, Int(Float(text.headDim) * text.ropeParameters.partialRotaryFactor))
         self.rotaryDimensions = min(text.headDim, ropeDims)
@@ -104,6 +107,11 @@ final class Q35FullAttention: Module {
         }
 
         super.init()
+    }
+
+    func aceMusicRefinerQuery(_ input: MLXArray) -> MLXArray {
+        let q = qProj(input).reshaped(input.dim(0), input.dim(1), numHeads, 2 * headDim)[.ellipsis, 0..<headDim]
+        return rope(qNorm(q).transposed(0, 2, 1, 3), offset: 0).transposed(0, 2, 1, 3)
     }
 
     func callAsFunction(
@@ -135,6 +143,8 @@ final class Q35FullAttention: Module {
             vFlat = vProj(x)
         }
 
+        Q35VerificationAttribution.observer?(.fullInput, [qFlat, kFlat, vFlat])
+
         let qProjection = qFlat.reshaped(b, s, numHeads, hasOutputGate ? headDim * 2 : headDim)
 
         let queries: MLXArray
@@ -154,7 +164,10 @@ final class Q35FullAttention: Module {
         var k = kNorm(keys).transposed(0, 2, 1, 3)
         var v = values.transposed(0, 2, 1, 3)
 
-        if let positionIds, mropeRotary != nil {
+        if let tree = Q35TreeVerificationContext.current {
+            q = treeRotary(q, tree: tree, offset: offsets[0])
+            k = treeRotary(k, tree: tree, offset: offsets[0])
+        } else if let positionIds, mropeRotary != nil {
             (q, k) = applyMRoPE(q, k, positionIds: positionIds)
         } else if let rowOffsets = cache?.rowOffsets, rowOffsets.count == b {
             q = applyRoPEByRow(q, rowOffsets: rowOffsets)
@@ -171,6 +184,8 @@ final class Q35FullAttention: Module {
             v = cached.1
         }
 
+        Q35VerificationAttribution.observer?(.fullRotaryCache, [q, k, v])
+
         let queryCount = q.dim(2)
         let keyCount = k.dim(2)
         // MLX changes the vector pass count or reduction partitioning at these
@@ -183,7 +198,9 @@ final class Q35FullAttention: Module {
             }
         let queryTileLimit = crossesReductionBoundary ? 1 : verificationQueryLimit
         let attn: MLXArray
-        if let indexer, targetVerify, b == 1, (2...32).contains(queryCount),
+        if let tree = Q35TreeVerificationContext.current {
+            attn = q35TreeAttention(q: q, k: k, v: v, tree: tree, scale: scale)
+        } else if let indexer, targetVerify, b == 1, (2...32).contains(queryCount),
            (queryCount <= 9 || Q38WideVerificationPolicy.exactSparseAttention),
            keyCount >= queryCount, case .causal = mask {
             // Flash-Next's BF16 dense attention and sparse reductions can
@@ -201,7 +218,7 @@ final class Q35FullAttention: Module {
             attn = sparse
         } else if targetVerify,
            b == 1,
-           (2...9).contains(queryCount),
+           (2...max(9, QuantizedVerificationContext.maximumM5Rows)).contains(queryCount),
            queryCount > queryTileLimit,
            keyCount >= queryCount,
            case .causal = mask {
@@ -229,11 +246,21 @@ final class Q35FullAttention: Module {
             )
         }
 
+        Q35VerificationAttribution.observer?(.fullAttention, [attn])
+
         var out = attn.transposed(0, 2, 1, 3).reshaped(b, s, numHeads * headDim)
         if let gate {
             out = out * MLX.sigmoid(gate)
         }
-        return oProj(out)
+        Q35VerificationAttribution.observer?(.fullGate, [out])
+        let result = oProj(out)
+        Q35VerificationAttribution.observer?(.fullOutput, [result])
+        return result
+    }
+
+    private func treeRotary(_ x: MLXArray, tree: Q35VerificationTree, offset: Int) -> MLXArray {
+        let positions = MLXArray(tree.depths.map { Int32(offset + $0) })
+        return rope(x.transposed(2, 1, 0, 3), offset: positions).transposed(2, 1, 0, 3)
     }
 
     private func q38VerificationAttention(

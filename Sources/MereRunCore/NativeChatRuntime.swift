@@ -2,165 +2,120 @@
 import Foundation
 
 /// Native runtime invocation shared by command sessions and resident API models.
-public enum NativeChatRuntime: Sendable {
-    case textChatPsi(Psi3ChatGenerator, modelPath: String?)
-    case textChatInkling(InklingGenerator, modelPath: String?)
-    case textCode(CodeGenGenerator, modelPath: String?)
-    case textChatKlein(Flux2KleinGenerator, modelPath: String?, useStandalone: Bool)
-    case textChatGemma4(Gemma4Generator, modelPath: String?)
-    case textChatDiffusionGemma(DiffusionGemmaGenerator, modelPath: String?)
-    case textChatInkling2(Inkling2Generator, modelPath: String?)
-    case textChatFlint(FlintGenerator, modelPath: String?)
-    case textChatKolibri(KolibriGenerator, modelPath: String?)
-    case textChatLaguna(LagunaGenerator, modelPath: String?)
-    case textChatQ35(Q35Generator, modelPath: String?)
-    case textChatLFM2(LFM2Generator, modelPath: String?)
-    case textChatDeepseekV4Flash(DeepseekV4FlashGenerator, modelPath: String?)
-    case textChatMuseGlimmer(MuseGlimmerGenerator, modelPath: String?)
-    case textChatNemotronH(NemotronHGenerator, modelPath: String?)
-    case textChatNemotronBolt(NemotronBoltGenerator, modelPath: String?)
-    case textChatNemotronOmni(NemotronOmniGenerator, modelPath: String?)
+/// The adapter owns the concrete generator. Adding an adapter leaves clients' selection code intact.
+public struct NativeChatRuntime: Sendable {
+    let adapter: any NativeChatRuntimeAdapter
+
+    public var modelPath: String? { adapter.modelPath }
+
+    /// Whether the Klein generator uses its standalone chat path.
+    public var useStandalone: Bool { adapter.useStandalone }
+
+    /// Access the original generator when using a generator-specific API.
+    public func generator<Generator: Sendable>(as type: Generator.Type) -> Generator? {
+        adapter.generator as? Generator
+    }
+
+    public static func textChatPsi(_ generator: Psi3ChatGenerator, modelPath: String?) -> Self {
+        Self(adapter: BoundChatRuntimeAdapter(generator: generator, modelPath: modelPath))
+    }
+
+    public static func textChatInkling(_ generator: InklingGenerator, modelPath: String?) -> Self {
+        Self(adapter: BoundChatRuntimeAdapter(generator: generator, modelPath: modelPath))
+    }
+
+    public static func textCode(_ generator: CodeGenGenerator, modelPath: String?) -> Self {
+        Self(adapter: BoundChatRuntimeAdapter(generator: generator, modelPath: modelPath))
+    }
+
+    public static func textChatKlein(
+        _ generator: Flux2KleinGenerator, modelPath: String?, useStandalone: Bool
+    ) -> Self {
+        Self(adapter: KleinChatRuntimeAdapter(generator: generator, modelPath: modelPath, useStandalone: useStandalone))
+    }
+
+    public static func textChatGemma4(_ generator: Gemma4Generator, modelPath: String?) -> Self {
+        Self(adapter: BoundChatRuntimeAdapter(generator: generator, modelPath: modelPath))
+    }
+
+    public static func textChatDiffusionGemma(_ generator: DiffusionGemmaGenerator, modelPath: String?) -> Self {
+        Self(adapter: BoundChatRuntimeAdapter(generator: generator, modelPath: modelPath))
+    }
+
+    public static func textChatInkling2(_ generator: Inkling2Generator, modelPath: String?) -> Self {
+        Self(adapter: BoundChatRuntimeAdapter(generator: generator, modelPath: modelPath))
+    }
+
+    public static func textChatNemoChonk(_ generator: NemoChonkGenerator, modelPath: String?) -> Self {
+        Self(adapter: BoundChatRuntimeAdapter(generator: generator, modelPath: modelPath))
+    }
+
+    public static func textChatFlint(_ generator: FlintGenerator, modelPath: String?) -> Self {
+        Self(adapter: BoundChatRuntimeAdapter(generator: generator, modelPath: modelPath))
+    }
+
+    public static func textChatKolibri(_ generator: KolibriGenerator, modelPath: String?) -> Self {
+        Self(adapter: BoundChatRuntimeAdapter(generator: generator, modelPath: modelPath))
+    }
+
+    public static func textChatLaguna(_ generator: LagunaGenerator, modelPath: String?) -> Self {
+        Self(adapter: LagunaChatRuntimeAdapter(generator: generator, modelPath: modelPath))
+    }
+
+    public static func textChatQ35(_ generator: Q35Generator, modelPath: String?) -> Self {
+        Self(adapter: BoundChatRuntimeAdapter(generator: generator, modelPath: modelPath))
+    }
+
+    public static func textChatLFM2(_ generator: LFM2Generator, modelPath: String?) -> Self {
+        Self(adapter: BoundChatRuntimeAdapter(generator: generator, modelPath: modelPath))
+    }
+
+    public static func textChatLFM3(_ generator: LFM3Generator, modelPath: String?) -> Self {
+        Self(adapter: BoundChatRuntimeAdapter(generator: generator, modelPath: modelPath))
+    }
+
+    public static func textChatDeepseekV4Flash(_ generator: DeepseekV4FlashGenerator, modelPath: String?) -> Self {
+        Self(adapter: DeepseekChatRuntimeAdapter(generator: generator, modelPath: modelPath))
+    }
+
+    public static func textChatMuseGlimmer(_ generator: MuseGlimmerGenerator, modelPath: String?) -> Self {
+        Self(adapter: BoundChatRuntimeAdapter(generator: generator, modelPath: modelPath))
+    }
+
+    public static func textChatNemotronH(_ generator: NemotronHGenerator, modelPath: String?) -> Self {
+        Self(adapter: BoundChatRuntimeAdapter(generator: generator, modelPath: modelPath))
+    }
+
+    public static func textChatNemotronBolt(_ generator: NemotronBoltGenerator, modelPath: String?) -> Self {
+        Self(adapter: BoundChatRuntimeAdapter(generator: generator, modelPath: modelPath))
+    }
+
+    public static func textChatNemotronOmni(_ generator: NemotronOmniGenerator, modelPath: String?) -> Self {
+        Self(adapter: BoundChatRuntimeAdapter(generator: generator, modelPath: modelPath))
+    }
 
     public func prepare(progressHandler: (@Sendable (ChatProgress) -> Void)?) async throws {
-        switch self {
-        case .textChatPsi(let generator, let modelPath):
-            try await generator.prepare(modelPath: modelPath, progressHandler: progressHandler)
-        case .textChatInkling(let generator, let modelPath):
-            try await generator.prepare(modelPath: modelPath, progressHandler: progressHandler)
-        case .textCode(let generator, let modelPath):
-            try await generator.prepare(modelPath: modelPath, progressHandler: progressHandler)
-        case .textChatKlein(let generator, let modelPath, let useStandalone):
-            guard let modelPath else {
-                throw Flux2Error.modelNotFound(ModelResolver.ModelID.mebot.rawValue)
-            }
-            try await generator.prepareChat(
-                modelPath: modelPath,
-                standalone: useStandalone,
-                progressHandler: progressHandler
-            )
-        case .textChatGemma4(let generator, let modelPath):
-            try await generator.prepare(modelPath: modelPath, progressHandler: progressHandler)
-        case .textChatDiffusionGemma(let generator, let modelPath):
-            try await generator.prepare(modelPath: modelPath, progressHandler: progressHandler)
-        case .textChatInkling2(let generator, let modelPath):
-            try await generator.prepare(modelPath: modelPath, progressHandler: progressHandler)
-        case .textChatFlint(let generator, let modelPath):
-            try await generator.prepare(modelPath: modelPath, progressHandler: progressHandler)
-        case .textChatKolibri(let generator, let modelPath):
-            try await generator.prepare(modelPath: modelPath, progressHandler: progressHandler)
-        case .textChatLaguna(let generator, let modelPath):
-            guard let modelPath else {
-                throw LagunaError.modelPathRequired
-            }
-            try await generator.prepare(modelPath: modelPath, progressHandler: progressHandler)
-        case .textChatQ35(let generator, let modelPath):
-            try await generator.prepare(modelPath: modelPath, progressHandler: progressHandler)
-        case .textChatLFM2(let generator, let modelPath):
-            try await generator.prepare(modelPath: modelPath, progressHandler: progressHandler)
-        case .textChatDeepseekV4Flash(let generator, let modelPath):
-            try await generator.prepare(modelPath: modelPath, progressHandler: progressHandler)
-        case .textChatMuseGlimmer(let generator, let modelPath):
-            try await generator.prepare(modelPath: modelPath, progressHandler: progressHandler)
-        case .textChatNemotronH(let generator, let modelPath):
-            try await generator.prepare(modelPath: modelPath, progressHandler: progressHandler)
-        case .textChatNemotronBolt(let generator, let modelPath):
-            try await generator.prepare(modelPath: modelPath, progressHandler: progressHandler)
-        case .textChatNemotronOmni(let generator, let modelPath):
-            try await generator.prepare(modelPath: modelPath, progressHandler: progressHandler)
-        }
+        try await adapter.prepare(progressHandler: progressHandler)
     }
 
     public func unload() async {
-        switch self {
-        case .textChatPsi(let generator, _):
-            await generator.unload()
-        case .textChatInkling(let generator, _):
-            await generator.unload()
-        case .textCode(let generator, _):
-            await generator.unload()
-        case .textChatKlein(let generator, _, _):
-            await generator.unload()
-        case .textChatGemma4(let generator, _):
-            await generator.unload()
-        case .textChatDiffusionGemma(let generator, _):
-            await generator.unload()
-        case .textChatInkling2(let generator, _):
-            await generator.unload()
-        case .textChatFlint(let generator, _):
-            await generator.unload()
-        case .textChatKolibri(let generator, _):
-            await generator.unload()
-        case .textChatLaguna(let generator, _):
-            await generator.unload()
-        case .textChatQ35(let generator, _):
-            await generator.unload()
-        case .textChatLFM2(let generator, _):
-            await generator.unload()
-        case .textChatDeepseekV4Flash(let generator, _):
-            await generator.shutdown()
-        case .textChatMuseGlimmer(let generator, _):
-            await generator.unload()
-        case .textChatNemotronH(let generator, _):
-            await generator.unload()
-        case .textChatNemotronBolt(let generator, _):
-            await generator.unload()
-        case .textChatNemotronOmni(let generator, _):
-            await generator.unload()
-        }
+        await adapter.unload()
     }
 
     public func prefixKVCacheStats() async -> PrefixKVCacheStats? {
-        switch self {
-        case .textChatGemma4(let generator, _):
-            return await generator.prefixKVCacheStats()
-        case .textChatQ35(let generator, _):
-            return await generator.prefixKVCacheStats()
-        case .textChatLFM2(let generator, _):
-            return await generator.prefixKVCacheStats()
-        case .textChatInkling2, .textChatFlint, .textChatKolibri, .textChatPsi, .textChatInkling, .textCode, .textChatKlein, .textChatDiffusionGemma, .textChatLaguna, .textChatDeepseekV4Flash,
-             .textChatMuseGlimmer, .textChatNemotronH, .textChatNemotronBolt, .textChatNemotronOmni:
-            return nil
-        }
+        await adapter.prefixKVCacheStats()
     }
 
     public func continuousBatchingStats() async -> RuntimeDecodeBatchingStats? {
-        switch self {
-        case .textChatGemma4(let generator, _):
-            return await generator.continuousBatchingStats()
-        case .textChatLaguna(let generator, _):
-            return await generator.continuousBatchingStats()
-        case .textChatQ35(let generator, _):
-            return await generator.continuousBatchingStats()
-        case .textChatLFM2(let generator, _):
-            return await generator.continuousBatchingStats()
-        case .textChatInkling2, .textChatFlint, .textChatKolibri, .textChatPsi, .textChatInkling, .textCode, .textChatKlein, .textChatDiffusionGemma, .textChatDeepseekV4Flash, .textChatMuseGlimmer,
-             .textChatNemotronH, .textChatNemotronBolt, .textChatNemotronOmni:
-            return nil
-        }
+        await adapter.continuousBatchingStats()
     }
 
     public func mtpStats() async -> Gemma4MTPStats? {
-        switch self {
-        case .textChatGemma4(let generator, _):
-            return await generator.mtpStats()
-        case .textChatInkling2, .textChatFlint, .textChatKolibri, .textChatPsi, .textChatInkling, .textCode, .textChatKlein, .textChatDiffusionGemma, .textChatLaguna, .textChatQ35, .textChatLFM2,
-             .textChatDeepseekV4Flash, .textChatMuseGlimmer, .textChatNemotronH, .textChatNemotronBolt,
-             .textChatNemotronOmni:
-            return nil
-        }
+        await adapter.mtpStats()
     }
 
     public func preparePrompt(_ request: ChatRequest) async throws -> ChatPreparedPrompt {
-        switch self {
-        case .textChatMuseGlimmer(let generator, let modelPath):
-            return try await generator.preparePrompt(request, modelPath: modelPath)
-        case .textChatQ35(let generator, let modelPath):
-            return try await generator.preparePrompt(request, modelPath: modelPath)
-        case .textChatGemma4(let generator, let modelPath):
-            return try await generator.preparePrompt(request, modelPath: modelPath)
-        default:
-            throw ChatRequestIssue("count_tokens", "this runtime has no exact shared prompt preparation adapter")
-        }
+        try await adapter.preparePrompt(request)
     }
 
     public func chat(
@@ -168,83 +123,14 @@ public enum NativeChatRuntime: Sendable {
         progressHandler: (@Sendable (ChatProgress) -> Void)?
     ) async throws -> ChatResponse {
         try await ChatGenerationOperation.run(request) {
-            try await generate(request, progressHandler: progressHandler)
-        }
-    }
-
-    private func generate(
-        _ request: ChatRequest,
-        progressHandler: (@Sendable (ChatProgress) -> Void)?
-    ) async throws -> ChatResponse {
-        switch self {
-        case .textChatPsi(let generator, let modelPath):
-            return try await generator.chat(request, modelPath: modelPath, progressHandler: progressHandler)
-        case .textChatInkling(let generator, let modelPath):
-            return try await generator.chat(request, modelPath: modelPath, progressHandler: progressHandler)
-        case .textCode(let generator, let modelPath):
-            return try await generator.chat(request, modelPath: modelPath, progressHandler: progressHandler)
-        case .textChatKlein(let generator, let modelPath, let useStandalone):
-            guard let modelPath else {
-                throw Flux2Error.modelNotFound(ModelResolver.ModelID.mebot.rawValue)
-            }
-            if useStandalone {
-                return try await generator.chatStandalone(
-                    request,
-                    modelPath: modelPath,
-                    progressHandler: progressHandler
-                )
-            }
-            return try await generator.chat(request, modelPath: modelPath, progressHandler: progressHandler)
-        case .textChatGemma4(let generator, let modelPath):
-            return try await generator.chat(request, modelPath: modelPath, progressHandler: progressHandler)
-        case .textChatDiffusionGemma(let generator, let modelPath):
-            return try await generator.chat(request, modelPath: modelPath, progressHandler: progressHandler)
-        case .textChatInkling2(let generator, let modelPath):
-            return try await generator.chat(request, modelPath: modelPath, progressHandler: progressHandler)
-        case .textChatFlint(let generator, let modelPath):
-            return try await generator.chat(request, modelPath: modelPath, progressHandler: progressHandler)
-        case .textChatKolibri(let generator, let modelPath):
-            return try await generator.chat(request, modelPath: modelPath, progressHandler: progressHandler)
-        case .textChatLaguna(let generator, let modelPath):
-            guard let modelPath else {
-                throw LagunaError.modelPathRequired
-            }
-            return try await generator.chat(
-                request,
-                modelPath: modelPath,
-                progressHandler: progressHandler
-            )
-        case .textChatQ35(let generator, let modelPath):
-            return try await generator.chat(request, modelPath: modelPath, progressHandler: progressHandler)
-        case .textChatLFM2(let generator, let modelPath):
-            return try await generator.chat(request, modelPath: modelPath, progressHandler: progressHandler)
-        case .textChatDeepseekV4Flash(let generator, let modelPath):
-            return try await generator.chat(request, modelPath: modelPath, progressHandler: progressHandler)
-        case .textChatMuseGlimmer(let generator, let modelPath):
-            return try await generator.chat(request, modelPath: modelPath, progressHandler: progressHandler)
-        case .textChatNemotronH(let generator, let modelPath):
-            return try await generator.chat(request, modelPath: modelPath, progressHandler: progressHandler)
-        case .textChatNemotronBolt(let generator, let modelPath):
-            return try await generator.chat(request, modelPath: modelPath, progressHandler: progressHandler)
-        case .textChatNemotronOmni(let generator, let modelPath):
-            return try await generator.chat(request, modelPath: modelPath, progressHandler: progressHandler)
+            try await adapter.generate(request, progressHandler: progressHandler)
         }
     }
 
     public func deepseekChatCompletionsURL(
         progressHandler: (@Sendable (ChatProgress) -> Void)?
     ) async throws -> URL {
-        switch self {
-        case .textChatDeepseekV4Flash(let generator, let modelPath):
-            return try await generator.chatCompletionsURL(
-                modelPath: modelPath,
-                progressHandler: progressHandler
-            )
-        case .textChatInkling2, .textChatFlint, .textChatKolibri, .textChatPsi, .textChatInkling, .textCode, .textChatKlein, .textChatGemma4, .textChatDiffusionGemma, .textChatLaguna, .textChatQ35,
-             .textChatLFM2, .textChatMuseGlimmer, .textChatNemotronH, .textChatNemotronBolt,
-             .textChatNemotronOmni:
-            throw ChatRequestIssue("engine", "does not expose a raw chat proxy")
-        }
+        try await adapter.deepseekChatCompletionsURL(progressHandler: progressHandler)
     }
 }
 #endif

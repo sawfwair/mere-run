@@ -32,7 +32,7 @@ final class StudioThreeDTaskTests: XCTestCase {
         XCTAssertEqual(StudioTask.threeDFromImage.archetype, .generate)
         XCTAssertEqual(
             StudioTask.threeDFromImage.variantTemplates.map(\.id),
-            [.imageReconstruct3DTrellis2, .imageReconstruct3D, .imageReconstruct3DMultiview, .visionImageTo3DIdol]
+            [.imageReconstruct3DTrellis2, .imageReconstruct3D, .imageReconstruct3DMultiview, .visionImageTo3DIdol, .visionImageTo3DFLiTo]
         )
         XCTAssertEqual(StudioDomain(templateID: .visionImageTo3DIdol), .threeD)
         let engine = try XCTUnwrap(StudioTaskSchema.variantField(for: .threeDFromImage))
@@ -74,6 +74,44 @@ final class StudioThreeDTaskTests: XCTestCase {
         XCTAssertEqual(draft.text("--view"), "")
         XCTAssertEqual(draft.text("--resolution"), "256", "a shared option carries")
         XCTAssertEqual(draft.model, "")
+    }
+
+    func testFLiToKeepsTheImageAndFramingAndSelectsAManagedStudent() throws {
+        var draft = try XCTUnwrap(StudioTaskDraft(task: .threeDFromImage))
+        draft.setArgument(0, "/tmp/chair.png")
+        draft.form["--already-framed"] = .flag(true)
+        draft.model = "image-3d-trellis2-4b"
+        draft.switchTemplate(to: .visionImageTo3DFLiTo)
+        XCTAssertEqual(StudioDomain(templateID: draft.templateID), .threeD)
+        XCTAssertEqual(draft.primaryInputPath, "/tmp/chair.png")
+        XCTAssertEqual(draft.form["--already-framed"].flag, true)
+        XCTAssertFalse(StudioTaskSchema.takesModelFolder(draft.templateID))
+        XCTAssertEqual(StudioTaskSchema.requiredModelID(for: draft, source: .contract), "image-3d-flito-1step")
+        let fields = StudioTaskSchema.fields(for: .threeDFromImage, draft: draft, source: .contract)
+        XCTAssertEqual(fields.first { $0.flag == "--format" }?.option.choices, ["ply", "spz", "both"])
+        XCTAssertTrue(fields.contains { $0.flag == "--mesh" })
+        XCTAssertFalse(fields.contains { $0.flag == "--steps" })
+        let template = try XCTUnwrap(CommandCatalog.template(id: .visionImageTo3DFLiTo))
+        let model = "image-3d-flito-4step-mfinit"
+        let output = root.appendingPathComponent("chair-flito").path
+        draft.model = model
+        draft.form["--output"] = .text(output)
+        draft.form["--format"] = .text("both")
+        draft.form["--mesh"] = .flag(true)
+        draft.form["--seed"] = .integer(9)
+        var page = template.defaultDraft()
+        page.inputPath = "/tmp/chair.png"
+        page.outputPath = output
+        page.alreadyFramed = true
+        page.seed = "9"
+        page.model = model
+        page.flitoFormat = "both"
+        page.flitoMesh = true
+        let argv = draft.arguments(source: .contract)
+        XCTAssertEqual(Array(argv.prefix(3)), ["vision", "image-to-3d-flito", "/tmp/chair.png"])
+        XCTAssertEqual(Self.pairs(argv, template), Self.pairs(template.arguments(from: page, source: .contract), template))
+        XCTAssertEqual(StudioModelNaming.displayName(model, titles: .none), "FLiTo 4-step (MF init)")
+        XCTAssertEqual(StudioProgressParser.parse("[image-to-3d-flito] Decoding")?.label, "FLiTo")
     }
 
     // MARK: IDOL
@@ -283,7 +321,7 @@ final class StudioThreeDTaskTests: XCTestCase {
     func testTheDestinationIsAFreshDirectoryUnderTheThreeDFolder() throws {
         let picture = root.appendingPathComponent("chair.png")
         try Data().write(to: picture)
-        for templateID in [CommandTemplateID.imageReconstruct3DTrellis2, .imageReconstruct3D, .visionImageTo3DIdol] {
+        for templateID in [CommandTemplateID.imageReconstruct3DTrellis2, .imageReconstruct3D, .visionImageTo3DIdol, .visionImageTo3DFLiTo] {
             var draft = StudioTaskDraft(templateID: templateID)
             draft.setArgument(0, picture.path)
             if templateID == .visionImageTo3DIdol {

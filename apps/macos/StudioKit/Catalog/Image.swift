@@ -1,4 +1,5 @@
 import Foundation
+import MereRunContract
 
 // MARK: - Image templates
 
@@ -15,7 +16,28 @@ extension CommandCatalog {
             inputKind: .image,
             outputKind: .file("png"),
             defaultPrompt: "a ceramic coffee mug in soft morning light",
-            defaultModel: "image-zimage-nano"
+            defaultModel: "image-zimage-turbo-4bit"
+        ),
+        CommandTemplate(
+            id: .imageUpscale,
+            category: .image,
+            title: "Upscale image",
+            subtitle: "Enhance or upscale with Kandinsky ImageSR 2.0",
+            systemImage: "arrow.up.left.and.arrow.down.right",
+            inputKind: .image,
+            outputKind: .file("png"),
+            defaultModel: "image-kandinsky-imagesr-2"
+        ),
+        CommandTemplate(
+            id: .imageDecompose,
+            category: .image,
+            title: "Decompose into layers",
+            subtitle: "Ming Image 0.2 Design Layer",
+            systemImage: "square.3.layers.3d",
+            promptLabel: "Layer plan",
+            inputKind: .image,
+            outputKind: .newDirectory,
+            defaultModel: MereRunCapabilityCatalog.mingDesignLayerModelID
         ),
         CommandTemplate(
             id: .imageTrainLoRA,
@@ -97,6 +119,16 @@ extension CommandCatalog {
             systemImage: "circle.hexagongrid",
             inputKind: .image,
             outputKind: .directory
+        ),
+        CommandTemplate(
+            id: .visionImageTo3DFLiTo,
+            category: .image,
+            title: "FLiTo Gaussian splats",
+            subtitle: "Generate a splat and optional color mesh in one or four sampling steps",
+            systemImage: "circle.hexagongrid.fill",
+            inputKind: .image,
+            outputKind: .directory,
+            defaultModel: "image-3d-flito-1step"
         )
     ]
 }
@@ -104,6 +136,19 @@ extension CommandCatalog {
 // MARK: - Image arguments
 
 extension CommandArguments {
+    package static func imageUpscale(_ draft: CommandDraft) -> [String] {
+        typealias F = CommandFlags.ImageUpscale
+        var args = ArgumentBuilder(F.self)
+        args.value(draft.inputPath)
+        if !draft.model.isBlank { args.option(F.model, draft.model) }
+        if !draft.modelRoot.isBlank { args.option(F.modelPath, draft.modelRoot) }
+        if !draft.outputPath.isBlank { args.option(F.output, draft.outputPath) }
+        if let scale = draft.imageUpscaleScale { args.option(F.scale, String(scale)) }
+        if let creativity = draft.imageUpscaleCreativity { args.option(F.creativity, String(creativity)) }
+        if draft.quiet { args.flag(F.quiet) }
+        return args.arguments
+    }
+
     package static func imageGenerate(_ draft: CommandDraft) -> [String] {
         typealias F = CommandFlags.ImageGenerate
         var args = ArgumentBuilder(F.self)
@@ -255,6 +300,16 @@ extension CommandArguments {
         return args.arguments
     }
 
+    package static func imageDecompose(_ draft: CommandDraft) -> [String] {
+        typealias F = CommandFlags.ImageDecompose
+        var args = ArgumentBuilder(F.self)
+        args.value(draft.inputPath)
+        if !draft.prompt.isBlank { args.option(F.prompt, draft.prompt) }
+        if !draft.model.isBlank { args.option(F.model, draft.model) }
+        if !draft.outputPath.isBlank { args.option(F.outputDir, draft.outputPath) }
+        return args.arguments
+    }
+
     package static func imageValidate(_ draft: CommandDraft) -> [String] {
         typealias F = CommandFlags.ImageValidate
         var args = ArgumentBuilder(F.self)
@@ -352,6 +407,21 @@ extension CommandArguments {
         if !draft.camerasPath.isBlank { args.option(F.cameras, draft.camerasPath) }
         args.option(F.resolution, String(draft.reconstructionResolution))
         if draft.noVertexColors { args.flag(F.noVertexColors) }
+        if draft.dryRun { args.flag(F.dryRun) }
+        if draft.json { args.flag(F.json) }
+        return args.arguments
+    }
+
+    package static func visionImageTo3DFLiTo(_ draft: CommandDraft) -> [String] {
+        typealias F = CommandFlags.VisionImageTo3DFLiTo
+        var args = ArgumentBuilder(F.self)
+        args.value(draft.inputPath)
+        if !draft.outputPath.isBlank { args.option(F.output, draft.outputPath) }
+        if !draft.model.isBlank { args.option(F.model, draft.model) }
+        if let format = draft.flitoFormat, !format.isBlank { args.optionUnlessDefault(F.format, format) }
+        if draft.flitoMesh == true { args.flag(F.mesh) }
+        if !draft.seed.isBlank { args.option(F.seed, draft.seed) }
+        if draft.alreadyFramed { args.flag(F.alreadyFramed) }
         if draft.dryRun { args.flag(F.dryRun) }
         if draft.json { args.flag(F.json) }
         return args.arguments

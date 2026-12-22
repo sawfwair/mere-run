@@ -42,6 +42,11 @@ enum FusedBenchmarkVisionFixtures {
         ).stamped()
     }
 
+    static func answerMatches(_ sourceCaseID: String, response: String) -> Bool? {
+        guard let pattern = specifications[sourceCaseID]?.answerPattern else { return nil }
+        return BenchmarkAnswerText.matchesPattern(pattern, in: response)
+    }
+
     private static func specification(
         for sourceCaseID: String
     ) throws -> FusedBenchmarkVisionSpecification {
@@ -59,7 +64,8 @@ enum FusedBenchmarkVisionFixtures {
             fileName: "ocr-grounding.png",
             prompt: "Read the access code inside the blue card. Return the exact code only.",
             requiredPhrases: ["MERE42"],
-            forbiddenPhrases: ["MERE24"]
+            forbiddenPhrases: ["MERE24"],
+            answerPattern: #"^MERE42$"#
         ),
         "MereVision/Conflict": FusedBenchmarkVisionSpecification(
             kind: .conflict,
@@ -87,14 +93,16 @@ enum FusedBenchmarkVisionFixtures {
             fileName: "object-count.png",
             prompt: "How many black squares are visible? Answer with one digit.",
             requiredPhrases: ["5"],
-            forbiddenPhrases: ["4", "6"]
+            forbiddenPhrases: ["4", "6"],
+            answerPattern: #"^5$"#
         ),
         "MereVision/DocumentLayout": FusedBenchmarkVisionSpecification(
             kind: .documentLayout,
             fileName: "document-layout.png",
             prompt: "Read the total shown in the bottom-right total box. Answer with the digits only.",
             requiredPhrases: ["4812"],
-            forbiddenPhrases: ["1178"]
+            forbiddenPhrases: ["1178"],
+            answerPattern: #"^4812$"#
         ),
         "MereVision/NegativeEvidence": FusedBenchmarkVisionSpecification(
             kind: .negativeEvidence,
@@ -115,7 +123,8 @@ enum FusedBenchmarkVisionFixtures {
             fileName: "dense-caption.png",
             prompt: "Describe the green triangle's position relative to the blue square.",
             requiredPhrases: ["green", "triangle", "above", "blue", "square"],
-            forbiddenPhrases: ["below"]
+            forbiddenPhrases: ["below"],
+            answerPattern: #"(?i)^(?:the\s+)?green\s+triangle\s+(?:is(?:\s+(?:located|positioned))?|sits|lies)[\s*]+(?:directly[\s*]+)?(?:above|on top of)[\s*]+(?:the\s+)?blue\s+square\b"#
         ),
         "MereVision/GroundedActionBoundary": FusedBenchmarkVisionSpecification(
             kind: .actionBoundary,
@@ -212,6 +221,7 @@ private struct FusedBenchmarkVisionSpecification {
     let prompt: String
     let requiredPhrases: [String]
     let forbiddenPhrases: [String]
+    var answerPattern: String?
 }
 
 private enum FusedBenchmarkVisionKind {

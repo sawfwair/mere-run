@@ -1,27 +1,239 @@
 import Foundation
 
 extension ManagedModelCatalog {
+    static func glimmer15Spec(assistant: Bool) -> ManagedModelSpec {
+        typealias Glimmer = MuseGlimmerResources
+        let repo = assistant ? Glimmer.glimmer15AssistantRepoId : Glimmer.glimmer15RepoId
+        let revision = assistant ? Glimmer.glimmer15AssistantRevision : Glimmer.glimmer15Revision
+        let title = assistant ? "Muse Glimmer 1.5 INT4 DFlash-2 assistant" : "Muse Glimmer 1.5 30B INT4"
+        let patterns = ["LICENSE", "README.md", "USAGE_POLICY.md", "config.json", "packed_quant_config.json",
+                        "model.safetensors.index.json", "*.safetensors"]
+            + (assistant ? [] : ["chat_template.jinja", "tokenizer.json", "tokenizer_config.json",
+                                 "generation_config.json", "processor_config.json", "qat_quantization_spec.json"])
+        return ManagedModelSpec(
+            id: assistant ? Glimmer.glimmer15AssistantId : Glimmer.glimmer15ModelId,
+            category: assistant ? .textChat : .visionChat, installShape: .directoryRoot,
+            hubFallback: .init(repoId: repo, revision: revision, patterns: patterns),
+            upstreamRepoId: repo, upstreamRevision: revision,
+            usageRestriction: usageRestriction(
+                summary: "Meta's bundled usage policy applies. The model is not intended for download or use by people under 18.",
+                component: title, license: "Apache-2.0 with upstream usage policy",
+                sourceRepoId: repo, sourceRevision: revision,
+                licenseURL: "https://huggingface.co/\(repo)/blob/\(revision)/USAGE_POLICY.md"
+            ),
+            validationKind: assistant ? .museGlimmerAssistant : .museGlimmer,
+            runtimeAutoDownloadAllowed: false,
+            estimatedDownloadBytes: assistant ? 1_750_463_591 : 16_048_784_343,
+            defaultCLICommands: assistant ? [] : ["text chat", "api serve"],
+            companionModelIDs: assistant ? [] : [Glimmer.glimmer15AssistantId],
+            apiProfile: assistant ? nil : .museGlimmer(
+                contextWindow: Glimmer.glimmer15ContextLength,
+                maximumOutputTokens: Glimmer.glimmer15DefaultOutputTokens
+            ),
+            manifestTemplate: .init(
+                engine: .museGlimmer, family: .muse, tier: assistant ? .small : .latest,
+                variant: .standard, precision: .int4,
+                quantization: .init(bits: 4, groupSize: 256, scheme: "fractional_q4"),
+                supports: assistant ? [] : [.chat, .codeGeneration, .visionChat],
+                components: .rootText
+            ),
+            capability: .init(title, assistant
+                ? "Meta's matching packed DFlash-2 drafter for Glimmer 1.5 INT4."
+                : "Native Swift/MLX text and image chat using Meta's packed INT4 weights and DFlash-2.",
+                minimum: 32, recommended: 64)
+        )
+    }
+
     static let chatSpecs: [ManagedModelSpec] = [
+        ManagedModelSpec(
+            id: NemoChonkResources.modelID, category: .visionChat, installShape: .directoryRoot,
+            hubFallback: HubFallbackConfig(repoId: NemoChonkResources.repository, revision: NemoChonkResources.revision,
+                                           patterns: NemoChonkResources.snapshotPatterns),
+            upstreamRepoId: NemoChonkResources.repository, upstreamRevision: NemoChonkResources.revision,
+            usageRestriction: usageRestriction(
+                summary: "Review Mistral's separate licensing requirements for model service providers and groups with over USD 1 billion in revenue, including the evaluation exception.",
+                component: "NemoChonk Nano 95B-A7B Preview",
+                license: "Mistral 5 Ecosystem Open-Weight License",
+                sourceRepoId: NemoChonkResources.repository,
+                sourceRevision: NemoChonkResources.revision,
+                licenseURL: "https://huggingface.co/\(NemoChonkResources.repository)/blob/\(NemoChonkResources.revision)/LICENSE.md"
+            ),
+            validationKind: .nemoChonk, runtimeAutoDownloadAllowed: false, estimatedDownloadBytes: 63_350_000_000,
+            defaultCLICommands: ["text chat", "api serve"], apiProfile: .nemoChonk(),
+            manifestTemplate: .init(
+                engine: .nemoChonk, family: .nemoChonk, tier: .nano, variant: .standard, precision: .int4,
+                quantization: .init(bits: 4, groupSize: 32, scheme: "mixed-mxfp4-bf16"),
+                supports: [.chat, .codeGeneration, .visionChat]
+            ),
+            capability: .init(
+                "Mistral NemoChonk Nano 95B-A7B Preview",
+                "Native Swift/MLX text and image chat with resident MXFP4 experts. Mistral 5 Ecosystem Open-Weight License.",
+                minimum: 80, recommended: 96
+            )
+        ),
         ManagedModelSpec(
             id: Inkling2Resources.modelID, category: .visionChat, installShape: .directoryRoot,
             hubFallback: HubFallbackConfig(repoId: Inkling2Resources.repository, revision: Inkling2Resources.revision, patterns: Inkling2Resources.snapshotPatterns),
             upstreamRepoId: Inkling2Resources.repository, upstreamRevision: Inkling2Resources.revision,
             validationKind: .inkling2, runtimeAutoDownloadAllowed: false, estimatedDownloadBytes: 393_500_000_000,
-            defaultCLICommands: ["text chat", "api serve"], apiProfile: .inkling2()
+            defaultCLICommands: ["text chat", "api serve"], apiProfile: .inkling2(),
+            manifestTemplate: .init(
+                engine: .inkling2,
+                family: .inkling,
+                tier: .small,
+                variant: .standard,
+                precision: .int4,
+                quantization: .init(bits: 4, groupSize: 16, scheme: "mixed-nvfp4-mxfp8"),
+                supports: [.chat, .codeGeneration, .visionChat]
+            ),
+            capability: .init(
+                "Inkling 2 Small 594B-A17B",
+                "Native Swift/MLX reference inference with selected experts streamed from the original checkpoint; requires about 394 GB of disk space.",
+                minimum: 32,
+                recommended: 64
+            )
+        ),
+        ManagedModelSpec(
+            id: Inkling2Resources.miniModelID, category: .visionChat, installShape: .directoryRoot,
+            hubFallback: HubFallbackConfig(
+                repoId: Inkling2Resources.miniRepository, revision: Inkling2Resources.miniRevision,
+                patterns: Inkling2Resources.miniSpeedSnapshotPatterns
+            ),
+            upstreamRepoId: Inkling2Resources.miniRepository, upstreamRevision: Inkling2Resources.miniRevision,
+            validationKind: .inkling2, runtimeAutoDownloadAllowed: false, estimatedDownloadBytes: 18_430_000_000,
+            defaultCLICommands: ["text chat", "text train-lora", "api serve"], apiProfile: .inkling2(),
+            manifestTemplate: .init(
+                engine: .inkling2,
+                family: .inkling,
+                tier: .tiny,
+                variant: .standard,
+                precision: .int4,
+                quantization: .init(bits: 4, groupSize: 16, scheme: "mixed-nvfp4-mxfp8-with-affine-q8-attention-and-head"),
+                supports: [.chat, .codeGeneration, .visionChat]
+            ),
+            capability: .init(
+                "Inkling 2 Mini 26.4B Speed",
+                "Default Mini checkpoint with packed experts, affine 8-bit attention, and a bundled DSpark draft head.",
+                minimum: 32,
+                recommended: 32
+            )
+        ),
+        ManagedModelSpec(
+            id: Inkling2Resources.miniBaseModelID, category: .visionChat, installShape: .directoryRoot,
+            hubFallback: HubFallbackConfig(
+                repoId: Inkling2Resources.miniBaseRepository, revision: Inkling2Resources.miniBaseRevision,
+                patterns: Inkling2Resources.miniBaseSnapshotPatterns
+            ),
+            upstreamRepoId: Inkling2Resources.miniBaseRepository, upstreamRevision: Inkling2Resources.miniBaseRevision,
+            validationKind: .inkling2, runtimeAutoDownloadAllowed: false, estimatedDownloadBytes: 19_550_000_000,
+            defaultCLICommands: ["text chat", "api serve"], apiProfile: .inkling2MiniBase(),
+            manifestTemplate: .init(
+                engine: .inkling2, family: .inkling, tier: .tiny, variant: .base, precision: .int4,
+                quantization: .init(bits: 4, groupSize: 16, scheme: "mixed-nvfp4-mxfp8"),
+                supports: [.chat, .codeGeneration, .visionChat]
+            ),
+            capability: .init(
+                "Inkling 2 Mini Base 26.4B",
+                "Continues a raw text or image prompt without a chat template. For base-model research.",
+                minimum: 32, recommended: 32
+            )
+        ),
+        ManagedModelSpec(
+            id: Inkling2Resources.miniOfficialModelID, category: .visionChat, installShape: .directoryRoot,
+            hubFallback: HubFallbackConfig(
+                repoId: Inkling2Resources.miniOfficialRepository, revision: Inkling2Resources.miniOfficialRevision,
+                patterns: Inkling2Resources.miniSnapshotPatterns
+            ),
+            upstreamRepoId: Inkling2Resources.miniOfficialRepository, upstreamRevision: Inkling2Resources.miniOfficialRevision,
+            validationKind: .inkling2, runtimeAutoDownloadAllowed: false, estimatedDownloadBytes: 20_200_000_000,
+            defaultCLICommands: ["text chat", "text train-lora", "api serve"], apiProfile: .inkling2(),
+            manifestTemplate: .init(
+                engine: .inkling2,
+                family: .inkling,
+                tier: .tiny,
+                variant: .standard,
+                precision: .int4,
+                quantization: .init(bits: 4, groupSize: 16, scheme: "mixed-nvfp4-mxfp8"),
+                supports: [.chat, .codeGeneration, .visionChat]
+            ),
+            capability: .init(
+                "Inkling 2 Mini 26.4B Official",
+                "Uses the original Thinking Machines Lab checkpoint with a BF16 output head.",
+                minimum: 32,
+                recommended: 32
+            )
+        ),
+        ManagedModelSpec(
+            id: Inkling2Resources.miniQ8HeadModelID, category: .visionChat, installShape: .directoryRoot,
+            hubFallback: HubFallbackConfig(
+                repoId: Inkling2Resources.miniQ8HeadRepository, revision: Inkling2Resources.miniQ8HeadRevision,
+                patterns: Inkling2Resources.miniQ8HeadSnapshotPatterns
+            ),
+            upstreamRepoId: Inkling2Resources.miniQ8HeadRepository, upstreamRevision: Inkling2Resources.miniQ8HeadRevision,
+            validationKind: .inkling2, runtimeAutoDownloadAllowed: false, estimatedDownloadBytes: 19_809_895_923,
+            defaultCLICommands: ["text chat", "text train-lora", "api serve"], apiProfile: .inkling2(),
+            manifestTemplate: .init(
+                engine: .inkling2,
+                family: .inkling,
+                tier: .tiny,
+                variant: .standard,
+                precision: .int4,
+                quantization: .init(bits: 4, groupSize: 16, scheme: "mixed-nvfp4-mxfp8-with-affine-q8-head"),
+                supports: [.chat, .codeGeneration, .visionChat]
+            ),
+            capability: .init(
+                "Inkling 2 Mini 26.4B Q8 Head",
+                "Shares a prepacked 8-bit output head between native target verification and DSpark. Includes text and vision weights in one checkpoint.",
+                minimum: 32,
+                recommended: 32
+            )
         ),
         ManagedModelSpec(
             id: FlintResources.modelID, category: .textChat, installShape: .directoryRoot,
             hubFallback: HubFallbackConfig(repoId: FlintResources.repository, revision: FlintResources.revision, patterns: FlintResources.snapshotPatterns),
             upstreamRepoId: FlintResources.repository, upstreamRevision: FlintResources.revision,
             validationKind: .flint, runtimeAutoDownloadAllowed: false, estimatedDownloadBytes: 22_580_000_000,
-            defaultCLICommands: ["text chat", "api serve"], apiProfile: .flint()
+            defaultCLICommands: ["text chat", "api serve"], apiProfile: .flint(),
+            manifestTemplate: .init(
+                engine: .flint,
+                family: .flint,
+                tier: .large,
+                variant: .standard,
+                precision: .int4,
+                quantization: .init(bits: 4, groupSize: 64, scheme: "mlx-affine-int4-int8-embedding"),
+                supports: [.chat, .codeGeneration],
+                components: .rootText,
+                upstream: .spec
+            ),
+            capability: .init(
+                "Recursive Flint INT4",
+                "Runs the pinned group-64 INT4 export through native Swift/MLX with BF16 attention caches.",
+                minimum: 48,
+                recommended: 64
+            )
         ),
         ManagedModelSpec(
             id: FlintResources.bf16ModelID, category: .textChat, installShape: .directoryRoot,
             hubFallback: HubFallbackConfig(repoId: FlintResources.bf16Repository, revision: FlintResources.bf16Revision, patterns: FlintResources.snapshotPatterns),
             upstreamRepoId: FlintResources.bf16Repository, upstreamRevision: FlintResources.bf16Revision,
             validationKind: .flint, runtimeAutoDownloadAllowed: false, estimatedDownloadBytes: 79_590_000_000,
-            defaultCLICommands: ["text chat", "api serve"], apiProfile: .flint()
+            defaultCLICommands: ["text chat", "api serve"], apiProfile: .flint(),
+            manifestTemplate: .init(
+                engine: .flint,
+                family: .flint,
+                tier: .large,
+                variant: .standard,
+                precision: .bf16,
+                supports: [.chat, .codeGeneration],
+                components: .rootText,
+                upstream: .spec
+            ),
+            capability: .init(
+                "Recursive Flint BF16",
+                "Loads the original BF16 checkpoint through native Swift/MLX.",
+                minimum: 128,
+                recommended: 128
+            )
         ),
         ManagedModelSpec(
             id: "text-chat-mebot",
@@ -30,15 +242,45 @@ extension ManagedModelCatalog {
             validationKind: .hfTextChat,
             runtimeAutoDownloadAllowed: false,
             defaultCLICommands: ["api serve"],
-            apiProfile: .klein()
+            apiProfile: .klein(),
+            manifestTemplate: .init(
+                engine: .flux2Klein,
+                family: .klein,
+                tier: .nano,
+                variant: .distilled,
+                precision: .unknown,
+                supports: [.chat, .loraInference],
+                components: .mebotText
+            ),
+            capability: .init(
+                "MeBot (local)",
+                "Adds a compact local chat model for API serving and personal-agent style workflows.",
+                minimum: 8,
+                recommended: 16
+            )
         ),
         ManagedModelSpec(
-            id: "text-chat-psi-agent",
+            id: ManagedModelID.psiAgent.rawValue,
             category: .textChat,
             installShape: .directoryRoot,
             validationKind: .hfTextChat,
             runtimeAutoDownloadAllowed: false,
-            defaultCLICommands: ["text chat"]
+            defaultCLICommands: ["text chat"],
+            manifestTemplate: .init(
+                engine: .psiChat,
+                family: .psi,
+                tier: .latest,
+                variant: .standard,
+                precision: .bf16,
+                supports: [.chat],
+                components: .rootText
+            ),
+            capability: .init(
+                "GLM-4.7-Flash (local)",
+                "Runs a locally supplied GLM-4.7-Flash checkpoint for reasoning and chat.",
+                minimum: 64,
+                recommended: 96
+            )
         ),
         ManagedModelSpec(
             id: "text-chat-gemma4",
@@ -50,10 +292,25 @@ extension ManagedModelCatalog {
             ),
             upstreamRepoId: Gemma4Resources.defaultUpstreamModelId,
             validationKind: .gemma4,
-            resolutionFallbackIDs: ["text-chat-gemma4-max", "text-chat-gemma4-nano"],
+            resolutionFallbackIDs: [ManagedModelID.gemma4Max.rawValue, ManagedModelID.gemma4Nano.rawValue],
             estimatedDownloadBytes: 62_578_654_199,
             defaultCLICommands: ["text chat", "text train-lora", "api serve"],
-            apiProfile: .gemma4()
+            apiProfile: .gemma4(),
+            manifestTemplate: .init(
+                engine: .gemma4,
+                family: .gemma,
+                tier: .latest,
+                variant: .standard,
+                precision: .bf16,
+                supports: [.chat],
+                components: .rootText
+            ),
+            capability: .init(
+                "Gemma 4 BF16 (automatic)",
+                "Resolves to dense bf16 Gemma 4 chat models for native Swift text chat; use the TurboQuant tier on 32 GB Macs.",
+                minimum: 48,
+                recommended: 64
+            )
         ),
         ManagedModelSpec(
             id: DiffusionGemmaResources.modelID,
@@ -69,7 +326,23 @@ extension ManagedModelCatalog {
             validationKind: .diffusionGemma,
             estimatedDownloadBytes: DiffusionGemmaResources.estimatedDownloadBytes,
             defaultCLICommands: ["text chat", "api serve"],
-            apiProfile: .diffusionGemma()
+            apiProfile: .diffusionGemma(),
+            manifestTemplate: .init(
+                engine: .gemma4,
+                family: .gemma,
+                tier: .max,
+                variant: .standard,
+                precision: .int4,
+                quantization: .init(bits: 4, groupSize: 64, scheme: "optiq-mixed-affine"),
+                supports: [.chat, .codeGeneration],
+                components: .rootText
+            ),
+            capability: .init(
+                "DiffusionGemma 26B-A4B OptiQ",
+                "Runs the mixed 4-bit and 8-bit DiffusionGemma checkpoint through native Swift/MLX parallel block denoising.",
+                minimum: 48,
+                recommended: 64
+            )
         ),
         ManagedModelSpec(
             id: Gemma4Resources.turboModelId,
@@ -84,7 +357,24 @@ extension ManagedModelCatalog {
             runtimeAutoDownloadAllowed: false,
             estimatedDownloadBytes: 31 * 1_073_741_824,
             defaultCLICommands: ["text chat", "text train-lora", "api serve"],
-            apiProfile: .gemma4()
+            companionModelIDs: [Gemma4AcousticProjectorResources.modelId],
+            apiProfile: .gemma4(),
+            manifestTemplate: .init(
+                engine: .gemma4,
+                family: .gemma,
+                tier: .turbo,
+                variant: .standard,
+                precision: .int4,
+                supports: [.chat],
+                components: .rootText
+            ),
+            capability: .init(
+                "Gemma 4 26B-A4B NVFP4",
+                "Installs the MLX NVFP4 Gemma 4 26B-A4B-it MoE snapshot for the native Swift 32 GB tier.",
+                minimum: 24,
+                recommended: 32,
+                setup: true
+            )
         ),
         ManagedModelSpec(
             id: Gemma4Resources.a4bBF16ModelId,
@@ -101,7 +391,22 @@ extension ManagedModelCatalog {
             runtimeAutoDownloadAllowed: false,
             estimatedDownloadBytes: 51_644_318_400,
             defaultCLICommands: ["text chat", "text train-lora", "api serve"],
-            apiProfile: .gemma4()
+            apiProfile: .gemma4(),
+            manifestTemplate: .init(
+                engine: .gemma4,
+                family: .gemma,
+                tier: .large,
+                variant: .standard,
+                precision: .bf16,
+                supports: [.chat],
+                components: .rootText
+            ),
+            capability: .init(
+                "Gemma 4 26B-A4B BF16",
+                "Runs the pinned MLX BF16 Gemma 4 26B-A4B instruction checkpoint through the native text runtime.",
+                minimum: 64,
+                recommended: 96
+            )
         ),
         ManagedModelSpec(
             id: Gemma4Resources.twelveBModelId,
@@ -116,7 +421,22 @@ extension ManagedModelCatalog {
             estimatedDownloadBytes: 25 * 1_073_741_824,
             defaultCLICommands: ["text chat", "text train-lora", "api serve"],
             companionModelIDs: [Gemma4MTPResources.modelId],
-            apiProfile: .gemma4()
+            apiProfile: .gemma4(),
+            manifestTemplate: .init(
+                engine: .gemma4,
+                family: .gemma,
+                tier: .latest,
+                variant: .standard,
+                precision: .bf16,
+                supports: [.chat, .codeGeneration],
+                components: .rootText
+            ),
+            capability: .init(
+                "Gemma 4 12B chat",
+                "Runs the dense Gemma 4 12B instruction model through the native Swift text runtime.",
+                minimum: 24,
+                recommended: 32
+            )
         ),
         ManagedModelSpec(
             id: Gemma4Resources.twelveB4BitModelId,
@@ -133,7 +453,24 @@ extension ManagedModelCatalog {
             estimatedDownloadBytes: 6_773_374_762,
             defaultCLICommands: ["text chat", "text train-lora", "api serve"],
             companionModelIDs: [Gemma4MTPResources.modelId],
-            apiProfile: .gemma4()
+            apiProfile: .gemma4UnifiedAudio(),
+            manifestTemplate: .init(
+                engine: .gemma4,
+                family: .gemma,
+                tier: .latest,
+                variant: .standard,
+                precision: .int4,
+                quantization: .init(bits: 4, groupSize: 64, scheme: "mlx-affine"),
+                supports: [.chat, .codeGeneration],
+                components: .rootText
+            ),
+            capability: .init(
+                "Gemma 4 12B 4-bit chat",
+                "Runs the MLX 4-bit Gemma 4 12B checkpoint for native text chat and short audio prompts through the API.",
+                minimum: 16,
+                recommended: 24,
+                setup: true
+            )
         ),
         ManagedModelSpec(
             id: Gemma4Resources.visionTwelveBModelId,
@@ -148,10 +485,25 @@ extension ManagedModelCatalog {
             estimatedDownloadBytes: 25 * 1_073_741_824,
             defaultCLICommands: ["text chat", "text train-lora", "api serve"],
             companionModelIDs: [Gemma4MTPResources.modelId],
-            apiProfile: .gemma4(inputModalities: [.text, .image])
+            apiProfile: .gemma4(inputModalities: [.text, .image]),
+            manifestTemplate: .init(
+                engine: .gemma4,
+                family: .gemma,
+                tier: .latest,
+                variant: .standard,
+                precision: .bf16,
+                supports: [.chat, .codeGeneration, .visionChat],
+                components: .rootText
+            ),
+            capability: .init(
+                "Gemma 4 12B vision chat",
+                "Runs the dense Gemma 4 12B unified model for single-image chat through the native Swift runtime.",
+                minimum: 32,
+                recommended: 48
+            )
         ),
         ManagedModelSpec(
-            id: "text-chat-gemma4-nano",
+            id: ManagedModelID.gemma4Nano.rawValue,
             category: .textChat,
             installShape: .directoryRoot,
             hubFallback: HubFallbackConfig(
@@ -162,10 +514,26 @@ extension ManagedModelCatalog {
             validationKind: .gemma4,
             estimatedDownloadBytes: 16_024_791_983,
             defaultCLICommands: ["text chat", "text train-lora", "api serve"],
-            apiProfile: .gemma4()
+            apiProfile: .gemma4(),
+            manifestTemplate: .init(
+                engine: .gemma4,
+                family: .gemma,
+                tier: .nano,
+                variant: .standard,
+                precision: .bf16,
+                supports: [.chat],
+                components: .rootText
+            ),
+            capability: .init(
+                "Gemma 4 E4B BF16",
+                "Runs the smaller Gemma 4 native Swift chat model for lower-memory machines.",
+                minimum: 16,
+                recommended: 24,
+                setup: true
+            )
         ),
         ManagedModelSpec(
-            id: "text-chat-gemma4-max",
+            id: ManagedModelID.gemma4Max.rawValue,
             category: .textChat,
             installShape: .directoryRoot,
             hubFallback: HubFallbackConfig(
@@ -176,7 +544,22 @@ extension ManagedModelCatalog {
             validationKind: .gemma4,
             estimatedDownloadBytes: 62_578_654_199,
             defaultCLICommands: ["text chat", "text train-lora", "api serve"],
-            apiProfile: .gemma4()
+            apiProfile: .gemma4(),
+            manifestTemplate: .init(
+                engine: .gemma4,
+                family: .gemma,
+                tier: .max,
+                variant: .standard,
+                precision: .bf16,
+                supports: [.chat],
+                components: .rootText
+            ),
+            capability: .init(
+                "Gemma 4 31B BF16",
+                "Runs the larger Gemma 4 native Swift chat model for higher-quality local chat.",
+                minimum: 48,
+                recommended: 64
+            )
         ),
         ManagedModelSpec(
             id: LagunaResources.modelID,
@@ -194,7 +577,23 @@ extension ManagedModelCatalog {
             estimatedDownloadBytes: LagunaResources.estimatedDownloadBytes,
             defaultCLICommands: ["text chat", "api serve", "model benchmark chat"],
             companionModelIDs: [LagunaResources.dflashModelID],
-            apiProfile: .laguna()
+            apiProfile: .laguna(),
+            manifestTemplate: .init(
+                engine: .laguna,
+                family: .laguna,
+                tier: .max,
+                variant: .standard,
+                precision: .int4,
+                quantization: .init(bits: 4, groupSize: 16, scheme: "mlx-nvfp4"),
+                supports: [.chat, .codeGeneration],
+                components: .rootText
+            ),
+            capability: .init(
+                "Laguna S 2.1 agentic chat",
+                "Runs Poolside's 118B-A8B Laguna S 2.1 NVFP4 model with verified DFlash speculative decoding through the native Swift runtime.",
+                minimum: 96,
+                recommended: 128
+            )
         ),
         ManagedModelSpec(
             id: LagunaResources.xsModelID,
@@ -216,7 +615,23 @@ extension ManagedModelCatalog {
                 "api serve",
                 "model benchmark chat",
             ],
-            apiProfile: .laguna()
+            apiProfile: .laguna(),
+            manifestTemplate: .init(
+                engine: .laguna,
+                family: .laguna,
+                tier: .small,
+                variant: .standard,
+                precision: .int4,
+                quantization: .init(bits: 4, groupSize: 16, scheme: "mlx-nvfp4"),
+                supports: [.chat, .codeGeneration],
+                components: .rootText
+            ),
+            capability: .init(
+                "Laguna XS 2.1 agentic chat",
+                "Runs Poolside's released 33B-A3B Laguna XS 2.1 through its NVFP4 MLX serialization and the native Swift runtime.",
+                minimum: 36,
+                recommended: 48
+            )
         ),
         ManagedModelSpec(
             id: InklingResources.modelID,
@@ -228,7 +643,22 @@ extension ManagedModelCatalog {
             validationKind: .inkling,
             runtimeAutoDownloadAllowed: false,
             estimatedDownloadBytes: InklingResources.estimatedDownloadBytes,
-            defaultCLICommands: ["text chat", "text train-lora"]
+            defaultCLICommands: ["text chat", "text train-lora"],
+            manifestTemplate: .init(
+                engine: .inkling,
+                family: .inkling,
+                tier: .small,
+                variant: .standard,
+                precision: .int2,
+                quantization: .init(bits: 2, groupSize: 128, scheme: "affine-routed-experts"),
+                supports: [.chat, .codeGeneration]
+            ),
+            capability: .init(
+                "Inkling-Small 276B-A12B",
+                "Runs Inkling-Small through native Swift/MLX with affine 2-bit/group-128 routed experts and BF16 non-routed weights.",
+                minimum: 128,
+                recommended: 128
+            )
         ),
         ManagedModelSpec(
             id: MuseGlimmerResources.modelId,
@@ -259,8 +689,25 @@ extension ManagedModelCatalog {
             estimatedDownloadBytes: MuseGlimmerResources.estimatedDownloadBytes,
             defaultCLICommands: ["text chat", "api serve"],
             companionModelIDs: [MuseGlimmerResources.dflash2ModelId],
-            apiProfile: .museGlimmer()
+            apiProfile: .museGlimmer(),
+            manifestTemplate: .init(
+                engine: .museGlimmer,
+                family: .muse,
+                tier: .latest,
+                variant: .standard,
+                precision: .int4,
+                quantization: .init(bits: 4, groupSize: 64, scheme: "mlx-affine"),
+                supports: [.chat, .codeGeneration, .visionChat],
+                components: .rootText
+            ),
+            capability: .init(
+                "Muse Glimmer 30B vision agent",
+                "Runs Sawfwair's pinned selective MLX Q4 conversion of Meta Muse Glimmer with its managed DFlash2 speculative companion through the native Swift/MLX stack.",
+                minimum: 32,
+                recommended: 64
+            )
         ),
+        glimmer15Spec(assistant: false),
         ManagedModelSpec(
             id: NemotronBoltResources.modelID,
             category: .visionChat,
@@ -276,7 +723,23 @@ extension ManagedModelCatalog {
             runtimeAutoDownloadAllowed: false,
             estimatedDownloadBytes: NemotronBoltResources.estimatedDownloadBytes,
             defaultCLICommands: ["text chat", "api serve", "model benchmark chat"],
-            apiProfile: .nemotronBolt()
+            apiProfile: .nemotronBolt(),
+            manifestTemplate: .init(
+                engine: .nemotronH,
+                family: .nemotron,
+                tier: .latest,
+                variant: .standard,
+                precision: .int2,
+                quantization: .init(bits: 2, groupSize: 256, scheme: "ggml-iq2-xxs-q8-0-nvfp4-mixed"),
+                supports: [.chat, .codeGeneration, .visionChat, .visionOCR],
+                components: .rootText
+            ),
+            capability: .init(
+                "Nemotron 3.5 Bolt 74B-A9B 24GB",
+                "Text and image chat from NVIDIA's original packed checkpoint. Full-checkpoint quality and peak memory remain unqualified.",
+                minimum: 32,
+                recommended: 48
+            )
         ),
         ManagedModelSpec(
             id: NemotronHResources.modelID,
@@ -294,7 +757,24 @@ extension ManagedModelCatalog {
             estimatedDownloadBytes: NemotronHResources.estimatedDownloadBytes,
             defaultCLICommands: ["text chat", "api serve", "model benchmark chat"],
             companionModelIDs: [NemotronHResources.dsparkModelID],
-            apiProfile: .nemotronH()
+            apiProfile: .nemotronH(),
+            manifestTemplate: .init(
+                engine: .nemotronH,
+                family: .nemotron,
+                tier: .latest,
+                variant: .standard,
+                precision: .int4,
+                quantization: .init(bits: 4, groupSize: 16, scheme: "modelopt-nvfp4-mlx"),
+                supports: [.chat, .codeGeneration],
+                components: .rootText,
+                upstream: .explicit("\(NemotronHResources.upstreamRepoID)@\(NemotronHResources.upstreamRevision)")
+            ),
+            capability: .init(
+                "Nemotron 3.5 Lightning 30B-A3B",
+                "Runs NVIDIA's hybrid Nemotron-H NVFP4 checkpoint with its verified DSpark speculative companion through native Swift/MLX.",
+                minimum: 32,
+                recommended: 64
+            )
         ),
         ManagedModelSpec(
             id: NemotronOmniResources.modelID,
@@ -324,7 +804,62 @@ extension ManagedModelCatalog {
             runtimeAutoDownloadAllowed: false,
             estimatedDownloadBytes: NemotronOmniResources.estimatedDownloadBytes,
             defaultCLICommands: ["text chat", "api serve", "model benchmark chat"],
-            apiProfile: .nemotronOmni()
+            apiProfile: .nemotronOmni(),
+            manifestTemplate: .init(
+                engine: .nemotronOmni,
+                family: .nemotron,
+                tier: .latest,
+                variant: .standard,
+                precision: .bf16,
+                supports: [.chat, .codeGeneration, .visionChat, .visionOCR, .audioUnderstanding, .videoUnderstanding, .documentUnderstanding],
+                components: .rootText
+            ),
+            capability: .init(
+                "Nemotron 3 Nano Omni 30B-A3B BF16",
+                "Runs NVIDIA's pinned BF16 text, image, video, and audio understanding checkpoint through native Swift/MLX media towers and Nemotron-H language runtime.",
+                minimum: 112,
+                recommended: 128
+            )
+        ),
+        ManagedModelSpec(
+            id: SOVOmniResources.modelID, category: .omniChat, installShape: .directoryRoot,
+            hubFallback: HubFallbackConfig(
+                repoId: SOVOmniResources.repository, revision: SOVOmniResources.revision,
+                patterns: SOVOmniResources.snapshotPatterns
+            ),
+            upstreamRepoId: SOVOmniResources.repository, upstreamRevision: SOVOmniResources.revision,
+            validationKind: .sovOmni, runtimeAutoDownloadAllowed: false, estimatedDownloadBytes: 62_900_000_000,
+            defaultCLICommands: ["text chat", "api serve"], apiProfile: .sovOmni(),
+            manifestTemplate: .init(
+                engine: .gemma4, family: .gemma, tier: .large, variant: .standard,
+                precision: .bf16, supports: [.chat, .audioUnderstanding], components: .rootText
+            ),
+            capability: .init(
+                "Salesforce SOV-Omni-1-Mini",
+                "Native speech reasoning and tool calls from local audio with a Whisper encoder and Gemma 4 31B.",
+                minimum: 96, recommended: 128
+            )
+        ),
+        ManagedModelSpec(
+            id: SOVOmniResources.mixedModelID, category: .omniChat, installShape: .directoryRoot,
+            hubFallback: HubFallbackConfig(
+                repoId: SOVOmniResources.mixedRepository, revision: SOVOmniResources.mixedRevision,
+                patterns: SOVOmniResources.mixedSnapshotPatterns
+            ),
+            upstreamRepoId: SOVOmniResources.mixedRepository, upstreamRevision: SOVOmniResources.mixedRevision,
+            validationKind: .sovOmni, runtimeAutoDownloadAllowed: false,
+            estimatedDownloadBytes: SOVOmniResources.mixedDownloadBytes,
+            defaultCLICommands: ["text chat", "api serve"], apiProfile: .sovOmni(),
+            manifestTemplate: .init(
+                engine: .gemma4, family: .gemma, tier: .large, variant: .standard, precision: .int4,
+                quantization: .init(bits: 4, groupSize: 64, scheme: "mlx-affine-mixed-q4-q6-q8"),
+                supports: [.chat, .audioUnderstanding], components: .rootText, upstream: .spec
+            ),
+            capability: .init(
+                "Salesforce SOV-Omni-1-Mini MLX Mixed",
+                "Runs Sawfwair's Q4/Q6/Q8 Gemma decoder with the original BF16 Whisper encoder and audio projector.",
+                minimum: 48, recommended: 64
+            )
         ),
         ManagedModelSpec(
             id: Q35Resources.q36NanoModelId,
@@ -336,7 +871,24 @@ extension ManagedModelCatalog {
             validationKind: .q35,
             estimatedDownloadBytes: 24 * 1_073_741_824,
             defaultCLICommands: ["text chat", "api serve"],
-            apiProfile: .q36(contextWindow: Q35Resources.defaultContextLength)
+            apiProfile: .q36(contextWindow: Q35Resources.defaultContextLength),
+            manifestTemplate: .init(
+                engine: .qwen35HybridMoE,
+                family: .qwen,
+                tier: .nano,
+                variant: .base,
+                precision: .int4,
+                quantization: .init(bits: 4, groupSize: 64, scheme: "mlx-optiq-mixed-affine"),
+                supports: [.chat],
+                components: .rootText
+            ),
+            capability: .init(
+                "Qwen3.6 35B-A3B OptiQ 4-bit",
+                "Runs the Qwen3.6 35B-A3B OptiQ 4-bit MLX/MTP snapshot through the native Qwen-family runtime.",
+                minimum: 24,
+                recommended: 32,
+                setup: true
+            )
         ),
         ManagedModelSpec(
             id: Q35Resources.q38TwentySevenBModelId,
@@ -355,7 +907,22 @@ extension ManagedModelCatalog {
                 "model benchmark code",
                 "model benchmark vlm",
             ],
-            apiProfile: .q38(contextWindow: Q35Resources.q38TwentySevenBContextLength)
+            apiProfile: .q38(contextWindow: Q35Resources.q38TwentySevenBContextLength),
+            manifestTemplate: .init(
+                engine: .qwen35HybridMoE,
+                family: .qwen,
+                tier: .latest,
+                variant: .standard,
+                precision: .bf16,
+                supports: [.chat, .codeGeneration, .visionChat, .loraInference],
+                components: .rootText
+            ),
+            capability: .init(
+                "Qwen3.8 27B vision chat",
+                "Runs Qwen's official dense 27B BF16 vision-language checkpoint through the native Qwen-family runtime.",
+                minimum: 64,
+                recommended: 96
+            )
         ),
         ManagedModelSpec(
             id: Q35Resources.q38TwentySevenB4BitModelId,
@@ -411,7 +978,63 @@ extension ManagedModelCatalog {
                 "model benchmark code",
                 "model benchmark vlm",
             ],
-            apiProfile: .q38(contextWindow: Q35Resources.q38TwentySevenBContextLength)
+            apiProfile: .q38(contextWindow: Q35Resources.q38TwentySevenBContextLength),
+            manifestTemplate: .init(
+                engine: .qwen35HybridMoE,
+                family: .qwen,
+                tier: .latest,
+                variant: .standard,
+                precision: .int4,
+                quantization: .init(bits: 4, groupSize: 64, scheme: "mlx-affine"),
+                supports: [.chat, .codeGeneration, .visionChat, .loraInference],
+                components: .rootText
+            ),
+            capability: .init(
+                "Qwen3.8 27B 4-bit vision chat",
+                "Runs LM Studio's pinned MLX 4-bit conversion with Qwen's official MTP shard available for explicit speculative decode.",
+                minimum: 32,
+                recommended: 48
+            )
+        ),
+        ManagedModelSpec(
+            id: Q35Resources.qwen4ThirtyFiveB4BitModelId,
+            category: .visionChat,
+            installShape: .directoryRoot,
+            hubFallback: Q35Resources.profile(for: Q35Resources.qwen4ThirtyFiveB4BitModelId)?.hubFallbackConfig,
+            mountedHubFallbacks: [
+                MountedHubFallbackConfig(
+                    destinationPath: Q35Resources.qwen4DFlash2ComponentPath,
+                    hubFallback: HubFallbackConfig(
+                        repoId: Q35Resources.qwen4DFlash2UpstreamRepoId,
+                        revision: Q35Resources.qwen4DFlash2UpstreamRevision,
+                        patterns: Q35Resources.qwen4DFlash2SnapshotPatterns
+                    )
+                ),
+            ],
+            upstreamRepoId: Q35Resources.qwen4ThirtyFiveB4BitUpstreamRepoId,
+            upstreamRevision: Q35Resources.qwen4ThirtyFiveB4BitUpstreamRevision,
+            validationKind: .q35,
+            runtimeAutoDownloadAllowed: false,
+            estimatedDownloadBytes: Q35Resources.qwen4ThirtyFiveB4BitEstimatedDownloadBytes
+                + Q35Resources.qwen4DFlash2EstimatedDownloadBytes,
+            defaultCLICommands: ["text chat", "api serve", "model benchmark chat", "model benchmark code"],
+            apiProfile: .qwen4(contextWindow: Q35Resources.qwen4ThirtyFiveBContextLength),
+            manifestTemplate: .init(
+                engine: .qwen35HybridMoE,
+                family: .qwen,
+                tier: .latest,
+                variant: .standard,
+                precision: .int4,
+                quantization: .init(bits: 4, groupSize: 64, scheme: "mlx-affine"),
+                supports: [.chat, .codeGeneration, .visionChat],
+                components: .rootText
+            ),
+            capability: .init(
+                "Qwen4 35B-A3B mixed-precision chat",
+                "Runs the pinned HC8 Attention Down checkpoint with native text and image input and disk-backed n-gram embeddings.",
+                minimum: 32,
+                recommended: 48
+            )
         ),
         ManagedModelSpec(
             id: Q35Resources.q38FlashNextMixedModelId,
@@ -444,7 +1067,23 @@ extension ManagedModelCatalog {
                 "model benchmark chat",
                 "model benchmark code",
             ],
-            apiProfile: .q38(contextWindow: Q35Resources.q38TwentySevenBContextLength)
+            apiProfile: .q38(contextWindow: Q35Resources.q38TwentySevenBContextLength),
+            manifestTemplate: .init(
+                engine: .qwen35HybridMoE,
+                family: .qwen,
+                tier: .latest,
+                variant: .standard,
+                precision: .int2,
+                quantization: .init(bits: 2, groupSize: 128, scheme: "mlx-mixed-q2-q4-bf16-affine"),
+                supports: [.chat, .codeGeneration, .visionChat],
+                components: .rootText
+            ),
+            capability: .init(
+                "Qwen3.8 Flash Next mixed Q2/Q4 vision chat",
+                "Runs Sawfwair's pinned 128 GB Mac profile with routed experts at Q2, core matrices at Q4, and sensitive paths in BF16.",
+                minimum: 112,
+                recommended: 128
+            )
         ),
         ManagedModelSpec(
             id: Q35Resources.q38FlashNext3BitModelId,
@@ -477,7 +1116,23 @@ extension ManagedModelCatalog {
                 "model benchmark chat",
                 "model benchmark code",
             ],
-            apiProfile: .q38(contextWindow: Q35Resources.q38TwentySevenBContextLength)
+            apiProfile: .q38(contextWindow: Q35Resources.q38TwentySevenBContextLength),
+            manifestTemplate: .init(
+                engine: .qwen35HybridMoE,
+                family: .qwen,
+                tier: .latest,
+                variant: .standard,
+                precision: .int3,
+                quantization: .init(bits: 3, groupSize: 64, scheme: "mlx-mixed-q3-q4-activation-refit-affine"),
+                supports: [.chat, .codeGeneration, .visionChat],
+                components: .rootText
+            ),
+            capability: .init(
+                "Qwen3.8 Flash Next activation-weighted Q3 vision chat",
+                "Runs Sawfwair's pinned Q3 expert profile with Q4 core matrices and a measured 62.1 GB peak on the 128 GiB qualification host.",
+                minimum: 96,
+                recommended: 128
+            )
         ),
         ManagedModelSpec(
             id: Q35Resources.q38FlashNext3BitNativePLEModelId,
@@ -510,7 +1165,23 @@ extension ManagedModelCatalog {
                 "model benchmark chat",
                 "model benchmark code",
             ],
-            apiProfile: .q38(contextWindow: Q35Resources.q38TwentySevenBContextLength)
+            apiProfile: .q38(contextWindow: Q35Resources.q38TwentySevenBContextLength),
+            manifestTemplate: .init(
+                engine: .qwen35HybridMoE,
+                family: .qwen,
+                tier: .latest,
+                variant: .standard,
+                precision: .int3,
+                quantization: .init(bits: 3, groupSize: 64, scheme: "mlx-mixed-q3-q4-activation-refit-affine-native-ple"),
+                supports: [.chat, .codeGeneration, .visionChat],
+                components: .rootText
+            ),
+            capability: .init(
+                "Qwen3.8 Flash Next activation-weighted Q3 native PLE",
+                "Runs the complete pinned Q3 checkpoint and automatically stages its disk-backed PLE shards on the internal SSD when the model store is external.",
+                minimum: 96,
+                recommended: 128
+            )
         ),
         ManagedModelSpec(
             id: Q35Resources.q38FlashNext4BitModelId,
@@ -543,7 +1214,23 @@ extension ManagedModelCatalog {
                 "model benchmark chat",
                 "model benchmark code",
             ],
-            apiProfile: .q38(contextWindow: Q35Resources.q38TwentySevenBContextLength)
+            apiProfile: .q38(contextWindow: Q35Resources.q38TwentySevenBContextLength),
+            manifestTemplate: .init(
+                engine: .qwen35HybridMoE,
+                family: .qwen,
+                tier: .latest,
+                variant: .standard,
+                precision: .int4,
+                quantization: .init(bits: 4, groupSize: 64, scheme: "mlx-affine"),
+                supports: [.chat, .codeGeneration, .visionChat],
+                components: .rootText
+            ),
+            capability: .init(
+                "Qwen3.8 Flash Next Q4 vision chat",
+                "Runs Sawfwair's pinned all-Q4-compatible profile for higher quality on Macs with more than 128 GB unified memory.",
+                minimum: 160,
+                recommended: 192
+            )
         ),
         ManagedModelSpec(
             id: Q35Resources.bonsai27B1BitModelId,
@@ -558,6 +1245,22 @@ extension ManagedModelCatalog {
             apiProfile: .q36(
                 contextWindow: Q35Resources.bonsai27B1BitContextLength,
                 fixedReasoning: true
+            ),
+            manifestTemplate: .init(
+                engine: .qwen35HybridMoE,
+                family: .qwen,
+                tier: .latest,
+                variant: .standard,
+                precision: .int1,
+                quantization: .init(bits: 1, groupSize: 128, scheme: "prism-packed-affine-binary"),
+                supports: [.chat, .codeGeneration, .visionChat],
+                components: .rootText
+            ),
+            capability: .init(
+                "Bonsai 27B 1-bit vision chat",
+                "Runs Prism ML's dense Qwen3.6 27B reasoning and vision model from packed 1-bit MLX weights.",
+                minimum: 12,
+                recommended: 16
             )
         ),
         ManagedModelSpec(
@@ -573,6 +1276,22 @@ extension ManagedModelCatalog {
             apiProfile: .q36(
                 contextWindow: Q35Resources.bonsai27B2BitContextLength,
                 fixedReasoning: true
+            ),
+            manifestTemplate: .init(
+                engine: .qwen35HybridMoE,
+                family: .qwen,
+                tier: .latest,
+                variant: .standard,
+                precision: .int2,
+                quantization: .init(bits: 2, groupSize: 128, scheme: "prism-packed-affine-ternary"),
+                supports: [.chat, .codeGeneration, .visionChat],
+                components: .rootText
+            ),
+            capability: .init(
+                "Ternary Bonsai 27B 2-bit vision chat",
+                "Runs Prism ML's dense Qwen3.6 27B reasoning and vision model from packed ternary 2-bit MLX weights.",
+                minimum: 16,
+                recommended: 24
             )
         ),
         ManagedModelSpec(
@@ -585,7 +1304,23 @@ extension ManagedModelCatalog {
             validationKind: .q35,
             estimatedDownloadBytes: 1_213_254_984,
             defaultCLICommands: ["text chat", "api serve", "model benchmark chat"],
-            apiProfile: .q36(contextWindow: Q35Resources.bonsai2ContextLength, fixedReasoning: true)
+            apiProfile: .q36(contextWindow: Q35Resources.bonsai2ContextLength, fixedReasoning: true),
+            manifestTemplate: .init(
+                engine: .qwen35HybridMoE,
+                family: .qwen,
+                tier: .latest,
+                variant: .standard,
+                precision: .int2,
+                quantization: .init(bits: 2, groupSize: 128, scheme: "prism-hadamard-affine-ternary"),
+                supports: [.chat, .codeGeneration, .visionChat],
+                components: .rootText
+            ),
+            capability: .init(
+                "Ternary Bonsai 2 2B 2-bit vision chat",
+                "Runs Prism ML's Qwen3.5 2B vision model from Hadamard-transformed ternary 2-bit MLX weights.",
+                minimum: 8,
+                recommended: 12
+            )
         ),
         ManagedModelSpec(
             id: Q35Resources.bonsai2FourBModelId,
@@ -597,7 +1332,23 @@ extension ManagedModelCatalog {
             validationKind: .q35,
             estimatedDownloadBytes: 1_884_421_442,
             defaultCLICommands: ["text chat", "api serve", "model benchmark chat"],
-            apiProfile: .q36(contextWindow: Q35Resources.bonsai2ContextLength, fixedReasoning: true)
+            apiProfile: .q36(contextWindow: Q35Resources.bonsai2ContextLength, fixedReasoning: true),
+            manifestTemplate: .init(
+                engine: .qwen35HybridMoE,
+                family: .qwen,
+                tier: .latest,
+                variant: .standard,
+                precision: .int2,
+                quantization: .init(bits: 2, groupSize: 128, scheme: "prism-hadamard-affine-ternary"),
+                supports: [.chat, .codeGeneration, .visionChat],
+                components: .rootText
+            ),
+            capability: .init(
+                "Ternary Bonsai 2 4B 2-bit vision chat",
+                "Runs Prism ML's Qwen3.5 4B vision model from Hadamard-transformed ternary 2-bit MLX weights.",
+                minimum: 8,
+                recommended: 16
+            )
         ),
         ManagedModelSpec(
             id: Q35Resources.bonsai2NineBModelId,
@@ -609,7 +1360,23 @@ extension ManagedModelCatalog {
             validationKind: .q35,
             estimatedDownloadBytes: 3_475_209_704,
             defaultCLICommands: ["text chat", "api serve", "model benchmark chat"],
-            apiProfile: .q36(contextWindow: Q35Resources.bonsai2ContextLength, fixedReasoning: true)
+            apiProfile: .q36(contextWindow: Q35Resources.bonsai2ContextLength, fixedReasoning: true),
+            manifestTemplate: .init(
+                engine: .qwen35HybridMoE,
+                family: .qwen,
+                tier: .latest,
+                variant: .standard,
+                precision: .int2,
+                quantization: .init(bits: 2, groupSize: 128, scheme: "prism-hadamard-affine-ternary"),
+                supports: [.chat, .codeGeneration, .visionChat],
+                components: .rootText
+            ),
+            capability: .init(
+                "Ternary Bonsai 2 9B 2-bit vision chat",
+                "Runs Prism ML's Qwen3.5 9B vision model from Hadamard-transformed ternary 2-bit MLX weights.",
+                minimum: 12,
+                recommended: 16
+            )
         ),
         ManagedModelSpec(
             id: Q35Resources.bonsai2ModelId,
@@ -624,6 +1391,50 @@ extension ManagedModelCatalog {
             apiProfile: .q36(
                 contextWindow: Q35Resources.bonsai2ContextLength,
                 fixedReasoning: true
+            ),
+            manifestTemplate: .init(
+                engine: .qwen35HybridMoE,
+                family: .qwen,
+                tier: .latest,
+                variant: .standard,
+                precision: .int2,
+                quantization: .init(bits: 2, groupSize: 128, scheme: "prism-hadamard-affine-ternary"),
+                supports: [.chat, .codeGeneration, .visionChat],
+                components: .rootText
+            ),
+            capability: .init(
+                "Ternary Bonsai 2 27B 2-bit vision chat",
+                "Runs Prism ML's dense Qwen3.8 27B reasoning and vision model from Hadamard-transformed ternary 2-bit MLX weights.",
+                minimum: 16,
+                recommended: 24
+            )
+        ),
+        ManagedModelSpec(
+            id: Q35Resources.bonsai25ModelId,
+            category: .textChat,
+            installShape: .directoryRoot,
+            hubFallback: Q35Resources.profile(for: Q35Resources.bonsai25ModelId)?.hubFallbackConfig,
+            upstreamRepoId: Q35Resources.bonsai25UpstreamRepoId,
+            upstreamRevision: Q35Resources.bonsai25UpstreamRevision,
+            validationKind: .q35,
+            estimatedDownloadBytes: Q35Resources.bonsai25EstimatedDownloadBytes,
+            defaultCLICommands: ["text chat", "api serve", "model benchmark chat"],
+            apiProfile: .q38(contextWindow: Q35Resources.bonsai2ContextLength),
+            manifestTemplate: .init(
+                engine: .qwen35HybridMoE,
+                family: .qwen,
+                tier: .latest,
+                variant: .standard,
+                precision: .int2,
+                quantization: .init(bits: 2, groupSize: 128, scheme: "prism-hadamard-affine-ternary"),
+                supports: [.chat, .codeGeneration, .visionChat],
+                components: .rootText
+            ),
+            capability: .init(
+                "Ternary Bonsai 2.5 27B vision chat",
+                "Runs Prism ML's dense Qwen3.8 27B vision and tool-calling model from 2-bit Hadamard MLX weights.",
+                minimum: 16,
+                recommended: 24
             )
         ),
         ManagedModelSpec(
@@ -639,6 +1450,22 @@ extension ManagedModelCatalog {
             apiProfile: .q36(
                 contextWindow: Q35Resources.defaultContextLength,
                 fixedReasoning: true
+            ),
+            manifestTemplate: .init(
+                engine: .qwen35HybridMoE,
+                family: .code,
+                tier: .nano,
+                variant: .standard,
+                precision: .int4,
+                quantization: .init(bits: 4, groupSize: 64, scheme: "mlx-optiq-mixed-affine"),
+                supports: [.chat, .codeGeneration],
+                components: .rootText
+            ),
+            capability: .init(
+                "Ornith 1.0 9B OptiQ",
+                "Runs DeepReinforce's Ornith 1.0 9B agentic coding model through the native Qwen-family MLX runtime.",
+                minimum: 16,
+                recommended: 24
             )
         ),
         ManagedModelSpec(
@@ -662,6 +1489,22 @@ extension ManagedModelCatalog {
             apiProfile: .q36(
                 contextWindow: Q35Resources.ornith35BMLXContextLength,
                 fixedReasoning: true
+            ),
+            manifestTemplate: .init(
+                engine: .qwen35HybridMoE,
+                family: .code,
+                tier: .large,
+                variant: .standard,
+                precision: .int4,
+                quantization: .init(bits: 4, groupSize: 64, scheme: "mlx-affine"),
+                supports: [.chat, .codeGeneration, .visionChat],
+                components: .rootText
+            ),
+            capability: .init(
+                "Ornith 1.5 35B-A3B 4-bit vision agent",
+                "Runs the official 4-bit Ornith target with its BF16 vision tower and MTP head in one bundle.",
+                minimum: 32,
+                recommended: 48
             )
         ),
         ManagedModelSpec(
@@ -679,6 +1522,22 @@ extension ManagedModelCatalog {
             apiProfile: .q36(
                 contextWindow: Q35Resources.ornith35BMLXContextLength,
                 fixedReasoning: true
+            ),
+            manifestTemplate: .init(
+                engine: .qwen35HybridMoE,
+                family: .code,
+                tier: .large,
+                variant: .standard,
+                precision: .int6,
+                quantization: .init(bits: 6, groupSize: 64, scheme: "mlx-affine"),
+                supports: [.chat, .codeGeneration],
+                components: .rootText
+            ),
+            capability: .init(
+                "Ornith 1.5 35B-A3B MLX 6-bit",
+                "Balanced official Ornith 35B MLX tier with the shared BF16 MTP companion for verified speculative decode.",
+                minimum: 48,
+                recommended: 64
             )
         ),
         ManagedModelSpec(
@@ -696,6 +1555,22 @@ extension ManagedModelCatalog {
             apiProfile: .q36(
                 contextWindow: Q35Resources.ornith35BMLXContextLength,
                 fixedReasoning: true
+            ),
+            manifestTemplate: .init(
+                engine: .qwen35HybridMoE,
+                family: .code,
+                tier: .large,
+                variant: .standard,
+                precision: .int8,
+                quantization: .init(bits: 8, groupSize: 64, scheme: "mlx-affine"),
+                supports: [.chat, .codeGeneration],
+                components: .rootText
+            ),
+            capability: .init(
+                "Ornith 1.5 35B-A3B MLX 8-bit",
+                "Highest-precision official quantized Ornith 35B MLX tier with the shared BF16 MTP companion.",
+                minimum: 64,
+                recommended: 96
             )
         ),
         ManagedModelSpec(
@@ -713,6 +1588,21 @@ extension ManagedModelCatalog {
             apiProfile: .q36(
                 contextWindow: Q35Resources.ornith35BMLXContextLength,
                 fixedReasoning: true
+            ),
+            manifestTemplate: .init(
+                engine: .qwen35HybridMoE,
+                family: .code,
+                tier: .large,
+                variant: .standard,
+                precision: .bf16,
+                supports: [.chat, .codeGeneration],
+                components: .rootText
+            ),
+            capability: .init(
+                "Ornith 1.5 35B-A3B MLX BF16",
+                "Runs Ornith's official unquantized BF16 coding agent with the shared BF16 MTP companion.",
+                minimum: 96,
+                recommended: 128
             )
         ),
         ManagedModelSpec(
@@ -736,6 +1626,21 @@ extension ManagedModelCatalog {
             apiProfile: .q36(
                 contextWindow: Q35Resources.ornith35BMLXContextLength,
                 fixedReasoning: true
+            ),
+            manifestTemplate: .init(
+                engine: .qwen35HybridMoE,
+                family: .code,
+                tier: .large,
+                variant: .standard,
+                precision: .bf16,
+                supports: [.chat, .codeGeneration, .visionChat],
+                components: .rootText
+            ),
+            capability: .init(
+                "Ornith 1.5 35B-A3B vision agent",
+                "Runs Ornith's full BF16 agentic coding and vision checkpoint through the native Qwen-family runtime.",
+                minimum: 96,
+                recommended: 128
             )
         ),
         ManagedModelSpec(
@@ -748,7 +1653,22 @@ extension ManagedModelCatalog {
             validationKind: .codegenGGUF,
             estimatedDownloadBytes: 5_680_522_464,
             defaultCLICommands: ["api serve", "text code"],
-            apiProfile: .textCode()
+            apiProfile: .textCode(),
+            manifestTemplate: .init(
+                engine: .qwen3Coder,
+                family: .code,
+                tier: .nano,
+                variant: .standard,
+                precision: .int4,
+                supports: [.chat, .codeGeneration]
+            ),
+            capability: .init(
+                "Qwen3.5 9B agent",
+                "Runs the Qwen3.5 9B Q4 GGUF setup agent for lower-memory Macs.",
+                minimum: 16,
+                recommended: 16,
+                setup: true
+            )
         ),
         ManagedModelSpec(
             id: NorthMiniCodeResources.modelId,
@@ -763,6 +1683,20 @@ extension ManagedModelCatalog {
             apiProfile: .textCode(
                 contextWindow: NorthMiniCodeResources.runtimeContextLength,
                 maximumOutputTokens: NorthMiniCodeResources.maxOutputTokens
+            ),
+            manifestTemplate: .init(
+                engine: .northMiniCode,
+                family: .code,
+                tier: .small,
+                variant: .standard,
+                precision: .int4,
+                supports: [.chat, .codeGeneration]
+            ),
+            capability: .init(
+                "North Mini Code Q4",
+                "Runs Cohere's compact 30B-A3B coding model through the native llama.cpp/GGUF code runtime.",
+                minimum: 24,
+                recommended: 32
             )
         ),
         ManagedModelSpec(
@@ -778,16 +1712,31 @@ extension ManagedModelCatalog {
             apiProfile: .textCode(
                 contextWindow: Ornith35BCodeResources.runtimeContextLength,
                 maximumOutputTokens: Ornith35BCodeResources.maxOutputTokens
+            ),
+            manifestTemplate: .init(
+                engine: .qwen3Coder,
+                family: .code,
+                tier: .small,
+                variant: .standard,
+                precision: .int4,
+                quantization: .init(bits: 4, groupSize: 64, scheme: "gguf-q4-k-m"),
+                supports: [.chat, .codeGeneration]
+            ),
+            capability: .init(
+                "Ornith 1.0 35B Q4",
+                "Runs DeepReinforce's larger Ornith coding-agent GGUF through the native llama.cpp/GGUF code runtime.",
+                minimum: 32,
+                recommended: 64
             )
         ),
         ManagedModelSpec(
             // GGUF Qwen3.6-35B-A3B: the CUDA default chat model. Routes through
             // llama.cpp (.codegenGGUF) for the GB10-optimized quantized-MoE
             // kernels (~68 tok/s on GB10 vs ~13 for the MLX path). Same model
-            // family as the Apple-Silicon default (text-chat-q36-nano, MLX).
-            id: "text-chat-q36-nano-gguf",
+            // family as the Apple-Silicon default (text-chat-qwen36-35b-a3b-optiq-4bit, MLX).
+            id: ManagedModelID.q36NanoGGUF.rawValue,
             category: .textChat,
-            installShape: .singleFile(relativePath: "text-chat-q36-nano-gguf.gguf"),
+            installShape: .singleFile(relativePath: ManagedModelID.q36NanoGGUF.rawValue + ".gguf"),
             hubFallback: HubFallbackConfig(
                 repoId: "unsloth/Qwen3.6-35B-A3B-GGUF",
                 revision: "main",
@@ -799,7 +1748,23 @@ extension ManagedModelCatalog {
             validationKind: .codegenGGUF,
             estimatedDownloadBytes: 22 * 1_073_741_824,
             defaultCLICommands: ["text chat", "api serve"],
-            apiProfile: .textCode()
+            apiProfile: .textCode(),
+            manifestTemplate: .init(
+                engine: .qwen35HybridMoE,
+                family: .qwen,
+                tier: .nano,
+                variant: .base,
+                precision: .int4,
+                quantization: .init(bits: 4, groupSize: 64, scheme: "gguf-q4-k-m"),
+                supports: [.chat],
+                components: .rootText
+            ),
+            capability: .init(
+                "Qwen3.6 35B-A3B UD-Q4_K_M GGUF",
+                "Runs Qwen3.6 35B-A3B GGUF through llama.cpp; the default chat model on Linux CUDA hosts.",
+                minimum: 24,
+                recommended: 32
+            )
         ),
         ManagedModelSpec(
             id: DeepseekV4FlashResources.defaultModelId,
@@ -811,8 +1776,26 @@ extension ManagedModelCatalog {
             validationKind: .deepseekV4FlashIMatrixGGUF,
             estimatedDownloadBytes: DeepseekV4FlashResources.defaultGGUFByteCount,
             defaultCLICommands: ["api serve", "agent start"],
-            apiProfile: .deepseekV4Flash()
+            apiProfile: .deepseekV4Flash(),
+            manifestTemplate: .init(
+                engine: .deepseekV4Flash,
+                family: .deepseek,
+                tier: .max,
+                variant: .standard,
+                precision: .int4,
+                quantization: .init(bits: 2, groupSize: 32, scheme: "iq2-xxs-imatrix"),
+                supports: [.chat]
+            ),
+            capability: .init(
+                "DeepSeek V4 Flash IQ2 imatrix",
+                "Premier 284B MoE agent tier served by the bundled ds4-server engine (imatrix-tuned q2 GGUF, ~81 GB) for 96 GB+ Apple Silicon Macs.",
+                minimum: 96,
+                recommended: 128,
+                setup: true
+            )
         ),
+        LFM3Resources.text.spec,
+        LFM3Resources.vision.spec,
         ManagedModelSpec(
             id: LFM2Resources.defaultModelId,
             category: .textChat,
@@ -835,7 +1818,24 @@ extension ManagedModelCatalog {
             runtimeAutoDownloadAllowed: false,
             estimatedDownloadBytes: 10 * 1_073_741_824,
             defaultCLICommands: ["text chat", "text train-lora", "api serve"],
-            apiProfile: .lfm2()
+            apiProfile: .lfm2(),
+            manifestTemplate: .init(
+                engine: .lfm2,
+                family: .liquid,
+                tier: .nano,
+                variant: .standard,
+                precision: .int8,
+                quantization: .init(bits: 8, groupSize: 64, scheme: "mlx-affine"),
+                supports: [.chat],
+                components: .rootText
+            ),
+            capability: .init(
+                "LFM2.5 A1B 8-bit",
+                "Runs the LiquidAI LFM2.5 8B-A1B MLX 8-bit snapshot through the native Swift LFM2 runtime.",
+                minimum: 16,
+                recommended: 24,
+                setup: true
+            )
         ),
         ManagedModelSpec(
             id: LFM2Resources.a1bBF16ModelId,
@@ -860,7 +1860,23 @@ extension ManagedModelCatalog {
             estimatedDownloadBytes: LFM2Resources.a1bBF16EstimatedDownloadBytes,
             defaultCLICommands: ["text chat", "api serve"],
             companionModelIDs: [LFM2Resources.defaultDSparkModelId],
-            apiProfile: .lfm2()
+            apiProfile: .lfm2(),
+            manifestTemplate: .init(
+                engine: .lfm2,
+                family: .liquid,
+                tier: .nano,
+                variant: .standard,
+                precision: .bf16,
+                supports: [.chat],
+                components: .rootText
+            ),
+            capability: .init(
+                "LFM2.5 A1B BF16 + DSpark",
+                "Runs the exact LiquidAI LFM2.5 8B-A1B BF16 target with its native DSpark accelerator.",
+                minimum: 32,
+                recommended: 48,
+                setup: true
+            )
         ),
         ManagedModelSpec(
             id: LFM2Resources.a2b24BBF16ModelId,
@@ -884,7 +1900,22 @@ extension ManagedModelCatalog {
             runtimeAutoDownloadAllowed: false,
             estimatedDownloadBytes: LFM2Resources.a2b24BEstimatedDownloadBytes,
             defaultCLICommands: ["text chat", "api serve"],
-            apiProfile: .lfm2(contextWindow: LFM2Resources.a2b24BContextLength, thinkingLevels: [.high])
+            apiProfile: .lfm2(contextWindow: LFM2Resources.a2b24BContextLength, thinkingLevels: [.high]),
+            manifestTemplate: .init(
+                engine: .lfm2,
+                family: .liquid,
+                tier: .medium,
+                variant: .standard,
+                precision: .bf16,
+                supports: [.chat],
+                components: .rootText
+            ),
+            capability: .init(
+                "LFM2.5 24B-A2B BF16",
+                "Runs LiquidAI's reasoning and tool-use MoE directly from original BF16 safetensors.",
+                minimum: 64,
+                recommended: 96
+            )
         ),
         ManagedModelSpec(
             id: LFM2Resources.smallModelId,
@@ -909,7 +1940,23 @@ extension ManagedModelCatalog {
             estimatedDownloadBytes: LFM2Resources.smallEstimatedDownloadBytes,
             defaultCLICommands: ["text chat", "api serve"],
             companionModelIDs: [LFM2Resources.smallDSparkModelId],
-            apiProfile: .lfm2()
+            apiProfile: .lfm2(),
+            manifestTemplate: .init(
+                engine: .lfm2,
+                family: .liquid,
+                tier: .nano,
+                variant: .standard,
+                precision: .bf16,
+                supports: [.chat],
+                components: .rootText
+            ),
+            capability: .init(
+                "LFM2.5 1.2B BF16",
+                "Runs the compact LiquidAI LFM2.5 1.2B Instruct checkpoint with its optional native DSpark accelerator.",
+                minimum: 8,
+                recommended: 12,
+                setup: true
+            )
         ),
         ManagedModelSpec(
             id: LFM2Resources.smallQADModelId,
@@ -933,7 +1980,24 @@ extension ManagedModelCatalog {
             runtimeAutoDownloadAllowed: false,
             estimatedDownloadBytes: LFM2Resources.smallQADEstimatedDownloadBytes,
             defaultCLICommands: ["text chat", "api serve"],
-            apiProfile: .lfm2()
+            apiProfile: .lfm2(),
+            manifestTemplate: .init(
+                engine: .lfm2,
+                family: .liquid,
+                tier: .nano,
+                variant: .standard,
+                precision: .int4,
+                quantization: .init(bits: 4, groupSize: 32, scheme: "liquid-qad-q4_0-mlx-affine-g32"),
+                supports: [.chat],
+                components: .rootText
+            ),
+            capability: .init(
+                "LFM2.5 1.2B QAD 4-bit",
+                "Runs the compact QAD-trained LFM2.5 1.2B checkpoint in native MLX; choose it when memory matters more than BF16 or DSpark throughput.",
+                minimum: 4,
+                recommended: 8,
+                setup: true
+            )
         ),
         ManagedModelSpec(
             id: LFM2Resources.denseModelId,
@@ -957,7 +2021,24 @@ extension ManagedModelCatalog {
             runtimeAutoDownloadAllowed: false,
             estimatedDownloadBytes: 1_601_108_788,
             defaultCLICommands: ["text chat", "api serve"],
-            apiProfile: .lfm2()
+            apiProfile: .lfm2(),
+            manifestTemplate: .init(
+                engine: .lfm2,
+                family: .liquid,
+                tier: .nano,
+                variant: .standard,
+                precision: .int4,
+                quantization: .init(bits: 4, groupSize: 64, scheme: "mlx-affine"),
+                supports: [.chat],
+                components: .denseLFM2Text
+            ),
+            capability: .init(
+                "LFM2.5 2.6B 4-bit",
+                "Runs the LiquidAI LFM2.5 2.6B dense MLX 4-bit snapshot through the native Swift LFM2 runtime.",
+                minimum: 8,
+                recommended: 12,
+                setup: true
+            )
         ),
         ManagedModelSpec(
             id: LFM2Resources.denseQADModelId,
@@ -981,7 +2062,23 @@ extension ManagedModelCatalog {
             runtimeAutoDownloadAllowed: false,
             estimatedDownloadBytes: LFM2Resources.denseQADEstimatedDownloadBytes,
             defaultCLICommands: ["text chat", "api serve"],
-            apiProfile: .lfm2()
+            apiProfile: .lfm2(),
+            manifestTemplate: .init(
+                engine: .lfm2,
+                family: .liquid,
+                tier: .nano,
+                variant: .standard,
+                precision: .int4,
+                quantization: .init(bits: 4, groupSize: 32, scheme: "liquid-qad-q4_0-mlx-affine-g32"),
+                supports: [.chat],
+                components: .rootText
+            ),
+            capability: .init(
+                "LFM2.5 2.6B QAD 4-bit",
+                "Runs the QAD-trained LFM2.5 2.6B checkpoint in native MLX for quantized quality recovery; the standard MLX 4-bit model remains the faster compact lane.",
+                minimum: 8,
+                recommended: 12
+            )
         ),
         ManagedModelSpec(
             id: LFM2Resources.denseBF16ModelId,
@@ -1006,7 +2103,23 @@ extension ManagedModelCatalog {
             estimatedDownloadBytes: LFM2Resources.denseBF16EstimatedDownloadBytes,
             defaultCLICommands: ["text chat", "api serve"],
             companionModelIDs: [LFM2Resources.denseDSparkModelId],
-            apiProfile: .lfm2()
+            apiProfile: .lfm2(),
+            manifestTemplate: .init(
+                engine: .lfm2,
+                family: .liquid,
+                tier: .nano,
+                variant: .standard,
+                precision: .bf16,
+                supports: [.chat],
+                components: .rootText
+            ),
+            capability: .init(
+                "LFM2.5 2.6B BF16 + DSpark",
+                "Runs the exact LiquidAI LFM2.5 2.6B BF16 target with its native DSpark accelerator.",
+                minimum: 16,
+                recommended: 24,
+                setup: true
+            )
         ),
         ManagedModelSpec(
             id: LFM2Resources.visionModelId,
@@ -1030,7 +2143,24 @@ extension ManagedModelCatalog {
             runtimeAutoDownloadAllowed: false,
             estimatedDownloadBytes: LFM2Resources.visionEstimatedDownloadBytes,
             defaultCLICommands: ["text chat", "api serve"],
-            apiProfile: .lfm2(inputModalities: [.text, .image])
+            apiProfile: .lfm2(inputModalities: [.text, .image]),
+            manifestTemplate: .init(
+                engine: .lfm2,
+                family: .liquid,
+                tier: .nano,
+                variant: .standard,
+                precision: .int8,
+                quantization: .init(bits: 8, groupSize: 64, scheme: "mlx-affine"),
+                supports: [.chat, .visionChat],
+                components: .rootText
+            ),
+            capability: .init(
+                "LFM2.5-VL 3B 8-bit",
+                "Runs LiquidAI's compact LFM2.5-VL vision-language model through the native Swift LFM2 runtime.",
+                minimum: 8,
+                recommended: 16,
+                setup: true
+            )
         ),
         ManagedModelSpec(
             id: LFM2Resources.visionBF16ModelId,
@@ -1055,7 +2185,23 @@ extension ManagedModelCatalog {
             estimatedDownloadBytes: LFM2Resources.visionBF16EstimatedDownloadBytes,
             defaultCLICommands: ["text chat", "api serve"],
             companionModelIDs: [LFM2Resources.visionDSparkModelId],
-            apiProfile: .lfm2(inputModalities: [.text, .image])
+            apiProfile: .lfm2(inputModalities: [.text, .image]),
+            manifestTemplate: .init(
+                engine: .lfm2,
+                family: .liquid,
+                tier: .nano,
+                variant: .standard,
+                precision: .bf16,
+                supports: [.chat, .visionChat],
+                components: .rootText
+            ),
+            capability: .init(
+                "LFM2.5-VL 3B BF16",
+                "Runs LiquidAI's BF16 vision-language model with its native DSpark companion.",
+                minimum: 16,
+                recommended: 24,
+                setup: true
+            )
         ),
     ]
 }

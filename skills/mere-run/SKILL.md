@@ -53,7 +53,7 @@ swift run mere.run guide --list
 swift run mere.run guide --list-models --json
 swift run mere.run catalog image.generate --json
 swift run mere.run guide image generate
-swift run mere.run guide --model image-zimage-nano
+swift run mere.run guide --model image-zimage-turbo-4bit
 ```
 
 Handbooks explain provider guidance and validation limits. They do not prove

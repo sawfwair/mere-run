@@ -126,7 +126,7 @@ struct StudioSidebar: View {
 struct StudioWordmark: View {
     var body: some View {
         (Text("mere").foregroundStyle(MereRunTheme.textPrimary)
-            + Text(".").foregroundStyle(MereRunTheme.wordmarkGreen))
+            + Text(".").foregroundStyle(MereRunTheme.accent))
             .font(MereRunTheme.Brand.font())
             .lineLimit(1)
             .fixedSize()

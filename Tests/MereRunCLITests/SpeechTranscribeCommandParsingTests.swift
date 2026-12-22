@@ -43,6 +43,22 @@ final class SpeechTranscribeCommandParsingTests: XCTestCase {
         XCTAssertFalse(cmd.timestamps)
     }
 
+    func testCohereTranscribeAcceptsBothPublishedRepositories() throws {
+        for model in ["CohereLabs/cohere-transcribe-2.0", "CohereLabs/cohere-transcribe-2.0-nano"] {
+            let command = try SpeechTranscribe.parse([
+                "input.wav", "--model", model, "--language", "auto", "--cohere-mode", "clean", "--no-timestamps"
+            ])
+            XCTAssertEqual(command.model, model)
+            XCTAssertEqual(command.cohereMode, "clean")
+            XCTAssertFalse(command.timestamps)
+            let route = try SpeechTranscriptionResolver.route(
+                task: .transcribe, language: "auto", preferredBackend: .auto, modelOverride: model)
+            XCTAssertEqual(route.decision.backend, .cohere)
+        }
+        XCTAssertThrowsError(try SpeechTranscribe.parse(["input.wav", "--backend", "cohere", "--task", "translate"]))
+        XCTAssertThrowsError(try SpeechTranscribe.parse(["input.wav", "--backend", "cohere", "--stream"]))
+    }
+
     func testSpeechTranscribeParsesStreamingOptions() throws {
         let cmd = try SpeechTranscribe.parse([
             "/tmp/input.wav",
@@ -182,13 +198,15 @@ final class SpeechTranscribeCommandParsingTests: XCTestCase {
         ]))
 
         let speechNames = Set(Speech.configuration.subcommands.map { $0.configuration.commandName })
-        XCTAssertEqual(speechNames, Set(["synthesize", "transcribe", "diarize", "diarize-live", "listen", "profile"]))
+        XCTAssertEqual(speechNames, Set([
+            "synthesize", "transcribe", "diarize", "diarize-live", "listen", "converse", "profile", "realtime", "decide", "route",
+        ]))
 
         let visionNames = Set(Vision.configuration.subcommands.map { $0.configuration.commandName })
         XCTAssertEqual(visionNames, Set([
-            "caption", "inspect", "embed", "ground", "segment", "face", "track", "track-live", "pose", "flow", "ocr",
+            "caption", "inspect", "embed", "ground", "segment", "face", "track", "track-live", "watch", "pose", "flow", "ocr",
             "depth", "depth-video", "geometry", "geometry-multiview", "image-to-3d", "image-to-3d-multiview",
-            "image-to-3d-trellis2", "image-to-3d-idol", "serve",
+            "image-to-3d-trellis2", "image-to-3d-idol", "image-to-3d-flito", "serve", "vectorize",
         ]))
 
         let videoNames = Set(Video.configuration.subcommands.map { $0.configuration.commandName })

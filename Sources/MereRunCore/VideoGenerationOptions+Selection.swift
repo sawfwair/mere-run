@@ -46,11 +46,11 @@ extension VideoGenerationOptions {
     }
 
     public var requestedQuality: LTXVideoQuality {
-        if audio?.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty == false {
+        if hasSourceAudio {
             return .final
         }
         if let modelRoot,
-           isLTX25ModelRoot(URL(fileURLWithPath: modelRoot).standardizedFileURL) {
+           isLTX25FullModelRoot(URL(fileURLWithPath: modelRoot).standardizedFileURL) {
             return .final
         }
         if let quality {
@@ -83,7 +83,6 @@ extension VideoGenerationOptions {
         if legacyVariant != nil, quality != nil || outputMode != nil {
             return "Use --quality/--output-mode or the compatibility --variant option, not both."
         }
-        let hasSourceAudio = audio?.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty == false
         if hasSourceAudio, quality == .draft {
             return "--audio requires --quality final because source-audio conditioning uses the dev + distilled-LoRA checkpoint."
         }
@@ -98,39 +97,19 @@ extension VideoGenerationOptions {
         if !requested.isEmpty {
             return requested
         }
-        if dfr
-            || ltxPreset == .hq
-            || ltxPipeline != .twoStage
-            || ltxSampler != nil
-            || distilledLoRAStrengthStage1 != nil
-            || distilledLoRAStrengthStage2 != nil {
+        if requestedQuality == .final
+            || dfr || ltxPreset == .hq || ltxPipeline != .twoStage
+            || ltxSampler != nil || !ltxSigmas.isEmpty || !ltxStage2Sigmas.isEmpty
+            || distilledLoRAStrengthStage1 != nil || distilledLoRAStrengthStage2 != nil {
             return ModelResolver.ModelID.ltxVideo25FullBF16.rawValue
         }
-        if hdrColorSpace != nil
-            || highQualityHDR
-            || textEmbeddings != nil
-            || enhancePrompt
-            || !autoDuration.isEmpty
-            || videoDecoder != nil
-            || !imageConditionings.isEmpty
-            || numGeneratedKeyframes > 0
-            || !generatedKeyframeIndices.isEmpty
-            || !videoConditionings.isEmpty {
-            return ModelResolver.ModelID.ltxVideo25DistilledBF16.rawValue
-        }
-        let hasAudio = audio?.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty == false
-        if hasAudio || requestedQuality == .final {
-            return ModelResolver.ModelID.ltxVideo23FullMLX.rawValue
-        }
-        return ModelResolver.ModelID.ltxVideo23AVMLX.rawValue
+        return ModelResolver.ModelID.ltxVideo25DistilledBF16.rawValue
     }
 
     public var usesLTX25RecipeGeometry: Bool {
         if let modelRoot {
             let root = URL(fileURLWithPath: modelRoot).standardizedFileURL
-            if isLTX25ModelRoot(root) {
-                return true
-            }
+            return isLTX25ModelRoot(root)
         }
         let requested = resolvedRequestedModel.lowercased()
         return requested == ModelResolver.ModelID.ltxVideo25DistilledBF16.rawValue

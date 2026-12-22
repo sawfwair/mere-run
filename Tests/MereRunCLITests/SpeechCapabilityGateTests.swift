@@ -26,10 +26,10 @@ private func temporaryFolder() throws -> URL {
 
 @Test func transcribeDefaultsFollowTheTaskAndBackend() throws {
     let blank = try report("speech", "transcribe", "a.wav")
-    #expect(blank.family == "parakeet" && blank.model == "speech-asr-parakeet" && blank.source == .defaultModel)
+    #expect(blank.family == "parakeet" && blank.model == "speech-asr-parakeet-tdt-0.6b-v3" && blank.source == .defaultModel)
     for flags in [["--backend", "qwen"], ["--task", "translate"], ["--task", "translate", "--backend", "auto"]] {
         let qwen = try #require(CLICapabilityGate.evaluate(commandLine: ["speech", "transcribe", "a.wav"] + flags)).report
-        #expect(qwen.family == "qwen3-asr" && qwen.model == "speech-asr-qwen3", "\(flags)")
+        #expect(qwen.family == "qwen3-asr" && qwen.model == "speech-asr-qwen3-1.7b-8bit", "\(flags)")
         #expect(qwen.violations.isEmpty && qwen.warnings.isEmpty, "\(flags)")
     }
     let named = try report("speech", "transcribe", "a.wav", "-m", "speech-asr-qwen3")
@@ -57,13 +57,13 @@ private func temporaryFolder() throws -> URL {
 /// as `SpeechTranscriptionResolver` does, with a warning instead of a silent swap.
 @Test func aManagedModelTheFlagsOverruleIsReplacedWithAWarning() throws {
     let cases: [([String], family: String, model: String, warning: String)] = [
-        (["--model", "speech-asr-parakeet", "--task", "translate"], "qwen3-asr", "speech-asr-qwen3",
+        (["--model", "speech-asr-parakeet", "--task", "translate"], "qwen3-asr", "speech-asr-qwen3-1.7b-8bit",
          "--model speech-asr-parakeet has no effect: the other options select Qwen3-ASR."),
-        (["--model", "speech-asr-parakeet", "--backend", "qwen"], "qwen3-asr", "speech-asr-qwen3",
+        (["--model", "speech-asr-parakeet", "--backend", "qwen"], "qwen3-asr", "speech-asr-qwen3-1.7b-8bit",
          "--model speech-asr-parakeet has no effect: the other options select Qwen3-ASR."),
-        (["--model", "speech-asr-qwen3", "--backend", "parakeet"], "parakeet", "speech-asr-parakeet",
+        (["--model", "speech-asr-qwen3", "--backend", "parakeet"], "parakeet", "speech-asr-parakeet-tdt-0.6b-v3",
          "--model speech-asr-qwen3 has no effect: the other options select Parakeet."),
-        (["-m", "mlx-community/parakeet-tdt-0.6b-v3", "--task", "translate"], "qwen3-asr", "speech-asr-qwen3",
+        (["-m", "mlx-community/parakeet-tdt-0.6b-v3", "--task", "translate"], "qwen3-asr", "speech-asr-qwen3-1.7b-8bit",
          "--model mlx-community/parakeet-tdt-0.6b-v3 has no effect: the other options select Qwen3-ASR.")
     ]
     for (flags, family, model, warning) in cases {
@@ -74,7 +74,7 @@ private func temporaryFolder() throws -> URL {
     // The model Qwen3-ASR runs anyway draws no model warning, only the overruled backend does.
     let kept = try report("speech", "transcribe", "a.wav", "--model", "speech-asr-qwen3", "--backend", "parakeet",
                           "--task", "translate")
-    #expect(kept.family == "qwen3-asr" && kept.model == "speech-asr-qwen3")
+    #expect(kept.family == "qwen3-asr" && kept.model == "speech-asr-qwen3-1.7b-8bit")
     #expect(kept.warnings == ["--backend parakeet has no effect with Qwen3-ASR; use auto or qwen."])
 }
 
@@ -98,10 +98,10 @@ private func temporaryFolder() throws -> URL {
 /// model, as the CLI always has; the gate asks that router, so it says so and warns.
 @Test func anUnrecognizedLanguageRunsQwenAheadOfAnExplicitChoice() throws {
     let backend = try report("speech", "transcribe", "a.wav", "--backend", "parakeet", "--language", "zz")
-    #expect(backend.family == "qwen3-asr" && backend.model == "speech-asr-qwen3" && backend.violations.isEmpty)
+    #expect(backend.family == "qwen3-asr" && backend.model == "speech-asr-qwen3-1.7b-8bit" && backend.violations.isEmpty)
     #expect(backend.warnings == ["--backend parakeet has no effect with Qwen3-ASR; use auto or qwen."])
     let model = try report("speech", "transcribe", "a.wav", "--model", "speech-asr-parakeet", "--language", "auto")
-    #expect(model.family == "qwen3-asr" && model.model == "speech-asr-qwen3" && model.source == .defaultModel)
+    #expect(model.family == "qwen3-asr" && model.model == "speech-asr-qwen3-1.7b-8bit" && model.source == .defaultModel)
     #expect(model.warnings == ["--model speech-asr-parakeet has no effect: the other options select Qwen3-ASR."])
     let known = try report("speech", "transcribe", "a.wav", "--backend", "parakeet", "--language", "English")
     #expect(known.family == "parakeet" && known.warnings.isEmpty)
@@ -128,15 +128,19 @@ private func temporaryFolder() throws -> URL {
                             task: task, language: language, preferredBackend: backend, modelOverride: model
                         )
                     } catch let issue as SpeechTranscriptionIssue {
-                        #expect(backend == .whistle || backend == .nemotron || backend == .sov || backend == .auto
+                        #expect(backend == .whistle || backend == .nemotron || backend == .sov || backend == .cohere || backend == .auto
                             && (model == WhistleGenerator.modelID || model.map(NemotronTranscribeResources.handles) == true
-                                || model.map(SOVTranscribeResources.handles) == true), "\(context)")
+                                || model.map(SOVTranscribeResources.handles) == true
+                                || model.flatMap(CohereASRResources.managedModelID) != nil), "\(context)")
                         #expect(issue.code == "unsupported_task" || issue.code == "unsupported_language", "\(context)")
                         continue
                     }
                     let family: String
                     let defaultModel: String
                     switch route.decision.backend {
+                    case .cohere:
+                        family = "cohere-transcribe"
+                        defaultModel = CohereASRResources.nanoID
                     case .sov:
                         family = "sov-transcribe"
                         defaultModel = SOVTranscribeResources.modelID
@@ -199,14 +203,14 @@ private func temporaryFolder() throws -> URL {
 
 @Test func synthesizeScopesOptionsByModeAndCheckpoint() throws {
     let style = try report("speech", "synthesize", "Hi", "-o", "a.wav", "--voice", "calm", "--profile", "narrator")
-    #expect(style.family == "style" && style.model == "speech-tts-qwen3-nano" && style.violations.isEmpty)
+    #expect(style.family == "style" && style.model == "speech-tts-qwen3-1.7b-voicedesign" && style.violations.isEmpty)
     #expect(style.warnings == [
         "--profile has no effect with Qwen3-TTS style. It applies to Breeze TTS 2 clone and direction, DRAMA-3 clone and Qwen3-TTS clone."
     ])
 
     let clone = try report("speech", "synthesize", "Hi", "-o", "a.wav", "--mode", "clone", "-v", "calm",
                            "--ref-audio", "me.wav", "--model", "speech-tts-qwen3-customvoice")
-    #expect(clone.family == "clone" && clone.model == "speech-tts-qwen3-customvoice")
+    #expect(clone.family == "clone" && clone.model == "speech-tts-qwen3-1.7b-customvoice")
     #expect(clone.warnings == [
         "--voice has no effect with Qwen3-TTS clone. It applies to Qwen3-TTS style, Qwen3-TTS CustomVoice, Breeze TTS 2 and Breeze TTS 2 clone and direction."
     ])
@@ -217,7 +221,7 @@ private func temporaryFolder() throws -> URL {
     #expect(speaker.violations.isEmpty && speaker.warnings.isEmpty)
     let alias = try report("speech", "synthesize", "Hi", "-o", "a.wav", "-m", "Qwen/Qwen3-TTS-12Hz-1.7B-CustomVoice",
                            "--speaker", "vivian")
-    #expect(alias.family == "custom-voice" && alias.model == "speech-tts-qwen3-customvoice" && alias.warnings.isEmpty)
+    #expect(alias.family == "custom-voice" && alias.model == "speech-tts-qwen3-1.7b-customvoice" && alias.warnings.isEmpty)
 }
 
 /// Only CustomVoice has named speakers, and only in style mode: anywhere else `--speaker` has no
@@ -334,14 +338,14 @@ private func temporaryFolder() throws -> URL {
 /// read, on both live commands.
 @Test func liveCommandsRunParakeetAndNemotronTranscribe() throws {
     let parakeet = try report("speech", "listen", "--model", "speech-asr-parakeet")
-    #expect(parakeet.family == "parakeet" && parakeet.model == "speech-asr-parakeet")
+    #expect(parakeet.family == "parakeet" && parakeet.model == "speech-asr-parakeet-tdt-0.6b-v3")
     #expect(parakeet.violations.isEmpty && parakeet.warnings.isEmpty)
     let alias = try report("speech", "listen", "-m", "mlx-community/parakeet-tdt-0.6b-v3")
     #expect(alias.family == "parakeet" && alias.warnings.isEmpty, "\(alias)")
     let route = try SpeechTranscriptionResolver.route(
         task: .transcribe, language: nil, preferredBackend: .auto, modelOverride: "speech-asr-parakeet"
     )
-    #expect(route.decision.backend == .parakeet && route.modelOverride == "speech-asr-parakeet")
+    #expect(route.decision.backend == .parakeet && route.modelOverride == "speech-asr-parakeet-tdt-0.6b-v3")
     for nemotron in ["speech-asr-nemotron-35-transcribe", "speech-asr-nemotron-35-transcribe-bf16"] {
         let listened = try report("speech", "listen", "--model", nemotron, "--decode-ms", "4000")
         #expect(listened.family == "nemotron-transcribe" && listened.model == nemotron, "\(listened)")

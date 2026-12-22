@@ -73,10 +73,11 @@ extension MereRunCapabilityCatalog {
                     "text-chat-gemma4",
                     "text-chat-diffusiongemma",
                     "text-chat-laguna",
-                    "text-chat-inkling2", "text-chat-flint", "text-chat-kolibri",
+                    "text-chat-inkling2", "text-chat-nemochonk", "text-chat-flint", "text-chat-kolibri",
                     "text-chat-q36",
                     "text-chat-q35",
                     "text-chat-lfm2",
+                    "text-chat-lfm3",
                     "text-chat-deepseek-v4-flash",
                     "text-chat-muse-glimmer",
                     "text-chat-nemotron-h",
@@ -103,7 +104,8 @@ extension MereRunCapabilityCatalog {
         summary: "List managed model install state.",
         options: [
             .init(flag: "--measure-sizes", label: "Measure referenced sizes", kind: .boolean),
-            .init(flag: "--json", label: "JSON inventory", kind: .boolean)
+            .init(flag: "--json", label: "JSON inventory", kind: .boolean),
+            .init(flag: "--restore-cache", label: "Restore cached models", kind: .boolean)
         ],
         output: .init(kind: .text)
     )
@@ -208,6 +210,7 @@ extension MereRunCapabilityCatalog {
                 tier: .expert
             ),
             .init(flag: "--force", label: "Replace cache", kind: .boolean),
+            .init(flag: "--bits", label: "Nemotron Image expert bits", kind: .integer, tier: .expert),
             .init(flag: "--output", label: "Standalone checkpoint", kind: .directory),
             .init(flag: "--json", label: "JSON", kind: .boolean)
         ],

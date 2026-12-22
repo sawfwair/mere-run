@@ -13,6 +13,7 @@ struct APIEngineCapabilities: Equatable, Sendable {
     var supportsUsageInStreaming: Bool = true
     var supportsVisionContentParts: Bool = false
     var supportsAudioContentParts: Bool = false
+    var requiresInlineAudio: Bool = false
     var supportsVideoContentParts: Bool = false
     var supportsStrictMode: Bool = false
     var supportsStopSequences: Bool = false
@@ -22,13 +23,16 @@ struct APIEngineCapabilities: Equatable, Sendable {
     var supportsRepetitionPenalty: Bool = false
     var supportsLogprobs: Bool = false
     var supportsProviderThinkingControls: Bool = false
+    /// Splits a message with several images into one message per image, for engines that take
+    /// one image per message but read images across messages, such as Inkling 2.
+    var splitsImagesAcrossMessages: Bool = false
 
     static func catalog(_ profile: ManagedModelAPIProfile) -> APIEngineCapabilities {
         APIEngineCapabilities(
             supportsRawProxy: profile.supportsRawProxy,
             supportsTools: profile.toolCall,
-            usesNativeToolHistory: [.textChatQ36, .textChatLaguna, .textChatGemma4, .textChatInkling2, .textChatFlint, .textChatKolibri,
-                                    .textChatLFM2, .textChatMuseGlimmer]
+            usesNativeToolHistory: [.textChatQ36, .textChatLaguna, .textChatGemma4, .textChatInkling2, .textChatNemoChonk, .textChatFlint, .textChatKolibri,
+                                    .textChatLFM2, .textChatLFM3, .textChatMuseGlimmer]
                 .contains(profile.servingEngine),
             supportsToolChoice: profile.supportsToolChoice,
             supportsDeveloperRole: profile.compatibility.supportsDeveloperRole,
@@ -38,17 +42,20 @@ struct APIEngineCapabilities: Equatable, Sendable {
             supportsUsageInStreaming: profile.compatibility.supportsUsageInStreaming,
             supportsVisionContentParts: profile.inputModalities.contains(.image),
             supportsAudioContentParts: profile.inputModalities.contains(.audio),
+            requiresInlineAudio: profile.requiresInlineAudio,
             supportsVideoContentParts: profile.inputModalities.contains(.video),
             supportsStrictMode: profile.compatibility.supportsStrictMode,
             supportsStopSequences: profile.supportsStopSequences,
             supportsSeed: profile.supportsSeed,
             supportsPenalties: profile.supportsPenalties,
-            supportsTopK: [.textChatQ35, .textChatQ36, .textChatLaguna, .textChatLFM2, .textChatInkling2, .textChatFlint, .textChatKolibri,
+            supportsTopK: [.textChatQ35, .textChatQ36, .textChatLaguna, .textChatLFM2, .textChatLFM3, .textChatInkling2, .textChatNemoChonk, .textChatFlint, .textChatKolibri,
                           .textChatMuseGlimmer, .textChatNemotronH, .textChatNemotronOmni,
-                          .textChatDiffusionGemma].contains(profile.servingEngine),
-            supportsRepetitionPenalty: [.textChatQ35, .textChatQ36, .textChatInkling2, .textChatFlint, .textChatKolibri].contains(profile.servingEngine),
+                          .textChatDiffusionGemma].contains(profile.servingEngine)
+                || profile.supportsTopK,
+            supportsRepetitionPenalty: [.textChatLFM3, .textChatQ35, .textChatQ36, .textChatInkling2, .textChatNemoChonk, .textChatFlint, .textChatKolibri].contains(profile.servingEngine),
             supportsLogprobs: profile.supportsLogprobs,
-            supportsProviderThinkingControls: profile.supportsProviderThinkingControls
+            supportsProviderThinkingControls: profile.supportsProviderThinkingControls,
+            splitsImagesAcrossMessages: profile.servingEngine == .textChatInkling2
         )
     }
 
@@ -166,6 +173,7 @@ extension APIServerContract {
         installedModelIDs: Set<String>? = nil,
         includeLoopbackArtifactModels: Bool = true
     ) -> [String] {
+        let installedModelIDs = installedModelIDs.map { Set($0.map(ManagedModelID.canonicalID)) }
         let categories: Set<ManagedModelCategory> = [
             .image, .image3D, .speechTTS, .speechASR, .textEmbed, .textDecide, .textClassify,
             .visionGeometry, .visionDepth,

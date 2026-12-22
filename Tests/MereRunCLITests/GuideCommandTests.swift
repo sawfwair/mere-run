@@ -4,6 +4,15 @@ import MereRunContract
 @testable import MereRunCore
 
 final class GuideCommandTests: XCTestCase {
+    func testModelHandbookAcceptsPreviousIDAndListsTheCanonicalID() throws {
+        let old = try ModelGuideRegistry.guide(for: "text-chat-psi-agent")
+        let current = try ModelGuideRegistry.guide(for: "text-chat-glm-4.7-flash")
+        XCTAssertEqual(old, current)
+        XCTAssertEqual(current.title, "MeBot and GLM-4.7-Flash")
+        XCTAssertFalse(current.models.contains("text-chat-psi-agent"))
+        XCTAssertTrue(current.models.contains("text-chat-glm-4.7-flash"))
+    }
+
     func testGuideListParses() throws {
         let command = try GuideCommand.parse(["--list"])
 
@@ -216,7 +225,7 @@ final class GuideCommandTests: XCTestCase {
         XCTAssertEqual(
             payload.models,
             [
-                "music-acestep",
+                "music-acestep-1.5-turbo",
                 ModelResolver.ModelID.aceStepXLBase.rawValue,
                 ModelResolver.ModelID.aceStepXLSFT.rawValue,
                 ModelResolver.ModelID.aceStepXLTurbo.rawValue,
@@ -295,6 +304,22 @@ final class GuideCommandTests: XCTestCase {
             let content = try GuideRegistry.content(for: entry)
             for model in routed {
                 XCTAssertTrue(content.contains(model), "\(topic) guide does not mention \(model).")
+            }
+        }
+    }
+
+    func testLFM3HandbooksAndCommandGuidesCoverBothBundles() throws {
+        let text = LFM3Resources.text.id, vision = LFM3Resources.vision.id
+        XCTAssertNotEqual(try ModelGuideRegistry.guide(for: text), try ModelGuideRegistry.guide(for: vision))
+        for model in [text, vision] {
+            let guide = try ModelGuideRegistry.guide(for: model)
+            let handbook = try GuideRegistry.content(for: guide.entry)
+            XCTAssertTrue(handbook.contains("--accept-model-license"))
+            XCTAssertTrue(handbook.contains("MERERUN_LFM3_DFLASH2=0"))
+            let benchmark = model == vision ? "vlm" : "chat"
+            for path in [["text", "chat"], ["api", "serve"], ["model", "runtime"], ["model", "benchmark", benchmark]] {
+                let entry = try GuideCommand.resolveEntry(commandPath: path, model: model)
+                XCTAssertTrue(try GuideRegistry.content(for: entry).contains(model))
             }
         }
     }

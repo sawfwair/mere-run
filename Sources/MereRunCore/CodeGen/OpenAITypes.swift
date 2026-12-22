@@ -83,6 +83,14 @@ private struct OpenAIDynamicCodingKey: CodingKey, Hashable {
     }
 }
 
+public struct OpenAIChatTemplateKwargs: Codable, Sendable {
+    public var enable_thinking: Bool?
+
+    public init(enable_thinking: Bool? = nil) {
+        self.enable_thinking = enable_thinking
+    }
+}
+
 public struct OpenAIChatRequest: Codable, Sendable {
     public var model: String
     public var messages: [OpenAIChatMessage]
@@ -101,6 +109,7 @@ public struct OpenAIChatRequest: Codable, Sendable {
     public var logprobs: Bool?
     public var top_logprobs: Int?
     public var reasoning_effort: String?
+    public var chat_template_kwargs: OpenAIChatTemplateKwargs?
     public var tools: [OpenAIChatTool]?
     public var tool_choice: OpenAIChatToolChoice?
     public var parallel_tool_calls: Bool?
@@ -119,6 +128,8 @@ public struct OpenAIChatRequest: Codable, Sendable {
     public var lora: String?
     public var mere_show_unmasking: Bool?
     public var unknownFields: [String: OpenAIJSONValue]
+    /// Set only by `/v1/completions`, never decoded or encoded: the branching options of a raw completion.
+    public var rawCompletion: RawCompletionOptions?
 
     private enum CodingKeys: String, CodingKey, CaseIterable {
         case model
@@ -138,6 +149,7 @@ public struct OpenAIChatRequest: Codable, Sendable {
         case logprobs
         case top_logprobs
         case reasoning_effort
+        case chat_template_kwargs
         case tools
         case tool_choice
         case parallel_tool_calls
@@ -175,6 +187,7 @@ public struct OpenAIChatRequest: Codable, Sendable {
         logprobs: Bool? = nil,
         top_logprobs: Int? = nil,
         reasoning_effort: String? = nil,
+        chat_template_kwargs: OpenAIChatTemplateKwargs? = nil,
         tools: [OpenAIChatTool]? = nil,
         tool_choice: OpenAIChatToolChoice? = nil,
         parallel_tool_calls: Bool? = nil,
@@ -210,6 +223,7 @@ public struct OpenAIChatRequest: Codable, Sendable {
         self.logprobs = logprobs
         self.top_logprobs = top_logprobs
         self.reasoning_effort = reasoning_effort
+        self.chat_template_kwargs = chat_template_kwargs
         self.tools = tools
         self.tool_choice = tool_choice
         self.parallel_tool_calls = parallel_tool_calls
@@ -228,6 +242,7 @@ public struct OpenAIChatRequest: Codable, Sendable {
         self.lora = lora
         self.mere_show_unmasking = mere_show_unmasking
         self.unknownFields = [:]
+        self.rawCompletion = nil
     }
 
     public init(from decoder: Decoder) throws {
@@ -249,6 +264,7 @@ public struct OpenAIChatRequest: Codable, Sendable {
         logprobs = try container.decodeIfPresent(Bool.self, forKey: .logprobs)
         top_logprobs = try container.decodeIfPresent(Int.self, forKey: .top_logprobs)
         reasoning_effort = try container.decodeIfPresent(String.self, forKey: .reasoning_effort)
+        chat_template_kwargs = try container.decodeIfPresent(OpenAIChatTemplateKwargs.self, forKey: .chat_template_kwargs)
         tools = try container.decodeIfPresent([OpenAIChatTool].self, forKey: .tools)
         tool_choice = try container.decodeIfPresent(OpenAIChatToolChoice.self, forKey: .tool_choice)
         parallel_tool_calls = try container.decodeIfPresent(Bool.self, forKey: .parallel_tool_calls)
@@ -274,6 +290,7 @@ public struct OpenAIChatRequest: Codable, Sendable {
             unknown[key.stringValue] = try dynamic.decode(OpenAIJSONValue.self, forKey: key)
         }
         unknownFields = unknown
+        rawCompletion = nil
     }
 
     public func encode(to encoder: Encoder) throws {
@@ -295,6 +312,7 @@ public struct OpenAIChatRequest: Codable, Sendable {
         try container.encodeIfPresent(logprobs, forKey: .logprobs)
         try container.encodeIfPresent(top_logprobs, forKey: .top_logprobs)
         try container.encodeIfPresent(reasoning_effort, forKey: .reasoning_effort)
+        try container.encodeIfPresent(chat_template_kwargs, forKey: .chat_template_kwargs)
         try container.encodeIfPresent(tools, forKey: .tools)
         try container.encodeIfPresent(tool_choice, forKey: .tool_choice)
         try container.encodeIfPresent(parallel_tool_calls, forKey: .parallel_tool_calls)
@@ -419,6 +437,8 @@ public struct OpenAIEmbeddingRequest: Codable, Sendable {
 }
 
 public struct OpenAIChatMessage: Codable, Sendable {
+    /// Preserve the wire order for raw multimodal completions.
+    package private(set) var decodedParts: [OpenAIChatContentPart]?
     public var role: String
     public var content: String
     public var reasoning_content: String?
@@ -465,6 +485,7 @@ public struct OpenAIChatMessage: Codable, Sendable {
         role = try container.decode(String.self, forKey: .role)
         let decoded = try container.decodeFlexibleContentIfPresent(forKey: .content)
         content = decoded.text
+        decodedParts = decoded.parts
         imageURLs = decoded.imageURLs
         audioURLs = decoded.audioURLs
         videoURLs = decoded.videoURLs
@@ -642,6 +663,7 @@ public struct OpenAIStreamOptions: Codable, Hashable, Sendable {
 }
 
 private struct OpenAIChatContent: Sendable {
+    var parts: [OpenAIChatContentPart]?
     var text: String
     var imageURLs: [String]
     var audioURLs: [String]
@@ -675,12 +697,31 @@ public struct OpenAIImageURL: Codable, Hashable, Sendable {
     }
 }
 
+public struct OpenAIInputAudio: Codable, Hashable, Sendable {
+    public enum Format: String, Codable, Sendable {
+        case wav, mp3
+
+        var mime: String { self == .wav ? "audio/wav" : "audio/mpeg" }
+    }
+
+    public let data: String
+    public let format: Format
+
+    public init(data: String, format: Format) {
+        self.data = data
+        self.format = format
+    }
+
+    var dataURL: String { "data:\(format.mime);base64,\(data)" }
+}
+
 public struct OpenAIChatContentPart: Codable, Hashable, Sendable {
     public var type: String?
     public var text: String?
     public var image_url: OpenAIImageURL?
     public var input_image: OpenAIImageURL?
     public var audio_url: OpenAIImageURL?
+    public var input_audio: OpenAIInputAudio?
     public var video_url: OpenAIImageURL?
 
     public init(
@@ -689,6 +730,7 @@ public struct OpenAIChatContentPart: Codable, Hashable, Sendable {
         image_url: OpenAIImageURL? = nil,
         input_image: OpenAIImageURL? = nil,
         audio_url: OpenAIImageURL? = nil,
+        input_audio: OpenAIInputAudio? = nil,
         video_url: OpenAIImageURL? = nil
     ) {
         self.type = type
@@ -696,6 +738,7 @@ public struct OpenAIChatContentPart: Codable, Hashable, Sendable {
         self.image_url = image_url
         self.input_image = input_image
         self.audio_url = audio_url
+        self.input_audio = input_audio
         self.video_url = video_url
     }
 
@@ -703,7 +746,7 @@ public struct OpenAIChatContentPart: Codable, Hashable, Sendable {
         image_url?.url ?? input_image?.url
     }
 
-    var extractedAudioURL: String? { audio_url?.url }
+    var extractedAudioURL: String? { input_audio?.dataURL ?? audio_url?.url }
     var extractedVideoURL: String? { video_url?.url }
 }
 
@@ -727,6 +770,7 @@ private extension KeyedDecodingContainer {
             let audioURLs = parts.compactMap(\.extractedAudioURL)
             let videoURLs = parts.compactMap(\.extractedVideoURL)
             return OpenAIChatContent(
+                parts: parts,
                 text: text,
                 imageURLs: imageURLs,
                 audioURLs: audioURLs,

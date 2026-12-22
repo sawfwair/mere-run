@@ -58,6 +58,31 @@ final class QwenTokenizerCompatibilityTests: MereRunCoreTestCase {
         XCTAssertEqual(config["chat_template"].string(), "hello {{ messages }}")
     }
 
+    func testPinnedQwen4TokenizerRendersImageAndToolTurnsWhenAvailable() throws {
+        guard let root = ProcessInfo.processInfo.environment["MERERUN_QWEN4_TOKENIZER_ROOT"] else {
+            throw XCTSkip("Set MERERUN_QWEN4_TOKENIZER_ROOT to check the pinned Qwen4 tokenizer.")
+        }
+        let template = try Q35TokenizerAndTemplate.loadQwen4(
+            from: URL(fileURLWithPath: root), maxLengthOverride: 8_192
+        )
+        let messages = [
+            ChatMessage(role: .user, content: "Describe it.", imageUrl: "/tmp/page.png"),
+            ChatMessage(role: .assistant, content: "", toolCalls: [
+                ChatMessageToolCall(id: "first", name: "lookup", arguments: ["key": .string("color")]),
+            ]),
+            ChatMessage(role: .tool, content: "Orange.", toolCallID: "first"),
+        ]
+        let tokens = try template.encodeForGeneration(
+            messages: messages, includeThinking: false, maxLength: 8_192, imageTokenCounts: [2]
+        )
+        let prompt = template.decode(tokens: tokens)
+        XCTAssertTrue(prompt.contains("Reasoning effort is set to off."))
+        XCTAssertTrue(prompt.contains("<|vision_start|><|image_pad|><|image_pad|><|vision_end|>Describe it."))
+        XCTAssertTrue(prompt.contains("<parameter=key>\ncolor\n</parameter>"))
+        XCTAssertTrue(prompt.contains("<|im_start|>tool\nOrange.\n<|im_end|>"))
+        XCTAssertTrue(prompt.hasSuffix("<|im_start|>assistant\n<think></think>"))
+    }
+
     func testInstalledOrnithTemplatePreservesToolGroupsAndCompleteSchemaWhenAvailable() throws {
         guard let root = ProcessInfo.processInfo.environment["MERERUN_ORNITH_TOKENIZER_ROOT"] else {
             throw XCTSkip("Set MERERUN_ORNITH_TOKENIZER_ROOT to check the installed Ornith tokenizer without model weights.")

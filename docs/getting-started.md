@@ -1,144 +1,374 @@
 # Getting started
 
-This page walks you through building the package from source, pulling a
-model, and generating a first image, paragraph, and spoken line. All inference
-runs on your machine.
+Make a recording of “Hello from my Mac” with Phonon 31m. You can use
+[Studio](#make-a-speech-clip-in-studio) or [Terminal](#pull-a-model). The
+model download is about 103 MB.
 
-If you only want to use the app, install a signed build from
-[mere.run releases](https://mere.run/releases) and go to
-[Pull a model](#pull-a-model). The remaining sections describe the from-source
-path.
+You need an Apple Silicon Mac running macOS 15 or later and an internet
+connection for the first download. For the terminal commands, open a folder
+where you can save files.
 
-## What you are building
+- [Install Studio and the CLI](#install-studio-and-the-cli) for the signed Mac build.
+- [Build the package](#build-the-package) if you're working in a source checkout.
+- See [iOS Studio](./ios-studio.md) for the iPhone client or the
+  [Linux quickstart](./linux-quickstart.md) for a headless host.
 
-`mere-run` is one Swift package that produces:
+## Install Studio and the CLI
 
-- The public `mere.run` executable, which provides the command-line interface
-  (CLI) and performs the work
-- `mere.run.app`, an optional macOS studio that uses the same CLI
-- Reusable inference libraries in `Sources/MereRunCore`, `Sources/AudioCore`,
-  `Sources/AudioCodecs`, `Sources/AudioSTT`, and `Sources/AudioTTS`
-- Tests and smoke harnesses for both interfaces
+1. Download the signed disk image from [mere.run releases](https://mere.run/releases).
+2. Open the disk image, drag `MereRun.app` to **Applications**, and open the app.
+3. If you plan to use only Studio, [make a speech clip](#make-a-speech-clip-in-studio).
+   Studio includes its own copy of the command-line interface (CLI).
+4. To use Terminal, choose **Settings > Advanced > Install CLI** in Studio.
+5. Open a new terminal window and check which executable your shell finds.
 
-No hosted inference service runs behind it. Inference stays local. The CLI
-and app use the network only for explicit operations such as model downloads,
-installation and update checks, and Relay.
+   ```bash
+   command -v mere.run
+   mere.run --version
+   mere.run model capabilities --recommended
+   ```
 
-## Prerequisites
+If the first command returns no path, check the CLI status and installation
+path in **Settings > Advanced**. If the path points to an older copy, check
+`type -a mere.run` and the order of directories in your shell's `PATH`.
 
-For the supported macOS developer path:
+Your installed version might differ from the source tree. To check an
+installed command, run `mere.run COMMAND --help`. For model IDs, run
+`mere.run model list`. See the
+[model ID migration table](./runtime/model-management.md#model-id-aliases)
+for renamed checkpoints. You can leave existing model directories in place.
+See [Troubleshoot on Mac](./troubleshooting.md) for setup and download errors.
 
-- An Apple Silicon Mac
-- macOS 15 or later
-- Xcode command-line tools
-- SwiftLint and ripgrep for `./scripts/check.sh`
-  (`brew install swiftlint ripgrep`)
-- Enough disk space for model installs in
-  `~/Library/Application Support/MereRun/models`
+## Make a speech clip in Studio
 
-For Linux CLI compatibility work:
+Use the default English voice for your first clip.
 
-- Swift 6.1 or later
-- `clang`, `cmake`, `ninja`, `pkg-config`, `gfortran`, and the curl, zlib,
-  OpenBLAS, and LAPACK development headers
-- `ffmpeg` and `ffprobe` for media probing and conversion
-- `gzip`, `unzip`, and `zip` for portable low-rank adaptation (LoRA)
-  checkpoint archives
-- Enough disk space for a headless model store
+1. In **Models**, select **Download…** and search for `Phonon`. If the
+   model is already installed, skip to step 3.
+2. Select **Download** for Phonon 31m. Wait for the download to finish.
+3. Choose **Voice** in the sidebar, then **Speak**. Select **Phonon 31m**
+   in the model picker and leave the voice at its default.
+4. Enter `Hello from my Mac.` and press **Command-Return**. Play the
+   audio in the result.
 
-On Ubuntu-style hosts, install the system packages:
+Phonon uses its bundled voice. To try a voice description or a reference
+recording, choose a [speech model that supports it](./runtime/speech.md#synthesize-speech).
+
+## Pull a model
+
+If you plan to use an external drive, [choose the model store](#choose-a-model-store-location)
+before you download Phonon 31m.
+
+1. Check the download plan. This command reports the source, support,
+   disk requirements, and install state without fetching the weights.
+
+   ```bash
+   mere.run model pull speech-tts-phonon-31m --preflight --json
+   ```
+
+2. If the report says `blocked`, read its `diagnostics` and resolve the
+   blockers. If the check passes, download the model and inspect the install.
+
+   ```bash
+   mere.run model pull speech-tts-phonon-31m
+   mere.run model info speech-tts-phonon-31m
+   ```
+
+3. Write a WAV file to the current directory and play it with macOS.
+
+   ```bash
+   mere.run speech synthesize "Hello from my Mac." \
+     --model speech-tts-phonon-31m \
+     --output ./hello.wav
+   afplay ./hello.wav
+   ```
+
+You can repeat the synthesis step with a different sentence and filename
+without downloading the model again. To turn the recording back into text,
+see [Speech transcription](#speech-transcription).
+
+## Choose a model store location
+
+The default macOS model store is `~/Library/Application Support/MereRun/models`.
+To change the writable store for the rest of this shell session, replace
+the sample path with a mounted, writable directory.
 
 ```bash
-sudo apt-get update
-sudo apt-get install -y clang cmake ninja-build pkg-config gfortran libcurl4-openssl-dev zlib1g-dev libopenblas-dev liblapacke-dev ffmpeg gzip unzip zip
+export MERERUN_MODELS_DIR="/Volumes/Models/mere-run"
+mere.run model list
 ```
 
-If the media tools aren't on `PATH`, point the CLI at explicit binaries:
+For a single command, pass the override before the command name.
 
 ```bash
-export MERERUN_FFMPEG=/opt/ffmpeg/bin/ffmpeg
-export MERERUN_FFPROBE=/opt/ffmpeg/bin/ffprobe
+mere.run --models-root /Volumes/Models/mere-run model list
+```
+
+Downloaded weights can live in a separate Hugging Face cache. Set
+`MERERUN_HUB_CACHE` or pass `--cache-dir` to `model pull` to choose its
+location. Keep the cache mounted when models link to it. To reuse a
+read-only collection, [register a model location](./runtime/model-management.md#registered-catalog-locations).
+
+## Check local status
+
+Run these checks to see the server, model store, installed models, and
+storage use. A stopped server is normal for local CLI generation.
+
+```bash
+mere.run status
+mere.run model storage
+mere.run model capabilities --all --json
+```
+
+The capability report includes models your machine can't run and the
+reasons. Recommendations depend on the hardware and the installed CLI.
+For an individual model, use `model pull` with `--preflight --json` before
+downloading it. Some repositories require credentials, license acceptance,
+or a separate conversion. See [Model sources](./model-sources.md).
+
+## Make something
+
+Use the installed `mere.run` command for the examples. If you built from
+source, run them from the repository root with `.build/debug/mere.run` in
+place of `mere.run`. Each example names its inputs and outputs.
+
+### Image generation
+
+Bonsai Image Binary needs at least 16 GB of unified memory and about 3.4 GB
+for the download. Preview the plan first.
+
+```bash
+mere.run model pull image-bonsai-binary --preflight --json
+```
+
+If the model fits, download it and generate `mug.png`.
+
+```bash
+mere.run model pull image-bonsai-binary
+mere.run image generate \
+  --model image-bonsai-binary \
+  --prompt "A ceramic mug in soft morning light" \
+  --output ./mug.png
+```
+
+The bare `image generate` command uses a different default model. Pass
+`--model` to reuse the one you installed. See [Image generation](./runtime/image.md)
+for other sizes, editing, reference images, and training.
+
+### Text chat
+
+Gemma 4 12B 4-bit needs at least 16 GB of unified memory. To stream an
+answer in the terminal, check the plan and then install the model if the
+report allows it.
+
+```bash
+mere.run model pull text-chat-gemma4-12b-4bit --preflight --json
+```
+
+```bash
+mere.run model pull text-chat-gemma4-12b-4bit
+mere.run text chat --model text-chat-gemma4-12b-4bit --stream \
+  --prompt "Explain classifier-free guidance in one paragraph."
+```
+
+See [Text models](./runtime/text.md) for smaller alternatives or
+[Local API server](./runtime/api-server.md) to connect a client.
+
+### Speech synthesis
+
+The [first example](#pull-a-model) uses Phonon's bundled English voice.
+For speaker selection, voice cloning, reusable profiles, or multilingual
+speech, see the [speech guide](./runtime/speech.md).
+
+### Speech transcription
+
+Use the `hello.wav` file you generated earlier or supply another spoken
+recording. Check the plan for the Parakeet checkpoint.
+
+```bash
+mere.run model pull speech-asr-parakeet-tdt-0.6b-v3 --preflight --json
+```
+
+If the plan succeeds, install Parakeet and print the transcript.
+
+```bash
+mere.run model pull speech-asr-parakeet-tdt-0.6b-v3
+mere.run speech transcribe ./hello.wav --backend parakeet
+```
+
+### Vision inspect
+
+To get a description of the image you generated, run the following
+command. It can download the default vision model on first use.
+
+```bash
+mere.run vision inspect ./mug.png "Describe this image."
+```
+
+For other image tasks, supply your own files and follow the
+[vision guide](./runtime/vision.md). It covers object grounding, face
+analysis, segmentation, tracking, and 3D reconstruction.
+
+### Vision ground
+
+Find the mug in the [generated image](#image-generation) by giving Falcon
+Perception a text query. See [object grounding](./runtime/vision.md#ground-objects-with-falcon-perception)
+to export a separate mask for each detection.
+
+```bash
+mere.run model pull vision-ground-falcon-perception
+mere.run vision ground ./mug.png --query "a ceramic mug"
+```
+
+### Vision segment
+
+To mask the mug, review the [SAM 3.1 terms](./model-sources.md#restricted-model-downloads)
+before accepting them. You can also [segment by point or box](./runtime/vision.md#segment-an-image-with-sam-3-1)
+or [track an object in a video](./runtime/vision.md#track-objects-through-a-video).
+
+```bash
+mere.run model pull vision-segment-sam31 --accept-model-license
+mere.run vision segment ./mug.png --prompt "a ceramic mug"
+```
+
+### Face analysis
+
+For [face detection and comparison](./runtime/vision.md#analyze-faces), use
+an image you have permission to process. Replace `group.jpg` with the file
+path. Review the [InsightFace terms](./model-sources.md#restricted-model-downloads)
+for the pretrained weights before accepting them.
+
+```bash
+mere.run model pull vision-face-buffalo-l --accept-model-license
+mere.run vision face detect ./group.jpg --json
+```
+
+## Guided setup
+
+You can use the CLI directly without setting up an agent. For guided setup,
+run `mere.run setup` and choose a local Pi agent, a handoff prompt for an
+existing agent, or manual instructions. Preview the local agent plan without
+installing or starting anything.
+
+```bash
+mere.run setup --mode agent --dry-run
+```
+
+Check the proposed model, dependencies, and resource requirements before
+using `--install` or `--start`. See [Setup choices](./runtime/model-management.md#mere-run-setup)
+for model selection and hardware requirements.
+
+## Agent commands
+
+`mere.run agent` runs the guided setup agent directly. Its default
+subcommand is `onboard`:
+
+- `mere.run agent onboard`: summarizes this machine's model capabilities and
+  prepares the optional Pi agent.
+- `mere.run agent status`: inspects agent, Pi, provider, and model readiness.
+- `mere.run agent install-pi`: installs the most recent published Pi
+  coding-agent release.
+- `mere.run agent start`: starts Pi against a local mere.run setup-agent API
+  server.
+
+First, review the agent plan and the recommended model's terms. Run the
+following commands only if you accept the terms and want to download the
+model and start Pi.
+
+```bash
+mere.run agent onboard --pull-recommended --accept-model-license
+mere.run agent start
+```
+
+`agent onboard` also accepts `--install-pi`, `--configure-pi`, `--model`,
+`--host`, and `--port`, which configure the Pi provider extension. By default,
+`agent start` downloads a missing managed model and installs Pi. To refuse
+both, pass `--no-bootstrap`. Other `start` options include `--model`,
+`--prompt`, `--inline`, `--skip-server`, `--allow-unsupported`, and
+`--pi-path`.
+
+To start Pi with Inkling 2 Mini on an Apple Silicon Mac with at least 32 GB
+of unified memory, select it by managed model ID.
+
+```bash
+mere.run agent start --model vision-chat-inkling-2-mini
 ```
 
 ## Build the package
 
-From the repository root:
+### Prerequisites
+
+Use an Apple Silicon Mac with macOS 15 or later, Xcode with Swift 6.1 or
+later and the Metal toolchain, Python 3, and a
+[Git LFS checkout](./configuration.md#magenta-assets-in-source-checkouts).
+The validation scripts also use SwiftLint and ripgrep. From the repository
+root, install those tools and run the Mac checks.
 
 ```bash
-swift build
-swift test
-swift run mere.run --help
+brew install swiftlint ripgrep
+./scripts/check.sh
+.build/debug/mere.run --help
+```
+
+The check script prepares the pinned MLX sources, selects Xcode's Metal
+toolchain, builds the package, and runs tests and CLI checks. For a
+[development build](./development-workflow.md) with a configured toolchain,
+you can build the CLI alone.
+
+```bash
+python3 scripts/prepare_mlx.py
+swift build --product mere.run
+.build/debug/mere.run model capabilities --recommended
+```
+
+For the [first download](#pull-a-model) and other terminal examples, use
+`.build/debug/mere.run` to run this checkout even if a packaged CLI is
+already on `PATH`.
+
+### What you are building
+
+The Swift package provides the CLI, the optional Studio executable, and
+[reusable libraries](./repository-tour.md#swiftpm-products). Building from
+source doesn't install a terminal command system-wide.
+
+## Launch the macOS Studio
+
+Open the installed app from **Applications**, or build the app bundle
+from a checkout.
+
+```bash
 app_path="$(./scripts/build_mere_run_app.sh debug)"
 open "$app_path"
 ```
 
-If all five commands succeed, the package resolves, the CLI builds and parses
-its arguments, and the Mac app bundles and opens.
+Choose a task in the sidebar and start a run in the composer. Open the
+**Library** to inspect your results.
 
-On Linux, build only the headless CLI:
+- Press **Option-Command-C** to see the command for your current settings.
+- Choose **Window > Command Console** to run a CLI command in Studio.
+- Open **Settings > Advanced** to check the CLI path or install the optional
+  `use-mere-run` skill.
 
-```bash
-swift run mere.run --help
-```
-
-The Linux build doesn't include the macOS app product.
-
-## Launch the macOS studio
-
-The Studio is a prompt-first interface for the CLI you built. The sidebar
-lists fifteen domains, each domain has its tasks in a control at the top of the
-page, and a prompt task gives you one composer, a feed of your runs, and a local
-library of generated artifacts. Press ⌥⌘C to see the exact command behind a
-generation, or open the Command Console (Window ▸ Command Console, ⇧⌘C) to run any
-`mere.run` command. Launch the Studio from a checkout:
-
-```bash
-app_path="$(./scripts/build_mere_run_app.sh debug)"
-open "$app_path"
-```
-
-For contributor smoke tests, `swift run mere.run.app` also builds the
-executable product. Use the bundle script for normal macOS window behavior.
-
-The app looks for a CLI in this order: the bundled CLI, nearby Swift Package
-Manager build products, common install locations, and the active package
-checkout. It doesn't install the terminal command on launch. To copy the
-bundled command or the `use-mere-run` Codex skill into user-visible locations,
-open **Settings** and click **Install CLI** or **Install skill**.
-
-The Studio is macOS-only. On Linux, use the CLI and the local API server
-directly.
-
-MereRun 0.27.1 and later checks the stable signed update feed once per day.
-To check manually, click **MereRun > Check for Updates…**. Each update replaces
-the whole signed app bundle atomically, so the Studio and its embedded CLI stay
-on the same version. Releases earlier than 0.27.1 don't include the updater
-and need one manual disk image install before they can update in the app.
+For signed builds, use **MereRun > Check for Updates…** to check for an
+update. The app and its bundled CLI update together. Check the terminal
+installation separately if your shell still uses an older executable.
 
 ## Build Linux package artifacts
 
-Linux package artifacts contain only the headless `mere.run` CLI and its
-colocated runtime assets. They don't include `mere.run.app`, the SwiftUI
-Studio, or the macOS disk image layout. To build packages for version 0.67.1,
-run:
+The [Linux quickstart](./linux-quickstart.md) describes headless CLI
+dependencies, packaging, and hardware validation limits.
 
-```bash
-scripts/package-linux.sh --version 0.67.1
-ls dist/linux/
-```
+## Validate your local environment
 
-Published Linux packages target NVIDIA's Compute Unified Device Architecture
-(CUDA). Build and smoke-test each CUDA package on matching CUDA hardware before
-you treat it as supported. CPU packages are local test artifacts, not release
-targets. For setup commands, package checks, and CUDA validation limits, see
-the [Linux quickstart](./linux-quickstart.md).
+For contributor checks and optional smoke tests with installed models,
+see the [testing guide](./testing.md). To inspect a local installation,
+run `mere.run status --json`.
 
 ## Understand the command tree
 
-Commands are grouped by what you want to make or analyze, such as `image`,
-`text`, `speech`, `vision`, `music`, `sfx`, `video`, and `world`. Separate
-command groups run graphs, manage models, and serve APIs. The following table
-is generated from the CLI:
+The CLI generates this table. For command paths and common options, use
+the [CLI reference](./cli.md). For options in your build, run
+`mere.run image generate --help` or substitute the command you need.
 
 <!-- BEGIN GENERATED: CLI TOP LEVEL -->
 | Command | Purpose |
@@ -147,11 +377,11 @@ is generated from the CLI:
 | [`mere.run catalog`](/cli) | Inspect the machine-readable command capability contract. |
 | [`mere.run image`](/runtime/image) | Generate and validate image models. |
 | [`mere.run text`](/runtime/text) | Run local chat, code, embedding, anonymization, classification, and decision workflows. |
-| [`mere.run speech`](/runtime/speech) | Synthesize, transcribe, diarize, and manage voice profiles. |
-| [`mere.run vision`](/runtime/vision) | Embed, caption, inspect, face-analyze, segment, track, pose, depth, geometry, optical flow, and OCR visual media. |
+| [`mere.run speech`](/runtime/speech) | Synthesize, transcribe, diarize, converse, and manage voice profiles. |
+| [`mere.run vision`](/runtime/vision) | Analyze visual media, extract text, and convert raster images to SVG. |
 | [`mere.run geo`](/runtime/geo) | Run native geospatial inference models on local Earth-observation data. |
 | [`mere.run audio`](/runtime/audio) | Generate, edit, and enhance audio locally. |
-| [`mere.run music`](/runtime/music) | Generate, analyze, transcribe, and separate music locally. |
+| [`mere.run music`](/runtime/music) | Generate, accompany, analyze, transcribe, and separate music locally. |
 | [`mere.run sfx`](/runtime/sfx) | Generate sound effects locally. |
 | [`mere.run video`](/runtime/video) | Generate and understand video with native Swift/MLX pipelines. |
 | [`mere.run world`](/runtime/world) | Run persistent local conditioned-video world sessions. |
@@ -172,215 +402,9 @@ is generated from the CLI:
 | [`mere.run agent`](/getting-started) | Install and start the optional guided local setup agent. |
 <!-- END GENERATED: CLI TOP LEVEL -->
 
-For all commands and options, see the [CLI reference](./cli.md).
-
-## Choose a model store location
-
-By default, models live in:
-
-```text
-~/Library/Application Support/MereRun/models
-```
-
-To use a different store for a shell session, set `MERERUN_MODELS_DIR`:
-
-```bash
-export MERERUN_MODELS_DIR=/path/to/models
-```
-
-To use a different store for one command, pass `--models-root`:
-
-```bash
-swift run mere.run --models-root /path/to/models model list
-```
-
-## Check local status
-
-To see a snapshot of this machine's mere.run state, run `status`:
-
-```bash
-swift run mere.run status
-```
-
-The command reports whether the local API server is reachable, which model
-the server exposes through `/v1/models`, the active model store, and the
-managed models installed there. For scripts, request JSON output:
-
-```bash
-swift run mere.run status --json
-```
-
-## Pull a model
-
-Models download from cataloged Hugging Face repositories into a local store
-that you own. mere.run has no private model host and no inference credential to
-buy. An upstream repository can still require you to accept its terms and
-provide a Hugging Face token.
-
-Before you download several gigabytes, check which models this machine can
-run, and then pull one:
-
-```bash
-swift run mere.run model capabilities
-swift run mere.run model pull image-zimage-nano
-# Optional compact FLUX.2 Klein path:
-swift run mere.run model pull image-bonsai-binary
-```
-
-To keep every Hugging Face cache operation on another disk, set
-`MERERUN_HUB_CACHE`. For a single pull, pass `model pull --cache-dir PATH`. A
-model installed through an external cache is unavailable while that volume is
-disconnected. For every model ID and its source, see
-[model sources](./model-sources.md).
-
-For guided onboarding, run:
-
-```bash
-swift run mere.run setup
-```
-
-The setup command offers a local Mere agent powered by Pi, a
-bring-your-own-agent handoff prompt for Claude or Codex, or manual commands. To
-select the tool-capable Ornith 1.0 9B setup agent, pass
-`--mode agent --agent-model small`; it needs at least 16 GB of unified memory.
-On Apple Silicon Macs with at least 96 GB of unified memory, the default `tier`
-choice and the `premier` choice select DeepSeek V4 Flash. To preview the steps
-without installing anything, add `--dry-run`. On Linux, install Pi or provide
-it with `--pi-path` or `PATH` before you use `--start`.
-
-### Agent commands
-
-`mere.run agent` runs the guided setup agent directly. Its default
-subcommand is `onboard`:
-
-- `mere.run agent onboard`: summarizes this machine's model capabilities and
-  prepares the optional Pi agent.
-- `mere.run agent status`: inspects agent, Pi, provider, and model readiness.
-- `mere.run agent install-pi`: installs the most recent published Pi
-  coding-agent release.
-- `mere.run agent start`: starts Pi against a local mere.run setup-agent API
-  server.
-
-To pull the recommended setup model and start the agent, run:
-
-```bash
-swift run mere.run agent onboard --pull-recommended --accept-model-license
-swift run mere.run agent start
-```
-
-`agent onboard` also accepts `--install-pi`, `--configure-pi`, `--model`,
-`--host`, and `--port`, which configure the Pi provider extension. By default,
-`agent start` downloads a missing managed model and installs Pi. To refuse
-both, pass `--no-bootstrap`. Other `start` options include `--model`,
-`--prompt`, `--inline`, `--skip-server`, `--allow-unsupported`, and
-`--pi-path`.
-
-## Make something
-
-Each of the following commands runs independently, so you can start with any
-of them. Text chat, Qwen3 speech synthesis, and vision inspection download
-their default models on first use. Other examples include a `model pull` step
-or use a model from [Pull a model](#pull-a-model). If a command reports a
-missing model, run `mere.run model pull MODEL_ID` with the ID it names.
-
-### Image generation
-
-```bash
-swift run mere.run image generate \
-  --prompt "a ceramic mug in soft morning light" \
-  --output ./mug.png
-
-swift run mere.run image generate \
-  --model image-bonsai-binary \
-  --prompt "a tiny bonsai tree in a sunlit greenhouse" \
-  --output ./bonsai.png
-
-# Review the Krea 2 community license before accepting it.
-swift run mere.run model pull image-krea2-turbo --accept-model-license
-swift run mere.run image generate \
-  --model image-krea2-turbo \
-  --prompt "a cinematic product photo of a translucent portable speaker, crisp reflections" \
-  --steps 8 \
-  --output ./speaker.png
-```
-
-### Text chat
-
-```bash
-swift run mere.run text chat \
-  --stream \
-  --prompt "Explain classifier-free guidance in one paragraph."
-```
-
-### Speech synthesis
-
-```bash
-swift run mere.run speech synthesize \
-  "Hello from mere.run" \
-  --output ./hello.wav
-```
-
-### Speech transcription
-
-Transcription uses Parakeet by default. Whistle and Nemotron 3.5 Transcribe
-are also available through `--backend`; for details, see the
-[speech guide](./runtime/speech.md).
-
-```bash
-swift run mere.run model pull speech-asr-parakeet
-swift run mere.run speech transcribe ./hello.wav
-```
-
-### Vision inspect
-
-```bash
-swift run mere.run vision inspect ./image.png "Describe this image."
-```
-
-### Vision ground
-
-```bash
-swift run mere.run model pull vision-ground-falcon-perception
-swift run mere.run vision ground ./image.png --query "a person"
-```
-
-### Face analysis
-
-```bash
-swift run mere.run model pull vision-face-buffalo-l --accept-model-license
-swift run mere.run vision face detect ./group.jpg --json
-swift run mere.run vision face compare ./reference.jpg ./candidate.jpg --json
-```
-
-### Vision segment
-
-```bash
-swift run mere.run model pull vision-segment-sam31 --accept-model-license
-swift run mere.run vision segment ./image.png --prompt "a person"
-swift run mere.run vision track ./clip.mp4 --prompt "a person"
-swift run mere.run vision track-live --output ./live.mp4 --prompt "a person"
-```
-
-## Validate your local environment
-
-Before you open a pull request, run the same check script that CI runs:
-
-```bash
-./scripts/check.sh
-```
-
-To add end-to-end smoke tests, set `MERERUN_RUN_E2E`:
-
-```bash
-MERERUN_RUN_E2E=core ./scripts/check.sh
-MERERUN_RUN_E2E=installed ./scripts/check.sh
-```
-
 ## What to read next
 
-- [CLI reference](./cli.md): every command and option
-- [Offline cookbooks](./cookbooks.md): model and command guides from
-  `mere.run guide`
-- [Configuration](./configuration.md): paths and runtime behavior
-- [Repository tour](./repository-tour.md): where the code lives
-- [Testing guide](./testing.md): validation before you contribute
+- [Offline cookbooks](./cookbooks.md) explain commands and models without a network connection.
+- [Configuration](./configuration.md) covers paths, settings, and runtime options.
+- [Workflow graphs](./workflows.md) connect commands into repeatable jobs.
+- [Repository tour](./repository-tour.md) maps products to source modules.

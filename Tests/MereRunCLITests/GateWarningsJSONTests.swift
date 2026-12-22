@@ -111,7 +111,7 @@ final class GateWarningsJSONTests: XCTestCase {
         try Data("RIFF".utf8).write(to: audio)
         let arguments = [audio.path, "--backend", "parakeet", "--max-tokens", "64", "--receipt", "--quiet"]
         let gate = try CLICapabilityGate.pass(arguments: ["mere.run", "speech", "transcribe"] + arguments)
-        XCTAssertEqual(gate.warnings, ["--max-tokens has no effect with Parakeet. It applies to SOV-Transcribe-1, Nemotron 3.5 Transcribe, Whistle and Qwen3-ASR."])
+        XCTAssertEqual(gate.warnings, ["--max-tokens has no effect with Parakeet. It applies to Cohere Transcribe 2, SOV-Transcribe-1, Nemotron 3.5 Transcribe, Whistle and Qwen3-ASR."])
         XCTAssertEqual(gate.stderrLines, [], "--quiet keeps stderr clean; the JSON still carries them")
 
         SpeechTranscribe.transcriptionExecutorOverride = FixtureASR()
@@ -125,7 +125,7 @@ final class GateWarningsJSONTests: XCTestCase {
         XCTAssertEqual(
             warned,
             "hello\n{\"event\":\"result\",\"exit\":0,\"outputs\":[],"
-                + "\"warnings\":[\"--max-tokens has no effect with Parakeet. It applies to SOV-Transcribe-1, Nemotron 3.5 Transcribe, Whistle and Qwen3-ASR.\"]}\n"
+                + "\"warnings\":[\"--max-tokens has no effect with Parakeet. It applies to Cohere Transcribe 2, SOV-Transcribe-1, Nemotron 3.5 Transcribe, Whistle and Qwen3-ASR.\"]}\n"
         )
         let receipt = try JSONDecoder().decode(RunReceipt.self, from: Data(warned.split(separator: "\n")[1].utf8))
         XCTAssertEqual(receipt.warnings, gate.warnings)
@@ -179,7 +179,7 @@ final class GateWarningsJSONTests: XCTestCase {
             "--json",
         ]
         let gate = try CLICapabilityGate.pass(arguments: ["mere.run", "text", "train-lora"] + arguments)
-        XCTAssertEqual(gate.warnings, ["--reasoning-effort has no effect with Gemma 4 12B vision. It applies to Inkling-Small."])
+        XCTAssertEqual(gate.warnings, ["--reasoning-effort has no effect with Gemma 4 12B vision. It applies to Inkling 2 Mini and Inkling-Small."])
 
         let command = try TextTrainLoRA.parse(arguments)
         let warned = try await capturingStandardOutput {

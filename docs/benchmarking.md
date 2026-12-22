@@ -1,14 +1,12 @@
 # Benchmarking
 
-Use the `mere.run model benchmark` lanes to answer one question: on *this*
-machine, is this model better than the alternative? They compare installed
-models, verify runtime changes, and catch regressions before you claim
-support.
+To compare installed models or test a runtime change on your Mac, choose a
+benchmark that measures the task you care about. Run it with the same inputs
+and settings for each model. Results describe that machine and workload.
 
-They aren't public leaderboards and don't try to be. This page helps you pick a
-lane and read its results. For every flag, see the generated
-[CLI reference](./cli.md) or run `mere.run model benchmark <lane> --help`.
-Completed runs are listed in [Benchmark reports](#benchmark-reports).
+See [Benchmark reports](#benchmark-reports) for completed runs. For the
+options each benchmark accepts, see the [CLI reference](./cli.md) or run
+`mere.run model benchmark <lane> --help`.
 
 ## Benchmark map
 
@@ -25,6 +23,8 @@ The following table maps each goal to the command that measures it.
 | Runtime microbenchmarks | `model benchmark gemma4-kv`, `gemma4-mtp`, `q36-mtp`, `q38-verification` | KV-cache, speculative-decode, and target-verification modes against real checkpoints |
 | Laguna DFlash timing | `model benchmark laguna-dflash` | Target-only, forced DFlash, and automatic routing in one resident process |
 | Kolibri log probabilities | `model benchmark kolibri-logprobs` | Raw logits and log probabilities for fixed token sequences on a converted Kolibri checkpoint |
+| H3-Image timing | `model benchmark h3-image` | First render, warm median, and output hashes for a retained image model |
+| SOV transcription | `model benchmark sov` | Resident encoder, projector, and decoder timing with optional DFlash |
 | Native ASR comparison | `model benchmark asr` | Prepared Parakeet, Qwen3-ASR, Whistle, Nemotron Transcribe, and SOV latency, transcripts, first inference, and peak memory on the same recordings |
 | Parakeet Core ML timing | `model benchmark parakeet-coreml` | Stage-level timings for a prepared Parakeet Core ML transcription pipeline |
 | Fused model quality | `model benchmark fused`, `fused-fixture` | Versioned 24-case Lite and 110-case Comprehensive chat, code, tool, long-context, and vision suites, native sampled profiles, repeated trials, and calibration diagnostics |
@@ -96,8 +96,27 @@ two checksum-verified repository recordings and scores transcripts against their
 references. Its default two sessions reverse model and recording order. Run
 `--dry-run` to inspect paths and commands; missing checkpoints and failed runs
 are reported explicitly. Use `--keep-awake` to hold temporary macOS display and
-system idle-sleep assertions while each benchmark process runs. Word error rates from two recordings are a local
-sanity check, not a corpus-wide model ranking.
+system idle-sleep assertions while each benchmark process runs. Use the word error rates from these two recordings to check
+your setup. To compare models across speakers and recording conditions,
+test them on a larger collection.
+
+## H3-Image timing
+
+Use a local [MiniMax-H3-Image](./runtime/image.md#minimax-h3-image) BF16 or
+native Q8 checkpoint. Replace the model path and choose a new output
+directory. Use the same prompt, size, and seed when comparing two runs.
+
+```bash
+mere.run model benchmark h3-image --model-root ./MiniMax-H3-Image \
+  --prompt "A brass camera on a walnut desk in soft window light." \
+  --size 2048 --runs 3 --seed 42 --output ./h3-timing --json
+```
+
+The first render includes the cold start. The model stays loaded for the
+remaining renders. `warmMedianSeconds` excludes the first render, and
+`identicalOutputs` compares the PNG hashes across all renders. Inspect the
+PNGs and `benchmark.json` in the output directory. The benchmark requires
+at least two renders and supports square images of 2048 or 4096 pixels.
 
 ## Quality evaluations
 
@@ -105,7 +124,7 @@ sanity check, not a corpus-wide model ranking.
 
 `model benchmark chat` runs a grounded behavior slice against local assistant
 models. Without `--models`, it compares `text-chat-gemma4-12b-4bit`,
-`text-chat-lfm25-a1b-8bit`, and `text-chat-gemma4-nano`. The default suite,
+`text-chat-lfm25-a1b-8bit`, and `text-chat-gemma4-e4b-bf16`. The default suite,
 `mere-chat-slice`, contains 52 original fixtures, `MereChat/0` through
 `MereChat/51`. They cover:
 
@@ -137,10 +156,26 @@ To debug, run a narrow slice:
 
 ```bash
 mere.run model benchmark chat \
-  --models text-chat-lfm25-a1b-8bit,text-chat-gemma4-nano \
+  --models text-chat-lfm25-a1b-8bit,text-chat-gemma4-e4b-bf16 \
   --cases MereChat/0,MereChat/1,MereChat/3 \
   --log-responses
 ```
+
+### LFM3 DFlash2 throughput
+
+To compare with [Liquid's M5 Max results](https://www.liquid.ai/blog/lfm3-dflash2),
+use the [LFM3 benchmark adapter](https://github.com/sawfwair/mere-run/tree/main/scripts/lfm3-qualification).
+It runs Liquid's SpecForge and MMSpec drivers with either engine and checks
+the upstream frequency table before loading. The full run covers
+2,320 text prompts and 723 turns on 600 images. The top-line rate gives
+equal weight to each text set or vision topic. The report also includes the
+pooled rate, verification counts, and the number of replies that hit the
+output limit.
+
+The [M5 Max comparison](./benchmarks/lfm3-dflash2-m5-max-2026-12-22.md)
+uses the same 148 text prompts and frequency table for both engines.
+It also compares tool calls with drafting on and off and shows how
+thinking and clearer tool descriptions affected the scores.
 
 ### Tool calls
 
@@ -148,16 +183,48 @@ mere.run model benchmark chat \
 It passes synthetic `ToolDefinition` schemas to the model and scores the
 parsed `toolCalls` it returns. It doesn't run shell commands, write files,
 change local data, or call the real Mere command plane. Without `--models`, it
-compares `text-chat-q36-nano` and `text-chat-gemma4-12b-4bit` on cases
+compares `text-chat-qwen36-35b-a3b-optiq-4bit` and `text-chat-gemma4-12b-4bit` on cases
 `MereTool/0` through `MereTool/9`.
 
 Use it to check whether a model picks the right local tool and arguments:
 
 ```bash
 mere.run model benchmark tool-calls \
-  --models text-chat-q36-nano,text-chat-gemma4-12b-4bit \
+  --models text-chat-qwen36-35b-a3b-optiq-4bit,text-chat-gemma4-12b-4bit \
   --cases MereTool/0,MereTool/4 \
   --log-responses
+```
+
+The default run uses greedy decoding with thinking off and a 192-token
+limit. To compare LFM3 using [Liquid's general sampling settings](https://huggingface.co/LiquidAI/LFM3-1.7B)
+and a larger reasoning budget, run
+
+```bash
+mere.run model benchmark tool-calls \
+  --models text-chat-lfm3-1.7b-qad-4bit \
+  --thinking --max-tokens 4096 --temperature 0.1 --top-k 50 \
+  --repetition-penalty 1.1 --seed 1 --log-responses --json
+```
+
+Repeat the same command with `MERERUN_LFM3_DFLASH2=0` to check the target
+alone. Compare `observedCalls` and `failedChecks` for each case. The
+`route` field distinguishes target-only decoding from DFlash2. If a case
+ends with `finishReason` set to `length`, check for a truncated answer
+before interpreting an absent call.
+
+For a separate prompt comparison, add `--prompt-profile documented`.
+This removes the case ID, title, and category from the user message and
+describes the synthetic command planner's argument order and preview flag.
+It keeps the task, available functions, parameter schemas, and grading
+rules fixed. The JSON plan records `promptProfile`. Compare results within
+one profile at a time. The default is `original`.
+
+To isolate the effect of the prompt for LFM3, run the following with and
+without `--prompt-profile documented`. Both use greedy decoding.
+
+```sh
+mere.run model benchmark tool-calls --models text-chat-lfm3-1.7b-qad-4bit \
+  --thinking --max-tokens 4096 --prompt-profile documented --log-responses --json
 ```
 
 ### Code
@@ -179,7 +246,7 @@ mere.run model benchmark code \
 Without `--models`, the code benchmark selects the members of its comparison
 lane that this Mac supports: `text-agent-ornith-9b`, the
 `text-agent-ornith-35b-mlx` variants, `text-code-north-mini`, and
-`text-code-qwen3`. Run `--dry-run` to see the resolved list.
+`text-code-qwen3-coder-next-q4-k-m`. Run `--dry-run` to see the resolved list.
 
 `--sandbox auto`, the default, uses `sandbox-exec` on macOS and `bubblewrap`
 on Linux when available. You can also name `macos-sandbox-exec` or
@@ -414,12 +481,12 @@ benchmarks it from another:
 ```bash
 mere.run api serve \
   --engine text-chat-gemma4 \
-  --model text-chat-gemma4-turbo \
+  --model text-chat-gemma4-26b-a4b-nvfp4 \
   --port 11934
 
 mere.run model benchmark api-workload \
   --port 11934 \
-  --model text-chat-gemma4-turbo \
+  --model text-chat-gemma4-26b-a4b-nvfp4 \
   --json
 ```
 
@@ -512,7 +579,7 @@ For history and expert-kernel comparisons, see
 
 #### Quantized KV and compressed MLA
 
-Generic affine-8 KV and Psi/GLM compressed MLA are quality-sensitive
+Generic affine-8 KV and GLM-4.7-Flash compressed MLA are quality-sensitive
 controls, so their source-level structural and numerical checks run
 separately:
 

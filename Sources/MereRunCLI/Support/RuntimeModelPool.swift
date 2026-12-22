@@ -1,23 +1,11 @@
 import Foundation
+import MereRunEnvironment
 import MLX
+import MereRunContract
 import MereRunCore
 #if canImport(Darwin)
 import Darwin
 #endif
-
-/// Tri-state environment flag: nil when unset, so callers can supply a
-/// context-dependent default (e.g. continuous batching following
-/// --max-active-requests).
-func runtimeOptionalEnvironmentFlag(
-    _ key: String,
-    environment: [String: String] = ProcessInfo.processInfo.environment
-) -> Bool? {
-    guard let rawValue = environment[key] else {
-        return nil
-    }
-    let normalized = rawValue.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
-    return !["0", "false", "no", "off"].contains(normalized)
-}
 
 struct RuntimeContinuousBatchingConfiguration: Equatable, Sendable {
     let gemma4: Bool
@@ -30,31 +18,23 @@ struct RuntimeContinuousBatchingConfiguration: Equatable, Sendable {
         environment: [String: String] = ProcessInfo.processInfo.environment
     ) {
         let defaultEnabled = maxActiveRequests > 1
-        gemma4 = runtimeOptionalEnvironmentFlag(
+        gemma4 = MereRunEnvironmentSwitch.value(
             "MERERUN_GEMMA4_CONTINUOUS_BATCHING",
             environment: environment
         ) ?? defaultEnabled
-        laguna = runtimeOptionalEnvironmentFlag(
+        laguna = MereRunEnvironmentSwitch.value(
             "MERERUN_LAGUNA_CONTINUOUS_BATCHING",
             environment: environment
         ) ?? defaultEnabled
-        q35 = runtimeOptionalEnvironmentFlag(
+        q35 = MereRunEnvironmentSwitch.value(
             "MERERUN_Q35_CONTINUOUS_BATCHING",
             environment: environment
         ) ?? defaultEnabled
-        lfm2 = runtimeOptionalEnvironmentFlag(
+        lfm2 = MereRunEnvironmentSwitch.value(
             "MERERUN_LFM2_CONTINUOUS_BATCHING",
             environment: environment
         ) ?? defaultEnabled
     }
-}
-
-private func runtimeDefaultOnEnvironmentFlag(_ key: String) -> Bool {
-    guard let rawValue = ProcessInfo.processInfo.environment[key] else {
-        return true
-    }
-    let normalized = rawValue.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
-    return !["0", "false", "no", "off"].contains(normalized)
 }
 
 struct RuntimeModelPoolStatus: Codable, Equatable, Sendable {
@@ -73,6 +53,9 @@ struct RuntimeModelPoolStatus: Codable, Equatable, Sendable {
     var process: RuntimeProcessTelemetry? = nil
     /// Model locations the last installed-model scan skipped. Older servers omit it.
     var modelLocationIssues: [ModelLocationIssue]? = nil
+    /// Active `MERERUN_*` environment overrides and validation warnings. Secret, path, and
+    /// free-form string values are redacted. Older servers omit it and empty audits stay `nil`.
+    var environment: MereRunEnvironmentAudit? = nil
 }
 
 enum RuntimeSidecarKind: String, Codable, Equatable, Sendable {
@@ -130,11 +113,15 @@ struct RuntimeControlPlaneCapabilities: Codable, Equatable, Sendable {
         q35ContinuousBatchingEnabled: Bool,
         q35PrefixKVCacheEnabled: Bool,
         lfm2ContinuousBatchingEnabled: Bool = false,
-        lfm2PrefixKVCacheEnabled: Bool = false
+        lfm2PrefixKVCacheEnabled: Bool = false,
+        inkling2PrefixKVCacheEnabled: Bool = false,
+        nemoChonkPrefixKVCacheEnabled: Bool = false
     ) -> RuntimeControlPlaneCapabilities {
         let prefixKVCacheEnabled = gemma4PrefixKVCacheEnabled
             || q35PrefixKVCacheEnabled
             || lfm2PrefixKVCacheEnabled
+            || inkling2PrefixKVCacheEnabled
+            || nemoChonkPrefixKVCacheEnabled
         let continuousBatchingEnabled = gemma4ContinuousBatchingEnabled
             || lagunaContinuousBatchingEnabled
             || q35ContinuousBatchingEnabled
@@ -148,7 +135,7 @@ struct RuntimeControlPlaneCapabilities: Codable, Equatable, Sendable {
             chunkedPrefill: RuntimeCapabilityStatus(
                 available: true,
                 enabled: true,
-                detail: "Gemma4, Laguna, Qwen-family, and LFM2 models prefill long prompts in cancellable chunks."
+                detail: "Gemma4, Laguna, Qwen-family, LFM2, Inkling 2, and native NemoChonk Metal models prefill long prompts in cancellable chunks."
             ),
             continuousBatching: RuntimeCapabilityStatus(
                 available: true,
@@ -161,7 +148,7 @@ struct RuntimeControlPlaneCapabilities: Codable, Equatable, Sendable {
                 available: true,
                 enabled: prefixKVCacheEnabled,
                 detail: prefixKVCacheEnabled
-                    ? "In-memory prefix KV reuse is enabled for matching Gemma4, Qwen-family, or LFM2 text token prefixes."
+                    ? "In-memory prefix KV reuse is enabled for matching Gemma4, Qwen-family, LFM2, Inkling 2, or native NemoChonk Metal text token prefixes."
                     : "In-memory prefix KV reuse is disabled by " +
                         "the per-engine MERERUN_*_PREFIX_KV_CACHE flags."
             ),
@@ -610,11 +597,15 @@ actor RuntimeModelPool {
     private let gemma4KVCacheQuantization: Gemma4KVCacheQuantization
     private let gemma4PrefixKVCacheEnabled: Bool
     private let gemma4ContinuousBatchingEnabled: Bool
+    private let supportsAcousticProjector: Bool
     private let lagunaContinuousBatchingEnabled: Bool
     private let q35PrefixKVCacheEnabled: Bool
     private let q35ContinuousBatchingEnabled: Bool
+    private let defaultQwenLoRA: LoRA?
     private let lfm2PrefixKVCacheEnabled: Bool
     private let lfm2ContinuousBatchingEnabled: Bool
+    private let inkling2PrefixKVCacheEnabled: Bool
+    private let nemoChonkPrefixKVCacheEnabled: Bool
     private let currentDate: @Sendable () -> Date
     private let currentMemorySample: @Sendable () -> RuntimeMemorySample
     private let memoryPressurePolicy: RuntimeMemoryPressurePolicy
@@ -630,17 +621,21 @@ actor RuntimeModelPool {
         defaultModelID: String,
         defaultEngine: RuntimeServingEngine,
         startupModelPath: String?,
+        fallbackLoraPath: String? = nil,
         settingsStore: RuntimeModelSettingsStore = RuntimeModelSettingsStore(),
         gemma4KVCacheQuantization: Gemma4KVCacheQuantization = Gemma4KVCacheQuantization(),
-        gemma4PrefixKVCacheEnabled: Bool = runtimeDefaultOnEnvironmentFlag("MERERUN_GEMMA4_PREFIX_KV_CACHE"),
-        gemma4ContinuousBatchingEnabled: Bool = ProcessInfo.processInfo.environment["MERERUN_GEMMA4_CONTINUOUS_BATCHING"] == "1",
+        gemma4PrefixKVCacheEnabled: Bool = MereRunEnvironmentSwitch.isEnabled("MERERUN_GEMMA4_PREFIX_KV_CACHE", default: true),
+        gemma4ContinuousBatchingEnabled: Bool = MereRunEnvironmentSwitch.isEnabled("MERERUN_GEMMA4_CONTINUOUS_BATCHING", default: false),
+        supportsAcousticProjector: Bool = false,
         lagunaContinuousBatchingEnabled: Bool =
-            ProcessInfo.processInfo.environment["MERERUN_LAGUNA_CONTINUOUS_BATCHING"] == "1",
-        q35PrefixKVCacheEnabled: Bool = runtimeDefaultOnEnvironmentFlag("MERERUN_Q35_PREFIX_KV_CACHE"),
-        q35ContinuousBatchingEnabled: Bool = ProcessInfo.processInfo.environment["MERERUN_Q35_CONTINUOUS_BATCHING"] == "1",
-        lfm2PrefixKVCacheEnabled: Bool = runtimeDefaultOnEnvironmentFlag("MERERUN_LFM2_PREFIX_KV_CACHE"),
+            MereRunEnvironmentSwitch.isEnabled("MERERUN_LAGUNA_CONTINUOUS_BATCHING", default: false),
+        q35PrefixKVCacheEnabled: Bool = MereRunEnvironmentSwitch.isEnabled("MERERUN_Q35_PREFIX_KV_CACHE", default: true),
+        q35ContinuousBatchingEnabled: Bool = MereRunEnvironmentSwitch.isEnabled("MERERUN_Q35_CONTINUOUS_BATCHING", default: false),
+        lfm2PrefixKVCacheEnabled: Bool = MereRunEnvironmentSwitch.isEnabled("MERERUN_LFM2_PREFIX_KV_CACHE", default: true),
         lfm2ContinuousBatchingEnabled: Bool =
-            ProcessInfo.processInfo.environment["MERERUN_LFM2_CONTINUOUS_BATCHING"] == "1",
+            MereRunEnvironmentSwitch.isEnabled("MERERUN_LFM2_CONTINUOUS_BATCHING", default: false),
+        inkling2PrefixKVCacheEnabled: Bool = MereRunEnvironmentSwitch.isEnabled("MERERUN_INKLING2_PREFIX_KV_CACHE", default: true),
+        nemoChonkPrefixKVCacheEnabled: Bool = MereRunEnvironmentSwitch.isEnabled("MERERUN_NEMOCHONK_PREFIX_KV_CACHE", default: true),
         currentDate: @escaping @Sendable () -> Date = { Date() },
         currentMemorySample: @escaping @Sendable () -> RuntimeMemorySample = { RuntimeMemorySample.current() },
         memoryPressurePolicy: RuntimeMemoryPressurePolicy = .default,
@@ -663,15 +658,21 @@ actor RuntimeModelPool {
         self.defaultModelID = defaultModelID
         self.defaultEngine = defaultEngine
         self.startupModelPath = startupModelPath
+        self.defaultQwenLoRA = defaultEngine.isCompatible(with: .textChatQ35)
+            ? fallbackLoraPath.map { .local(path: $0, scale: 1) }
+            : nil
         self.settingsStore = settingsStore
         self.gemma4KVCacheQuantization = gemma4KVCacheQuantization
         self.gemma4PrefixKVCacheEnabled = gemma4PrefixKVCacheEnabled
         self.gemma4ContinuousBatchingEnabled = gemma4ContinuousBatchingEnabled
+        self.supportsAcousticProjector = supportsAcousticProjector
         self.lagunaContinuousBatchingEnabled = lagunaContinuousBatchingEnabled
         self.q35PrefixKVCacheEnabled = q35PrefixKVCacheEnabled
         self.q35ContinuousBatchingEnabled = q35ContinuousBatchingEnabled
         self.lfm2PrefixKVCacheEnabled = lfm2PrefixKVCacheEnabled
         self.lfm2ContinuousBatchingEnabled = lfm2ContinuousBatchingEnabled
+        self.inkling2PrefixKVCacheEnabled = inkling2PrefixKVCacheEnabled
+        self.nemoChonkPrefixKVCacheEnabled = nemoChonkPrefixKVCacheEnabled
         self.currentDate = currentDate
         self.currentMemorySample = currentMemorySample
         self.memoryPressurePolicy = memoryPressurePolicy
@@ -860,6 +861,8 @@ actor RuntimeModelPool {
             + (sidecars?.activeRequests ?? 0)
         let loadedCount = snapshots.filter { $0.loaded }.count
             + (sidecars?.loadedCount ?? 0)
+        // Served to API clients, so local paths and free-form strings are redacted.
+        let environmentAudit = MereRunEnvironmentRegistry.redactingFreeformValues(CLIEnvironmentGate.audit())
         return RuntimeModelPoolStatus(
             object: "runtime.status",
             defaultModel: defaultModelID,
@@ -873,7 +876,9 @@ actor RuntimeModelPool {
                 q35ContinuousBatchingEnabled: q35ContinuousBatchingEnabled,
                 q35PrefixKVCacheEnabled: q35PrefixKVCacheEnabled,
                 lfm2ContinuousBatchingEnabled: lfm2ContinuousBatchingEnabled,
-                lfm2PrefixKVCacheEnabled: lfm2PrefixKVCacheEnabled
+                lfm2PrefixKVCacheEnabled: lfm2PrefixKVCacheEnabled,
+                inkling2PrefixKVCacheEnabled: inkling2PrefixKVCacheEnabled,
+                nemoChonkPrefixKVCacheEnabled: nemoChonkPrefixKVCacheEnabled
             ),
             memory: RuntimeMemorySnapshot(
                 physicalBytes: memorySample.physicalBytes,
@@ -899,7 +904,8 @@ actor RuntimeModelPool {
                 }
             ),
             sidecars: sidecars,
-            modelLocationIssues: installed.locationIssues
+            modelLocationIssues: installed.locationIssues,
+            environment: environmentAudit.isEmpty ? nil : environmentAudit
         )
     }
 
@@ -1017,7 +1023,8 @@ actor RuntimeModelPool {
             modelID: resolved.id, engine: resolved.engine, settings: resolved.settings,
             profile: resolved.apiProfile,
             contextSize: resolved.settings.maxContextTokens ?? serverContextSize,
-            fallbackLoraPath: fallbackLoraPath
+            fallbackLoraPath: defaultQwenLoRA == nil || resolved.id == defaultModelID ? fallbackLoraPath : nil,
+            supportsAcousticProjector: supportsAcousticProjector
         ))
         var chatRequest = prepared.request
         chatRequest.kvCacheMode = resolved.settings.kvCacheMode
@@ -1189,7 +1196,7 @@ actor RuntimeModelPool {
     private nonisolated func makeLoadedModel(for resolved: ResolvedModel) -> RuntimeLoadedModel {
         let prefixCache: Bool?
         let batching: Bool?
-        switch resolved.engine {
+        switch resolved.engine.known {
         case .textChatGemma4:
             prefixCache = gemma4PrefixKVCacheEnabled
             batching = gemma4ContinuousBatchingEnabled
@@ -1202,15 +1209,22 @@ actor RuntimeModelPool {
         case .textChatLFM2:
             prefixCache = lfm2PrefixKVCacheEnabled
             batching = lfm2ContinuousBatchingEnabled
+        case .textChatInkling2:
+            prefixCache = inkling2PrefixKVCacheEnabled
+            batching = nil
+        case .textChatNemoChonk:
+            prefixCache = nemoChonkPrefixKVCacheEnabled
+            batching = nil
         case .textCode, .textChatKlein, .textChatDiffusionGemma, .textChatDeepseekV4Flash,
-             .textChatMuseGlimmer, .textChatNemotronH, .textChatNemotronOmni, .textChatInkling2, .textChatFlint, .textChatKolibri:
+             .textChatMuseGlimmer, .textChatNemotronH, .textChatNemotronOmni, .textChatFlint, .textChatKolibri, .textChatLFM3:
             prefixCache = nil
             batching = nil
         }
         return NativeChatRuntime.make(
             engine: resolved.engine, modelID: resolved.id, modelPath: resolved.installPath,
             gemma4KVCacheQuantization: gemma4KVCacheQuantization,
-            prefixKVCacheEnabled: prefixCache, continuousBatchingEnabled: batching
+            prefixKVCacheEnabled: prefixCache, continuousBatchingEnabled: batching,
+            defaultQwenLoRA: resolved.id == defaultModelID ? defaultQwenLoRA : nil
         )
     }
 
@@ -1417,7 +1431,7 @@ actor RuntimeModelPool {
     }
 
     private func category(for engine: RuntimeServingEngine) -> String {
-        switch engine {
+        switch engine.known {
         case .textCode:
             return ManagedModelCategory.textCode.rawValue
         case .textChatKlein,
@@ -1428,10 +1442,11 @@ actor RuntimeModelPool {
              .textChatQ36,
              .textChatQ35,
              .textChatLFM2,
+             .textChatLFM3,
              .textChatDeepseekV4Flash,
              .textChatNemotronH:
             return ManagedModelCategory.textChat.rawValue
-        case .textChatInkling2, .textChatMuseGlimmer:
+        case .textChatNemoChonk, .textChatInkling2, .textChatMuseGlimmer:
             return ManagedModelCategory.visionChat.rawValue
         case .textChatNemotronOmni:
             return ManagedModelCategory.omniChat.rawValue
@@ -1529,7 +1544,7 @@ final class RuntimeModelLease: RuntimeChatModelLease, @unchecked Sendable {
     func deepseekChatCompletionsURL(
         progressHandler: (@Sendable (ChatProgress) -> Void)? = nil
     ) async throws -> URL {
-        guard case .textChatDeepseekV4Flash = loaded else {
+        guard loaded.generator(as: DeepseekV4FlashGenerator.self) != nil else {
             throw RuntimeModelPoolError.rawProxyUnavailable("")
         }
         return try await loaded.deepseekChatCompletionsURL(progressHandler: progressHandler)

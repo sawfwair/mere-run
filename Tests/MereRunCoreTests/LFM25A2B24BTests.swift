@@ -143,10 +143,10 @@ final class LFM25A2B24BTests: MereRunCoreTestCase {
             }
         }
         let runtime = try NativeChatRuntime.command(modelID: LFM2Resources.a2b24BBF16ModelId, modelPath: "/fixture")
-        guard case .textChatLFM2(_, let path) = runtime else {
+        guard runtime.generator(as: LFM2Generator.self) != nil else {
             return XCTFail("24B-A2B must use the native LFM2 runtime")
         }
-        XCTAssertEqual(path, "/fixture")
+        XCTAssertEqual(runtime.modelPath, "/fixture")
     }
 
     func testReleasedTemplateKeepsReasoningPrefixWhenDisplayIsDisabled() throws {

@@ -484,6 +484,10 @@ enum FFmpegMediaIO {
                 "-r", "\(fps)",
                 "-i", "pipe:0",
                 "-an",
+                // Convert the full-range RGB values as well as declaring the output matrix.
+                "-vf", "scale=out_color_matrix=bt709:out_range=tv",
+                "-colorspace", "bt709",
+                "-color_range", "tv",
                 "-c:v", "libx264",
                 "-crf", "18",
                 "-pix_fmt", "yuv420p",
@@ -536,6 +540,21 @@ enum FFmpegMediaIO {
         _ = try FFmpegProcess.run(
             tool: MediaTool.ffmpegPath,
             arguments: arguments
+        )
+    }
+
+    static func muxCopyingAudio(videoURL: URL, audioURL: URL, outputURL: URL) throws {
+        // An MP4 movie clock in milliseconds rounds edit-list offsets even
+        // with -copyts. Use the track's sample rate to represent each tick.
+        let audio = try probeAudio(audioURL)
+        _ = try FFmpegProcess.run(
+            tool: MediaTool.ffmpegPath,
+            arguments: [
+                "-v", "error", "-y", "-copyts",
+                "-i", videoURL.path, "-i", audioURL.path,
+                "-map", "0:v:0", "-map", "1:a:0",
+                "-c", "copy", "-movie_timescale", "\(audio.sampleRate)", outputURL.path,
+            ]
         )
     }
 

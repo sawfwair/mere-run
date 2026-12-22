@@ -50,8 +50,8 @@ legacy_metallib_sha256="64431ed485178f63a8dc870c8231ba021090c3356218c607a726821a
 # defaults to Metal 4 and the host SDK's deployment target without these pins.
 metal_language_version="3.2"
 macos_deployment_target="15.0"
-upstream_tag="v0.32.4"
-upstream_revision="36969c094354086e15d2a327a9c50feb20b9cf11"
+upstream_tag="v0.32.5"
+upstream_revision="cfc675e9e59cb6ee29a647cf8fe87ef844eff879"
 core_aot_source_paths=(
   "mlx/backend/metal/kernels/dot.metal"
   "mlx/backend/metal/kernels/dot.h"

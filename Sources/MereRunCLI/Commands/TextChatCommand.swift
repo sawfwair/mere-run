@@ -21,17 +21,19 @@ struct TextChat: AsyncParsableCommand {
         commandName: "chat",
         abstract: "Run local chat with text chat models.",
         discussion: """
-        Auto-downloads the selected model on first use. The default is
-        text-chat-gemma4-12b-4bit on Apple Silicon (MLX) and text-chat-q36-nano-gguf on
-        Linux CUDA (llama.cpp).
+        Auto-downloads models that allow it on first use. For text, the default is
+        text-chat-gemma4-12b-4bit on Apple Silicon (MLX) and text-chat-qwen36-35b-a3b-ud-q4-k-m-gguf on
+        Linux CUDA (llama.cpp). For --audio, Apple Silicon Macs with at least 64 GiB
+        default to omni-chat-sov-omni-1-mini-mixed, which requires an explicit model pull.
         Known model IDs:
           - text-chat-gemma4-12b-4bit (Gemma 4 12B MLX 4-bit, default on Apple Silicon)
-          - text-chat-q36-nano (Qwen3.6-35B-A3B OptiQ 4-bit)
+          - text-chat-qwen36-35b-a3b-optiq-4bit (Qwen3.6-35B-A3B OptiQ 4-bit)
           - text-chat-bonsai-27b-1bit (Bonsai 27B packed 1-bit Qwen3.6 vision/reasoning model)
           - text-chat-bonsai-2-{2b,4b,9b}-2bit (Bonsai 2 Small Hadamard 2-bit Qwen3.5 vision models)
           - text-chat-bonsai-2-27b-2bit (Bonsai 2 27B Hadamard 2-bit Qwen3.8 vision/reasoning model)
+          - text-chat-bonsai-2-5-27b-2bit (Bonsai 2.5 27B Hadamard 2-bit vision and tool-calling model)
           - text-chat-bonsai-27b-2bit (Ternary Bonsai 27B packed 2-bit Qwen3.6 vision/reasoning model)
-          - text-chat-q36-nano-gguf (Qwen3.6-35B-A3B GGUF, default on Linux CUDA)
+          - text-chat-qwen36-35b-a3b-ud-q4-k-m-gguf (Qwen3.6-35B-A3B GGUF, default on Linux CUDA)
           - text-agent-ornith-9b (Ornith 1.0 9B OptiQ, experimental coding-agent target)
           - text-agent-ornith-35b-mlx-4bit (Ornith 1.5 35B-A3B MLX speed tier)
           - text-agent-ornith-35b-mlx-6bit (Ornith 1.5 35B-A3B MLX balanced tier)
@@ -39,16 +41,20 @@ struct TextChat: AsyncParsableCommand {
           - text-agent-ornith-35b-mlx (Ornith 1.5 35B-A3B BF16 MLX coding-agent target)
           - text-chat-gemma4-12b (Gemma 4 12B dense native Swift runtime)
           - text-chat-gemma4-12b-4bit (Gemma 4 12B MLX 4-bit native Swift runtime)
-          - text-chat-gemma4-turbo (Gemma 4 26B-A4B NVFP4 native Swift runtime)
+          - text-chat-gemma4-26b-a4b-nvfp4 (Gemma 4 26B-A4B NVFP4 native Swift runtime)
           - text-chat-gemma4 (Gemma 4 31B; large/slow, kept for compatibility)
-          - text-chat-gemma4-max (Gemma 4 31B native Swift runtime)
-          - text-chat-gemma4-nano (Gemma 4 4B native Swift runtime)
+          - text-chat-gemma4-31b-bf16 (Gemma 4 31B native Swift runtime)
+          - text-chat-gemma4-e4b-bf16 (Gemma 4 4B native Swift runtime)
           - text-chat-diffusiongemma-26b-optiq-4bit (DiffusionGemma 26B-A4B OptiQ native Swift runtime)
           - text-chat-laguna-s-2-1 (Poolside Laguna S 2.1 118B-A8B NVFP4 with DFlash)
           - text-chat-laguna-xs-2-1 (Poolside Laguna XS 2.1 33B-A3B NVFP4)
           - text-chat-nemotron-35-lightning (NVIDIA Nemotron 3.5 Lightning 30B-A3B NVFP4 with DSpark)
           - omni-chat-nemotron3-nano-30b-a3b-bf16 (NVIDIA Nemotron 3 Nano Omni BF16)
+          - vision-chat-nemochonk-nano-95b-a7b (text and image chat, explicit model pull)
+          - vision-chat-inkling-2-mini-base (raw text and image completion, explicit model pull)
           - text-chat-inkling-small (Inkling-Small 276B-A12B mixed MLX: routed-expert q2, non-routed BF16)
+          - text-chat-lfm3-1.7b-qad-4bit (LiquidAI LFM3 text chat with DFlash2)
+          - vision-chat-lfm3-2b-qad-4bit (LiquidAI LFM3-VL image and text chat with DFlash2)
           - text-chat-lfm25-1.2b-bf16 (LiquidAI LFM2.5 1.2B Instruct BF16 with DSpark)
           - text-chat-lfm25-1.2b-qad-4bit (LiquidAI LFM2.5 1.2B QAD 4-bit native MLX)
           - text-chat-lfm25-2.6b-bf16 (LiquidAI LFM2.5 2.6B BF16 with DSpark)
@@ -59,7 +65,7 @@ struct TextChat: AsyncParsableCommand {
           - text-chat-lfm25-a1b-8bit (LiquidAI LFM2.5 8B-A1B MLX 8-bit native Swift runtime)
           - vision-chat-lfm25-3b-8bit (LiquidAI LFM2.5-VL 3B MLX 8-bit native vision-language runtime)
           - vision-chat-lfm25-3b-bf16 (LiquidAI LFM2.5-VL 3B BF16 native vision-language runtime with DSpark)
-          - text-chat-psi-agent
+          - text-chat-glm-4.7-flash
         Models are cached under ~/Library/Application Support/MereRun/models/<model-id>.
         Thinking visibility follows the selected model; use --thinking to include it.
         Bonsai and R1-style lanes (text-agent-ornith-*) generate with thinking enabled even
@@ -75,10 +81,10 @@ struct TextChat: AsyncParsableCommand {
     @Option(name: [.long], help: "Optional image path for vision-capable chat models such as Bonsai 27B or vision-chat-gemma4-12b.")
     var image: String?
 
-    @Option(name: [.long], help: "Optional local audio path for audio-capable Omni chat models.")
+    @Option(name: [.long], help: "Optional local audio path for audio-capable chat models.")
     var audio: String?
 
-    @Option(name: [.long], help: "Optional local video path for video-capable Omni chat models.")
+    @Option(name: [.long], help: "Optional local video path for video-capable chat models.")
     var video: String?
 
     @Option(name: [.customShort("s"), .customLong("system")], help: "System prompt.")
@@ -102,12 +108,12 @@ struct TextChat: AsyncParsableCommand {
     @Option(name: [.customLong("top-k")], help: "Top-k sampling cutoff. Default: no cutoff, or the model's published value where one exists (Laguna/Bonsai/Ornith: 20).")
     var topK: Int?
 
-    @Option(name: [.customLong("min-p")], help: "Min-p cutoff relative to the most likely token. Default: 0 (disabled), or 0.02 for Laguna S 2.1.")
+    @Option(name: [.customLong("min-p")], help: "Min-p cutoff relative to the most likely token. Default: 0 (disabled), 0.005 for NemoChonk, or 0.02 for Laguna S 2.1.")
     var minP: Double?
 
     @Option(
         name: [.customLong("reasoning-effort")],
-        help: "Reasoning effort from 0 through 1 for Qwen3.8 and Muse Glimmer, or 0 through 0.99 for Inkling-Small."
+        help: "Reasoning effort from 0 through 1 for NemoChonk, Qwen3.8, Bonsai 2.5, and Muse Glimmer, or 0 through 0.99 for Inkling-Small."
     )
     var reasoningEffort: Double?
 
@@ -141,6 +147,7 @@ struct TextChat: AsyncParsableCommand {
     }
 
     static func backendDescription(for modelID: String) -> String {
+        if LFM3Resources.matching(modelID) != nil { return "LFM3 native MLX / Metal" }
         let normalizedModelID = modelID.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
         return NativeChatRuntime.commandFamily(modelID: normalizedModelID) == .gguf
             ? "llama.cpp/GGUF" : NativeMLXRuntime.backendDescription
@@ -154,8 +161,14 @@ struct TextChat: AsyncParsableCommand {
             + firstTokenSeconds
     }
 
-    @Option(name: [.long], help: "Canonical model id. Default: text-chat-gemma4-12b-4bit (Apple Silicon) / text-chat-q36-nano-gguf (Linux CUDA). Others include text-chat-diffusiongemma-26b-optiq-4bit, omni-chat-nemotron3-nano-30b-a3b-bf16, vision-chat-muse-glimmer-30b, text-chat-nemotron-35-lightning, text-chat-laguna-s-2-1, text-chat-inkling-small, text-chat-bonsai-27b-1bit, text-chat-q36-nano, text-agent-ornith-9b, text-chat-gemma4[-12b|-12b-4bit|-turbo|-max|-nano], text-chat-lfm25-{1.2b,2.6b,a1b}-bf16, and text-chat-lfm25-a1b-8bit.")
-    var model: String = TextChat.defaultChatModelId
+    @Option(name: [.customLong("model")], help: "Canonical model id. If omitted, select a model for the input and hardware.")
+    private var requestedModel: String?
+
+    var model: String {
+        requestedModel ?? TextChatDefaultModel.currentID(
+            forAudio: audio.map { !$0.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty } ?? false
+        )
+    }
 
     @Option(
         name: [.customLong("response-format")],
@@ -238,6 +251,9 @@ struct TextChat: AsyncParsableCommand {
         }
         if requireInstalled {
             guard installedModelPath != nil else {
+                if let lfm3 = LFM3Resources.matching(normalizedModelId) {
+                    throw ValidationError(lfm3.installationHint)
+                }
                 throw ValidationError(
                     "Model '\(normalizedModelId)' is not installed. Run "
                         + "'mere.run model pull \(normalizedModelId)' explicitly."
@@ -323,7 +339,9 @@ struct TextChat: AsyncParsableCommand {
         var lastLagunaDFlashStats: LagunaDFlashStats?
         var lastMuseDFlashStats: MuseGlimmerDFlashStats?
         var lastNemotronDSparkStats: NemotronHDSparkStats?
+        var lastLFM3DFlash2Stats: LFM3DFlash2Stats?
         var lastLFM2DSparkStats: LFM2DSparkStats?
+        var lastInkling2DSparkStats: Inkling2DSparkStats?
         let runtime: NativeChatRuntime
         do {
             // Selection reports missing models as request issues; the command surfaces
@@ -331,7 +349,7 @@ struct TextChat: AsyncParsableCommand {
             runtime = try NativeChatRuntime.command(
                 modelID: normalizedModelId,
                 modelPath: family == .laguna ? (modelRoot ?? installedModelPath) : runtimeModelRoot,
-                gemma4KVCacheQuantization: family == .gemma4 || family == .gemma4Unified
+                gemma4KVCacheQuantization: family.usesGemma4
                     ? resolveGemma4KVCacheQuantization(for: normalizedModelId)
                     : Gemma4KVCacheQuantization()
             )
@@ -345,7 +363,9 @@ struct TextChat: AsyncParsableCommand {
             lastLagunaDFlashStats = diagnostics.lagunaDFlash
             lastMuseDFlashStats = diagnostics.museDFlash
             lastNemotronDSparkStats = diagnostics.nemotronDSpark
+            lastLFM3DFlash2Stats = diagnostics.lfm3DFlash2
             lastLFM2DSparkStats = diagnostics.lfm2DSpark
+            lastInkling2DSparkStats = diagnostics.inkling2DSpark
             return response
         }
 
@@ -399,7 +419,10 @@ struct TextChat: AsyncParsableCommand {
                     loopMessages.append(ChatMessage(
                         role: .assistant,
                         content: result.response,
-                        reasoningContent: result.reasoningContent
+                        reasoningContent: result.reasoningContent,
+                        toolCalls: family == .lfm3 || family == .lfm3VL ? calls.map {
+                            ChatMessageToolCall(name: $0.name, arguments: $0.jsonArguments ?? $0.arguments.mapValues { .string($0) })
+                        } : nil
                     ))
 
                     for call in calls {
@@ -487,6 +510,9 @@ struct TextChat: AsyncParsableCommand {
                         if let dspark = lastNemotronDSparkStats {
                             CLIStderr.write(Self.formatNemotronDSparkStats(dspark) + "\n")
                         }
+                        if let dflash = lastLFM3DFlash2Stats {
+                            CLIStderr.write(Self.formatLFM3DFlash2Stats(dflash) + "\n")
+                        }
                         if let dspark = lastLFM2DSparkStats {
                             CLIStderr.write(Self.formatLFM2DSparkStats(dspark) + "\n")
                         }
@@ -505,14 +531,22 @@ struct TextChat: AsyncParsableCommand {
                         if let dspark = lastNemotronDSparkStats {
                             CLIStderr.write(Self.formatNemotronDSparkStats(dspark) + "\n")
                         }
+                        if let dflash = lastLFM3DFlash2Stats {
+                            CLIStderr.write(Self.formatLFM3DFlash2Stats(dflash) + "\n")
+                        }
                         if let dspark = lastLFM2DSparkStats {
                             CLIStderr.write(Self.formatLFM2DSparkStats(dspark) + "\n")
                         }
                     }
                 }
 
+                if stats, let dspark = lastInkling2DSparkStats {
+                    let depths = dspark.depthCounts.sorted { $0.key < $1.key }.map { "\($0.key):\($0.value)" }.joined(separator: ",")
+                    CLIStderr.write("inkling_dspark rounds=\(dspark.rounds) drafted=\(dspark.draftedTokens) accepted=\(dspark.acceptedTokens) depths=\(depths)\n")
+                }
+
                 if !wroteStreamedOutput {
-                    print(cleanResponse(result.response, showThinking: request.showThinking))
+                    print(family == .inkling2MiniBase ? result.response : cleanResponse(result.response, showThinking: request.showThinking))
                 }
             }
         } cleanup: {
@@ -552,10 +586,13 @@ struct TextChat: AsyncParsableCommand {
     var normalizedModelIdentifier: String {
         let trimmed = model.trimmingCharacters(in: .whitespacesAndNewlines)
         let local = Inkling2Resources.localModelRoot(for: trimmed) != nil
+            || NemoChonkResources.localModelRoot(for: trimmed) != nil
             || FlintResources.localModelRoot(for: trimmed) != nil
             || KolibriResources.localModelRoot(for: trimmed) != nil
+            || SOVOmniResources.localModelRoot(for: trimmed) != nil
             || ModelFamilyIdentifier.lfm2Family(folder: trimmed) != nil
-        return local ? trimmed : trimmed.lowercased()
+            || LFM3Resources.localModelRoot(for: trimmed) != nil
+        return local ? trimmed : ManagedModelID.canonicalID(trimmed.lowercased())
     }
 
     private func resolvedInstalledModelPath(modelID: String) -> String? {
@@ -563,11 +600,17 @@ struct TextChat: AsyncParsableCommand {
             let url = URL(fileURLWithPath: modelRoot).standardizedFileURL
             return FileManager.default.fileExists(atPath: url.path) ? url.path : nil
         }
+        if let managedID = SOVOmniResources.managedModelID(for: modelID) {
+            return ManagedModelResolver.resolveInstalledModel(id: managedID)?.path
+        }
+        if let root = SOVOmniResources.localModelRoot(for: modelID) { return root.path }
+        if let path = LFM3Resources.localModelRoot(for: modelID) { return path }
         if ModelFamilyIdentifier.lfm2Family(folder: modelID) != nil {
             return LFM2Resources.normalizedRootURL(
                 URL(fileURLWithPath: (modelID as NSString).expandingTildeInPath)
             ).path
         }
+        if let root = NemoChonkResources.localModelRoot(for: modelID) { return root }
         return Inkling2Resources.localModelRoot(for: modelID) ?? FlintResources.localModelRoot(for: modelID) ?? KolibriResources.localModelRoot(for: modelID) ?? ManagedModelResolver.resolveInstalledModel(id: modelID)?.path
     }
 
@@ -615,16 +658,34 @@ struct TextChat: AsyncParsableCommand {
     ) -> TextChatPreflightReport {
         var diagnostics = resourceDiagnostics
         let inkling2 = Inkling2Resources.localModelRoot(for: modelID) != nil
+        let nemoChonk = NemoChonkResources.localModelRoot(for: modelID) != nil
         let flint = FlintResources.localModelRoot(for: modelID) != nil
         let kolibri = KolibriResources.handles(modelSpec: modelID)
         let localLFM2 = ModelFamilyIdentifier.lfm2Family(folder: modelID) != nil && installedModelPath != nil
-        if kolibri, installedModelPath == nil {
+        let lfm3 = LFM3Resources.matching(modelID)
+        if let resources = lfm3 {
+            if let installedModelPath {
+                let issues = resources.validationMessages(in: URL(fileURLWithPath: installedModelPath))
+                if !issues.isEmpty {
+                    diagnostics.append(.init(
+                        id: "text_chat_lfm3_incomplete", severity: .blocker,
+                        title: "LFM3 checkpoint is incomplete or incompatible",
+                        message: issues.joined(separator: " ")
+                    ))
+                }
+            } else {
+                diagnostics.append(.init(
+                    id: "text_chat_model_not_installed", severity: .blocker,
+                    title: "LFM3 model is not installed", message: resources.installationHint
+                ))
+            }
+        } else if kolibri, installedModelPath == nil {
             diagnostics.append(.init(
                 id: "text_chat_kolibri_root_required", severity: .blocker,
                 title: "Kolibri checkpoint is required",
                 message: "Pass a converted native Kolibri directory through --model or --model-root."
             ))
-        } else if !inkling2, !kolibri, !flint, !localLFM2, modelID.isEmpty || ManagedModelCatalog.spec(for: modelID) == nil {
+        } else if !inkling2, !nemoChonk, !kolibri, !flint, !localLFM2, modelID.isEmpty || ManagedModelCatalog.spec(for: modelID) == nil {
             diagnostics.append(.init(
                 id: "text_chat_model_unknown",
                 severity: .blocker,
@@ -632,7 +693,7 @@ struct TextChat: AsyncParsableCommand {
                 message: "No managed model is cataloged as '\(modelID)'."
             ))
         }
-        if requireInstalled, installedModelPath == nil, !kolibri, !flint {
+        if requireInstalled, installedModelPath == nil, !kolibri, !flint, lfm3 == nil {
             diagnostics.append(.init(
                 id: "text_chat_model_not_installed",
                 severity: .blocker,
@@ -764,6 +825,13 @@ struct TextChat: AsyncParsableCommand {
         )
     }
 
+    static func formatLFM3DFlash2Stats(_ stats: LFM3DFlash2Stats) -> String {
+        let state = stats.nodes > 0 ? "tree" : "off"
+        return "lfm3_dflash2=\(state) nodes=\(stats.nodes) vocab=\(stats.draftVocabulary) "
+            + "rounds=\(stats.rounds) drafted=\(stats.drafted) accepted=\(stats.accepted) backend=\(stats.backend.rawValue)"
+            + " ranking=\(stats.draftRanking?.rawValue ?? "off")"
+    }
+
     static func formatLFM2DSparkStats(_ stats: LFM2DSparkStats) -> String {
         let state: String
         if stats.active {
@@ -820,7 +888,7 @@ struct TextChat: AsyncParsableCommand {
     /// without a width is the one cross-option mistake left to catch here.
     func resolveKVCacheMode(for family: MereRunCapabilityCatalog.TextChatFamily) throws -> RuntimeKVCacheMode? {
         switch family {
-        case .q35, .q35VL, .q38:
+        case .q35, .q35VL, .q38, .qwen4, .bonsai25:
             guard let kvBits else {
                 if kvQuantScheme != nil {
                     throw ValidationError("Qwen-family KV cache options require --kv-bits 4 or --kv-bits 8.")

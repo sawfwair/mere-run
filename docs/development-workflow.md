@@ -4,13 +4,16 @@ This page describes the local workflow for changing `mere-run`: what to install,
 which checks to run for each kind of change, and what the repository keeps out
 of scope. Apple Silicon macOS is the supported development platform.
 
-Before you run `./scripts/check.sh`, install SwiftLint and ripgrep once:
+Start with the [Mac build prerequisites](./getting-started.md#prerequisites),
+including Git LFS and Xcode's Metal toolchain. Install SwiftLint and ripgrep
+for the repository checks.
 
 ```bash
 brew install swiftlint ripgrep
 ```
 
-For local docs and security checks, install Node.js, pnpm, and Gitleaks:
+For local docs and security checks, install Node.js 20 or later, the pnpm
+version in `package.json`, and Gitleaks.
 
 ```bash
 brew install node pnpm gitleaks
@@ -110,14 +113,26 @@ release qualification must also load the packaged library on macOS 15 hardware.
 ### Docs-only change
 
 ```bash
+pnpm install --frozen-lockfile
 bash ./scripts/check-docs-examples.sh
 pnpm docs:build
 ./scripts/check.sh
 ```
 
-The example check and site build catch example-data and link problems. The
-main gate catches documentation hygiene regressions and verifies that the CLI
-help surface still matches the public tree.
+The site build tests the link checker, then checks internal links, fragments,
+and whether readers can reach every page from the home page. It also copies
+linked JSON and XML results from the architecture, benchmark, and qualification
+reports. Review those files before publishing.
+
+When upgrading VitePress, test navigation in a desktop browser. On a long
+page such as [Troubleshoot on Mac](./troubleshooting.md), scroll and immediately
+select **Docs home**. Check the browser console for errors. The pnpm patch
+for VitePress 1.6.4 cancels pending scroll updates when the outline disappears.
+Remove the patch when the upstream release handles this transition.
+
+The Mac gate checks commands and managed model examples in `README.md` and
+the guides. It also compares the generated command tree, the written
+reference, and the model tables with the current code.
 
 If the change adds, removes, renames, or redescribes a CLI command, first run:
 
@@ -125,8 +140,10 @@ If the change adds, removes, renames, or redescribes a CLI command, first run:
 ./scripts/update-docs-command-reference.sh
 ```
 
-The documentation contract also requires every top-level command to have a
-canonical page in `docs/.vitepress/command-pages.tsv` and a sidebar entry.
+Give each top-level command a page in `docs/.vitepress/command-pages.tsv`
+and a sidebar entry. Add the full path of each runnable command as inline
+code in the written [CLI reference](./cli.md#command-reference) and describe
+how to use it. The generator updates only the marked inventories.
 
 ### Command parsing or CLI UX change
 
@@ -261,7 +278,7 @@ When testing locally, inspect the machine state with:
 ```bash
 swift run mere.run status
 swift run mere.run model list
-swift run mere.run model info image-klein-max
+swift run mere.run model info image-flux2-klein-4b-bf16
 ```
 
 ## Editing guidance

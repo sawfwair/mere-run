@@ -3,6 +3,18 @@
 This record separates transport evidence from model task outcomes. A successful
 connection preview or a model's own success statement does not qualify a model.
 
+The [Glimmer tool-string follow-up](../benchmarks/glimmer-tool-strings-2026-11-20.md)
+replaces mixed XML/JSON strict arguments with a JSON envelope and records exact
+nested-string checks. The final build passed repeated automatic text/tool
+selection, real cache reuse, and a coding fixture with five independently rerun
+tests. The initial automatic-choice failure remains in the earlier matrix.
+
+The [initial November 20 constrained-output qualification](../benchmarks/glimmer-constrained-messages-2026-11-20.md)
+records native Glimmer Q8 schemas, strict tools, documents, cache boundaries,
+and earlier failures. After unlocking, all six fresh desktop trials with ordinary
+tools passed independent review. Those desktop cases do not qualify strict Cua
+tools.
+
 The [November 9 unlocked qualification](../benchmarks/messages-release-qualification-2026-11-09.md)
 passes the full repository gate and all six fresh desktop cases on established
 Glimmer Q8 at high effort. It closes the latest baseline gate and desktop gaps.
@@ -76,7 +88,7 @@ changing file protection. A green gate does not establish desktop task success.
 | --- | --- | --- | --- | --- | --- |
 | Glimmer | Covered | Native count, cache warm/reuse, stream, typed tool and tool-error replay observed | Earlier fixture and two larger coding trials passed; independently verified | Integer Calculator and both MDN search tasks passed twice; extended decimal repeat timed out | Optimized probe and app rounds below |
 | Qwen | Text, counting, streams and typed tools | Ornith 35B text/count/stream/tool and signed replay probes passed | Fixture passed twice after encoding guidance; independently verified | AX-only Calculator and MDN search passed twice | Debug probe below |
-| Gemma | Text, counting, streams and typed tools | Gemma Turbo text/count/stream/tool and signed replay probes passed | Fixture passed twice after effort omission; independently verified | AX first cases passed; fresh repeat failed | Observations below |
+| Gemma | Text, counting, streams and typed tools | Gemma 4 26B-A4B NVFP4 text/count/stream/tool and signed replay probes passed | Fixture passed twice after effort omission; independently verified | AX first cases passed; fresh repeat failed | Observations below |
 | Other text backends | Buffered route boundary only | Flint 4-bit text probe passed; count rejected explicitly | Unsupported adapter capabilities | Not qualified | Debug probe below |
 
 The local Cua reference configuration was later located beside the llama.cpp
@@ -122,7 +134,7 @@ confirmed exactly one resident model for every generation below.
 | Model | Load plus count | Prepared tokens | Generation wall time | Observed result |
 | --- | --- | --- | --- | --- |
 | `text-agent-ornith-35b-mlx-4bit` | 20.383 s | 17 | 10.442 s | `READY.`, 2 output tokens |
-| `text-chat-gemma4-turbo` | 2.334 s | 18 | 18.897 s | `READY.`, 2 output tokens |
+| `text-chat-gemma4-26b-a4b-nvfp4` | 2.334 s | 18 | 18.897 s | `READY.`, 2 output tokens |
 | `text-chat-flint-4bit` | Count rejected explicitly | Generation reported 7 input tokens | 39.263 s including load | `READY`, 23 output tokens |
 
 Qwen and Gemma generation usage matched their independent count responses.
@@ -137,7 +149,7 @@ After integrating typed native streaming, sequential SDK probes observed:
 | Model | Load plus count | Text stream | Typed tool stream | Signed tool-error replay |
 | --- | --- | --- | --- | --- |
 | Ornith 35B | 19.766 s, 17 tokens | 9.548 s, `READY.` | 3.018 s, 56 output tokens | 2.160 s, retry call |
-| Gemma Turbo | 3.577 s, 18 tokens | 19.599 s, `READY.` | 4.220 s, 97 output tokens | 1.937 s, retry call |
+| Gemma 4 26B-A4B NVFP4 | 3.577 s, 18 tokens | 19.599 s, `READY.` | 4.220 s, 97 output tokens | 1.937 s, retry call |
 
 Both streams returned separate thinking and tool blocks with numeric `a: 6`,
 `b: 7` arguments. Their text-stream input usage matched independent counts.
@@ -290,7 +302,7 @@ against the actual catalog. No client tool was executed by the server.
 | --- | --- | --- | --- | --- | --- |
 | Glimmer | Regex | 560 + 902 | 1,462 including cache reads/writes | 316 | 68.820 s |
 | Ornith 35B | BM25 | 538 + 687 | 1,225 | 140 | 5.728 s |
-| Gemma Turbo | BM25 | 221 + 436 | 657 | 213 | 10.329 s |
+| Gemma 4 26B-A4B NVFP4 | BM25 | 221 + 436 | 657 | 213 | 10.329 s |
 
 Each case discovered `artifact_lookup`, returned its typed `key: "alpha"` call,
 streamed separate signed thinking, and accepted replay with a PDF tool-error
@@ -562,7 +574,7 @@ inherited effort environment value. These are client protocol checks, separate
 from native model task qualification. Connection tests cover conflicting caps,
 repeat application, and switching back to an effort-capable model.
 
-Native Gemma Turbo retained its empty effort capability list. Four explicit
+Native Gemma 4 26B-A4B NVFP4 retained its empty effort capability list. Four explicit
 high-effort requests, covering generation and counting under both API versions,
 returned capability errors with HTTP 400 and request IDs. Generation counters
 were unchanged. Native loading took 1.144 seconds separately.
@@ -1224,3 +1236,53 @@ reasoning, tools, and client work. Native counters cover completed rounds; the
 failed generation's phase/token accounting is unavailable. These observations
 do not establish a speedup. The [full report](../benchmarks/messages-release-qualification-2026-11-09.md)
 retains source identity, timing scope, and remaining capability/model boundaries.
+
+## Initial November 20 recipient and ATEM constraint design
+
+The initial implementation used a Swift grammar for recipient channels and ATEM tools.
+The schema applied after a complete channel header. Reasoning could precede a
+JSON answer or occur between tool packets. Completed captures delimited parameters
+without rescanning tool-like text inside JSON values. Rejected candidate probes
+could not publish events or tool calls. Constrained requests used final-target
+sampling with the request's temperature, top-p, and top-k; DFlash stayed off.
+
+The design follows the channel boundary demonstrated by
+[llama.cpp's Glimmer JSON/reasoning change](https://github.com/ggml-org/llama.cpp/pull/29615).
+The [XGrammar Muse structural-tag implementation](https://github.com/mlc-ai/xgrammar/blob/3fe39321a6f24c90c2cc4fa4519b87e22367bcfc/python/xgrammar/builtin_structural_tag.py)
+provides a reference for raw XML strings versus typed JSON parameters. Its Muse
+builder targets Spark Open, so it is not used as a Glimmer compatibility claim
+or imported dependency.
+
+The initial automated evidence included:
+
+- `MuseGlimmerConstraintTests`: headers and reasoning at scalar boundaries,
+  protocol-looking JSON strings, split UTF-8, rejected-probe isolation, native
+  string enums and local references, typed nested arguments, optional parameters,
+  XML escaping, whitespace, required/named/automatic tool choice, 16-call limits,
+  malformed calls, truncated budgets, and cancellation.
+- `MuseGlimmerConstrainedAdapterTests`: a loaded synthetic Glimmer checkpoint
+  produces schema output and strict ATEM tools through the real generator, using
+  recommended sampling parameters. Shared prompt preparation includes native
+  instructions and tool schemas; generated input counts match the prepared tokens.
+- Actual HTTP routes: both API versions, buffered and streamed JSON, strict tools,
+  adaptive reasoning, schema rejection, pre-stream and SSE output failures, and
+  recovery. Official Anthropic SDK 2.6.0 fixtures accumulate streams, preserve
+  typed tool inputs, replay locally signed thinking, and count tokens.
+
+The initial design rejected top-level parameter unions and reserved recipient
+names before inference. The [tool-string follow-up](../benchmarks/glimmer-tool-strings-2026-11-20.md)
+replaces that encoding. The [API guide](../runtime/messages-api.md#constrained-output)
+documents the supported subset and remaining unsupported combinations, including
+generated citations.
+
+These initial tests used synthetic weights or a controlled HTTP runtime. They
+did not qualify constrained Glimmer Q8 task accuracy, decode throughput,
+scanned-document understanding, speculative rollback, or a Claude Code/Cua
+desktop session. The subsequent checkpoint trials are recorded separately in the
+[initial Q8 qualification](../benchmarks/glimmer-constrained-messages-2026-11-20.md)
+and the tool-string follow-up.
+
+The initial November 20 local `./scripts/check.sh` gate passed with 6,377 XCTest cases
+(586 skipped), 199 Swift Testing cases, and zero failures. Official SDK fixtures
+are enabled. The gate also covers lint, build, CLI help, documentation checks,
+and repository hygiene. Checkpoint-dependent skips remain qualification gaps.

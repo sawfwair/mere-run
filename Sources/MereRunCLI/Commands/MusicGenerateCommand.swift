@@ -1,4 +1,5 @@
 import AudioCore
+import MereRunMusic
 import ArgumentParser
 import AudioCodecs
 import Foundation
@@ -21,7 +22,7 @@ struct MusicGenerate: AsyncParsableCommand {
 
         Example:
           mere.run music generate "upbeat electronic groove" \
-            --model music-acestep \
+            --model music-acestep-1.5-turbo \
             --lyrics "[verse]\\nwe dance all night" \
             --text-subdirectory Qwen3-Embedding-0.6B \
             -o out.wav

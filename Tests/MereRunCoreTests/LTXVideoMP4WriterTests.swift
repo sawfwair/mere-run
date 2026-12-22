@@ -1,4 +1,5 @@
 import MLX
+@testable import MereRunVideo
 @testable import MediaIO
 @testable import MereRunCore
 @testable import MereRunLTXModel
@@ -131,6 +132,157 @@ final class LTXVideoMP4WriterTests: MereRunCoreTestCase {
         XCTAssertGreaterThan(maxCorrelation(left, decodedLeft, maximumLag: 2_048), 0.95)
     }
 
+    func testPictureRetakeCopiesWholeSoundtrackAndChangesThePicture() async throws {
+        let directory = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let source = directory.appending(path: "source.mp4")
+        let output = directory.appending(path: "retake.mp4")
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+
+        // Same cadence and audio length as #745, with a picture edit from 1s to 3s.
+        let frames = 97
+        let pixels = 32 * 32 * 3
+        let original = MLXArray([UInt8](repeating: 0, count: frames * pixels)).reshaped(frames, 32, 32, 3)
+        let samples = (0..<(frames * 2_000)).map { 0.25 * sin(Float($0) * 0.08) }
+        try LTXVideoMP4Writer.writeMP4(
+            frames: original, fps: 24, to: source,
+            audioWaveform: MLXArray(samples + samples.reversed()).reshaped(2, samples.count),
+            audioSampleRate: 48_000
+        )
+        var edited = [UInt8](repeating: 0, count: frames * pixels)
+        edited.replaceSubrange((24 * pixels)..<(72 * pixels), with: repeatElement(255, count: 48 * pixels))
+        let result = LTXUnifiedVideoGenerationResult(
+            frames: MLXArray(edited).reshaped(frames, 32, 32, 3),
+            videoLatents: MLXArray(0), playbackFPS: 24
+        )
+        try await LTXVideoMP4Writer.writeRetake(result, copyingAudioFrom: source, hdrColorSpace: nil, to: output)
+
+        let before = try MediaAudioIO.decode(source, targetSampleRate: 48_000, channels: 2)
+        let after = try MediaAudioIO.decode(output, targetSampleRate: 48_000, channels: 2)
+        XCTAssertGreaterThan(before.samples.count, 3 * 48_000 * 2)
+        XCTAssertTrue(before == after, "Decoded samples must match before, during and after the retake")
+        let picture = try MediaVideoIO.extractFrames(from: output, into: directory.appending(path: "frames"))
+        XCTAssertEqual(picture.frameURLs.count, frames)
+        let first = try XCTUnwrap(picture.frameURLs.first)
+        let middle = try XCTUnwrap(picture.frameURLs.dropFirst(48).first)
+        let last = try XCTUnwrap(picture.frameURLs.last)
+        XCTAssertLessThan(try MediaImageIO.decode(first).rgba8[0], 16)
+        XCTAssertGreaterThan(try MediaImageIO.decode(middle).rgba8[0], 240)
+        XCTAssertLessThan(try MediaImageIO.decode(last).rgba8[0], 16)
+        if isExecutableAvailable(MediaTool.ffprobePath) {
+            try assertIdenticalAudioPackets(source, output)
+        }
+    }
+
+    func testHDRRetakeCopiesAudioAndKeepsTheNamedEXRSequence() async throws {
+        guard isExecutableAvailable(MediaTool.ffmpegPath), isExecutableAvailable(MediaTool.ffprobePath) else {
+            throw XCTSkip("The HLG writer requires ffmpeg and this test uses ffprobe")
+        }
+        let directory = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let source = directory.appending(path: "source.mp4")
+        let output = directory.appending(path: "master.mp4")
+        _ = try FFmpegProcess.run(tool: MediaTool.ffmpegPath, arguments: [
+            "-v", "error", "-f", "lavfi", "-i", "color=s=64x64:r=24",
+            "-f", "lavfi", "-i", "sine=frequency=440:sample_rate=48000",
+            "-t", "0.375", "-c:v", "libx264", "-c:a", "aac", source.path,
+        ])
+        let rgb = MLX.full([9, 64, 64, 3], values: Float(0.5))
+        let result = LTXUnifiedVideoGenerationResult(
+            frames: rgb, hdrOutput: LTXHDROutputFrames(working: rgb, exr: rgb, hlg: rgb),
+            videoLatents: MLXArray(0), playbackFPS: 24
+        )
+        try await LTXVideoMP4Writer.writeRetake(result, copyingAudioFrom: source, hdrColorSpace: .srgbLinear, to: output)
+        try assertIdenticalAudioPackets(source, output)
+        XCTAssertEqual(try MediaHDRImageIO.exrFrameURLs(in: directory.appending(path: "master_exr")).count, 9)
+        XCTAssertEqual(try ffprobeVideoFrameCount(output), 9)
+        let transfer = try runTool(MediaTool.ffprobePath, arguments: [
+            "-v", "error", "-select_streams", "v:0", "-show_entries", "stream=color_transfer",
+            "-of", "csv=p=0", output.path,
+        ])
+        XCTAssertEqual(transfer.trimmingCharacters(in: .whitespacesAndNewlines), "arib-std-b67")
+    }
+
+    func testRetakePreservesDelayedShortAudioAtFractionalFPS() async throws {
+        guard isExecutableAvailable(MediaTool.ffmpegPath), isExecutableAvailable(MediaTool.ffprobePath) else {
+            throw XCTSkip("ffmpeg and ffprobe are required to build and inspect the delayed fixture")
+        }
+        let directory = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let source = directory.appending(path: "delayed.mp4")
+        let output = directory.appending(path: "retake.mp4")
+        // Both tracks start late. Rebasing the source to zero or rounding the
+        // audio offset to the video clock shifts the first audio packet.
+        _ = try FFmpegProcess.run(tool: MediaTool.ffmpegPath, arguments: [
+            "-v", "error", "-itsoffset", "0.041708", "-f", "lavfi", "-i", "color=s=64x64:r=24000/1001:duration=1.04",
+            "-itsoffset", "0.125", "-f", "lavfi", "-i", "sine=sample_rate=44100:duration=0.75",
+            "-fps_mode", "passthrough", "-c:v", "libx264", "-c:a", "aac", "-movie_timescale", "44100", source.path,
+        ])
+        let result = LTXUnifiedVideoGenerationResult(
+            frames: MLX.full([25, 64, 64, 3], values: UInt8(123)),
+            videoLatents: MLXArray(0), playbackFPS: 24_000.0 / 1_001.0
+        )
+        func checkMovie(_ url: URL) throws {
+            try assertIdenticalAudioPackets(source, url)
+            XCTAssertEqual(try ffprobeVideoFrameCount(url), 25)
+            let rate = try runTool(MediaTool.ffprobePath, arguments: [
+                "-v", "error", "-select_streams", "v:0", "-show_entries", "stream=avg_frame_rate",
+                "-of", "csv=p=0", url.path,
+            ])
+            XCTAssertEqual(rate.trimmingCharacters(in: .whitespacesAndNewlines), "24000/1001")
+        }
+        try await LTXVideoMP4Writer.writeRetake(result, copyingAudioFrom: source, hdrColorSpace: nil, to: output)
+        try checkMovie(output)
+        #if canImport(AVFoundation)
+        // Exercise the fallback used on Macs without FFmpeg, even when it is installed.
+        let silent = directory.appending(path: "video.mp4")
+        let native = directory.appending(path: "native.mp4")
+        try AppleMediaVideoIO.writeMP4(
+            bgra32FrameAt: { _ in [UInt8](repeating: 123, count: 64 * 64 * 4) },
+            width: 64, height: 64, frameCount: 25, fps: result.playbackFPS, to: silent, forPassthrough: true
+        )
+        try await AppleMediaVideoIO.muxCopyingAudio(videoURL: silent, audioURL: source, outputURL: native)
+        try checkMovie(native)
+        #endif
+    }
+
+    func testRetakeWithoutSourceAudioDoesNotReplaceExistingOutput() async throws {
+        let directory = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let source = directory.appending(path: "silent.mp4")
+        let output = directory.appending(path: "existing.mp4")
+        let frames = MLX.full([9, 64, 64, 3], values: UInt8(0))
+        try LTXVideoMP4Writer.writeMP4(frames: frames, fps: 24, to: source)
+        let previous = Data("existing output".utf8)
+        try previous.write(to: output)
+        do {
+            try await MediaVideoIO.muxCopyingAudio(videoURL: source, audioURL: source, outputURL: output)
+            XCTFail("Expected an error for a source with no audio")
+        } catch {
+            XCTAssertTrue(error.localizedDescription.contains("source audio track"))
+        }
+        XCTAssertEqual(try Data(contentsOf: output), previous)
+        XCTAssertEqual(try FileManager.default.contentsOfDirectory(atPath: directory.path).sorted(), [
+            "existing.mp4", "silent.mp4",
+        ])
+    }
+
+    private func assertIdenticalAudioPackets(_ source: URL, _ output: URL) throws {
+        func packets(_ url: URL) throws -> Data {
+            try FFmpegProcess.run(tool: MediaTool.ffprobePath, arguments: [
+                "-v", "error", "-select_streams", "a:0", "-show_data_hash", "sha256",
+                "-show_entries", "stream=codec_name,sample_rate,channels,time_base,start_pts,duration_ts"
+                    + ":packet=pts,dts,duration,data_hash:packet_side_data=skip_samples,discard_padding",
+                "-of", "compact", url.path,
+            ]).stdout
+        }
+        let reference = try packets(source)
+        XCTAssertTrue(String(decoding: reference, as: UTF8.self).contains("data_hash=SHA256:"))
+        XCTAssertEqual(try packets(output), reference, "The muxer must preserve packet data and timestamps")
+    }
+
     func testWriteMP4PreservesOddFrameCountWhenFFprobeIsAvailable() throws {
         guard isExecutableAvailable(MediaTool.ffprobePath) else {
             throw XCTSkip("ffprobe is not available")
@@ -176,7 +328,7 @@ final class LTXVideoMP4WriterTests: MereRunCoreTestCase {
         try FFmpegMediaIO.writeMP4(
             bgra32FrameAt: { frameIndex in
                 requestedFrames.append(frameIndex)
-                return [UInt8](repeating: UInt8(frameIndex * 30), count: width * height * 4)
+                return Array(repeating: [UInt8(0), 0, 255, 255], count: width * height).flatMap { $0 }
             },
             width: width,
             height: height,
@@ -187,6 +339,7 @@ final class LTXVideoMP4WriterTests: MereRunCoreTestCase {
 
         XCTAssertEqual(requestedFrames, Array(0..<frameCount))
         XCTAssertEqual(try ffprobeVideoFrameCount(outputURL), frameCount)
+        try assertBT709Red(outputURL)
     }
 
     #if canImport(AVFoundation) && canImport(CoreGraphics)
@@ -207,7 +360,7 @@ final class LTXVideoMP4WriterTests: MereRunCoreTestCase {
         try AppleMediaVideoIO.writeMP4(
             bgra32FrameAt: { frameIndex in
                 requestedFrames.append(frameIndex)
-                return [UInt8](repeating: UInt8(frameIndex * 30), count: width * height * 4)
+                return Array(repeating: [UInt8(0), 0, 255, 255], count: width * height).flatMap { $0 }
             },
             width: width,
             height: height,
@@ -218,8 +371,27 @@ final class LTXVideoMP4WriterTests: MereRunCoreTestCase {
 
         XCTAssertEqual(requestedFrames, Array(0..<frameCount))
         XCTAssertEqual(try ffprobeVideoFrameCount(outputURL), frameCount)
+        try assertBT709Red(outputURL)
     }
     #endif
+
+    private func assertBT709Red(_ url: URL) throws {
+        let matrix = try runTool(MediaTool.ffprobePath, arguments: [
+            "-v", "error", "-select_streams", "v:0", "-show_entries", "stream=color_space",
+            "-of", "default=noprint_wrappers=1:nokey=1", url.path,
+        ])
+        XCTAssertEqual(matrix.trimmingCharacters(in: .whitespacesAndNewlines), "bt709")
+        guard isExecutableAvailable(MediaTool.ffmpegPath) else { return }
+        // Saturated red yields studio-range luma 63 for BT.709 and 81 for BT.601.
+        // Checking the decoded Y plane catches a writer that only changed the tag.
+        let output = try runTool(MediaTool.ffmpegPath, arguments: [
+            "-v", "error", "-i", url.path, "-frames:v", "1",
+            "-vf", "signalstats,metadata=mode=print:key=lavfi.signalstats.YAVG:file=-", "-f", "null", "-",
+        ])
+        let line = try XCTUnwrap(output.split(separator: "\n").first { $0.hasPrefix("lavfi.signalstats.YAVG=") })
+        let luma = try XCTUnwrap(Double(line.dropFirst("lavfi.signalstats.YAVG=".count)))
+        XCTAssertEqual(luma, 63, accuracy: 3)
+    }
 
     private func ffprobeAudioBitRate(_ url: URL) throws -> Int {
         let result = try runTool(

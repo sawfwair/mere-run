@@ -138,6 +138,9 @@ private func identify(
         if let profile = RoFormerModelProfile.allCases.first(where: { $0.modelID == model }) {
             let configuration = try RoFormerResources.loadBundledConfiguration(profile: profile)
             bundled = (configuration.chunkSize, configuration.overlap)
+        } else if let profile = DeFormerModelProfile.allCases.first(where: { $0.modelID == model }) {
+            let configuration = profile.configuration
+            bundled = (configuration.segmentSamples, configuration.defaultOverlap)
         } else {
             let configuration = try MelBandRoFormerResources.loadBundledConfiguration(
                 profile: MelBandRoFormerProfile.resolve(modelID: model)

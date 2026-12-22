@@ -5,9 +5,23 @@ extension Inkling2Model {
         let c = config.textConfig, d = c.hiddenSize
         var expected: [String: [Int]] = [
             prefix + "embed.weight": [c.vocabSize, d], prefix + "embed_norm.weight": [d],
-            prefix + "norm.weight": [d], prefix + "unembed.weight": [c.vocabSize, d],
+            prefix + "norm.weight": [d],
             prefix + "attn_res.output_query": [d]
         ]
+        if q8OutputHead == nil { expected[prefix + "unembed.weight"] = [c.vocabSize, d] }
+        if let loop = c.loopConfig {
+            let queryShape = [2 * loop.layers.count, d]
+            expected[prefix + "middle_cycle_cross_pass_queries"] = queryShape
+            expected[prefix + "middle_cycle_cross_pass_kv_queries"] = queryShape
+            for layer in loop.layers {
+                for side in ["attn", "k", "v", "mlp"] {
+                    let key = prefix + "layers.\(layer).controllers." + side
+                    expected[key + ".down_weight"] = [loop.gateRank, 2 * d]
+                    expected[key + ".forget_weight"] = [d, loop.gateRank]
+                    expected[key + ".gain_weight"] = [d, loop.gateRank]
+                }
+            }
+        }
         for i in 0..<c.numHiddenLayers {
             let p = prefix + "layers.\(i).", local = c.isLocal(i)
             let heads = local ? c.swaNumAttentionHeads : c.numAttentionHeads
@@ -64,11 +78,32 @@ extension Inkling2Model {
                 } else { expected[key] = [c.nRoutedExperts, output, input] }
             }
         }
+        var affineKeys = Set<String>()
         for (key, shape) in expected {
-            try weights.require(key, shape: shape, bytes: key.contains(".experts.") && !key.hasSuffix("_amax") && !key.hasSuffix("_denominator"))
+            if let spec = weights.referenceAffine[key] {
+                let permitted = key == prefix + "embed.weight" || key == prefix + "unembed.weight" || key.contains(".attn.")
+                guard permitted, shape.count == 2, spec.groupSize == 64, [4, 8].contains(spec.bits),
+                      shape[1].isMultiple(of: spec.groupSize) else {
+                    throw Inkling2Error.invalid("unsupported reference affine tensor: \(key)")
+                }
+                try weights.require(key, shape: [shape[0], shape[1] * spec.bits / 32], dtype: "U32")
+                for suffix in [".mtplx_scales", ".mtplx_biases"] {
+                    let side = key + suffix
+                    try weights.require(side, shape: [shape[0], shape[1] / spec.groupSize], dtype: "BF16")
+                    affineKeys.insert(side)
+                }
+            } else {
+                try weights.require(key, shape: shape, bytes: key.contains(".experts.") && !key.hasSuffix("_amax") && !key.hasSuffix("_denominator"))
+            }
+        }
+        guard Set(weights.referenceAffine.keys).isSubset(of: Set(expected.keys)) else {
+            throw Inkling2Error.invalid("unknown reference affine tensor name")
         }
         let textKeys = weights.names.filter { $0.hasPrefix(prefix) }
-        guard Set(expected.keys) == Set(textKeys) else { throw Inkling2Error.invalid("unexpected text checkpoint tensors") }
+        let q8Keys = q8OutputHead == nil ? [] : Inkling2Q8Projection.keys(Inkling2Q8Projection.outputKey)
+        guard Set(expected.keys).union(q8Keys).union(affineKeys) == Set(textKeys) else {
+            throw Inkling2Error.invalid("unexpected text checkpoint tensors")
+        }
         if let v = config.visionConfig { try validateVision(v) }
     }
 

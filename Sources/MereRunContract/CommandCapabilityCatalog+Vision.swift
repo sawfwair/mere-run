@@ -80,6 +80,33 @@ extension MereRunCapabilityCatalog {
         routing: qwenVLRouting
     )
 
+    public static let visionVectorize = MereRunCommandCapability(
+        id: "vision.vectorize",
+        command: ["vision", "vectorize"],
+        title: "Vectorize an image",
+        summary: "Convert a raster image to editable SVG with native Unlimited-SVG.",
+        arguments: [.init(name: "image", label: "Image", kind: .file, required: true)],
+        options: [
+            .init(flag: "--model", aliases: ["-m"], label: "Model", kind: .string, group: Group.modelAndAdapters, tier: .essential),
+            .init(flag: "--output", aliases: ["-o"], label: "Output SVG", kind: .file, group: Group.output, tier: .standard),
+            .init(flag: "--max-tokens", label: "Max tokens", kind: .integer, defaultValue: "30000",
+                  group: Group.sampling, tier: .standard, range: .init(min: 1, max: 30_000, step: 1)),
+            .init(flag: "--temperature", label: "Temperature", kind: .number, defaultValue: "0.0",
+                  group: Group.sampling, tier: .standard, range: .init(min: 0, max: 2, step: 0.05)),
+            .init(flag: "--quiet", label: "Quiet", kind: .boolean, group: Group.output, tier: .standard)
+        ],
+        output: .init(kind: .text, fileExtension: "svg", flag: "--output", optional: true),
+        routing: .init(
+            modelFlags: ["--model"],
+            defaultModels: [.always("vision-vectorize-unlimited-svg")],
+            families: [.init(UnlimitedSVGFamily.unlimitedSVG, title: "Unlimited-SVG", models: ["vision-vectorize-unlimited-svg"])]
+        )
+    )
+
+    enum UnlimitedSVGFamily: String, MereRunFamilyID {
+        case unlimitedSVG = "unlimited-svg"
+    }
+
     public static let visionOCR: MereRunCommandCapability = {
         typealias F = OCRFamily
         let lightOn = F.usedBy(F.lightOnRuns)
@@ -117,7 +144,7 @@ extension MereRunCapabilityCatalog {
                 ).scoped(F.usedBy([.unlimited])),
                 .init(
                     flag: "--model", aliases: ["-m"], label: "LightOn model", kind: .string,
-                    defaultValue: "vision-ocr-lighton", group: Group.modelAndAdapters, tier: .standard
+                    defaultValue: "vision-ocr-lighton-3-1b", group: Group.modelAndAdapters, tier: .standard
                 ).scoped(lightOn),
                 .init(
                     flag: "--lighton-mode", label: "LightOn mode", kind: .choice,
@@ -317,6 +344,31 @@ extension MereRunCapabilityCatalog {
         ],
         output: .init(kind: .file, fileExtension: "mp4", flag: "--output"),
         routing: sam31Routing
+    )
+
+    public static let visionWatch = MereRunCommandCapability(
+        id: "vision.watch",
+        command: ["vision", "watch"],
+        title: "Watch video",
+        summary: "Stream timestamped MIRAGE replies from a local video on macOS.",
+        arguments: [.init(name: "video", label: "Video", kind: .file, required: true)],
+        options: [
+            .init(flag: "--model", aliases: ["-m"], label: "MIRAGE checkpoint", kind: .directory, required: true),
+            .init(flag: "--prompt", label: "Prompt", kind: .string, required: true),
+            .init(flag: "--at", label: "Prompt second", kind: .integer, range: .init(min: 0, step: 1)),
+            .init(flag: "--force-reply", label: "Force reply", kind: .boolean),
+            .init(
+                flag: "--max-new-tokens", label: "Max tokens per frame", kind: .integer,
+                defaultValue: "64", range: .init(min: 1, step: 1)
+            ),
+            .init(flag: "--speak-bias", label: "Speak bias", kind: .number, defaultValue: "0.0")
+        ],
+        output: .init(kind: .text, fileExtension: "jsonl"),
+        routing: .init(
+            modelFlags: ["--model"],
+            defaultModels: [.unmanaged(MirageFamily.qwen35)],
+            families: [.init(MirageFamily.qwen35, title: "MIRAGE Qwen3.5", models: [], localCheckpointOnly: true)]
+        )
     )
 
     public static let visionFaceDetect = MereRunCommandCapability(

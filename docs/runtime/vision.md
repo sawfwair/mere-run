@@ -1,14 +1,13 @@
 # Vision runtime
 
-The vision runtime analyzes images and video on your machine. Use it to caption
-or question a photo, embed images for retrieval, read a document, find and mask
-named objects, follow them through a video, analyze faces, measure pose and
-motion, recover depth and camera geometry, or reconstruct a textured 3D mesh.
-Every model runs locally, and most run natively in Swift and MLX.
+To find a named object in a photo, use `vision ground`. You can save its
+outline as a mask or [track the object through a video](#track-objects-through-a-video).
+Other vision commands read documents, measure motion, and reconstruct 3D
+shapes. The models run locally, most with Swift and MLX.
 
-To chat with a vision-language model about an image, use `text chat --image`
-instead. For more information, see [Vision input](./text.md#image-input) in
-the text runtime and [Nemotron 3.5 Bolt](./nemotron-bolt.md).
+To ask a follow-up question about a photo, use `text chat --image`.
+See [Image input](./text.md#image-input) and
+[Nemotron 3.5 Bolt](./nemotron-bolt.md).
 
 ## Commands
 
@@ -23,8 +22,10 @@ model ID.
 | --- | --- | --- |
 | `vision caption` | Generate training-friendly captions for images. | Qwen3-VL 2B Instruct 4-bit, downloaded on first use |
 | `vision inspect` | Describe or answer questions about an image using Qwen3-VL. | Default local vision-language model, downloaded on first use |
+| `vision watch` | Watch a video and emit proactive replies with native MIRAGE. | Explicit local MIRAGE Qwen3.5 checkpoint |
 | `vision embed` | Generate shared text and image embeddings with native Qwen3-VL. | `vision-embed-qwen3-vl-2b` |
-| `vision ocr` | Extract text from images with LightOnOCR, GLM-OCR, Infinity-Parser2, or Unlimited-OCR-2. | `vision-ocr-lighton` |
+| `vision ocr` | Extract text from images with LightOnOCR, GLM-OCR, Infinity-Parser2, or Unlimited-OCR-2. | `vision-ocr-lighton-3-1b` |
+| `vision vectorize` | [Convert a raster image to editable SVG](./unlimited-svg.md). | `vision-vectorize-unlimited-svg` |
 
 **Find, isolate, and follow**
 
@@ -58,12 +59,113 @@ model ID.
 | `vision image-to-3d` | Reconstruct a colored object mesh from one image with native TripoSR. | `image-3d-triposr` |
 | `vision image-to-3d-trellis2` | Reconstruct a 512-resolution PBR O-Voxel mesh with native MLX TRELLIS.2. | `image-3d-trellis2-4b` |
 | `vision image-to-3d-idol` | Generate object Gaussian splats with native MLX IDOL. | Explicit local checkpoint directories |
+| `vision image-to-3d-flito` | Generate a Gaussian splat and optional vertex-colored mesh from one photo. | `image-3d-flito-1step` |
 | `vision image-to-3d-multiview` | Reconstruct a colored mesh from four or six supplied views with native InstantMesh. | `image-3d-instantmesh-base` |
 
 The TripoSR, TRELLIS.2, and InstantMesh commands run the same implementations
 as `image reconstruct-3d`, `image reconstruct-3d-trellis2`, and `image
 reconstruct-3d-multiview`. For the image-family spellings, see the
 [Image runtime](./image.md).
+
+## FLiTo object splats
+
+[Apple's FLiTo](https://apple-aiml-research.github.io/ml-flito/) reconstructs
+one object from one picture. In macOS Studio, choose **3D ▸ From image** and
+select **FLiTo Gaussian splats** under **Engine**. The CLI and Studio run the
+same native Swift/MLX pipeline on Apple Silicon.
+
+Review the [Apple model license](https://huggingface.co/apple/FLiTo/blob/main/LICENSE).
+It limits the weights to noncommercial scientific research and academic
+development. If the terms apply to your use and you accept them, install one
+model. The pull includes the DINOv2-L/14 register encoder and the TRELLIS
+structure decoder. Inference uses only local files.
+
+```bash
+mere.run model pull image-3d-flito-1step --accept-model-license
+mere.run vision image-to-3d-flito ./chair.png -o ./chair-3d --format both --mesh --seed 42 --json
+```
+
+Start with a centered image of a single object. A transparent PNG gives you
+control of the silhouette. For an opaque photo, Apple Vision selects the
+foreground on device. Check `input.png` in the result. If the wrong object
+was selected, supply a cutout. Use `--already-framed` to skip foreground
+selection and cropping. Rectangular images still get transparent padding
+before resizing to 518 × 518.
+
+The default is `image-3d-flito-1step`. The two four-step checkpoints are
+`image-3d-flito-4step-mfinit` and `image-3d-flito-4step-dmdinit`. Install
+the one you want and pass its ID to `--model`. Each fixes its own step
+count and sampler. `--seed` selects the MLX noise stream and defaults to
+`42`. A matching PyTorch seed can produce a different object.
+
+| Option | Artifact | Contents |
+| --- | --- | --- |
+| `--format ply` (default) | `object.ply` | Binary 3DGS splats with full-precision, degree-three spherical harmonics. |
+| `--format spz` | `object.spz` | Quantized SPZ v3 with the same harmonic degree. |
+| `--format both` | Both files | Two encodings of one prediction. |
+| `--mesh` | `object.glb` | Additional triangle mesh with colors from the nearest Gaussians. |
+
+Studio opens the object facing the input camera. Drag to orbit the object
+and inspect the unseen surfaces. The viewer evaluates directional
+color as you move and subsamples files above 300,000 Gaussians. The saved
+files retain every Gaussian. In other viewers, use Y up and +Z facing you.
+Enable mip splatting for antialiasing if the viewer offers it. SPZ includes
+this setting in its header.
+
+Choose a fresh output directory. `--dry-run` checks the input header and
+pinned files, prints a JSON plan and creates no output. A completed run
+prints the path to `manifest.json` or, with `--json`, its contents. The
+manifest includes the input and artifact hashes, model revision, seed,
+framing, cell and Gaussian counts, and any mesh counts.
+
+For a local install, `--model` also accepts a directory or the exact
+generator `.ckpt` path. Keep Apple's `LICENSE` beside that file, with the
+encoder at `dependencies/dinov2/model.safetensors` and the structure decoder
+at `dependencies/trellis-image-large/ckpts/ss_dec_conv3d_16l8_fp16.safetensors`.
+Use the file path when a directory contains multiple students. All four files
+must match the managed pins.
+
+The [reference demo](https://github.com/apple-aiml-research/ml-flito) uses
+a different foreground model. Native GLB export uses the generator's own
+voxel and mesh heads with marching tetrahedra. Topology can differ from
+the demo's separately fine-tuned occupancy and FlexiCubes extraction.
+The GLB carries vertex colors only. See the
+[native checkpoint comparison](../qualification/flito-native-20261219/README.md)
+for matched renders, timing and peak process memory on an M5 Max. A close
+match to the input can still hide duplicated details on the back.
+
+## MIRAGE video understanding
+
+`vision watch` processes a local video at one frame per second on Apple Silicon
+macOS. The model can stay silent until an event happens, or answer a question
+about what it has seen. Each nonempty reply is a JSON line with `seconds` and
+`text` fields.
+
+Download an original [Kyutai MIRAGE Qwen3.5 checkpoint](https://huggingface.co/collections/kyutai/mirage).
+The runtime accepts the 0.8B, 4B, 9B, and 9B-demo layouts. Keep `mirage.json`,
+`model.safetensors`, `tokenizer.json`, and `tokenizer_config.json` together in
+the checkpoint directory. The weights are subject to the license on their
+model card. Kyutai uses the 4B checkpoint in its quickstart. It takes about
+9.5 GB of disk space. Use the 0.8B checkpoint for a smaller download.
+
+```bash
+hf download kyutai/mirage-Qwen3.5-4B --local-dir ./mirage-4b
+mere.run vision watch ./video.mp4 --model ./mirage-4b \
+  --prompt "Tell me when a dog appears."
+```
+
+Send a question on the last frame with `--force-reply`. Use `--at` to place
+the user turn at a specific whole second.
+
+```bash
+mere.run vision watch ./video.mp4 --model ./mirage-4b \
+  --prompt "What happened in the video?" --force-reply
+```
+
+Swift clients can call `MirageSession.observe(_:at:userMessage:maxNewTokens:speakBias:forceReply:)`
+from `MereRunCore` to pass `MediaIO.MediaImage` frames and user turns from their
+own source. In Studio, choose **Watch video** in the Command Console to run the
+same workflow.
 
 ## IDOL object splats
 
@@ -127,7 +229,7 @@ managed capability catalog.
 
 | Task | Model ID | Memory (min / recommended) | Choose it when |
 | --- | --- | --- | --- |
-| OCR | `vision-ocr-lighton` | 8 / 16 GB | You want the default: LightOnOCR 3 1B, which passed every case in its qualification. |
+| OCR | `vision-ocr-lighton-3-1b` | 8 / 16 GB | You want the default: LightOnOCR 3 1B, which passed every case in its qualification. |
 | OCR | `vision-ocr-lighton-3-0.8b` | 8 / 16 GB | You want the smallest LightOnOCR 3 download and can review handwriting by hand. |
 | OCR | `vision-ocr-lighton-3-4b` | 16 / 24 GB | You want LightOn's quality recommendation and have the memory for it. |
 | OCR | `vision-ocr-unlimited-2` | 16 / 24 GB (estimated) | You want native ordered-document parsing; full-checkpoint qualification is outstanding. |
@@ -141,6 +243,9 @@ managed capability catalog.
 | Object mesh | `image-3d-triposr` | 16 / 32 GB | You want a fast colored mesh from one image. |
 | Object mesh | `image-3d-trellis2-4b` | 64 / 128 GB | You want a PBR mesh with metallic, roughness, and alpha from one image. |
 | Object mesh | `image-3d-instantmesh-base` | 24 / 48 GB | You already have four or six views of the object. |
+| Object splat | `image-3d-flito-1step` | 16 / 32 GB (estimated) | You want the default one-step FLiTo sampler. |
+| Object splat | `image-3d-flito-4step-mfinit` | 16 / 32 GB (estimated) | You want the four-step student initialized from mean flow. |
+| Object splat | `image-3d-flito-4step-dmdinit` | 16 / 32 GB (estimated) | You want the four-step DMD-initialized student. |
 
 Other managed vision models have one role each: `vision-embed-qwen3-vl-2b`
 (16 / 24 GB), `vision-ground-falcon-perception` (16 / 24 GB),
@@ -153,28 +258,33 @@ Some downloads require you to acknowledge upstream terms with
 - `vision-face-buffalo-l`: InsightFace non-commercial research terms.
 - `image-3d-trellis2-4b`: the gated DINOv3 License. Accept it on Hugging Face
   before the first pull.
+- All three FLiTo students require Apple's research model license.
 
 ## macOS Studio
 
-The macOS Studio app exposes the same commands through its shared capability
-contract, as the nine tasks of the **Vision** domain. **Read** runs inspection
-and captioning. **Read**, **Find**, **Segment**, and **Track** show the answer
-beside the input: boxes drawn over the picture, masks composited on it, track
-spans under the video's scrubber, and the raw result document one segment away.
-**Document** runs `vision ocr` with every backend: Unlimited-OCR-2 reads several
-page images as one document, and LightOnOCR, GLM-OCR, and Infinity-Parser2 read
-each page. **Pose**, **Faces**, **Flow**, and **Live** cover native pose and
-optical flow, Buffalo-L detection, embedding, comparison and batch analysis, and
-live camera tracking. They draw face and pose overlays and direction-colored
-flow vectors, play annotated video, report request-scoped progress, and keep
-structured and visual sidecars in the Library.
+Open **Vision** in Studio, then choose a task for your image, document, or
+video. You can inspect the result beside the input or open the raw output.
+Studio saves the files in the **Library**.
 
-Depth, geometry, and managed image-to-3D commands live in the **3D** domain, so
-the app has one reconstruction flow. **3D ▸ Depth** covers still and video depth
-and plays depth video. **3D ▸ Geometry** covers single- and multi-view geometry
-and embeds orbitable point clouds. The grounding server has its own
-**Server ▸ Vision** task. The **Command view** (⌥⌘C) and the **Command Console**
-show and run the raw command for any of these tasks.
+| Task | What to look for |
+| --- | --- |
+| **Read** | Inspect an image or generate a caption. |
+| **Find** | Check the boxes that mark objects matching your description. |
+| **Segment** | Inspect the masks over the original image. |
+| **Track** | Follow an object through a video. The timeline shows when each track appears. |
+| **Document** | Extract text with `vision ocr`. Unlimited-OCR-2 can read several images as one document. LightOnOCR, GLM-OCR, and Infinity-Parser2 process one page at a time. |
+| **Pose** | Check how the estimated pose lines up with the person in the image. |
+| **Faces** | Use Buffalo-L to detect, embed, or compare faces. You can also analyze a batch. |
+| **Flow** | Play the annotated video. The color of each vector shows the direction of motion. |
+| **Live** | Record a camera clip and track objects in it. |
+
+For a depth map or depth video, open **3D > Depth**. To inspect a point cloud
+from one or more views, open **3D > Geometry** and rotate the preview. The
+**3D** section also includes image-to-3D models.
+
+To start a grounding server, open **Server > Vision**. Press
+**Option-Command-C** to check the command for your settings. You can also
+run it in **Window > Command Console**.
 
 ## Understand images
 
@@ -218,6 +328,8 @@ descriptive task, and `inspect` is question-driven; they share vision-language
 support code but serve different intents.
 
 ### Embed text and images
+
+Try [four queries on eight pictures](https://mere.run/showcase/#embedding-map). The download includes the batch, output vectors, and a Python script that ranks the images by cosine similarity.
 
 `vision embed` produces L2-normalized vectors in one shared space for text,
 images, and mixed text-and-image records. Use them for semantic retrieval,
@@ -264,13 +376,15 @@ For text, code, image, audio, and video vectors from one Google model, see
 
 ### Extract text with OCR
 
+In the [Night Jazz study](https://mere.run/showcase/#ticket), compare the poster with the raw layout tags and see how the model groups two lines of type.
+
 `vision ocr` reads one or more images and prints the text on stdout, or writes
 `.txt` files with `--output-dir`. Render PDF pages to upright images before you
 call it. The `--backend` option selects the engine:
 
 | Backend | Runtime | Default model |
 | --- | --- | --- |
-| `lighton` (default) | Native LightOnOCR | `vision-ocr-lighton` |
+| `lighton` (default) | Native LightOnOCR | `vision-ocr-lighton-3-1b` |
 | `infinity` | Native Infinity-Parser2, or an external parity adapter | `vision-ocr-infinity-pro-int8` |
 | `glm` | External `glmocr` CLI that you install and configure | Not applicable |
 | `unlimited` | Native Unlimited-OCR-2, with all images forming one ordered document | `vision-ocr-unlimited-2` |
@@ -299,7 +413,7 @@ the document KV cache and caps prompt plus output at 131,072 tokens. See
 
 #### LightOnOCR 3
 
-`vision-ocr-lighton` downloads the pinned official LightOnOCR-3-1B checkpoint,
+`vision-ocr-lighton-3-1b` downloads the pinned official LightOnOCR-3-1B checkpoint,
 which runs on the native Pixtral path. `vision-ocr-lighton-3-0.8b` and
 `vision-ocr-lighton-3-4b` run on the native Qwen3.5 vision runtime. The 4B
 model is LightOn's quality recommendation, and 0.8B is the smaller option. The
@@ -325,9 +439,9 @@ disable thinking and process aspect-preserving images between 65,536 and
 5,000,000 pixels, resizing further when the 16K context budget requires it.
 The 1B model keeps Pixtral's 1,540-pixel long-edge convention.
 
-Existing `vision-ocr-lighton` installs are preserved and might still contain
+Existing `vision-ocr-lighton-3-1b` installs are preserved and might still contain
 LightOnOCR 2. To replace one with 3-1B, back it up and run `mere.run model pull
-vision-ocr-lighton --force`, or download 3-1B to a separate directory and pass
+vision-ocr-lighton-3-1b --force`, or download 3-1B to a separate directory and pass
 that directory with `--model`.
 
 All three released BF16 checkpoints completed the
@@ -369,6 +483,8 @@ forwards a configuration file.
 ## Find, isolate, and follow objects
 
 ### Ground objects with Falcon Perception
+
+Try [three queries on one street scene](https://mere.run/showcase/#detections). The [step-by-step tutorial](../showcase.md#find-objects) explains why the model returned four masks.
 
 `vision ground` finds the regions that match one or more text queries and
 optionally exports a mask for each detection.
@@ -459,6 +575,7 @@ The batch response contains ordered per-image hashes and normalized
 detections. It omits masks and annotated images; use the single-image endpoint
 when you need them.
 
+<a name="segment-an-image-with-sam-3-1"></a>
 ### Segment an image with SAM 3.1
 
 `vision segment` masks objects named by text prompts, or picked by box and
@@ -493,6 +610,8 @@ detections with `label`, `score`, `box`, `maskAreaPixels`, and optional
 --json` inspects the request without loading SAM.
 
 ### Track objects through a video
+
+[Follow the dancer](https://mere.run/showcase/#ltx25-unified-av) through all 97 frames of a turn. The study includes the first-frame box and the number of visible masks per frame.
 
 `vision track` seeds objects on one frame with text, box, or point prompts and
 propagates them through later frames.
@@ -623,6 +742,8 @@ command rejects images with different dimensions.
 
 ## Estimate depth and geometry
 
+Use a [spiral staircase](https://mere.run/showcase/#geometry) to compare depth, surface normals, and the original view. The study includes the estimated camera matrix.
+
 These commands share a pattern: `--output` names the output directory,
 `--dry-run` verifies inputs and the checkpoint and prints the plan without
 running inference, and `--json` prints the structured result on stdout. For
@@ -739,6 +860,8 @@ scene manifest.
 ## Reconstruct 3D objects
 
 ### Reconstruct a PBR object with TRELLIS.2
+
+The [tin robot study](https://mere.run/showcase/#image-to-3d) includes a prepared cutout. Download it to skip segmentation, or follow the full sequence from the first image to a GLB you can rotate.
 
 `vision image-to-3d-trellis2` reconstructs one isolated object as a
 512-resolution O-Voxel mesh with base color, metallic, roughness, and alpha.
@@ -863,15 +986,16 @@ The following table lists where each part of the runtime lives:
 | CLI commands | `Sources/MereRunCLI/Commands/Vision*Command.swift` |
 | Captioning and inspection | `Sources/MereRunCore/VLM/` |
 | Multimodal embeddings | `Sources/MereRunCore/MultimodalEmbeddings/` |
-| LightOn OCR | `Sources/MereRunCore/LightOnOCR/` |
+| LightOn OCR | `Sources/MereRunVision/LightOnOCR/` |
 | Q35 OCR runtime | `Sources/MereRunCore/Q35/`, `Sources/MereRunQwenModel/Q35Model.swift`, `Sources/MereRunQwenModel/Q35VisionTower.swift` |
-| Falcon grounding | `Sources/MereRunCore/FalconPerception/` |
-| SAM 3.1 | `Sources/MereRunCore/SAM3/` |
-| Face analysis | `Sources/MereRunCore/FaceAnalysis/` |
-| Pose | `Sources/MereRunCore/Pose/NativePoseDetector.swift` |
-| Optical flow | `Sources/MereRunCore/OpticalFlow/NativeOpticalFlowGenerator.swift` |
-| Marigold V2 | `Sources/MereRunCore/MarigoldV2/` |
-| Video depth | `Sources/MereRunCore/VideoDepth/` |
-| MoGe-2 | `Sources/MereRunCore/VisionGeometry/MoGe2/` |
-| Depth Anything 3 | `Sources/MereRunCore/DepthAnything3/` |
-| 3D reconstruction | `Sources/MereRunCore/TripoSR/`, `Sources/MereRunCore/Trellis2/`, `Sources/MereRunCore/InstantMesh/` |
+| Falcon grounding | `Sources/MereRunVision/FalconPerception/` |
+| SAM 3.1 | `Sources/MereRunVision/SAM3/` |
+| Face analysis | `Sources/MereRunVision/FaceAnalysis/` |
+| Pose | `Sources/MereRunVision/Pose/NativePoseDetector.swift` |
+| Optical flow | `Sources/MereRunVision/OpticalFlow/NativeOpticalFlowGenerator.swift` |
+| Marigold V2 | `Sources/MereRun3D/MarigoldV2/` |
+| Video depth | `Sources/MereRun3D/VideoDepth/` |
+| MoGe-2 | `Sources/MereRun3D/VisionGeometry/MoGe2/` |
+| Depth Anything 3 | `Sources/MereRun3D/DepthAnything3/` |
+| 3D reconstruction | `Sources/MereRun3D/TripoSR/`, `Sources/MereRun3D/Trellis2/`, `Sources/MereRun3D/InstantMesh/` |
+| Gaussian splats | `Sources/MereRun3D/FLiTo/`, `Sources/MereRun3D/Idol/` |

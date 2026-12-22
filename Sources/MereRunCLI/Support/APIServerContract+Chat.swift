@@ -29,6 +29,8 @@ extension APIServerContract {
         let maxTokens = try resolveMaxTokens(
             maxTokens: openaiRequest.max_tokens,
             maxCompletionTokens: openaiRequest.max_completion_tokens,
+            defaultMaxTokens: servedModelID == MuseGlimmerResources.glimmer15ModelId
+                ? MuseGlimmerResources.glimmer15DefaultOutputTokens : defaultMaxTokens,
             contextSize: contextSize,
             capabilities: capabilities
         )
@@ -40,8 +42,33 @@ extension APIServerContract {
             capabilities: capabilities
         )
 
-        var messages = try openaiRequest.messages.map { msg in
-            try chatMessage(from: msg, capabilities: capabilities)
+        let rawPrompt = servedModelID == Inkling2Resources.miniBaseModelID
+        if openaiRequest.rawCompletion != nil, !rawPrompt {
+            throw APIRequestValidationError.invalidField(
+                "model", "/v1/completions continues raw prompts only with \(Inkling2Resources.miniBaseModelID)"
+            )
+        }
+        let preserveImageOrder = servedModelID == NemoChonkResources.modelID
+            || (servedModelID == MuseGlimmerResources.glimmer15ModelId && capabilities.supportsVisionContentParts)
+        let resolvedAPIProfile = apiProfile
+            ?? servedModelID.flatMap { ManagedModelCatalog.apiProfile(for: $0) }
+        let lfm3 = resolvedAPIProfile?.servingEngine == .textChatLFM3
+        let preserveParts = rawPrompt || (lfm3 && capabilities.supportsVisionContentParts)
+        var messages = try openaiRequest.messages.flatMap { msg -> [ChatMessage] in
+            if preserveParts || (preserveImageOrder && !msg.imageURLs.isEmpty), let parts = msg.decodedParts {
+                var message = try chatMessage(from: msg, capabilities: capabilities, imageURL: msg.imageURLs.first)
+                message.contentBlocks = try parts.map { part in
+                    if let reference = part.image_url?.url ?? part.input_image?.url {
+                        return .image(reference: reference, identity: reference)
+                    }
+                    if let text = part.text, part.type == nil || part.type == "text" || part.type == "input_text" {
+                        return .text(text)
+                    }
+                    throw APIRequestValidationError.invalidField("messages.content", "expected text or image parts")
+                }
+                return [message]
+            }
+            return try chatMessages(from: msg, capabilities: capabilities)
         }
         if let instruction = toolChoiceInstruction(
             choice: toolChoice,
@@ -67,13 +94,30 @@ extension APIServerContract {
 
         // Resolve each omitted sampling field independently.
         let laneModelID = servedModelID ?? ""
-        let resolvedAPIProfile = apiProfile
-            ?? servedModelID.flatMap { ManagedModelCatalog.apiProfile(for: $0) }
-        let reasoningEffort = try reasoningEffort(
+        var reasoning = try reasoningOptions(
             from: openaiRequest.reasoning_effort,
             capabilities: capabilities,
             profile: resolvedAPIProfile
         )
+        let qwenThinking = Q35Resources.isQ38ModelId(laneModelID)
+            || laneModelID == Q35Resources.qwen4ThirtyFiveB4BitModelId
+        let sovOmni = SOVOmniResources.handles(modelSpec: laneModelID)
+        let gemma4 = Gemma4Resources.handles(modelSpec: laneModelID)
+        if sovOmni, reasoning.strength != nil {
+            reasoning.thinking = true
+            reasoning.strength = nil
+        }
+        if qwenThinking || sovOmni || gemma4 || lfm3,
+           let enabled = openaiRequest.chat_template_kwargs?.enable_thinking {
+            reasoning.thinking = enabled && reasoning.thinking != false
+            if reasoning.thinking == false { reasoning.strength = nil }
+        }
+        if laneModelID == NemoChonkResources.modelID {
+            // Tekken's effort setting is independent of channel visibility.
+            reasoning.thinking = openaiRequest.chat_template_kwargs?.enable_thinking
+        }
+        let instruct = reasoning.thinking == false
+            && [Q35Resources.q38TwentySevenBModelId, Q35Resources.q38TwentySevenB4BitModelId].contains(laneModelID)
         let logprobCapture: ChatLogprobCapture
         if openaiRequest.logprobs == true {
             if let topLogprobs = openaiRequest.top_logprobs, topLogprobs > 0 {
@@ -102,11 +146,11 @@ extension APIServerContract {
         let request = ChatRequest(
             messages: messages,
             maxTokens: maxTokens,
-            presencePenalty: openaiRequest.presence_penalty ?? 0,
+            presencePenalty: openaiRequest.presence_penalty ?? (instruct && openaiRequest.temperature != 0 ? 1.5 : 0),
             frequencyPenalty: openaiRequest.frequency_penalty ?? 0,
             repetitionPenalty: openaiRequest.repetition_penalty ?? 1,
             seed: openaiRequest.seed.map(UInt64.init),
-            reasoningEffort: reasoningEffort,
+            reasoningEffort: reasoning.strength,
             lora: lora,
             requiresJSON: requiresJSON,
             tools: tools,
@@ -117,15 +161,21 @@ extension APIServerContract {
             logprobCapture: logprobCapture,
             showUnmasking: openaiRequest.mere_show_unmasking == true
         )
+        if let options = openaiRequest.rawCompletion, let issue = options.validationIssue() {
+            throw APIRequestValidationError.invalidField(issue.field, issue.message)
+        }
         do {
-            let resolved = try ChatRequestResolver.resolve(
+            var resolved = try ChatRequestResolver.resolve(
                 request, modelID: laneModelID,
                 sampling: ChatSamplingOptions(
-                    temperature: openaiRequest.temperature, topP: openaiRequest.top_p,
-                    topK: openaiRequest.top_k, minP: openaiRequest.min_p
+                    temperature: openaiRequest.temperature ?? (instruct ? 0.7 : nil),
+                    topP: openaiRequest.top_p ?? (instruct ? 0.8 : nil),
+                    topK: openaiRequest.top_k, minP: openaiRequest.min_p,
+                    thinking: reasoning.thinking, repetitionPenalty: openaiRequest.repetition_penalty
                 ), policy: .openAI, apiProfile: resolvedAPIProfile
             )
             try validateSamplingCapabilities(openaiRequest, capabilities: capabilities)
+            resolved.rawCompletion = openaiRequest.rawCompletion
             return resolved
         } catch let issue as ChatRequestIssue {
             throw APIRequestValidationError.invalidField(issue.field, issue.message)
@@ -149,9 +199,24 @@ extension APIServerContract {
         return true
     }
 
-    private static func chatMessage(
+    /// One message, or for an engine that splits images, one message per image: the first keeps
+    /// the text, tool fields, and first image, and each further image follows in its own message.
+    private static func chatMessages(
         from msg: OpenAIChatMessage,
         capabilities: APIEngineCapabilities
+    ) throws -> [ChatMessage] {
+        let images = msg.imageURLs
+        guard capabilities.splitsImagesAcrossMessages, capabilities.supportsVisionContentParts, images.count > 1 else {
+            return [try chatMessage(from: msg, capabilities: capabilities)]
+        }
+        let first = try chatMessage(from: msg, capabilities: capabilities, imageURL: images[0])
+        return [first] + images.dropFirst().map { ChatMessage(role: first.role, content: "", imageUrl: $0) }
+    }
+
+    private static func chatMessage(
+        from msg: OpenAIChatMessage,
+        capabilities: APIEngineCapabilities,
+        imageURL chosenImageURL: String? = nil
     ) throws -> ChatMessage {
         let normalizedRole = msg.role.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
         let role: ChatMessage.Role
@@ -179,7 +244,7 @@ extension APIServerContract {
             )
         }
 
-        let imageURL = try firstImageURL(from: msg, capabilities: capabilities)
+        let imageURL = try chosenImageURL ?? firstImageURL(from: msg, capabilities: capabilities)
         let audioURL = try firstAudioURL(from: msg, capabilities: capabilities)
         let videoURL = try firstVideoURL(from: msg, capabilities: capabilities)
         let content = capabilities.usesNativeToolHistory ? msg.content : renderMessageContent(msg)
@@ -264,13 +329,21 @@ extension APIServerContract {
                 "audio content parts are not supported by this engine"
             )
         }
-        guard msg.audioURLs.count == 1 else {
+        guard msg.audioURLs.count == 1, let reference = msg.audioURLs.first else {
             throw APIRequestValidationError.invalidField(
                 "messages.content",
                 "only one audio content part per message is currently supported"
             )
         }
-        return msg.audioURLs.first
+        if capabilities.requiresInlineAudio {
+            do {
+                try Gemma4UnifiedAudioInput.validateInline(reference)
+            } catch let issue as ChatRequestIssue {
+                let detail = issue.message.trimmingCharacters(in: CharacterSet(charactersIn: "."))
+                throw APIRequestValidationError.invalidField("messages.content", detail)
+            }
+        }
+        return reference
     }
 
     private static func firstVideoURL(
@@ -343,7 +416,7 @@ extension APIServerContract {
         if request.logprobs == true, !capabilities.supportsLogprobs {
             throw APIRequestValidationError.invalidField("logprobs", "token log probabilities are not supported by this engine")
         }
-        if request.stream == true, request.logprobs == true {
+        if request.stream == true, request.logprobs == true, request.rawCompletion == nil {
             throw APIRequestValidationError.invalidField(
                 "logprobs",
                 "native token log probabilities currently require stream=false"
@@ -549,6 +622,7 @@ extension APIServerContract {
     private static func resolveMaxTokens(
         maxTokens: Int?,
         maxCompletionTokens: Int?,
+        defaultMaxTokens: Int,
         contextSize: Int,
         capabilities: APIEngineCapabilities
     ) throws -> Int {
@@ -572,26 +646,43 @@ extension APIServerContract {
         return maxCompletionTokens ?? maxTokens ?? defaultBudget
     }
 
-    private static func reasoningEffort(
+    private struct ReasoningOptions {
+        var strength: Double?
+        var thinking: Bool?
+    }
+
+    private static func reasoningOptions(
         from rawValue: String?,
         capabilities: APIEngineCapabilities,
         profile: ManagedModelAPIProfile?
-    ) throws -> Double? {
-        guard let rawValue else { return nil }
-        guard !capabilities.supportsRawProxy else { return nil }
+    ) throws -> ReasoningOptions {
+        guard let rawValue else { return ReasoningOptions() }
+        guard !capabilities.supportsRawProxy else { return ReasoningOptions() }
         let normalized = rawValue.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
-        guard let level = ManagedModelThinkingLevel(rawValue: normalized),
+        let level: ManagedModelThinkingLevel? = normalized == "none" ? .off : ManagedModelThinkingLevel(rawValue: normalized)
+        if level == .off, profile?.thinkingLevels.contains(.off) == true {
+            // A model whose template takes an effort level, such as Inkling 2, maps off to its own level.
+            return ReasoningOptions(strength: profile?.reasoningEffortStrengths[.off], thinking: false)
+        }
+        if profile?.servingEngine == .textChatLFM3 {
+            guard level == .high else {
+                throw APIRequestValidationError.invalidField("reasoning_effort", "LFM3 supports none, off or high")
+            }
+            return ReasoningOptions(thinking: true)
+        }
+        guard let level,
               let strength = profile?.reasoningEffortStrengths[level] else {
-            let supportedLevels = ManagedModelThinkingLevel.allCases
-                .filter { profile?.reasoningEffortStrengths[$0] != nil }
+            var supportedLevels = ManagedModelThinkingLevel.allCases
+                .filter { profile?.reasoningEffortStrengths[$0] != nil
+                    || ($0 == .off && profile?.thinkingLevels.contains(.off) == true) }
                 .map(\.rawValue)
-                .joined(separator: ", ")
+            if profile?.thinkingLevels.contains(.off) == true { supportedLevels.append("none") }
             throw APIRequestValidationError.invalidField(
                 "reasoning_effort",
-                "must be one of \(supportedLevels)"
+                "must be one of \(supportedLevels.joined(separator: ", "))"
             )
         }
-        return strength
+        return ReasoningOptions(strength: strength)
     }
 
     static func isStreamingStatusMessage(_ message: String) -> Bool {

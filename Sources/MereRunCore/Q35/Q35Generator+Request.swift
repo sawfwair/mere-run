@@ -3,6 +3,7 @@ import MediaIO
 import MLX
 import MLXNN
 import MereRunTensor
+import MereRunQwenModel
 #if canImport(Darwin)
 import Darwin
 #endif
@@ -43,9 +44,9 @@ extension Q35Generator {
         let messages = NativeChatToolPolicy.requestMessages(request)
         let jsonConstrained = request.requiresJSON
         let includeThinking = request.showThinking && !jsonConstrained
-        let nativeReasoningEffort = Q35Resources.isQ38ModelId(modelId)
-            ? Q35Resources.q38ReasoningEffortLabel(for: request.reasoningEffort)
-            : nil
+        let nativeReasoningEffort = Q35Resources.nativeReasoningEffort(
+            for: request.reasoningEffort, modelId: modelId, includeThinking: includeThinking
+        )
         let requestedContextLength = request.maxContextTokens ?? maxContextLength
         guard requestedContextLength > 0 else {
             throw Q35Error.generationFailed("maxContextTokens must be greater than zero.")
@@ -70,7 +71,7 @@ extension Q35Generator {
             }
             let promptWithSingleImageTokens = try tokenizerAndTemplate.encodeForGeneration(
                 messages: messages,
-                tools: request.tools,
+                tools: NativeChatToolPolicy.templateTools(request),
                 addGenerationPrompt: true,
                 includeThinking: includeThinking,
                 reasoningEffort: nativeReasoningEffort,
@@ -108,7 +109,7 @@ extension Q35Generator {
 
         var promptTokens = try tokenizerAndTemplate.encodeForGeneration(
             messages: messages,
-            tools: request.tools,
+            tools: NativeChatToolPolicy.templateTools(request),
             addGenerationPrompt: true,
             includeThinking: includeThinking,
             reasoningEffort: nativeReasoningEffort,
@@ -138,16 +139,16 @@ extension Q35Generator {
             )
             : Set<Int>()
         let generationConfig = Q35Sampling.generationConfig(for: request, promptTokenCount: promptTokens.count)
+        let hasTools = request.tools?.isEmpty == false
+        let stopAtCompletedToolCall = hasTools && !request.parallelToolCalls
         let requestDFlash2 = Self.dflash2Eligible(
             generationConfig: generationConfig,
             tokenBudget: min(request.maxTokens, effectiveContext - promptTokens.count),
-            hasImages: !imageURLs.isEmpty, hasTools: request.tools?.isEmpty == false,
+            hasImages: !imageURLs.isEmpty, hasTools: hasTools,
             jsonConstrained: jsonConstrained, logprobCapture: request.logprobCapture,
-            continuousBatchingEnabled: continuousBatchingEnabled
+            continuousBatchingEnabled: continuousBatchingEnabled,
+            allowsTools: loadedLoRA != nil && dflash2Model != nil
         ) ? dflash2Model : nil
-        let dflash2Cache = requestDFlash2.map { draft in
-            draft.makeCache(offset: max(0, promptTokens.count - draft.config.slidingWindow))
-        }
         let mtpSpeculationEligible = requestDFlash2 == nil && !request.logprobCapture.isEnabled
             && !generationConfig.hasActivePenalties
             && !jsonConstrained
@@ -162,7 +163,7 @@ extension Q35Generator {
             && mtpModel != nil
         let historyMode = Self.mtpHistoryMode(
             modelId: modelId,
-            isQwen4Exp: loadedConfig.textConfig.isQwen4Exp,
+            isQwen4Exp: loadedConfig.textConfig.usesQwen4Architecture,
             usesMoE: loadedConfig.textConfig.usesMoE,
             speculationEligible: mtpSpeculationEligible,
             greedy: generationConfig.temperature == 0,
@@ -172,7 +173,8 @@ extension Q35Generator {
         let streamMTPHistory = historyMode == .streaming
         let retainPrefillHidden = prefixKVCacheEnabled || mtpSpeculationEligible
         let effectiveKVCacheMode: RuntimeKVCacheMode
-        switch request.kvCacheMode {
+        let requestedCacheMode = request.kvCacheMode ?? .default
+        switch requestedCacheMode {
         case .affine4:
             effectiveKVCacheMode = .affine4
         case .affine8:
@@ -182,17 +184,43 @@ extension Q35Generator {
         }
 
         var layerCaches = makeLayerCaches(config: loadedConfig, kvCacheMode: effectiveKVCacheMode)
+        let cacheDFlash2 = prefixKVCacheEnabled && effectiveKVCacheMode == .default
+            && Self.dflash2PrefixCacheEnabled(hasLoRA: loadedLoRA != nil)
+        let tunedDFlash = requestDFlash2 != nil && loadedLoRA == nil && activeChatRequestCount <= 1
+            && (requestedCacheMode == .default || requestedCacheMode == .auto)
+            && useQualifiedDFlashDefaults(config: loadedConfig)
+        var dflash2Cache = requestDFlash2.map { draft in
+            draft.makeCache(offset: cacheDFlash2 ? 0 : max(0, promptTokens.count - draft.config.slidingWindow))
+        }
         let promptInput = MLXArray(promptTokens.map { Int32($0) }).reshaped(1, promptTokens.count)
 
         var prefillOutput: Q35PrefillOutput
         var prefillLength = promptTokens.count
         var mropeRopeDelta: Int?
+        var cacheReadTokens = 0
+        var cacheCreationTokens = 0
 
-        if let draft = requestDFlash2, let dflash2Cache {
+        if let draft = requestDFlash2, let freshDraftCache = dflash2Cache {
+            let chunkSize = Self.prefillChunkSize(modelId: modelId, activeRequestCount: activeChatRequestCount)
+            let prefix = QwenDFlashDefaults.$active.withValue(tunedDFlash) {
+                cacheDFlash2 ? prefixKVCacheSeed(
+                    modelPath: loadedModelPath ?? "", promptTokens: promptTokens, cacheMode: effectiveKVCacheMode,
+                    dflash2ChunkSize: chunkSize
+                ) : nil
+            }
+            let context = prefix?.dflash2Cache ?? freshDraftCache
+            dflash2Cache = context
+            if let prefix {
+                layerCaches = prefix.caches
+                cacheReadTokens = prefix.tokenCount
+            }
             prefillOutput = try await prefillDFlash2(
-                model: model, draft: draft, draftCache: dflash2Cache,
-                promptTokens: promptTokens, cache: layerCaches, progressHandler: progressHandler
+                model: model, draft: draft, draftCache: context,
+                promptTokens: promptTokens, cache: layerCaches, chunkSize: cacheDFlash2 ? chunkSize : nil,
+                startIndex: prefix?.tokenCount ?? 0, existingLogits: prefix?.logits, existingHidden: prefix?.hidden,
+                modelPath: cacheDFlash2 ? loadedModelPath : nil, tunedDFlash: tunedDFlash, progressHandler: progressHandler
             )
+            cacheCreationTokens = cacheDFlash2 ? promptTokens.count - cacheReadTokens : 0
         } else if imageURLs.isEmpty {
             let prefixSeed = retainMTPPromptHistory && !streamMTPHistory ? nil : prefixKVCacheSeed(
                 modelPath: loadedModelPath ?? "",
@@ -203,7 +231,7 @@ extension Q35Generator {
             let prefixCheckpoints = semanticPrefixCheckpoints(
                 tokenizerAndTemplate: tokenizerAndTemplate,
                 messages: messages,
-                tools: request.tools,
+                tools: NativeChatToolPolicy.templateTools(request),
                 includeThinking: includeThinking,
                 reasoningEffort: nativeReasoningEffort,
                 promptTokens: promptTokens,
@@ -225,7 +253,7 @@ extension Q35Generator {
                 retainMTPHistory: retainMTPPromptHistory,
                 mtpSession: streamMTPHistory
                     ? (prefixSeed?.mtpSession ?? Q35MTPDraftSession(
-                        historyCache: loadedConfig.textConfig.isQwen4Exp ? Q38QSACache() : KVCacheSimple()
+                        historyCache: loadedConfig.textConfig.usesQwen4Architecture ? Q38QSACache() : KVCacheSimple()
                     )) : nil,
                 prefillMTPModel: streamMTPHistory ? mtpModel : nil,
                 progressHandler: progressHandler
@@ -291,23 +319,45 @@ extension Q35Generator {
 
         progressHandler?(ChatProgress(stage: .generating, message: ""))
 
-        let outputObserver = NativeChatOutputObserver(initialReasoning:
-            tokenizerAndTemplate.decode(tokens: promptTokens).trimmingCharacters(in: .whitespacesAndNewlines)
-                .hasSuffix("<think>"), parseTools: request.tools?.isEmpty == false)
+        let initialReasoning = tokenizerAndTemplate.decode(tokens: promptTokens)
+            .trimmingCharacters(in: .whitespacesAndNewlines).hasSuffix("<think>")
+        let outputObserver = NativeChatOutputObserver(initialReasoning: initialReasoning, parseTools: request.tools?.isEmpty == false)
         let decodeProgress: @Sendable (ChatProgress) -> Void = { progress in
             outputObserver.observe(progress, handler: progressHandler)
         }
         let decodeResult: Q35BatchedDecodeResult
-        if let draft = requestDFlash2, let dflash2Cache {
-            decodeResult = try QuantizedVerificationContext.$suppressM5.withValue(false) {
-                try Q35Generator.decodeDFlash2(
-                    model: model, draft: draft, draftCache: dflash2Cache,
-                    initialLogits: prefillOutput.logits, layerCaches: layerCaches,
-                    eosSet: eosSet, tokenBudget: tokenBudget,
-                    generationConfig: generationConfig, promptTokens: promptTokens,
-                    decodeToken: { tokenizerAndTemplate.decode(token: $0) },
-                    decodeTokens: { tokenizerAndTemplate.decode(tokens: $0) }, progressHandler: decodeProgress
-                )
+        if let constraint = request.outputConstraint {
+            let result = try schemaConstrainedDecode(
+                constraint: constraint, initialLogits: prefillOutput.logits, sampling: generationConfig,
+                eos: eosSet, budget: tokenBudget, history: promptTokens,
+                decode: { tokenizerAndTemplate.decode(tokens: $0) },
+                forward: { model.forward(MLXArray([Int32($0)]).reshaped(1, 1), cache: layerCaches).logits },
+                progress: progressHandler
+            )
+            decodeResult = Q35BatchedDecodeResult(generatedTokens: result.tokens, decodeSeconds: result.decodeSeconds,
+                firstTokenSeconds: result.firstTokenSeconds)
+        } else if let draft = requestDFlash2, let dflash2Cache {
+            // The checkpoint template uses xhigh when the caller omits reasoning effort.
+            let automaticTree = tunedDFlash && initialReasoning && (nativeReasoningEffort ?? "xhigh") == "xhigh"
+            let treeMode = Q35SampledTreeMode.resolve(automatic: automaticTree)
+            decodeResult = try QwenDFlashDefaults.$active.withValue(tunedDFlash) {
+                try QuantizedVerificationContext.$suppressM5.withValue(false) {
+                    try Q35Generator.decodeDFlash2(
+                        model: model, draft: draft, draftCache: dflash2Cache,
+                        initialLogits: prefillOutput.logits, layerCaches: layerCaches,
+                        eosSet: eosSet, tokenBudget: tokenBudget,
+                        costs: effectiveKVCacheMode == .default && Self.adaptiveDFlash2Enabled() ? draft.decodeCosts : nil,
+                        generationConfig: generationConfig, promptTokens: promptTokens, seed: request.seed,
+                        treeMode: treeMode, thinkingLimit: initialReasoning ? Q35TreeThinkingLimit.configured(
+                            tokenBudget: tokenBudget, requestedTokens: request.maxTokens, automatic: automaticTree,
+                            mode: treeMode, encode: tokenizerAndTemplate.tokenizer.encodeRawChatText
+                        ) : nil,
+                        byteLevelProgress: tokenizerAndTemplate.tokenizer.supportsByteLevelProgress,
+                        stopAtCompletedToolCall: stopAtCompletedToolCall,
+                        decodeToken: { tokenizerAndTemplate.decode(token: $0) },
+                        decodeTokens: { tokenizerAndTemplate.decode(tokens: $0) }, progressHandler: decodeProgress
+                    )
+                }
             }
         } else {
             decodeResult = try await decodeTokens(
@@ -326,15 +376,29 @@ extension Q35Generator {
                 promptTokens: promptTokens,
                 maxContextTokens: effectiveContext,
                 jsonConstrained: jsonConstrained,
-                stopAtCompletedToolCall: request.tools?.isEmpty == false && !request.parallelToolCalls,
+                stopAtCompletedToolCall: stopAtCompletedToolCall,
                 logprobCapture: request.logprobCapture,
                 logprobRegion: request.logprobRegionHint ?? .visible,
                 progressHandler: decodeProgress
             )
         }
 
+        return try assembleResponse(
+            request, result: decodeResult, tokenizer: tokenizerAndTemplate, observer: outputObserver,
+            progress: progressHandler, thinking: includeThinking, prompt: promptTokens, budget: tokenBudget,
+            prefill: prefillSeconds, mode: effectiveKVCacheMode, read: cacheReadTokens, stored: cacheCreationTokens
+        )
+    }
+
+    func assembleResponse(
+        _ request: ChatRequest, result decodeResult: Q35BatchedDecodeResult,
+        tokenizer tokenizerAndTemplate: Q35TokenizerAndTemplate, observer outputObserver: NativeChatOutputObserver,
+        progress progressHandler: (@Sendable (ChatProgress) -> Void)?, thinking includeThinking: Bool,
+        prompt promptTokens: [Int], budget tokenBudget: Int, prefill prefillSeconds: Double,
+        mode effectiveKVCacheMode: RuntimeKVCacheMode, read cacheReadTokens: Int, stored cacheCreationTokens: Int
+    ) throws -> ChatResponse {
         let stopSequences = TextGenerationStopSequences.merged(request.stopSequences)
-        #if DEBUG
+        #if DEBUG || MERERUN_RELEASE_REPLAY
         lastGeneratedTokenIDsForTesting = decodeResult.generatedTokens
         #endif
         let decodedRaw = tokenizerAndTemplate.decode(tokens: decodeResult.generatedTokens)
@@ -345,8 +409,8 @@ extension Q35Generator {
             tokenBudget: tokenBudget,
             matchedStopSequence: trimmed.matchedSequence != nil
         )
-        let calls = request.tools?.isEmpty == false ? try Q35ToolParser.validatedToolCalls(decoded, tools: request.tools ?? [], parallel: request.parallelToolCalls) : []
-        let events = outputObserver.finish(decoded, handler: progressHandler)
+        let calls = request.outputConstraint == nil && request.tools?.isEmpty == false ? try Q35ToolParser.validatedToolCalls(decoded, tools: request.tools ?? [], parallel: request.parallelToolCalls) : []
+        let events = request.outputConstraint != nil ? [] : outputObserver.finish(decoded, handler: progressHandler)
         let visibleText = calls.isEmpty ? decoded : Q35ToolParser.visibleText(decoded)
         let reasoning = events.compactMap { if case .reasoning(let text) = $0 { return text }; return nil }.joined()
 
@@ -370,7 +434,9 @@ extension Q35Generator {
             acceleration: decodeResult.acceleration
         )
         response.reasoningContent = reasoning.isEmpty ? nil : reasoning
+        response.cacheReadTokens = cacheReadTokens
+        response.cacheCreationTokens = cacheCreationTokens
         response.generationEvents = events
-        return response
+        return try request.outputConstraint?.finish(response, raw: decodedRaw, tools: request.tools ?? []) ?? response
     }
 }

@@ -663,7 +663,7 @@ final class MereRunModelValidatorTests: MereRunCoreTestCase {
 
         let report = MereRunModelValidator.validate(modelRoot: root, expectedModelID: "image-klein-max")
         XCTAssertFalse(report.isValid)
-        XCTAssertTrue(report.errors.contains("Manifest id mismatch: expected=image-klein-max found=image-klein-nano"))
+        XCTAssertTrue(report.errors.contains("Manifest id mismatch: expected=image-flux2-klein-4b-bf16 found=image-flux2-klein-4b-4bit"))
     }
 
     func testQ36NanoChatOnlyRootLayoutPassesValidation() throws {
@@ -981,6 +981,25 @@ final class MereRunModelValidatorTests: MereRunCoreTestCase {
 
         let report = MereRunModelValidator.validate(modelRoot: root, expectedModelID: Gemma4MTPResources.modelId)
         XCTAssertTrue(report.isValid)
+        XCTAssertTrue(report.errors.isEmpty)
+        XCTAssertNil(report.manifest?.components)
+    }
+
+    func testGemma4AcousticProjectorRootLayoutPassesValidationWithoutManifestComponents() throws {
+        let temp = try TestFileSystem.makeTempDir()
+        defer { try? FileManager.default.removeItem(at: temp) }
+
+        let root = temp.appendingPathComponent(Gemma4AcousticProjectorResources.modelId, isDirectory: true)
+        try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
+        try Data(#"{"mel_stats_dim":384,"encoder_dim":1024,"hidden_dim":512,"output_dim":2816,"num_queries":32,"num_heads":8,"use_multi_layer":true,"temporal_kernel_size":5,"init_out_scale":1.86,"rms_norm_eps":1e-6}"#.utf8)
+            .write(to: root.appendingPathComponent("config.json"))
+        try Data("stub".utf8).write(to: root.appendingPathComponent("model.safetensors"))
+        let spec = try XCTUnwrap(ManagedModelCatalog.spec(for: Gemma4AcousticProjectorResources.modelId))
+        let template = try XCTUnwrap(spec.manifestTemplate)
+        try template.makeManifest(for: spec, sources: nil, createdAt: Date(timeIntervalSince1970: 0)).write(to: root)
+
+        let report = MereRunModelValidator.validate(modelRoot: root, expectedModelID: Gemma4AcousticProjectorResources.modelId)
+        XCTAssertTrue(report.isValid, "Unexpected errors: \(report.errors)")
         XCTAssertTrue(report.errors.isEmpty)
         XCTAssertNil(report.manifest?.components)
     }

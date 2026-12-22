@@ -1,13 +1,12 @@
 # Portable workflows
 
-Describe a job once as a typed graph. The same bundle then runs on your laptop,
-over Secure Shell (SSH) on a graphics processing unit (GPU) host, or across a
-relay fleet with the same resolved seeds, fingerprints, and execution contract.
+Build a workflow in [Graph Studio](./graph/studio.md) or write the graph in
+JSON. Run the same job on your Mac, on another machine over Secure Shell
+(SSH), or on a Relay node.
 
-Workflows are immutable and headless. Executor profiles, tokens, URLs, and
-machine paths stay outside the bundle. Visual editors such as
-[Graph Studio](./graph/studio.md) author these documents, but this page, not
-the canvas, defines how they execute.
+The CLI packages the graph and its inputs in an immutable bundle. It keeps
+the same seeds and fingerprints on every host. Executor profiles, tokens,
+URLs, and machine-specific paths stay outside the bundle.
 
 ## Graph v2 runtime and v1 contract
 
@@ -338,6 +337,32 @@ that fragment as `events-tail-<id>.fragment` before repairing `events.jsonl`.
 Complete records retain their order and sequence. Corruption inside the log or
 an unsupported run contract stops recovery without rewriting the record.
 
+## Follow a run
+
+`events.jsonl` gains one JSON record per line while a run is active, so another
+program can follow it by reading new lines. Besides run and node state changes,
+a node that measures its work writes `node_progress` records:
+
+```json
+{"created_at":"2026-12-22T15:23:09Z","node_id":"clip","progress":{"current":4,"fraction":0.5,"phase":"denoising","total":8,"unit":"steps"},"sequence":36,"state":"running","type":"node_progress"}
+{"created_at":"2026-12-22T15:26:31Z","node_id":"clip","progress":{"phase":"decodingVideo"},"sequence":44,"state":"running","type":"node_progress"}
+```
+
+- `phase` names the current stage, such as `loadingModel`, `encodingText`,
+  `denoising`, or `saving`. Stage names depend on the model.
+- `current`, `total`, and `fraction` appear only when the stage counts its
+  steps. A stage without them has started, and its length isn't known.
+- A count can start again within one node. For example, a video model that
+  refines its result counts each denoising pass separately.
+- For a stage that writes a sequence, such as music planning, `total` is the most
+  the model may write. The stage can finish well before it.
+
+Image, video, music, sound effect, and speech generation nodes report progress.
+The start and end of a stage are always recorded. Steps in between are recorded
+at most every 0.25 seconds, or every 2 seconds when they advance the stage by
+less than half a percent. Progress is informational: it doesn't affect caching,
+resume, or a node's result.
+
 ## Worker protocol
 
 The machine protocol is public and is shared by SSH and relay nodes:
@@ -355,7 +380,7 @@ lifecycle events. Diagnostics produced outside the machine protocol stay on
 stderr.
 
 The versioned contracts are published under `docs/public/schemas`, including the
-[Graph Event V1 schema](./public/schemas/graph-event-v1.schema.json), workflow
+[Graph Event V1 schema](/schemas/graph-event-v1.schema.json), workflow
 graph, inputs, asset manifest, job bundle, worker probe, and graph run schemas.
 Relay and node implementations consume the same canonical fixtures used by the
 Swift tests.
@@ -427,6 +452,12 @@ and launches a fixed worker script detached.
 For independent input sets, use [fleet workflow batches](./workflow-batches.md).
 
 ## Relay execution
+
+[Follow a ticket request through Relay](https://mere.run/workflow/#relay). The example pairs a client and a worker on the same Mac and verifies the returned file.
+
+The [Relay example](https://relay.mere.run/) shows how a job reaches a machine
+with the required models. To edit a workflow before you submit it, open the
+[Graph Studio canvas](https://studio.mere.run/).
 
 ```bash
 mere.run graph submit workflow.json \
@@ -523,14 +554,16 @@ It identifies every connected device and reports concrete blockers such as a
 legacy worker, fleet policy, busy state, contract or worker version, missing
 node kind or model, accelerator backend or memory, and available disk.
 
-The macOS Studio app exposes this as the **Runs** domain in its sidebar. It
-discovers local run folders and structured reports, lists recent Relay jobs,
-polls inspection state, shows artifact inventories, reveals local runs, and
-offers verified fetch, cancellation, and immutable Relay retry. The Command
-Console window remains available for raw arguments and JSON streaming.
+In Studio on macOS, open **Runs** to inspect a local run or download the
+results of a Relay job. Studio checks for updates and lists the files each
+run produced. You can reveal a local run in Finder, cancel a job, or retry it
+with the original bundle. Studio verifies downloaded files.
 
-Relay profile setup and device authorization also stay on the public
-`executor add relay`, `executor auth-status`, and `executor login` contracts.
+To enter CLI arguments or watch JSON output, open **Command Console**.
+
+Studio uses the same CLI commands for Relay profiles and device authorization
+as the terminal does (`executor add relay`, `executor auth-status`, and
+`executor login`).
 Studio streams the CLI's approval URL, opens it after you choose **Sign
 In**, and never reads or stores bearer credentials itself.
 

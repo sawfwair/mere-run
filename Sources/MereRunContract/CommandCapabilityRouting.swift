@@ -1,4 +1,5 @@
 import Foundation
+import MereRunModelIDs
 
 /// How a capability chooses the code path that runs it. Every capability that loads a model
 /// declares one, including single-family ones: the family list is also what model pickers offer
@@ -16,8 +17,8 @@ public struct MereRunCapabilityRouting: Codable, Equatable, Sendable {
     /// that cannot run it. Resolving to one is an error that names `reason`.
     public let excludedModels: [MereRunExcludedModel]
     /// Managed models whose family depends on the checkpoint the command finds installed:
-    /// `video-ltx-av` can run an installed LTX 2.3 Full folder, and `MERERUN_MUSIC_ACESTEP_ROOT`
-    /// can hold a different ACE-Step checkpoint than `music-acestep`'s own install. The resolver
+    /// `video-ltx2-distilled-bf16` can run an installed LTX 2.3 Full folder, and `MERERUN_MUSIC_ACESTEP_ROOT`
+    /// can hold a different ACE-Step checkpoint than `music-acestep-1.5-turbo`'s own install. The resolver
     /// asks `identify` about them first, as an explicit model, through an alias, and as a default.
     /// Without an answer, a model a family lists resolves to that family, and one no family lists
     /// is unidentified. Shells without an identifier ask `catalog resolve` for these models.
@@ -104,8 +105,23 @@ public struct MereRunCapabilityRouting: Codable, Equatable, Sendable {
         families.first { $0.id == id }
     }
 
+    package func declaresModel(_ id: String) -> Bool {
+        families.contains { $0.models.contains(id) }
+            || identifiedModels.contains(id)
+            || excludedModels.contains { $0.id == id }
+    }
+
+    /// Only rewrite an ID this command lists under its new spelling. An older catalog
+    /// may still list the old spelling, and probes for unlisted models need the original input.
+    func catalogModelID(_ id: String) -> String {
+        let canonical = KnownModelID.canonicalID(id)
+        guard canonical != id, !declaresModel(id), declaresModel(canonical) else { return id }
+        return canonical
+    }
+
     public func excludedModel(id: String) -> MereRunExcludedModel? {
-        excludedModels.first { $0.id == id }
+        let model = catalogModelID(id)
+        return excludedModels.first { $0.id == model }
     }
 
     /// True when a flag's value, not the model, picks the family (vision.ocr `--backend`, or a
@@ -322,7 +338,7 @@ public struct MereRunExcludedModel: Codable, Equatable, Sendable {
     /// One sentence naming the command it does run: "Woosh CLAP scores audio; use `sfx clap score`."
     public let reason: String
     /// `.error`: the CLI refuses the model. `.warning`: the CLI accepts it and runs its default
-    /// instead (`speech listen --model speech-asr-parakeet` runs Qwen3-ASR), so the named model
+    /// instead (`speech listen --model speech-asr-parakeet-tdt-0.6b-v3` runs Qwen3-ASR), so the named model
     /// has no effect. Pickers offer neither.
     public let severity: MereRunOptionViolation.Severity
 

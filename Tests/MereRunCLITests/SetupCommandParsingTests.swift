@@ -123,6 +123,36 @@ final class SetupCommandParsingTests: XCTestCase {
         XCTAssertEqual(recommendation.servingEngine, .textChatGemma4)
     }
 
+    func testInklingMiniProviderUsesNativeInklingRuntime() throws {
+        let runtime = try SetupAgentRuntime.runtime(forManagedModelID: Inkling2Resources.miniModelID)
+
+        XCTAssertEqual(runtime.engine, .textChatInkling2)
+        XCTAssertEqual(runtime.recommendation.servingEngine, .textChatInkling2)
+        XCTAssertTrue(runtime.recommendation.isStartableByMereRun)
+        XCTAssertEqual(runtime.providerModel.id, Inkling2Resources.miniModelID)
+        XCTAssertEqual(runtime.providerModel.inputModalities, ["text", "image"])
+        XCTAssertEqual(runtime.providerModel.contextWindow, APIServe.defaultContextSize)
+        XCTAssertEqual(runtime.providerModel.maxTokens, 4_096)
+        XCTAssertTrue(runtime.providerModel.toolCall)
+        XCTAssertTrue(runtime.providerModel.supportsReasoningEffort)
+
+        for memory in [UInt64(24), 32] {
+            let machine = MereRunMachineProfile(physicalMemoryBytes: memory * 1_073_741_824,
+                                                processorName: "Apple Silicon", isAppleSiliconMac: true)
+            let available = MereRunAgentModelCatalog.allTierRecommendations(on: machine)
+                .contains { $0.managedModelID == Inkling2Resources.miniModelID }
+            XCTAssertEqual(available, memory >= 32)
+        }
+    }
+
+    func testInklingMiniQ8HeadRemainsSelectableForPi() throws {
+        let runtime = try SetupAgentRuntime.runtime(forManagedModelID: Inkling2Resources.miniQ8HeadModelID)
+        XCTAssertEqual(runtime.engine, .textChatInkling2)
+        XCTAssertEqual(runtime.providerModel.id, Inkling2Resources.miniQ8HeadModelID)
+        XCTAssertEqual(runtime.providerModel.contextWindow, APIServe.defaultContextSize)
+        XCTAssertEqual(runtime.providerModel.maxTokens, 4_096)
+    }
+
     func testQ38ProviderUsesNativeQwenRuntime() throws {
         let runtime = try SetupAgentRuntime.runtime(
             forManagedModelID: Q35Resources.q38TwentySevenBModelId
@@ -136,6 +166,11 @@ final class SetupCommandParsingTests: XCTestCase {
         XCTAssertTrue(providerModel.reasoning)
         XCTAssertTrue(providerModel.toolCall)
         XCTAssertTrue(providerModel.supportsReasoningEffort)
+        XCTAssertEqual(
+            try SetupAgentRuntime.runtime(forManagedModelID: Q35Resources.q38TwentySevenB4BitModelId)
+                .providerModel.maxTokens,
+            4_096
+        )
         XCTAssertEqual(
             providerModel.thinkingLevelMap?.first { $0.key == "high" }?.value,
             "xhigh"
@@ -275,6 +310,17 @@ final class SetupCommandParsingTests: XCTestCase {
         let command = try AgentStart.parse([])
 
         XCTAssertNil(command.model)
+    }
+
+    func testAgentStartResolvesLocalLoRAForItsServer() throws {
+        let arguments = ["--model", Q35Resources.q38TwentySevenB4BitModelId, "--lora", "adapter_model.safetensors"]
+        let command = try AgentStart.parse(arguments)
+        XCTAssertEqual(
+            try command.resolvedLoRAPath(baseModelID: Q35Resources.q38TwentySevenB4BitModelId),
+            URL(fileURLWithPath: "adapter_model.safetensors").standardizedFileURL.path
+        )
+        let skipServer = try AgentStart.parse(arguments + ["--skip-server"])
+        XCTAssertThrowsError(try skipServer.resolvedLoRAPath(baseModelID: Q35Resources.q38TwentySevenB4BitModelId))
     }
 
     func testAgentServerAdmissionMarkerDetection() throws {

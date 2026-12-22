@@ -1,11 +1,42 @@
 import Foundation
 import XCTest
 import MLX
+import MLXFast
+import MLXNN
 import MLXRandom
 @testable import MereRunCore
 @testable import MereRunQwenModel
 
 final class Q35ConfigDecodingTests: MereRunCoreTestCase {
+    func testQwenPEFTLoRAInstallsPublishedProjectionKeysAndScale() throws {
+        let model = Q35Model(config: try decodeConfig(makeTinyRuntimeConfig(layerTypes: ["full_attention"])))
+        let attention = model.model.layers[0].selfAttention
+        let projection = attention.qProj
+        let (outputs, inputs) = projection.shape
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let config = #"""
+        {"base_model_name_or_path":"Qwen/Qwen3.8-27B","peft_type":"LORA","r":2,
+         "lora_alpha":4,"bias":"none","fan_in_fan_out":false}
+        """#
+        try Data(config.utf8).write(to: root.appendingPathComponent("adapter_config.json"))
+        let url = root.appendingPathComponent("adapter_model.safetensors")
+        let prefix = "base_model.model.model.language_model.layers.0.self_attn.q_proj"
+        let down = MLXArray.ones([2, inputs])
+        let up = MLXArray.ones([outputs, 2])
+        try MLX.save(arrays: [prefix + ".lora_A.weight": down], url: url)
+        XCTAssertThrowsError(try Q35PEFTLoRA.apply(from: url, scale: 0.5, to: model))
+        XCTAssertTrue(attention.qProj === projection)
+
+        try MLX.save(arrays: [prefix + ".lora_A.weight": down, prefix + ".lora_B.weight": up], url: url)
+        try Q35PEFTLoRA.apply(from: url, scale: 0.5, to: model)
+        let input = MLXArray.ones([1, inputs])
+        let expected = projection(input) + Float(inputs * 2)
+        XCTAssertEqual(attention.qProj(input).asArray(Float.self), expected.asArray(Float.self))
+        XCTAssertFalse(attention.kProj is Q35LoRALinear)
+    }
+
     func testQwen4ExpFlashNextConfigDecodesPublishedArchitecture() throws {
         var object = makeBaseConfig()
         object["model_type"] = "qwen4_exp"
@@ -64,6 +95,38 @@ final class Q35ConfigDecodingTests: MereRunCoreTestCase {
         XCTAssertEqual(config.textConfig.mtp?.ropeTheta, 10_000_000)
         XCTAssertEqual(config.quantization?.bits, 4)
         XCTAssertEqual(config.quantization?.groupSize, 64)
+    }
+
+    func testQwen4MergedResidualMatchesSeparateProjections() throws {
+        var object = makeBaseConfig()
+        object["model_type"] = "qwen4_moe"
+        var text = try XCTUnwrap(object["text_config"] as? [String: Any])
+        text["model_type"] = "qwen4_moe_text"
+        text["layer_types"] = ["linear_attention", "indexed_attention"]
+        text["hc_count"] = 4
+        text["hc_lowrank"] = 8
+        text.removeValue(forKey: "attn_output_gate")
+        object["text_config"] = text
+        let config = try decodeConfig(object)
+        XCTAssertTrue(config.textConfig.usesQwen4Architecture)
+        XCTAssertTrue(config.textConfig.attnOutputGate)
+        XCTAssertEqual(config.textConfig.layerTypes, ["linear_attention", "full_attention"])
+
+        let separate = Q38GatedResidual(config: config)
+        let merged = Q38GatedResidual(config: config, mergedInjection: true)
+        let injection = try XCTUnwrap(separate.blockInjectWeight)
+        let weights = MLX.concatenated([separate.inputMixDown.weight, injection.weight], axis: 0)
+        try merged.update(parameters: ModuleParameters.unflattened([
+            ("input_mix_weight_down.weight", weights),
+            ("input_mix_weight_up.weight", separate.inputMixUp.weight),
+            ("hc_norm.weight", separate.norm.weight),
+        ]), verify: .all)
+
+        let input = MLXRandom.normal([1, 2, 4 * config.textConfig.hiddenSize])
+        let expected = separate.mix(input)
+        let actual = merged.mix(input)
+        XCTAssertLessThan((actual.mixed - expected.mixed).abs().max().item(Float.self), 1e-5)
+        XCTAssertLessThan((actual.injectionWeights - expected.injectionWeights).abs().max().item(Float.self), 1e-5)
     }
 
     func testQwen4ExpNGramHashesMatchPublishedReferenceAndIncrementalCache() throws {
@@ -133,6 +196,21 @@ final class Q35ConfigDecodingTests: MereRunCoreTestCase {
         )
 
         XCTAssertEqual(mapped.1.shape, [1_152, 2, 16, 16, 3])
+    }
+
+    func testQwen4MLXVisionPatchKernelRestoresChannelOrder() throws {
+        var object = makeBaseConfig()
+        object["vision_config"] = [
+            "depth": 1, "hidden_size": 8, "intermediate_size": 16, "num_heads": 2,
+            "out_hidden_size": 8, "patch_size": 2, "temporal_patch_size": 2, "in_channels": 3,
+        ]
+        let tower = Q35VisionTower(config: try decodeConfig(object))
+        let path = "visionTower.patch_embed.proj.weight"
+        let flat = MLXArray(0..<192).asType(.float32).reshaped(8, 24)
+        try tower.installMappedWeights([path: flat])
+        let kernel = try XCTUnwrap(tower.parameters().flattened().first { $0.0 == path }?.1)
+        XCTAssertEqual(kernel.shape, [8, 2, 2, 2, 3])
+        XCTAssertEqual(kernel[0, 0, 0, 0].asArray(Float.self), [0, 8, 16])
     }
 
     func testBonsai27BDenseOneBitConfigDecodesPublishedShape() throws {
@@ -336,6 +414,20 @@ final class Q35ConfigDecodingTests: MereRunCoreTestCase {
         XCTAssertEqual(together.shape, separate.shape)
         let maxDiff = MLX.max(MLX.abs((together - separate).asType(.float32))).item(Float.self)
         XCTAssertLessThan(maxDiff, 1e-4)
+    }
+
+    func testQwenLoRAKeepsPackedBaseProjection() {
+        let base = PortableQuantizedLinear(
+            weight: MLXArray.ones([4, 32]), bias: nil, groupSize: 32, bits: 4, mode: .affine
+        )
+        let adapted = Q35LoRALinear(
+            base: base, down: MLXArray.ones([2, 32]), up: MLXArray.ones([4, 2]), scale: 0.5
+        )
+        let input = MLXArray.ones([1, 32])
+        let expected = base(input) + 32
+        XCTAssertTrue(adapted.weight === base.weight)
+        XCTAssertEqual(adapted.shape.1, 32)
+        XCTAssertEqual(adapted(input).asArray(Float.self), expected.asArray(Float.self))
     }
 
     #if os(macOS)
@@ -2016,6 +2108,10 @@ final class Q35ConfigDecodingTests: MereRunCoreTestCase {
 
         let batched = try XCTUnwrap(first.batched(with: [first, second]))
         XCTAssertEqual(batched.rowOffsets, [2, 4])
+        let mask = batched.makeMask(n: 1)
+        let maskArray = try XCTUnwrap(mask.mask)
+        XCTAssertEqual(maskArray.dtype, .bfloat16)
+        XCTAssertEqual((maskArray .== 0).asArray(Bool.self), [true, true, true, false, false, true, true, true, true, true])
 
         let nextKeys = MLXRandom.uniform(0.0 ..< 1.0, [2, 1, 1, 8]).asType(.bfloat16)
         let nextValues = MLXRandom.uniform(0.0 ..< 1.0, [2, 1, 1, 8]).asType(.bfloat16)
@@ -2023,6 +2119,18 @@ final class Q35ConfigDecodingTests: MereRunCoreTestCase {
         XCTAssertEqual(batched.rowOffsets, [3, 5])
         XCTAssertEqual(updated.0.shape, [2, 1, 5, 8])
         XCTAssertEqual(updated.1.shape, [2, 1, 5, 8])
+
+        let queries = MLXRandom.uniform(0.0 ..< 1.0, [2, 1, 1, 8]).asType(.bfloat16)
+        let output = MLXFast.scaledDotProductAttention(queries: queries, keys: updated.0, values: updated.1,
+                                                       scale: 1, mask: mask)
+        for (row, length) in [3, 5].enumerated() {
+            let batch = row..<(row + 1)
+            let serial = MLXFast.scaledDotProductAttention(
+                queries: queries[batch], keys: updated.0[batch, 0..., ..<length, 0...],
+                values: updated.1[batch, 0..., ..<length, 0...], scale: 1, mask: .none)
+            let largestDifference = MLX.max(abs((output[batch] - serial).asType(.float32)))
+            XCTAssertLessThan(largestDifference.item(Float.self), 0.01)
+        }
 
         let split = try XCTUnwrap(batched.unbatchedRows(count: 2))
         XCTAssertEqual(split[0].offset, 3)

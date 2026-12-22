@@ -21,42 +21,108 @@ extension MereRunCapabilityCatalog {
         case laya
         case clef
         case d1
+        case nemotronDecision = "nemotron-decision"
     }
 
-    enum TextGLiNERFamily: String, MereRunFamilyID {
+    enum TextExtractionFamily: String, MereRunFamilyID {
         case gliner25Decide = "gliner25-decide"
+        case clairic
     }
 
     /// The code paths `text chat` runs. Where a runtime refuses images on its text-only
     /// checkpoints, the vision-capable ones are a family of their own.
-    public enum TextChatFamily: String, CaseIterable, Sendable, MereRunFamilyID {
-        case gemma4
-        case gemma4Unified = "gemma4-unified"
-        case diffusionGemma = "diffusion-gemma"
-        case flint
-        case inkling2
-        case kolibri
-        case laguna
-        case inkling
-        case museGlimmer = "muse-glimmer"
-        case nemotronBolt = "nemotron-bolt"
-        case nemotronH = "nemotron-h"
-        case nemotronOmni = "nemotron-omni"
-        case lfm2
-        case lfm2A2B = "lfm2-a2b-24b"
+    public struct TextChatFamily: MereRunFamilyID, CaseIterable, Hashable, Sendable, CustomStringConvertible {
+        package enum Known: String, CaseIterable, Sendable {
+            case gemma4
+            case gemma4Unified = "gemma4-unified"
+            case sovOmni = "sov-omni"
+            case medGemma2E4B = "medgemma-2-e4b"
+            case medGemma2A4B = "medgemma-2-26b-a4b"
+            case diffusionGemma = "diffusion-gemma"
+            case flint
+            case nemoChonk = "nemochonk"
+            case inkling2
+            case inkling2Mini = "inkling2-mini"
+            case inkling2MiniBase = "inkling2-mini-base"
+            case kolibri
+            case laguna
+            case inkling
+            case museGlimmer = "muse-glimmer"
+            case nemotronBolt = "nemotron-bolt"
+            case nemotronH = "nemotron-h"
+            case nemotronOmni = "nemotron-omni"
+            case lfm2
+            case lfm2A2B = "lfm2-a2b-24b"
+            case lfm2A1B = "lfm2-a1b"
+            case lfm2VL = "lfm2-vl"
+            case lfm3
+            case lfm3VL = "lfm3-vl"
+            case q35
+            case q35VL = "q35-vl"
+            case q38
+            case qwen4
+            case bonsai25
+            case gguf
+            case psi
+        }
+
+        package let known: Known
+
+        public var rawValue: String { known.rawValue }
+        public var description: String { String(describing: known) }
+
+        public init?(rawValue: String) {
+            guard let known = Known(rawValue: rawValue) else { return nil }
+            self.init(known)
+        }
+
+        private init(_ known: Known) {
+            self.known = known
+        }
+
+        public static let allCases = Known.allCases.map(Self.init)
+
+        public static let gemma4 = Self(.gemma4)
+        public static let gemma4Unified = Self(.gemma4Unified)
+        public static let sovOmni = Self(.sovOmni)
+        public static let medGemma2E4B = Self(.medGemma2E4B)
+        public static let medGemma2A4B = Self(.medGemma2A4B)
+        public static let diffusionGemma = Self(.diffusionGemma)
+        public static let flint = Self(.flint)
+        public static let nemoChonk = Self(.nemoChonk)
+        public static let inkling2 = Self(.inkling2)
+        public static let inkling2Mini = Self(.inkling2Mini)
+        public static let inkling2MiniBase = Self(.inkling2MiniBase)
+        public static let kolibri = Self(.kolibri)
+        public static let laguna = Self(.laguna)
+        public static let inkling = Self(.inkling)
+        public static let museGlimmer = Self(.museGlimmer)
+        public static let nemotronBolt = Self(.nemotronBolt)
+        public static let nemotronH = Self(.nemotronH)
+        public static let nemotronOmni = Self(.nemotronOmni)
+        public static let lfm2 = Self(.lfm2)
+        public static let lfm2A2B = Self(.lfm2A2B)
         /// The 8-bit LFM2.5 A1B mixture of experts: the one LFM2.5 runtime that loads text LoRA
         /// adapters.
-        case lfm2A1B = "lfm2-a1b"
-        case lfm2VL = "lfm2-vl"
-        case q35
-        case q35VL = "q35-vl"
-        case q38
-        case gguf
-        case psi
+        public static let lfm2A1B = Self(.lfm2A1B)
+        public static let lfm2VL = Self(.lfm2VL)
+        public static let lfm3 = Self(.lfm3)
+        public static let lfm3VL = Self(.lfm3VL)
+        public static let q35 = Self(.q35)
+        public static let q35VL = Self(.q35VL)
+        public static let q38 = Self(.q38)
+        public static let qwen4 = Self(.qwen4)
+        public static let bonsai25 = Self(.bonsai25)
+        public static let gguf = Self(.gguf)
+        public static let psi = Self(.psi)
 
-        /// The family that runs a managed model id, from the contract's exact ids; `nil` for an id
-        /// the contract does not list.
+        package var usesGemma4: Bool {
+            [.gemma4, .gemma4Unified, .sovOmni, .medGemma2E4B, .medGemma2A4B].contains(self)
+        }
+
+        /// Accept exact current and previous chat IDs. Paths, repositories and non-chat IDs return nil.
         public init?(managedModel id: String) {
+            let id = textChatRouting.catalogModelID(id)
             guard let family = textChatRouting.families.first(where: { $0.models.contains(id) }) else {
                 return nil
             }
@@ -68,20 +134,30 @@ extension MereRunCapabilityCatalog {
     public enum TextTrainLoRAFamily: String, CaseIterable, Sendable, MereRunFamilyID {
         case gemma4
         case gemma4VLM = "gemma4-vlm"
+        case inkling2Mini = "inkling2-mini"
         case lagunaXS = "laguna-xs"
         case inkling
         case lfm2A1B = "lfm2-a1b"
     }
 
+    private static let inkling2MiniModels = [
+        "vision-chat-inkling-2-mini", "vision-chat-inkling-2-mini-official", "vision-chat-inkling-2-mini-q8-head"
+    ]
+
     static let textChatRouting = MereRunCapabilityRouting(
         modelFlags: ["--model"],
         defaultModels: [
+            .init(
+                whenAny: [.init(flag: "--audio")],
+                models: ["omni-chat-sov-omni-1-mini-mixed", "text-chat-gemma4-12b-4bit", "text-chat-gemma4-e4b-bf16"],
+                platforms: ["macos"]
+            ),
             // The CLI picks by unified memory: Gemma 4 12B 4-bit where it fits, else Nano.
-            .init(models: ["text-chat-gemma4-12b-4bit", "text-chat-gemma4-nano"], platforms: ["macos"]),
+            .init(models: ["text-chat-gemma4-12b-4bit", "text-chat-gemma4-e4b-bf16"], platforms: ["macos"]),
             // Linux tries Qwen3.6 A3B first (GGUF on CUDA, MLX otherwise), then the same Gemma 4 steps.
             .init(
                 models: [
-                    "text-chat-q36-nano-gguf", "text-chat-q36-nano", "text-chat-gemma4-12b-4bit", "text-chat-gemma4-nano"
+                    "text-chat-qwen36-35b-a3b-ud-q4-k-m-gguf", "text-chat-qwen36-35b-a3b-optiq-4bit", "text-chat-gemma4-12b-4bit", "text-chat-gemma4-e4b-bf16"
                 ],
                 platforms: ["linux"]
             )
@@ -91,18 +167,27 @@ extension MereRunCapabilityCatalog {
                 TextChatFamily.gemma4,
                 title: "Gemma 4",
                 models: [
-                    "text-chat-gemma4", "text-chat-gemma4-turbo", "text-chat-gemma4-12b", "text-chat-gemma4-12b-4bit",
-                    "text-chat-gemma4-nano", "text-chat-gemma4-max", "text-chat-gemma4-26b-a4b-bf16"
+                    "text-chat-gemma4", "text-chat-gemma4-26b-a4b-nvfp4", "text-chat-gemma4-12b", "text-chat-gemma4-12b-4bit",
+                    "text-chat-gemma4-e4b-bf16", "text-chat-gemma4-31b-bf16", "text-chat-gemma4-26b-a4b-bf16"
                 ]
             ),
             .init(TextChatFamily.gemma4Unified, title: "Gemma 4 12B vision", models: ["vision-chat-gemma4-12b"]),
+            .init(
+                TextChatFamily.sovOmni, title: "Salesforce SOV-Omni-1-Mini",
+                models: ["omni-chat-sov-omni-1-mini", "omni-chat-sov-omni-1-mini-mixed"]
+            ),
+            .init(TextChatFamily.medGemma2E4B, title: "MedGemma 2 E4B", models: ["vision-chat-medgemma-2-e4b-4bit"]),
+            .init(TextChatFamily.medGemma2A4B, title: "MedGemma 2 26B-A4B", models: ["vision-chat-medgemma-2-26b-a4b-4bit"]),
             .init(TextChatFamily.diffusionGemma, title: "DiffusionGemma", models: ["text-chat-diffusiongemma-26b-optiq-4bit"]),
             .init(TextChatFamily.inkling2, title: "Inkling 2 Small", models: ["vision-chat-inkling-2-small"]),
+            .init(TextChatFamily.inkling2MiniBase, title: "Inkling 2 Mini Base", models: ["vision-chat-inkling-2-mini-base"]),
+            .init(TextChatFamily.inkling2Mini, title: "Inkling 2 Mini", models: inkling2MiniModels),
+            .init(TextChatFamily.nemoChonk, title: "NemoChonk Nano Preview", models: ["vision-chat-nemochonk-nano-95b-a7b"]),
             .init(TextChatFamily.flint, title: "Recursive Flint", models: ["text-chat-flint-4bit", "text-chat-flint-bf16"]),
             .init(TextChatFamily.kolibri, title: "Kolibri 1", models: [], localCheckpointOnly: true),
             .init(TextChatFamily.laguna, title: "Laguna", models: ["text-chat-laguna-s-2-1", "text-chat-laguna-xs-2-1"]),
             .init(TextChatFamily.inkling, title: "Inkling-Small", models: ["text-chat-inkling-small"]),
-            .init(TextChatFamily.museGlimmer, title: "Muse Glimmer", models: ["vision-chat-muse-glimmer-30b"]),
+            .init(TextChatFamily.museGlimmer, title: "Muse Glimmer", models: ["vision-chat-muse-glimmer-30b", "vision-chat-muse-glimmer-1.5-30b-int4"]),
             .init(TextChatFamily.nemotronBolt, title: "Nemotron 3.5 Bolt", models: ["vision-chat-nemotron-35-bolt-24gb"]),
             .init(TextChatFamily.nemotronH, title: "Nemotron 3.5 Lightning", models: ["text-chat-nemotron-35-lightning"]),
             .init(
@@ -119,12 +204,14 @@ extension MereRunCapabilityCatalog {
             .init(TextChatFamily.lfm2A2B, title: "LFM2.5 24B-A2B", models: ["text-chat-lfm25-24b-a2b-bf16"]),
             .init(TextChatFamily.lfm2A1B, title: "LFM2.5 A1B 8-bit", models: ["text-chat-lfm25-a1b-8bit"]),
             .init(TextChatFamily.lfm2VL, title: "LFM2.5-VL", models: ["vision-chat-lfm25-3b-8bit", "vision-chat-lfm25-3b-bf16"]),
+            .init(TextChatFamily.lfm3, title: "LFM3", models: ["text-chat-lfm3-1.7b-qad-4bit"]),
+            .init(TextChatFamily.lfm3VL, title: "LFM3-VL", models: ["vision-chat-lfm3-2b-qad-4bit"]),
             // Checkpoints whose config carries no vision tower.
             .init(
                 TextChatFamily.q35,
                 title: "Qwen3.6 text",
                 models: [
-                    "text-chat-q36-nano", "text-agent-ornith-9b", "text-agent-ornith-35b-mlx-6bit",
+                    "text-chat-qwen36-35b-a3b-optiq-4bit", "text-agent-ornith-9b", "text-agent-ornith-35b-mlx-6bit",
                     "text-agent-ornith-35b-mlx-8bit", "text-agent-ornith-35b-mlx"
                 ]
             ),
@@ -147,8 +234,10 @@ extension MereRunCapabilityCatalog {
                     "vision-chat-q38-flash-next-4bit"
                 ]
             ),
-            .init(TextChatFamily.gguf, title: "llama.cpp GGUF", models: ["text-chat-q36-nano-gguf"]),
-            .init(TextChatFamily.psi, title: "Psi", models: ["text-chat-psi-agent"])
+            .init(TextChatFamily.qwen4, title: "Qwen4", models: ["vision-chat-qwen4-35b-4bit"]),
+            .init(TextChatFamily.bonsai25, title: "Bonsai 2.5", models: ["text-chat-bonsai-2-5-27b-2bit"]),
+            .init(TextChatFamily.gguf, title: "llama.cpp GGUF", models: ["text-chat-qwen36-35b-a3b-ud-q4-k-m-gguf"]),
+            .init(TextChatFamily.psi, title: "GLM-4.7-Flash", models: ["text-chat-glm-4.7-flash"])
         ],
         excludedModels: .models(
             ["text-agent-deepseek-v4-flash"],
@@ -193,12 +282,13 @@ extension MereRunCapabilityCatalog {
                 TextTrainLoRAFamily.gemma4,
                 title: "Gemma 4",
                 models: [
-                    "text-chat-gemma4", "text-chat-gemma4-turbo", "text-chat-gemma4-12b", "text-chat-gemma4-12b-4bit",
-                    "text-chat-gemma4-nano", "text-chat-gemma4-max", "text-chat-gemma4-26b-a4b-bf16"
+                    "text-chat-gemma4", "text-chat-gemma4-26b-a4b-nvfp4", "text-chat-gemma4-12b", "text-chat-gemma4-12b-4bit",
+                    "text-chat-gemma4-e4b-bf16", "text-chat-gemma4-31b-bf16", "text-chat-gemma4-26b-a4b-bf16"
                 ]
             ),
             .init(TextTrainLoRAFamily.gemma4VLM, title: "Gemma 4 12B vision", models: ["vision-chat-gemma4-12b"]),
             .init(TextTrainLoRAFamily.lagunaXS, title: "Laguna XS 2.1", models: ["text-chat-laguna-xs-2-1"]),
+            .init(TextTrainLoRAFamily.inkling2Mini, title: "Inkling 2 Mini", models: inkling2MiniModels),
             .init(TextTrainLoRAFamily.inkling, title: "Inkling-Small", models: ["text-chat-inkling-small"]),
             .init(TextTrainLoRAFamily.lfm2A1B, title: "LFM2.5 A1B 8-bit", models: ["text-chat-lfm25-a1b-8bit"])
         ],
@@ -214,12 +304,12 @@ extension MereRunCapabilityCatalog {
 
     static let textCodeRouting = MereRunCapabilityRouting(
         modelFlags: ["--model"],
-        defaultModels: [.always("text-code-qwen3")],
+        defaultModels: [.always("text-code-qwen3-coder-next-q4-k-m")],
         families: [
             .init(
                 TextCodeFamily.llamaGGUF,
                 title: "llama.cpp GGUF",
-                models: ["text-code-qwen3", "text-code-north-mini", "text-agent-ornith-35b", "text-agent-qwen35-9b"]
+                models: ["text-code-qwen3-coder-next-q4-k-m", "text-code-north-mini", "text-agent-ornith-35b", "text-agent-qwen35-9b"]
             )
         ]
     )
@@ -244,12 +334,20 @@ extension MereRunCapabilityCatalog {
         ]
     )
 
-    /// `text classify` and `text extract` run the same GLiNER2.5 Decide checkpoint.
+    /// Classification is limited to GLiNER2.5 Decide.
     static let textGLiNERRouting = MereRunCapabilityRouting(
         modelFlags: ["--model"],
         defaultModels: [.always("text-classify-gliner25-decide")],
         families: [
-            .init(TextGLiNERFamily.gliner25Decide, title: "GLiNER2.5 Decide", models: ["text-classify-gliner25-decide"])
+            .init(TextExtractionFamily.gliner25Decide, title: "GLiNER2.5 Decide", models: ["text-classify-gliner25-decide"])
+        ]
+    )
+
+    static let textExtractionRouting = MereRunCapabilityRouting(
+        modelFlags: ["--model"], defaultModels: [.always("text-classify-gliner25-decide")],
+        families: [
+            .init(TextExtractionFamily.gliner25Decide, title: "GLiNER2.5 Decide", models: ["text-classify-gliner25-decide"]),
+            .init(TextExtractionFamily.clairic, title: "Clairic", models: ["text-extract-clairic-flash-bf16", "text-extract-clairic-bf16"])
         ]
     )
 
@@ -262,8 +360,9 @@ extension MereRunCapabilityCatalog {
                 title: "Laya",
                 models: ["text-decide-laya", "text-decide-laya-multilingual", "text-decide-laya-typed-decisions"]
             ),
+            .init(TextDecideFamily.nemotronDecision, title: "Nemotron Decision", models: ["text-decide-nemotron-3.5-8b-nvfp4"]),
             .init(TextDecideFamily.d1, title: "D1", models: ["text-decide-d1-3b-bf16", "text-decide-d1-omni-600m-fp32"]),
-            .init(TextDecideFamily.clef, title: "Clef", models: ["text-decide-clef-4bit", "text-decide-clef-flash-4bit", "text-decide-clef-omni"])
+            .init(TextDecideFamily.clef, title: "Clef", models: ["text-decide-clef-4bit", "text-decide-clef-flash-4bit", "text-decide-clef-omni", "text-decide-clef-2", "text-decide-clef-2-4bit"])
         ]
     )
 }

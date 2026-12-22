@@ -3,13 +3,55 @@ import XCTest
 @testable import MereRunCore
 
 final class ManagedModelCatalogTests: XCTestCase {
+    func testPreviousIDsResolveToOneCanonicalEntryAndMatchTheMigrationGuide() throws {
+        let document = try String(contentsOfFile: "docs/runtime/model-management.md", encoding: .utf8)
+        let ids = Set(ManagedModelCatalog.allKnownSpecs.map(\.id))
+        let header = try XCTUnwrap(document.range(of: "| Previous ID (still accepted) | Canonical ID |"))
+        let rows = document[header.upperBound...].split(separator: "\n").dropFirst().prefix { $0.hasPrefix("|") }
+        let aliases = ManagedModelID.legacyAliases.map { "| `\($0.key)` | `\($0.value.rawValue)` |" }
+        XCTAssertGreaterThanOrEqual(aliases.count, 24, "Preserve the original catalog renames")
+        XCTAssertEqual(rows.map(String.init).sorted(), aliases.sorted())
+        for (alias, id) in ManagedModelID.legacyAliases {
+            XCTAssertFalse(ids.contains(alias))
+            XCTAssertTrue(ids.contains(id.rawValue))
+            XCTAssertTrue(id.aliases.contains(alias))
+            XCTAssertEqual(ManagedModelID(rawValue: alias), id)
+            XCTAssertEqual(ManagedModelID(rawValue: id.rawValue), id)
+            XCTAssertEqual(ManagedModelCatalog.spec(for: alias)?.id, id.rawValue)
+            XCTAssertEqual(ManagedModelCatalog.spec(forExactID: " \(alias.uppercased())\n")?.id, id.rawValue)
+            XCTAssertEqual(ManagedModelCapabilityCatalog.descriptor(for: alias)?.modelID, id.rawValue)
+        }
+        for other in ["./image-klein-nano", "image-klein-nano-local", "IMAGE-KLEIN-NANO", "user/image-klein-nano"] {
+            XCTAssertEqual(ManagedModelID.canonicalID(other), other)
+            XCTAssertNil(ManagedModelID(rawValue: other))
+        }
+    }
+
+    func testCatalogTitlesNameTheCheckpointAndPrecision() {
+        let titles = [
+            "text-chat-glm-4.7-flash": "GLM-4.7-Flash (local)",
+            "image-flux2-klein-4b-4bit": "FLUX.2 Klein 4B 4-bit",
+            "image-flux2-klein-4b-bf16": "FLUX.2 Klein 4B BF16",
+            "image-zimage-turbo": "Z-Image Turbo",
+            "text-chat-gemma4-26b-a4b-nvfp4": "Gemma 4 26B-A4B NVFP4",
+            "speech-tts-qwen3-1.7b-voicedesign": "Qwen3-TTS 12Hz 1.7B VoiceDesign"
+        ]
+        for (id, title) in titles {
+            XCTAssertEqual(ManagedModelCapabilityCatalog.descriptor(for: id)?.title, title)
+        }
+        XCTAssertTrue(Gemma4Resources.usesTurboDefaults(modelSpec: "text-chat-gemma4-turbo"))
+        XCTAssertNotNil(Q35Resources.profile(for: "text-chat-q36-nano"))
+        XCTAssertEqual(NativeChatRuntime.commandFamily(modelID: "text-chat-psi-agent"), .psi)
+    }
+
     func testRepositoryAliasesKeepFirstPublishedModelPrecedence() {
         let aliases = [
             (" QWEN/QWEN-IMAGE-EDIT-2511\n", "image-qwen-edit-2511"),
             ("google/gemma-4-31B-it", "text-chat-gemma4"),
             ("google/gemma-4-12B-it", "text-chat-gemma4-12b"),
-            ("ACE-Step/Ace-Step1.5", "music-acestep"),
+            ("ACE-Step/Ace-Step1.5", "music-acestep-1.5-turbo"),
             ("google/magenta-realtime-2", "music-magenta-rt2-small"),
+            ("google/magenta-realtime-3", "music-magenta-rt3-base"),
             ("dgrauet/ltx-2.3-mlx", "video-ltx23-av-mlx")
         ]
         for (alias, expectedID) in aliases {
@@ -20,6 +62,104 @@ final class ManagedModelCatalogTests: XCTestCase {
             "vision-chat-gemma4-12b"
         )
         XCTAssertNil(ManagedModelCatalog.spec(for: "unknown-catalog-model"))
+    }
+
+    func testCohereTranscribeManifestUsesTheVariantTier() throws {
+        let full = MereRunModelManifest.template(for: .cohereTranscribe2, createdAt: .distantPast)
+        let nano = MereRunModelManifest.template(for: .cohereTranscribe2Nano, createdAt: .distantPast)
+        XCTAssertEqual(full.tier, .base)
+        XCTAssertEqual(nano.tier, .nano)
+    }
+
+    func testUnlimitedSVGResolvesToPinnedOriginalCheckpoint() throws {
+        let spec = try XCTUnwrap(ManagedModelCatalog.spec(for: "baidu/Unlimited-SVG"))
+        XCTAssertEqual(spec.id, ModelResolver.ModelID.unlimitedSVG.rawValue)
+        XCTAssertEqual(spec.category, .visionVectorize)
+        XCTAssertEqual(spec.validationKind, .unlimitedSVG)
+        XCTAssertEqual(spec.hubFallback?.revision, UnlimitedSVGResources.revision)
+        XCTAssertEqual(spec.hubFallback?.patterns, UnlimitedSVGResources.files)
+        XCTAssertEqual(spec.manifestTemplate?.engine, .unlimitedSVG)
+        XCTAssertEqual(spec.manifestTemplate?.supports, [.visionVectorization])
+        XCTAssertFalse(spec.runtimeAutoDownloadAllowed)
+    }
+
+    func testKandinskySnapshotRequiresBothNativeComponents() throws {
+        let spec = try XCTUnwrap(ManagedModelCatalog.spec(for: "kandinskylab/Kandinsky-ImageSR-2.0"))
+        XCTAssertEqual(spec.id, ManagedModelID.kandinskyImageSR.rawValue)
+        XCTAssertEqual(spec.hubFallback?.revision, "124c46dec91d01085e2f13cb791bb8ca04ff5722")
+        XCTAssertEqual(spec.defaultCLICommands, ["image upscale"])
+        XCTAssertNil(spec.apiProfile)
+        let manifest = MereRunModelManifest.template(for: .kandinskyImageSR)
+        XCTAssertEqual(manifest.engine, .kandinskyImageSR)
+        XCTAssertEqual(manifest.supports, [.imageSuperResolution])
+
+        let root = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
+        try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: root) }
+        for file in KandinskyImageSRResources.files where !file.hasPrefix("vae/") {
+            let url = root.appending(path: file)
+            try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
+            try Data().write(to: url)
+        }
+        XCTAssertEqual(
+            spec.missingPaths(in: root).map { $0.pathComponents.suffix(2).joined(separator: "/") },
+            ["vae/config.json", "vae/diffusion_pytorch_model.safetensors"]
+        )
+    }
+
+    func testMedGemmaModelsResolveToPinnedNativeVisionCheckpoints() throws {
+        let models: [(ModelResolver.ModelID, String, Bool)] = [
+            (.medGemma2E4B, "nativ-community/medgemma-2-E4B-it-4bit", true),
+            (.medGemma2A4B, "nativ-community/medgemma-2-26B-A4B-it-4bit", false),
+        ]
+        for (id, repository, supportsAudio) in models {
+            let spec = try XCTUnwrap(ManagedModelCatalog.spec(for: repository))
+            XCTAssertEqual(spec.id, id.rawValue)
+            XCTAssertEqual(spec.hubFallback?.repoId, repository)
+            XCTAssertEqual(spec.upstreamRevision?.count, 40)
+            XCTAssertNotNil(spec.usageRestriction)
+            XCTAssertFalse(spec.runtimeAutoDownloadAllowed)
+            XCTAssertEqual(spec.apiProfile?.servingEngine, .textChatGemma4)
+            XCTAssertEqual(spec.apiProfile?.inputModalities, supportsAudio ? [.text, .image, .video, .audio] : [.text, .image, .video])
+            XCTAssertTrue(Gemma4Resources.supportsVision(modelSpec: id.rawValue))
+        }
+    }
+
+    func testMedGemmaMediaExpansionWrapsEvenOneTokenAndPreservesAttachmentOrder() throws {
+        XCTAssertEqual(
+            try MedGemma2Checkpoint.expand([2, 10, 3, 10, 4], marker: 10, start: 11, end: 12, counts: [1, 2]),
+            [2, 11, 10, 12, 3, 11, 10, 10, 12, 4]
+        )
+        XCTAssertThrowsError(try MedGemma2Checkpoint.expand([10, 3, 10], marker: 10, start: 11, end: 12, counts: [2]))
+    }
+
+    func testMedGemmaAudioTokenCountingRejectsMediaBeforeLoading() async {
+        let generator = Gemma4Generator(modelId: ModelResolver.ModelID.medGemma2E4B.rawValue)
+        let request = ChatRequest(messages: [.init(role: .user, content: "Listen.", audioUrl: "clip.wav")])
+        do {
+            _ = try await generator.preparePrompt(request, modelPath: FileManager.default.temporaryDirectory.path)
+            XCTFail("Expected token counting to reject MedGemma audio.")
+        } catch {
+            XCTAssertEqual(
+                error as? ChatRequestIssue,
+                ChatRequestIssue("count_tokens", "Gemma media expansion is not qualified for Messages counting")
+            )
+        }
+    }
+
+    func testMagentaRT3RequiresTheStreamingEncoderAndItsState() throws {
+        let spec = try XCTUnwrap(ManagedModelCatalog.spec(forExactID: MagentaRT3Resources.modelID))
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let encoderState = "resources/spectrostream/spectrostream_encoder_step_state.safetensors"
+        for path in MagentaRT3Resources.requiredPaths where path != encoderState {
+            let url = root.appendingPathComponent(path)
+            try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
+            try Data([0]).write(to: url)
+        }
+        XCTAssertEqual(MagentaRT3Resources(rootURL: root).validate(), [root.appendingPathComponent(encoderState)])
+        XCTAssertEqual(spec.hubFallback?.revision, MagentaRT3Resources.revision)
+        XCTAssertTrue(spec.hubFallback?.patterns.contains(encoderState) == true)
     }
 
     func testMountedOnlyModelHasManagedDownloadSource() {
@@ -47,15 +187,32 @@ final class ManagedModelCatalogTests: XCTestCase {
         XCTAssertFalse(localOnly.hasAnyManagedDownloadSource())
     }
 
+    func testExactIDLookupNormalizesAndIgnoresRepositoryAliases() {
+        XCTAssertEqual(
+            ManagedModelCatalog.spec(forExactID: " TEXT-CHAT-GEMMA4\n")?.id,
+            "text-chat-gemma4"
+        )
+        XCTAssertNil(ManagedModelCatalog.spec(forExactID: "google/gemma-4-31B-it"))
+        XCTAssertNil(ManagedModelCatalog.spec(forExactID: "unknown-catalog-model"))
+        for spec in ManagedModelCatalog.allKnownSpecs {
+            XCTAssertEqual(ManagedModelCatalog.spec(for: spec.id)?.id, spec.id, "Exact ID must win over aliases")
+        }
+    }
+
     func testEveryCanonicalManagedModelIDHasCatalogSpec() {
         for modelID in ModelResolver.ModelID.allCases {
-            let spec = ManagedModelCatalog.spec(for: modelID.rawValue)
+            let spec = ManagedModelCatalog.spec(forExactID: modelID.rawValue)
             XCTAssertNotNil(spec, "Missing catalog spec for \(modelID.rawValue)")
+            XCTAssertNotNil(spec?.manifestTemplate, "Missing manifest template for \(modelID.rawValue)")
         }
     }
 
     func testEveryCatalogSpecMapsToManifestTemplate() {
-        for spec in ManagedModelCatalog.allSpecs {
+        var seenIDs: Set<String> = []
+        for spec in ManagedModelCatalog.allKnownSpecs {
+            XCTAssertTrue(seenIDs.insert(spec.id).inserted, "Duplicate catalog spec id: \(spec.id)")
+            XCTAssertNotNil(spec.manifestTemplate, "Catalog spec is missing manifestTemplate: \(spec.id)")
+            XCTAssertNotNil(spec.capability, "Catalog spec is missing capability metadata: \(spec.id)")
             guard let modelID = ModelResolver.ModelID(rawValue: spec.id) else {
                 XCTFail("Catalog spec does not map to a canonical ModelID: \(spec.id)")
                 continue
@@ -76,6 +233,15 @@ final class ManagedModelCatalogTests: XCTestCase {
         }
 
         XCTAssertEqual(documentedRows, catalogRows)
+
+        let header = try XCTUnwrap(markdown.range(of: "| Companion ID | Upstream repository |"))
+        let rows = markdown[header.upperBound...].split(separator: "\n").dropFirst(2).prefix { $0.hasPrefix("|") }
+        let documentedCompanions = rows.map { $0.split(separator: "|").prefix(2).joined(separator: "|") }
+        let companions = try ManagedModelCatalog.companionSpecs.map { spec in
+            let source = try XCTUnwrap(spec.upstreamRepoId, spec.id)
+            return " `\(spec.id)` | `\(source)` "
+        }
+        XCTAssertEqual(documentedCompanions.sorted(), companions.sorted())
     }
 
     func testRemovedQ35ChatModelIDsAreNotCataloged() {
@@ -227,24 +393,36 @@ final class ManagedModelCatalogTests: XCTestCase {
 
     func testRestrictedModelInventoryIsCompleteAndCannotAutoDownload() throws {
         let expected = Set([
+            ModelResolver.ModelID.medGemma2E4B.rawValue,
+            ModelResolver.ModelID.medGemma2A4B.rawValue,
+            NemoChonkResources.modelID,
             D1Catalog.modelID,
             D1Catalog.omniModelID,
             "speech-tts-breeze-2",
             "speech-tts-drama-3",
+            "speech-fish-realtime1-mini-atd",
+            "speech-fish-realtime1-mini-thinker",
             "image-qwen-21",
             "image-qwen-21-turbo",
             "image-flux3-klein",
             "image-minimax-h3",
+            "image-nemotron-labs-30b-a3b",
+            "image-nemotron-labs-30b-a3b-q6",
+            "image-nemotron-labs-30b-a3b-q8",
             "image-flux1-dev",
             "image-flux2-dev",
-            "image-klein-9b",
-            "image-klein-base-9b",
+            "image-flux2-klein-9b-bf16",
+            "image-flux2-klein-base-9b",
             "image-krea2-raw",
             "image-krea2-turbo",
             "image-ideogram4-sdnq-uint4",
+            "image-ideogram4-6-dev",
+            "image-ideogram4-6-dev-mlx-8bit",
             Nemotron3DiarizationResources.modelID,
             NemotronTranscribeResources.modelID,
             NemotronTranscribeResources.bf16ModelID,
+            "text-chat-lfm3-1.7b-qad-4bit",
+            "vision-chat-lfm3-2b-qad-4bit",
             "text-chat-lfm25-a1b-8bit",
             "text-chat-lfm25-a1b-bf16",
             "text-chat-lfm25-24b-a2b-bf16",
@@ -270,9 +448,19 @@ final class ManagedModelCatalogTests: XCTestCase {
             "vision-embed-olmoearth-v12-small",
             "vision-embed-olmoearth-v12-base",
             MuseGlimmerResources.modelId,
+            MuseGlimmerResources.glimmer15ModelId,
+            MuseGlimmerResources.glimmer15AssistantId,
             NemotronOmniResources.modelID,
             "image-3d-trellis2-4b",
+            "image-3d-flito-1step",
+            "image-3d-flito-4step-mfinit",
+            "image-3d-flito-4step-dmdinit",
             MiniMaxMusic3Resources.modelID,
+            MagentaRT3Resources.modelID,
+            ModelResolver.ModelID.deformerSmall.rawValue,
+            ModelResolver.ModelID.deformerMedium.rawValue,
+            ModelResolver.ModelID.deformerPaper.rawValue,
+            ModelResolver.ModelID.deformerPaperAdv.rawValue,
             YuE2Resources.modelID,
             SheetSage2Resources.modelID,
             YuE2Resources.legacyVAEModelID,
@@ -286,7 +474,7 @@ final class ManagedModelCatalogTests: XCTestCase {
             "sfx-woosh-vflow-8s",
             "sfx-woosh-dvflow-8s",
             "sfx-mmaudio-large-44k-v2",
-            "video-ltx-av",
+            "video-ltx2-distilled-bf16",
             "video-ltx23-av-mlx",
             "video-ltx23-full-mlx",
             "video-ltx23-a2vid-mlx",
@@ -398,6 +586,8 @@ final class ManagedModelCatalogTests: XCTestCase {
             "image-krea2-raw",
             "image-krea2-turbo",
             "image-ideogram4-sdnq-uint4",
+            "image-ideogram4-6-dev",
+            "image-ideogram4-6-dev-mlx-8bit",
         ]
 
         for id in expectedPullableImageIDs {
@@ -757,6 +947,20 @@ final class ManagedModelCatalogTests: XCTestCase {
         XCTAssertEqual(spec.hubFallback?.repoId, "mlx-community/gemma-4-26b-a4b-it-nvfp4")
         XCTAssertEqual(spec.upstreamRepoId, "mlx-community/gemma-4-26b-a4b-it-nvfp4")
         XCTAssertEqual(spec.validationKind, .gemma4)
+        XCTAssertEqual(spec.companionModelIDs, [Gemma4AcousticProjectorResources.modelId])
+    }
+
+    func testGemma4AcousticProjectorIsCompanionOnlyWithPinnedRevision() throws {
+        let spec = try XCTUnwrap(ManagedModelCatalog.spec(for: Gemma4AcousticProjectorResources.modelId))
+
+        XCTAssertFalse(ManagedModelCatalog.allSpecs.contains { $0.id == Gemma4AcousticProjectorResources.modelId })
+        XCTAssertEqual(spec.hubFallback?.repoId, Gemma4AcousticProjectorResources.upstreamRepoId)
+        XCTAssertEqual(spec.hubFallback?.revision, Gemma4AcousticProjectorResources.upstreamRevision)
+        XCTAssertEqual(spec.upstreamRepoId, Gemma4AcousticProjectorResources.upstreamRepoId)
+        XCTAssertEqual(spec.upstreamRevision, Gemma4AcousticProjectorResources.upstreamRevision)
+        XCTAssertEqual(spec.validationKind, .gemma4AcousticProjector)
+        XCTAssertEqual(spec.apiAvailability, .cliOnly)
+        XCTAssertEqual(spec.runtimeAutoDownloadAllowed, false)
     }
 
     func testGemma4TwelveBUsesGoogleUnifiedHubSource() throws {
@@ -955,7 +1159,8 @@ final class ManagedModelCatalogTests: XCTestCase {
         XCTAssertEqual(spec.hubFallback?.patterns.contains("generation_config.json"), true)
         XCTAssertEqual(spec.hubFallback?.patterns.contains("preprocessor_config.json"), true)
         XCTAssertEqual(spec.hubFallback?.patterns.contains("video_preprocessor_config.json"), true)
-        XCTAssertEqual(spec.apiProfile?.thinkingLevels, [.low, .medium, .xhigh])
+        XCTAssertEqual(spec.apiProfile?.thinkingLevels, [.off, .low, .medium, .xhigh])
+        XCTAssertEqual(spec.apiProfile?.supportsSeed, true)
         XCTAssertEqual(spec.apiProfile?.thinkingLevelMap[.high], .xhigh)
         XCTAssertEqual(spec.apiProfile?.compatibility.supportsReasoningEffort, true)
     }
@@ -1087,9 +1292,26 @@ final class ManagedModelCatalogTests: XCTestCase {
         XCTAssertEqual(draft.hubFallback.patterns, Q35Resources.q38DFlash2SnapshotPatterns)
         XCTAssertFalse(spec.runtimeAutoDownloadAllowed)
         XCTAssertTrue(spec.defaultCLICommands.contains("model benchmark code"))
-        XCTAssertEqual(spec.apiProfile?.thinkingLevels, [.low, .medium, .xhigh])
+        XCTAssertEqual(spec.apiProfile?.thinkingLevels, [.off, .low, .medium, .xhigh])
+        XCTAssertEqual(spec.apiProfile?.supportsSeed, true)
         XCTAssertEqual(spec.apiProfile?.thinkingLevelMap[.minimal], .low)
         XCTAssertEqual(spec.apiProfile?.thinkingLevelMap[.max], .xhigh)
+    }
+
+    func testQwen4UsesPinnedMLXWeightsAndNativeChat() throws {
+        let id = Q35Resources.qwen4ThirtyFiveB4BitModelId
+        let spec = try XCTUnwrap(ManagedModelCatalog.spec(for: id))
+        XCTAssertEqual(ModelResolver.ModelID(rawValue: id), .qwen4ThirtyFiveB4Bit)
+        XCTAssertEqual(spec.hubFallback?.repoId, "Sawfwair/Qwen4-35B-A3B-MLX-HC8-Attention-Down")
+        XCTAssertEqual(spec.hubFallback?.revision, "cf60e3e7410a08698f6de4901f9c3842d40aaaa9")
+        XCTAssertEqual(spec.validationKind, .q35)
+        XCTAssertEqual(spec.defaultRuntimeServingEngine, .textChatQ36)
+        XCTAssertEqual(spec.apiProfile?.inputModalities, [.text, .image])
+        XCTAssertEqual(spec.apiProfile?.thinkingLevels, [.off, .low, .high, .xhigh])
+        XCTAssertEqual(Q35Resources.nativeReasoningEffort(for: 0.5, modelId: id), "high")
+        let dflash = try XCTUnwrap(spec.mountedHubFallbacks.first { $0.destinationPath == Q35Resources.qwen4DFlash2ComponentPath })
+        XCTAssertEqual(dflash.hubFallback.repoId, Q35Resources.qwen4DFlash2UpstreamRepoId)
+        XCTAssertEqual(dflash.hubFallback.revision, Q35Resources.qwen4DFlash2UpstreamRevision)
     }
 
     func testQ38FlashNextProfilesUsePinnedSawfwairArtifactsAndLicenseAcceptance() throws {
@@ -1423,7 +1645,7 @@ final class ManagedModelCatalogTests: XCTestCase {
     func testQ36NanoGGUFUsesUpstreamFilePath() throws {
         let spec = try XCTUnwrap(ManagedModelCatalog.spec(for: "text-chat-q36-nano-gguf"))
 
-        XCTAssertEqual(spec.installShape, .singleFile(relativePath: "text-chat-q36-nano-gguf.gguf"))
+        XCTAssertEqual(spec.installShape, .singleFile(relativePath: "text-chat-qwen36-35b-a3b-ud-q4-k-m-gguf.gguf"))
         XCTAssertEqual(spec.hubFallback?.repoId, "unsloth/Qwen3.6-35B-A3B-GGUF")
         XCTAssertEqual(spec.hubFallback?.patterns, ["Qwen3.6-35B-A3B-UD-Q4_K_M.gguf"])
         XCTAssertEqual(spec.hubFallback?.filePath, "Qwen3.6-35B-A3B-UD-Q4_K_M.gguf")
@@ -3195,5 +3417,16 @@ extension ManagedModelCatalogTests {
         XCTAssertEqual(spec.missingPaths(in: root).map(\.lastPathComponent), ["default-voice.safetensors"])
         try Data([1]).write(to: root.appendingPathComponent("default-voice.safetensors"))
         XCTAssertTrue(spec.missingPaths(in: root).isEmpty)
+    }
+
+    func testGemma4ProfilesAdvertiseLogprobSupport() throws {
+        for modelID in [
+            Gemma4Resources.turboModelId,
+            Gemma4Resources.defaultModelId,
+            SOVOmniResources.mixedModelID,
+        ] {
+            let spec = try XCTUnwrap(ManagedModelCatalog.spec(for: modelID), "Missing spec for \(modelID)")
+            XCTAssertEqual(spec.apiProfile?.supportsLogprobs, true, "\(modelID) should advertise native logprobs")
+        }
     }
 }

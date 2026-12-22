@@ -48,11 +48,11 @@ public struct SpeechSynthesisModelSelection: Sendable, Hashable {
         }
     }
 
-    public func makeGenerator() -> SpeechSynthesisGenerator {
+    public func makeGenerator(onLengthLimit: (@Sendable (Int) -> Void)? = nil) -> SpeechSynthesisGenerator {
         switch backend {
         case .qwen3: .qwen3(Qwen3TTSGenerator(modelId: modelID))
         case .breeze: .breeze(BreezeTTSGenerator(modelID: modelID))
-        case .drama3: .drama3(Drama3Generator())
+        case .drama3: .drama3(Drama3Generator(onLengthLimit: onLengthLimit))
         case .phonon: .phonon(PhononGenerator(modelID: modelID))
         }
     }

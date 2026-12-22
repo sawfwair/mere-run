@@ -1,5 +1,6 @@
 import AudioParakeetModel
 import Foundation
+import MereRunEnvironment
 import MLX
 import MLXNN
 import AudioCore
@@ -15,12 +16,7 @@ public actor ParakeetGenerator: ASRGenerator {
     let modelId: String
     let executionProvider: ParakeetExecutionProvider
 
-    static let debugEnabled: Bool = {
-        guard let raw = ProcessInfo.processInfo.environment["MERERUN_ASR_DEBUG"]?.lowercased() else {
-            return false
-        }
-        return raw == "1" || raw == "true" || raw == "yes"
-    }()
+    static let debugEnabled: Bool = MereRunEnvironmentSwitch.isEnabled("MERERUN_ASR_DEBUG", default: false)
 
     public init(
         modelId: String = ParakeetResources.defaultModelId,
@@ -128,6 +124,34 @@ public actor ParakeetGenerator: ASRGenerator {
                 modelConfig: modelConfig,
                 progressHandler: progressHandler
             )
+        }
+    }
+
+    public func extractMultiLayerFeatures(
+        samples: [Float],
+        modelPath: String? = nil,
+        tapLayers: [Int] = [4, 12],
+        progressHandler: (@Sendable (ASRProgress) -> Void)? = nil
+    ) async throws -> ParakeetMultiLayerOutput {
+        let root = try await resolveModelRoot(modelPath: modelPath, progressHandler: progressHandler)
+        if loadedModelPath != root.path {
+            progressHandler?(ASRProgress(stage: .loadingModel, message: "Loading Parakeet model..."))
+            try await loadModel(from: root, progressHandler: progressHandler)
+        }
+        return try await withRequestStream {
+            await Task.yield()
+            try Task.checkCancellation()
+            guard let model, let audioPreprocessor else {
+                throw ParakeetError.modelNotLoaded
+            }
+            let mel = audioPreprocessor.acousticLogMelSpectrogram(from: samples)
+            let output = try model.encodeMultiLayer(
+                mel,
+                tapLayers: tapLayers,
+                stopAtMaxTap: true
+            )
+            MLX.eval(output.melFrameStats, output.stackedTaps)
+            return output
         }
     }
 

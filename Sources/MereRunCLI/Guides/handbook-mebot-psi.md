@@ -1,10 +1,10 @@
-# MeBot and Psi
+# MeBot and GLM-4.7-Flash
 
 ## Purpose
 
 This guide is for mere.run Studio and command-line users.
 
-Prepare task instructions for locally supplied MeBot or Psi checkpoints.
+Prepare task instructions for locally supplied MeBot or GLM-4.7-Flash checkpoints.
 
 ## Start here
 
@@ -75,7 +75,7 @@ save the prompt or input, model ID, parameters, and output together.
 This guide covers the following managed model IDs:
 
 - `text-chat-mebot`
-- `text-chat-psi-agent`
+- `text-chat-glm-4.7-flash`
 
 ## Sources and validation
 

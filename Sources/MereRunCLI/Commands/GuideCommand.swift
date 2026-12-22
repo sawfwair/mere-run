@@ -12,10 +12,10 @@ struct GuideCommand: ParsableCommand {
         Examples:
           mere.run guide --list
           mere.run guide --list-models
-          mere.run guide --model image-klein-max
+          mere.run guide --model image-flux2-klein-4b-bf16
           mere.run guide --list --markdown > guides.md
           mere.run guide music generate
-          mere.run guide image generate --model image-zimage-nano
+          mere.run guide image generate --model image-zimage-turbo-4bit
           mere.run guide music generate --json
         """
     )
@@ -198,17 +198,20 @@ enum GuideRegistry {
             title: "Image Generate",
             commandPaths: [["image", "generate"]],
             models: [
-                "image-zimage-nano",
-                "image-zimage-max",
+                "image-zimage-turbo-4bit",
+                "image-zimage-turbo",
                 "image-zimage-base",
-                "image-klein-nano",
-                "image-klein-max",
-                "image-klein-9b",
-                "image-klein-base",
-                "image-klein-base-9b",
+                "image-flux2-klein-4b-4bit",
+                "image-flux2-klein-4b-bf16",
+                "image-flux2-klein-9b-bf16",
+                "image-flux2-klein-base-4b",
+                "image-flux2-klein-base-9b",
                 "image-bonsai-binary",
                 "image-bonsai-ternary",
                 "image-flux3-klein",
+                "image-nemotron-labs-30b-a3b",
+                "image-nemotron-labs-30b-a3b-q6",
+                "image-nemotron-labs-30b-a3b-q8",
                 "image-minimax-h3",
                 "image-flux1-dev",
                 "image-flux2-dev",
@@ -222,8 +225,18 @@ enum GuideRegistry {
                 "image-qwen-edit-2511",
                 "image-qwen-edit-2511-lightning",
                 "image-ideogram4-sdnq-uint4",
+                "image-ideogram4-6-dev",
+                "image-ideogram4-6-dev-mlx-8bit",
+                "image-cosmos3-super-t2i-4step",
             ],
             resourceName: "image-generate.md"
+        ),
+        GuideTopic(
+            topic: "image-upscale",
+            title: "Kandinsky ImageSR 2.0 (Kandinsky Lab)",
+            commandPaths: [["image", "upscale"]],
+            models: ["image-kandinsky-imagesr-2"],
+            resourceName: "handbook-kandinsky-imagesr.md"
         ),
         GuideTopic(
             topic: "image-train-lora",
@@ -240,9 +253,9 @@ enum GuideRegistry {
             title: "Image Validate",
             commandPaths: [["image", "validate"]],
             models: [
-                "image-zimage-nano",
-                "image-zimage-max",
-                "image-klein-max",
+                "image-zimage-turbo-4bit",
+                "image-zimage-turbo",
+                "image-flux2-klein-4b-bf16",
             ],
             resourceName: "image-validate.md"
         ),
@@ -253,12 +266,14 @@ enum GuideRegistry {
             models: [
                 "text-chat-gemma4",
                 "text-chat-gemma4-12b",
-                "text-chat-gemma4-nano",
-                "text-chat-gemma4-max",
-                "text-chat-q36-nano",
+                "text-chat-gemma4-e4b-bf16",
+                "text-chat-gemma4-31b-bf16",
+                "text-chat-qwen36-35b-a3b-optiq-4bit",
                 "text-chat-lfm25-2.6b-4bit",
                 "text-chat-lfm25-a1b-8bit",
-                "text-chat-psi-agent",
+                LFM3Resources.text.id,
+                LFM3Resources.vision.id,
+                "text-chat-glm-4.7-flash",
             ],
             resourceName: "text-chat.md"
         ),
@@ -267,7 +282,7 @@ enum GuideRegistry {
             title: "Text Code",
             commandPaths: [["text", "code"]],
             models: [
-                "text-code-qwen3",
+                "text-code-qwen3-coder-next-q4-k-m",
                 "text-code-north-mini",
                 "text-agent-ornith-35b",
             ],
@@ -282,7 +297,8 @@ enum GuideRegistry {
         ),
         GuideTopic(
             topic: "text-decide", title: "Text Decide", commandPaths: [["text", "decide"]],
-            models: LayaCatalog.modelIDs + ClefCatalog.modelIDs, resourceName: "text-decide.md"
+            models: LayaCatalog.modelIDs + ClefCatalog.modelIDs + D1Catalog.modelIDs + [NemotronDecisionCatalog.modelID],
+            resourceName: "text-decide.md"
         ),
         GuideTopic(
             topic: "text-classify", title: "Text Classify", commandPaths: [["text", "classify"]],
@@ -304,8 +320,8 @@ enum GuideRegistry {
             title: "Speech Synthesize",
             commandPaths: [["speech", "synthesize"]],
             models: [
-                "speech-tts-qwen3-nano",
-                "speech-tts-qwen3-customvoice",
+                "speech-tts-qwen3-1.7b-voicedesign",
+                "speech-tts-qwen3-1.7b-customvoice",
             ],
             resourceName: "speech-synthesize.md"
         ),
@@ -314,8 +330,8 @@ enum GuideRegistry {
             title: "Speech Transcribe",
             commandPaths: [["speech", "transcribe"]],
             models: [
-                "speech-asr-parakeet",
-                "speech-asr-qwen3",
+                "speech-asr-parakeet-tdt-0.6b-v3",
+                "speech-asr-qwen3-1.7b-8bit",
             ],
             resourceName: "speech-transcribe.md"
         ),
@@ -329,9 +345,9 @@ enum GuideRegistry {
                 ["speech", "profile", "delete"],
             ],
             models: [
-                "speech-tts-qwen3-customvoice",
-                "speech-asr-parakeet",
-                "speech-asr-qwen3",
+                "speech-tts-qwen3-1.7b-customvoice",
+                "speech-asr-parakeet-tdt-0.6b-v3",
+                "speech-asr-qwen3-1.7b-8bit",
             ],
             resourceName: "speech-profile.md"
         ),
@@ -433,6 +449,13 @@ enum GuideRegistry {
             resourceName: "vision-image-to-3d-trellis2.md"
         ),
         GuideTopic(
+            topic: "vision-image-to-3d-flito",
+            title: "Native FLiTo Image to 3D",
+            commandPaths: [["vision", "image-to-3d-flito"]],
+            models: FLiToVariant.allCases.map(\.modelID),
+            resourceName: "vision-image-to-3d-flito.md"
+        ),
+        GuideTopic(
             topic: "vision-image-to-3d-multiview",
             title: "Native Multi-view Image to 3D",
             commandPaths: [
@@ -456,7 +479,7 @@ enum GuideRegistry {
             topic: "vision-ocr",
             title: "Vision OCR",
             commandPaths: [["vision", "ocr"]],
-            models: ["vision-ocr-lighton"],
+            models: ["vision-ocr-lighton-3-1b"],
             resourceName: "vision-ocr.md"
         ),
         GuideTopic(
@@ -474,7 +497,7 @@ enum GuideRegistry {
             title: "Music Generate",
             commandPaths: [["music", "generate"]],
             models: [
-                "music-acestep",
+                "music-acestep-1.5-turbo",
                 "music-acestep-xl-base",
                 "music-acestep-xl-sft",
                 "music-acestep-xl-turbo",
@@ -491,7 +514,7 @@ enum GuideRegistry {
             title: "Music Analyze",
             commandPaths: [["music", "analyze"]],
             models: [
-                "music-acestep",
+                "music-acestep-1.5-turbo",
                 "music-acestep-xl-turbo-lm4b",
             ],
             resourceName: "music-analyze.md"
@@ -516,6 +539,10 @@ enum GuideRegistry {
                 "music-separate-bs-roformer-4stem",
                 "music-separate-mel-roformer-dereverb",
                 "music-separate-mel-roformer-denoise",
+                "music-separate-deformer-s",
+                "music-separate-deformer-m",
+                "music-separate-deformer-paper",
+                "music-separate-deformer-paper-adv",
             ],
             resourceName: "music-separate.md"
         ),
@@ -534,7 +561,7 @@ enum GuideRegistry {
             title: "Video Generate",
             commandPaths: [["video", "generate"]],
             models: [
-                "video-ltx-av",
+                "video-ltx2-distilled-bf16",
                 "video-ltx23-av-mlx",
                 "video-ltx23-full-mlx",
                 "video-ltx23-a2vid-mlx",
@@ -552,7 +579,7 @@ enum GuideRegistry {
             topic: "video-export-latents",
             title: "Video Export Latents",
             commandPaths: [["video", "export-latents"]],
-            models: ["video-ltx-av"],
+            models: ["video-ltx2-distilled-bf16"],
             resourceName: "video-export-latents.md"
         ),
         GuideTopic(
@@ -560,17 +587,19 @@ enum GuideRegistry {
             title: "API Serve",
             commandPaths: [["api", "serve"]],
             models: [
-                "text-code-qwen3",
+                "text-code-qwen3-coder-next-q4-k-m",
                 "text-code-north-mini",
                 "text-agent-ornith-35b",
                 "text-chat-gemma4",
                 "text-chat-gemma4-12b",
                 "vision-chat-gemma4-12b",
-                "text-chat-gemma4-nano",
-                "text-chat-gemma4-max",
-                "text-chat-q36-nano",
+                "text-chat-gemma4-e4b-bf16",
+                "text-chat-gemma4-31b-bf16",
+                "text-chat-qwen36-35b-a3b-optiq-4bit",
                 "text-chat-lfm25-2.6b-4bit",
                 "text-chat-lfm25-a1b-8bit",
+                LFM3Resources.text.id,
+                LFM3Resources.vision.id,
                 "text-chat-mebot",
                 "text-embed-qwen3-0.6b",
             ],
@@ -584,7 +613,7 @@ enum GuideRegistry {
                 "text-chat-gemma4",
                 "text-chat-gemma4-12b",
                 "vision-chat-gemma4-12b",
-                "text-chat-q36-nano",
+                "text-chat-qwen36-35b-a3b-optiq-4bit",
                 "text-embed-qwen3-0.6b",
             ],
             resourceName: "open-webui.md"
@@ -621,14 +650,16 @@ enum GuideRegistry {
             title: "Model Runtime",
             commandPaths: [["model", "runtime"], ["model", "runtime", "get"], ["model", "runtime", "set"]],
             models: [
-                "text-code-qwen3",
+                "text-code-qwen3-coder-next-q4-k-m",
                 "text-agent-qwen35-9b",
                 "text-chat-gemma4",
                 "text-chat-gemma4-12b",
                 "vision-chat-gemma4-12b",
-                "text-chat-q36-nano",
+                "text-chat-qwen36-35b-a3b-optiq-4bit",
                 "text-chat-lfm25-2.6b-4bit",
                 "text-chat-lfm25-a1b-8bit",
+                LFM3Resources.text.id,
+                LFM3Resources.vision.id,
                 "text-agent-deepseek-v4-flash",
                 "text-chat-mebot",
             ],
@@ -643,11 +674,16 @@ enum GuideRegistry {
                 ["model", "benchmark", "gemma4-mtp"],
                 ["model", "benchmark", "q36-mtp"],
                 ["model", "benchmark", "api-workload"],
+                ["model", "benchmark", "chat"],
+                ["model", "benchmark", "tool-calls"],
+                ["model", "benchmark", "vlm"],
             ],
             models: [
-                "text-chat-gemma4-turbo",
+                "text-chat-gemma4-26b-a4b-nvfp4",
                 "text-chat-gemma4-12b-4bit",
-                "text-chat-q36-nano",
+                "text-chat-qwen36-35b-a3b-optiq-4bit",
+                LFM3Resources.text.id,
+                LFM3Resources.vision.id,
             ],
             resourceName: "model-benchmark.md"
         ),
@@ -698,7 +734,7 @@ enum GuideRegistry {
             title: "Setup",
             commandPaths: [["setup"]],
             models: [
-                "text-code-qwen3",
+                "text-code-qwen3-coder-next-q4-k-m",
                 "text-agent-qwen35-9b",
                 "text-code-north-mini",
                 "text-agent-ornith-35b",
@@ -710,7 +746,7 @@ enum GuideRegistry {
             title: "Agent Onboard",
             commandPaths: [["agent", "onboard"]],
             models: [
-                "text-code-qwen3",
+                "text-code-qwen3-coder-next-q4-k-m",
                 "text-agent-qwen35-9b",
                 "text-code-north-mini",
                 "text-agent-ornith-35b",
@@ -736,7 +772,7 @@ enum GuideRegistry {
             title: "Agent Start",
             commandPaths: [["agent", "start"]],
             models: [
-                "text-code-qwen3",
+                "text-code-qwen3-coder-next-q4-k-m",
                 "text-agent-qwen35-9b",
                 "text-code-north-mini",
                 "text-agent-ornith-35b",
@@ -760,7 +796,7 @@ enum GuideRegistry {
 
     static func validate(model: String?, for topic: GuideTopic) throws {
         guard let model else { return }
-        let normalized = model.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+        let normalized = ManagedModelID.canonicalID(model.trimmingCharacters(in: .whitespacesAndNewlines).lowercased())
         guard !normalized.isEmpty else { return }
         guard topic.models.contains(normalized) else {
             let supported = topic.models.isEmpty ? "none" : topic.models.joined(separator: ", ")

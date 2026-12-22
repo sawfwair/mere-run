@@ -1,6 +1,6 @@
-# Psi
+# GLM-4.7-Flash
 
-Psi/GLM-4.7 chat runtime.
+Local GLM-4.7-Flash chat runtime. The manifest family key remains `psi`.
 
 - `GLM47FlashConfig.swift`: typed model configuration.
 - `GLM47Tokenizer.swift`: tokenizer loading and chat encoding.

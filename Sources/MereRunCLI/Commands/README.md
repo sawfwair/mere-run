@@ -8,6 +8,8 @@ This directory owns the public CLI surface.
 - `speech synthesize` owns profiles, optional reference transcription, progress,
   and receipts. AudioTTS resolves models; AudioCore validates synthesis and
   publishes completed audio through the shared operation.
+- `speech route` reads a recorded conversation and calls local inference
+  servers. The servers own model loading, inference admission, and residency.
 - `video generate` translates flags and compound arguments into Core video
   options. Keep model defaults and compatibility in `VideoGenerationOptions`
   and `VideoGenerationPlan`. `VideoGenerationOperation` owns execution; the CLI

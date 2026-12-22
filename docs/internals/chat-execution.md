@@ -66,9 +66,15 @@ separators, and retain typed tool references and error state in model history.
 
 `NativeChatRuntime` includes desktop-only GGUF and process-backed runtimes; the
 iOS app selects its on-device generators directly. Commands use the family
-selection rules, including the command-only Psi and Inkling runtimes. The API
+selection rules, including the command-only GLM-4.7-Flash and Inkling runtimes. The API
 selects its engine from the serving profile and passes its cache and batching
 settings to the same runtime factory.
+
+Each `NativeChatRuntime` stores an adapter that owns the generator and its
+model path. Use `BoundChatRuntimeAdapter` for a standard generator. A custom
+adapter can supply its own preparation, generation, diagnostics and cleanup.
+Keep the public factory signature stable. Callers that need a generator's
+specialized API can [request it by type](../repository-tour.md#accessing-a-native-chat-generator).
 
 `ChatGenerationOperation.run` validates the effective request and checks
 cancellation before and after generation. A CLI command keeps one runtime for

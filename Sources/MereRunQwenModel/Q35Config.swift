@@ -182,11 +182,21 @@ public struct Q35TextConfig: Codable, Sendable, Hashable {
     }
 
     public init(from decoder: Decoder) throws {
+        try self.init(from: decoder, aceMusicDiffusion: false)
+    }
+
+    package init(from decoder: Decoder, aceMusicDiffusion: Bool) throws {
         let container = try decoder.container(keyedBy: CodingKeys.self)
 
-        self.modelType = try container.decode(String.self, forKey: .modelType)
+        let modelType = aceMusicDiffusion ? "qwen3_5_text" : try container.decode(String.self, forKey: .modelType)
+        self.modelType = modelType
         self.hiddenSize = try container.decode(Int.self, forKey: .hiddenSize)
         self.numHiddenLayers = try container.decode(Int.self, forKey: .numHiddenLayers)
+        if aceMusicDiffusion, numHiddenLayers != 24 {
+            throw DecodingError.dataCorruptedError(
+                forKey: .numHiddenLayers, in: container, debugDescription: "Flash DiT requires 24 layers."
+            )
+        }
 
         let decodedIntermediateSize = try container.decodeIfPresent(Int.self, forKey: .intermediateSize)
         let decodedSharedIntermediateSize = try container.decodeIfPresent(Int.self, forKey: .sharedExpertIntermediateSize)
@@ -216,7 +226,11 @@ public struct Q35TextConfig: Codable, Sendable, Hashable {
         // the residual stream a few percent per layer and compounds into
         // repetition-biased logits by mid-stack.
         self.normTopKProb = try container.decodeIfPresent(Bool.self, forKey: .normTopKProb) ?? true
-        self.layerTypes = try container.decode([String].self, forKey: .layerTypes)
+        self.layerTypes = aceMusicDiffusion
+            ? (0..<24).map { $0 % 4 == 3 ? "full_attention" : "linear_attention" }
+            : try container.decode([String].self, forKey: .layerTypes).map {
+                $0 == "indexed_attention" && Self.usesQwen4Architecture(modelType) ? "full_attention" : $0
+            }
         self.mlpOnlyLayers = try container.decodeIfPresent([Int].self, forKey: .mlpOnlyLayers) ?? []
         self.linearNumValueHeads = try container.decode(Int.self, forKey: .linearNumValueHeads)
         self.linearNumKeyHeads = try container.decode(Int.self, forKey: .linearNumKeyHeads)
@@ -225,10 +239,10 @@ public struct Q35TextConfig: Codable, Sendable, Hashable {
         self.linearConvKernelDim = try container.decode(Int.self, forKey: .linearConvKernelDim)
         self.maxPositionEmbeddings = try container.decode(Int.self, forKey: .maxPositionEmbeddings)
         self.rmsNormEps = try container.decode(Float.self, forKey: .rmsNormEps)
-        self.attnOutputGate = try container.decodeIfPresent(Bool.self, forKey: .attnOutputGate)
-            ?? self.modelType.hasPrefix("qwen4_exp")
-        self.attentionBias = try container.decode(Bool.self, forKey: .attentionBias)
-        self.attentionDropout = try container.decode(Float.self, forKey: .attentionDropout)
+        self.attnOutputGate = aceMusicDiffusion ? true : try container.decodeIfPresent(Bool.self, forKey: .attnOutputGate)
+            ?? Self.usesQwen4Architecture(modelType)
+        self.attentionBias = aceMusicDiffusion ? false : try container.decode(Bool.self, forKey: .attentionBias)
+        self.attentionDropout = aceMusicDiffusion ? 0 : try container.decode(Float.self, forKey: .attentionDropout)
         self.fullAttentionInterval = try container.decodeIfPresent(Int.self, forKey: .fullAttentionInterval)
         self.outputGateType = try container.decodeIfPresent(String.self, forKey: .outputGateType) ?? "silu"
         self.hyperConnectionCount = try container.decodeIfPresent(Int.self, forKey: .hyperConnectionCount) ?? 1
@@ -249,7 +263,7 @@ public struct Q35TextConfig: Codable, Sendable, Hashable {
         self.indexerBudget = try container.decodeIfPresent(Int.self, forKey: .indexerBudget) ?? 0
         self.indexerCompressionRatio = try container.decodeIfPresent(Int.self, forKey: .indexerCompressionRatio) ?? 1
         self.mtp = try container.decodeIfPresent(Q35MTPConfig.self, forKey: .mtp)
-        self.vocabSize = try container.decode(Int.self, forKey: .vocabSize)
+        self.vocabSize = aceMusicDiffusion ? 0 : try container.decode(Int.self, forKey: .vocabSize)
         self.eosTokenId = try container.decodeIfPresent(Int.self, forKey: .eosTokenId)
         self.ropeParameters = try container.decode(Q35RopeParameters.self, forKey: .ropeParameters)
     }
@@ -311,6 +325,14 @@ public struct Q35TextConfig: Codable, Sendable, Hashable {
     public var isQwen4Exp: Bool {
         modelType.hasPrefix("qwen4_exp")
     }
+
+    package var usesQwen4Architecture: Bool {
+        Self.usesQwen4Architecture(modelType)
+    }
+
+    private static func usesQwen4Architecture(_ modelType: String) -> Bool {
+        modelType == "qwen4_moe_text" || modelType == "qwen4_moe" || modelType.hasPrefix("qwen4_exp")
+    }
 }
 
 public struct Q35VisionConfig: Codable, Sendable, Hashable {
@@ -364,6 +386,10 @@ public struct Q35Config: Codable, Sendable, Hashable {
     public let textConfig: Q35TextConfig
     public let visionConfig: Q35VisionConfig?
 
+    package var usesReleasedQwen4: Bool {
+        modelType == "qwen4_moe" || textConfig.modelType == "qwen4_moe_text"
+    }
+
     private enum CodingKeys: String, CodingKey {
         case modelType = "model_type"
         case architectures
@@ -404,6 +430,24 @@ public struct Q35Config: Codable, Sendable, Hashable {
         } else {
             self.quantization = try container.decodeIfPresent(Q35QuantizationConfig.self, forKey: .quantizationConfig)
         }
+    }
+
+    package init(haruTextConfig text: Q35TextConfig) {
+        self.init(runtimeTextConfig: text, modelType: "haru")
+    }
+
+    package init(runtimeTextConfig text: Q35TextConfig, modelType: String) {
+        self.modelType = modelType
+        architectures = []
+        tieWordEmbeddings = true
+        eosTokenIds = text.eosTokenId.map { [$0] } ?? []
+        imageTokenId = nil
+        videoTokenId = nil
+        visionStartTokenId = nil
+        visionEndTokenId = nil
+        quantization = nil
+        textConfig = text
+        visionConfig = nil
     }
 
     private static func decodeTokenIDsIfPresent(

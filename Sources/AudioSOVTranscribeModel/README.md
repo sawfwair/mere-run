@@ -5,6 +5,10 @@ DFlash draft model, and greedy target verification for SOV-Transcribe-1.
 `MereRunGemmaModel` owns the Gemma 4 target decoder. `AudioSTT/SOVTranscribe`
 owns checkpoint loading, tokenizer boundaries, audio preparation, and requests.
 
+SOV-Omni-1-Mini shares the Whisper encoder implementation and loads its own
+encoder weights. `SOVOmniProjector.swift` stacks eight frames, zero-pads the
+final stack, and applies the trained two-layer SwiGLU projector.
+
 The draft uses raw target embedding rows and outputs after the configured
 zero-based target layers. Sliding draft layers are causal within the block;
 full draft layers are bidirectional. Only verified target context enters draft

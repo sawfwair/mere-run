@@ -3,6 +3,28 @@ import XCTest
 @testable import MereRunCore
 
 final class Q35DFlash2DefaultTests: XCTestCase {
+    func testLoRADraftingRequiresExplicitOptIn() {
+        XCTAssertFalse(Q35Generator.dflash2LoRAEnabled(environment: [:]))
+        XCTAssertTrue(Q35Generator.dflash2LoRAEnabled(environment: ["MERERUN_Q35_DFLASH2_LORA": "1"]))
+    }
+
+    func testAdaptiveDraftingRequiresExplicitOptIn() {
+        XCTAssertFalse(Q35Generator.adaptiveDFlash2Enabled(environment: [:]))
+        XCTAssertFalse(Q35Generator.adaptiveDFlash2Enabled(environment: ["MERERUN_Q35_DFLASH2_ADAPTIVE": "0"]))
+        XCTAssertTrue(Q35Generator.adaptiveDFlash2Enabled(environment: ["MERERUN_Q35_DFLASH2_ADAPTIVE": "1"]))
+        let control = ["MERERUN_Q35_DFLASH2_ADAPTIVE": "calibrate-only"]
+        XCTAssertTrue(Q35Generator.dflash2CalibrationEnabled(environment: control))
+        XCTAssertFalse(Q35Generator.adaptiveDFlash2Enabled(environment: control))
+    }
+
+    func testDraftPrefixReuseDefaultsOnWithLoRAAndRespectsOverrides() {
+        let flag = "MERERUN_Q35_DFLASH2_PREFIX_CACHE"
+        XCTAssertFalse(Q35Generator.dflash2PrefixCacheEnabled(hasLoRA: false, environment: [:]))
+        XCTAssertTrue(Q35Generator.dflash2PrefixCacheEnabled(hasLoRA: true, environment: [:]))
+        XCTAssertFalse(Q35Generator.dflash2PrefixCacheEnabled(hasLoRA: true, environment: [flag: "0"]))
+        XCTAssertTrue(Q35Generator.dflash2PrefixCacheEnabled(hasLoRA: false, environment: [flag: "1"]))
+    }
+
     func testAutomaticDraftRequiresQualifiedModelHardwareAndMemory() {
         let memory: UInt64 = 64 * 1_024 * 1_024 * 1_024
         XCTAssertTrue(Q35Generator.automaticDFlash2Enabled(

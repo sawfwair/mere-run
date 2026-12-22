@@ -4,11 +4,6 @@ import StudioKit
 import SwiftUI
 import UniformTypeIdentifiers
 
-// F1 token: the text/glyph color on an accent fill. Moves to MereRunTheme with the other v2 tokens.
-private let onAccent = MereRunTheme.dynamic(light: "FFFFFF", dark: "1B160A")
-// F1 token: the raised tile of a segmented control's selected segment.
-private let segmentedSelection = MereRunTheme.dynamic(light: "FFFFFF", dark: "3A362E")
-
 /// Video ▸ Subjects: the Project archetype for the SCAIL flow.
 ///
 /// A stage rail (Plan → Track → Animate) beside the current stage's board, over a job bar. The
@@ -304,11 +299,11 @@ struct StudioSCAILView: View {
                     if status == .done {
                         Image(systemName: "checkmark")
                             .font(.system(size: 9, weight: .bold))
-                            .foregroundStyle(onAccent)
+                            .foregroundStyle(MereRunTheme.onAccent)
                     } else {
                         Text(String(candidate.rawValue))
                             .font(.system(size: 11, weight: .semibold))
-                            .foregroundStyle(status == .todo ? MereRunTheme.textMuted : onAccent)
+                            .foregroundStyle(status == .todo ? MereRunTheme.textMuted : MereRunTheme.onAccent)
                     }
                 }
                 .frame(width: 20, height: 20)
@@ -377,7 +372,7 @@ struct StudioSCAILView: View {
         return HStack(alignment: .center, spacing: 12) {
             VStack(alignment: .leading, spacing: 2) {
                 Text(copy.title)
-                    .font(.system(size: 17, weight: .semibold, design: .serif))
+                    .font(MereRunTheme.displaySmallFont)
                     .foregroundStyle(MereRunTheme.textPrimary)
                 Text(copy.description)
                     .font(.system(size: 12.5))
@@ -1768,7 +1763,7 @@ private struct ProjectHairline: View {
     }
 }
 
-/// `btnPrimary`: 28pt, accent fill, radius 6, 13pt semibold on `onAccent`.
+/// `btnPrimary`: 28pt, accent fill, radius 6, 13pt semibold on `MereRunTheme.onAccent`.
 private struct ProjectPrimaryButton: View {
     let label: String
     let action: () -> Void
@@ -1783,7 +1778,7 @@ private struct ProjectPrimaryButton: View {
         Button(action: action) {
             Text(label)
                 .font(.system(size: 13, weight: .semibold))
-                .foregroundStyle(onAccent)
+                .foregroundStyle(MereRunTheme.onAccent)
                 .lineLimit(1)
                 .padding(.horizontal, 14)
                 .frame(height: 28)
@@ -1877,7 +1872,7 @@ private struct ProjectSegmented: View {
                         .frame(height: 24)
                         .background {
                             RoundedRectangle(cornerRadius: 5.5)
-                                .fill(selected ? segmentedSelection : Color.clear)
+                                .fill(selected ? MereRunTheme.segmentedSelection : Color.clear)
                                 .shadow(color: selected ? MereRunTheme.shadowColor : .clear, radius: 1, y: 1)
                         }
                         .contentShape(RoundedRectangle(cornerRadius: 5.5))

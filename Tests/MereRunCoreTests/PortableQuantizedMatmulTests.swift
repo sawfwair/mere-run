@@ -374,7 +374,7 @@ final class PortableQuantizedMatmulTests: MereRunCoreTestCase {
         XCTAssertLessThan(maxDiff, 0.0001)
     }
 
-    func testQ35SwitchLinearDenseBF16ExpertPathUsesSelectedBatchedMatmul() throws {
+    func testQ35SwitchLinearDenseBF16ExpertPathMatchesSelectedBatchedMatmul() throws {
         let weight = MLXArray([
             1.0, 2.0, 3.0,
             4.0, 5.0, 6.0,

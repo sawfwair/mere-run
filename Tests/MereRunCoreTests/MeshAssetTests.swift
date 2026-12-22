@@ -1,8 +1,17 @@
 import Foundation
+import MereRun3D
 import MereRunCore
 import XCTest
 
 final class MeshAssetTests: XCTestCase {
+    func testNormalizesSmallNonzeroTriangleAreas() {
+        let normals = MeshNormals.generate(
+            vertices: [0, 0, 0, 0.00003, 0, 0, 0, 0.00003, 0, 1, 1, 1],
+            indices: [0, 1, 2]
+        )
+        XCTAssertEqual(normals, [0, 0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 0])
+    }
+
     func testGeneratesNormalsAndBounds() throws {
         let mesh = try triangleMesh(normals: false)
         let generated = try mesh.withGeneratedNormals()

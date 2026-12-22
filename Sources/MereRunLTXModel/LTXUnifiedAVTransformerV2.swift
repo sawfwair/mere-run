@@ -46,7 +46,7 @@ package final class LTXUnifiedAVTransformerV2: Module, LTXUnifiedAVTransformerRu
     private var activeTextProjectionCache: LTXV2TextProjectionCache?
     private var activeTeaCacheController: LTXTeaCacheController?
     private var activeTeaCacheRequest: LTXTeaCacheRequest?
-    let videoFeedForwardBias: Bool
+    let checkpointKind: LTXUnifiedAVTransformerCheckpointKind
 
     @ModuleInfo(key: "patchify_proj") package var patchifyProj: Linear
     @ModuleInfo(key: "keyframes_abs_pos_embedding") package var keyframesAbsPosEmbedding: MLXArray
@@ -69,7 +69,7 @@ package final class LTXUnifiedAVTransformerV2: Module, LTXUnifiedAVTransformerRu
     @ModuleInfo(key: "audio_norm_out") package var audioNormOut: LayerNorm
 
     package init(checkpointKind: LTXUnifiedAVTransformerCheckpointKind = .ltx25) {
-        self.videoFeedForwardBias = checkpointKind.videoFeedForwardBias
+        self.checkpointKind = checkpointKind
         self._patchifyProj.wrappedValue = Linear(128, videoDim, bias: true)
         self._keyframesAbsPosEmbedding.wrappedValue = MLX.zeros([1, videoDim], dtype: .float32)
         self._audioPatchifyProj.wrappedValue = Linear(128, audioDim, bias: true)
@@ -110,16 +110,20 @@ package final class LTXUnifiedAVTransformerV2: Module, LTXUnifiedAVTransformerRu
         super.init()
     }
 
+    // Preserve the schedule precision through phase calculation. The timestep
+    // embedder casts the sinusoidal features to the hidden dtype afterwards.
+    private func scaledTimesteps(_ values: MLXArray, multiplier: Float? = nil) -> MLXArray {
+        values.reshaped(-1) * MLXArray(multiplier ?? timestepScaleMultiplier).asType(values.dtype)
+    }
+
     package func prepareTextProjectionCache(
         videoContext: MLXArray,
         audioContext: MLXArray,
         timestep: MLXArray,
         audioSigma: MLXArray
     ) -> LTXV2TextProjectionCache {
-        let videoSigma = timestep.asType(.bfloat16).reshaped(-1)
-        let typedAudioSigma = audioSigma.asType(.bfloat16).reshaped(-1)
-        let scaledVideoSigma = videoSigma * MLXArray(timestepScaleMultiplier).asType(.bfloat16)
-        let scaledAudioSigma = typedAudioSigma * MLXArray(timestepScaleMultiplier).asType(.bfloat16)
+        let scaledVideoSigma = scaledTimesteps(timestep)
+        let scaledAudioSigma = scaledTimesteps(audioSigma)
         let (videoPromptParams, _) = promptAdalnSingle(
             timestep: scaledVideoSigma,
             hiddenDType: .bfloat16
@@ -178,9 +182,13 @@ package final class LTXUnifiedAVTransformerV2: Module, LTXUnifiedAVTransformerRu
         videoCrossRope: (cos: MLXArray, sin: MLXArray),
         audioCrossRope: (cos: MLXArray, sin: MLXArray),
         audioSigma: MLXArray,
-        perturbation: LTXAudioToVideoPerturbation
+        perturbation: LTXAudioToVideoPerturbation,
+        guidanceStep: LTXGuidanceStep? = nil
     ) -> (videoVelocity: MLXArray, audioVelocity: MLXArray) {
         let parityIO = LTXAudioToVideoParityIO()
+        let canShare = checkpointKind == .ltx25 && parityIO.outputPrefix == nil
+            && activeTeaCacheController == nil && execution == .eager
+        let step = canShare ? guidanceStep : nil
         let parityForwardIndex = parityForwardCount
         parityForwardCount += 1
         func paritySave(_ array: MLXArray, _ name: String) {
@@ -200,23 +208,29 @@ package final class LTXUnifiedAVTransformerV2: Module, LTXUnifiedAVTransformerRu
         var audioX = audioPatchifyProj(audioLatent.asType(.bfloat16))
         paritySave(videoX, "patchified_video")
         paritySave(audioX, "patchified_audio")
-        let videoSigma = timestep.asType(videoX.dtype).reshaped(-1)
-        let audioSigma = audioSigma.asType(audioX.dtype).reshaped(-1)
-        let scaledVideoSigma = videoSigma * MLXArray(timestepScaleMultiplier).asType(videoSigma.dtype)
-        let scaledAudioSigma = audioSigma * MLXArray(timestepScaleMultiplier).asType(audioSigma.dtype)
-        let scaledA2VGate = audioSigma * MLXArray(avCaTimestepScaleMultiplier).asType(audioSigma.dtype)
-        let scaledV2AGate = videoSigma * MLXArray(avCaTimestepScaleMultiplier).asType(videoSigma.dtype)
+        let scaledVideoSigma = scaledTimesteps(timestep)
+        let scaledAudioSigma = scaledTimesteps(audioSigma)
+        let scaledA2VGate = scaledTimesteps(audioSigma, multiplier: avCaTimestepScaleMultiplier)
+        let scaledV2AGate = scaledTimesteps(timestep, multiplier: avCaTimestepScaleMultiplier)
 
-        let (videoAdalnParams, videoEmbedded): (MLXArray, MLXArray)
-        let (avCaVideoParams, _): (MLXArray, MLXArray)
-        if let videoTimesteps {
-            let scaled = videoTimesteps.asType(videoX.dtype) * MLXArray(timestepScaleMultiplier).asType(videoX.dtype)
-            let videoFlat = scaled.reshaped(-1)
+        let (videoAdalnParams, videoEmbedded, avCaVideoParams): LTXGuidanceStep.Modulation
+        if let modulation = step?.modulation {
+            (videoAdalnParams, videoEmbedded, avCaVideoParams) = modulation
+        } else if let videoTimesteps {
+            let compact = canShare && Device.defaultDevice().deviceType == .gpu
+                && LTXGuidanceStep.isUniform(videoTimesteps)
+            // Keep a matrix-sized tile so the BF16 projection stays on the same
+            // GEMM path. A single-row GEMV uses a different reduction order.
+            let videoFlat = scaledTimesteps(compact ? videoTimesteps[0..., 0..<256] : videoTimesteps)
             let adaln = adalnSingle(timestep: videoFlat, hiddenDType: videoX.dtype)
-            videoAdalnParams = adaln.0.reshaped(videoBatch, videoTokens, -1)
-            videoEmbedded = adaln.1.reshaped(videoBatch, videoTokens, -1)
             let avCa = avCaVideoScaleShiftAdalnSingle(timestep: videoFlat, hiddenDType: videoX.dtype)
-            avCaVideoParams = avCa.0.reshaped(videoBatch, videoTokens, -1)
+            func rows(_ value: MLXArray) -> MLXArray {
+                compact ? value[0..<1, 0...] : value.reshaped(videoBatch, videoTokens, -1)
+            }
+            videoAdalnParams = rows(adaln.0)
+            videoEmbedded = rows(adaln.1)
+            avCaVideoParams = rows(avCa.0)
+            step?.modulation = (videoAdalnParams, videoEmbedded, avCaVideoParams)
         } else {
             (videoAdalnParams, videoEmbedded) = adalnSingle(timestep: scaledVideoSigma, hiddenDType: videoX.dtype)
             (avCaVideoParams, _) = avCaVideoScaleShiftAdalnSingle(timestep: scaledVideoSigma, hiddenDType: videoX.dtype)
@@ -225,8 +239,7 @@ package final class LTXUnifiedAVTransformerV2: Module, LTXUnifiedAVTransformerRu
         let (audioAdalnParams, audioEmbedded): (MLXArray, MLXArray)
         let (avCaAudioParams, _): (MLXArray, MLXArray)
         if let audioTimesteps {
-            let scaled = audioTimesteps.asType(audioX.dtype) * MLXArray(timestepScaleMultiplier).asType(audioX.dtype)
-            let audioFlat = scaled.reshaped(-1)
+            let audioFlat = scaledTimesteps(audioTimesteps)
             let adaln = audioAdalnSingle(timestep: audioFlat, hiddenDType: audioX.dtype)
             audioAdalnParams = adaln.0.reshaped(audioBatch, audioTokens, -1)
             audioEmbedded = adaln.1.reshaped(audioBatch, audioTokens, -1)
@@ -286,7 +299,17 @@ package final class LTXUnifiedAVTransformerV2: Module, LTXUnifiedAVTransformerRu
             audioX = blockInputAudio + audioResidual
         case .compute:
             let evalEvery = Int(ProcessInfo.processInfo.environment["LTX2_DIT_EVAL_EVERY"] ?? "8") ?? 8
-            for (index, block) in transformerBlocks.enumerated() {
+            let kernels = canShare && videoX.dtype == .bfloat16 && videoTokens >= 1_024
+                && Device.defaultDevice().deviceType == .gpu ? LTXVideoBlockKernels() : nil
+            let blockRope = kernels?.frequencies(videoRope) ?? videoRope
+            let crossRope = kernels?.frequencies(videoCrossRope) ?? videoCrossRope
+            let resume = step?.resume(for: perturbation, videoContext: videoContext, audioContext: audioContext)
+            if let resume { (videoX, audioX) = resume.hidden }
+            for index in (resume?.index ?? 0)..<transformerBlocks.count {
+                if index == step?.split, perturbation == .none {
+                    step?.capture(videoContext: videoContext, audioContext: audioContext, hidden: (videoX, audioX))
+                }
+                let block = transformerBlocks[index]
                 let skipsVideoSelfAttention = perturbation.skippedVideoSelfAttentionBlocks.contains(index)
                 let skipsAudioSelfAttention = perturbation.skippedAudioSelfAttentionBlocks.contains(index)
                 let videoTextProjection = activeTextProjectionCache?.video[index]
@@ -334,15 +357,16 @@ package final class LTXUnifiedAVTransformerV2: Module, LTXUnifiedAVTransformerRu
                         audioTextEmbeds: audioContext.asType(audioX.dtype),
                         videoTextProjection: videoTextProjection,
                         audioTextProjection: audioTextProjection,
-                        videoRope: videoRope,
+                        videoRope: blockRope,
                         videoSelfAttentionMask: videoSelfAttentionMask,
                         audioRope: audioRope,
-                        videoCrossRope: videoCrossRope,
+                        videoCrossRope: crossRope,
                         audioCrossRope: audioCrossRope,
                         skipVideoSelfAttention: skipsVideoSelfAttention,
                         skipAudioSelfAttention: skipsAudioSelfAttention,
                         skipAudioToVideoCrossAttention: perturbation.skipsAudioToVideoCrossAttention,
                         skipVideoToAudioCrossAttention: perturbation.skipsVideoToAudioCrossAttention,
+                        kernels: kernels,
                         debugSave: index == 0 ? { array, name in
                             paritySave(array, "block0_\(name)")
                         } : nil
@@ -405,14 +429,11 @@ package final class LTXUnifiedAVTransformerV2: Module, LTXUnifiedAVTransformerRu
                 + videoKeyframesMask.asType(video.dtype)
                     * keyframesAbsPosEmbedding.asType(video.dtype)
         }
-        let sigma = timestep.asType(video.dtype).reshaped(-1)
-        let scaledSigma = sigma * MLXArray(timestepScaleMultiplier).asType(video.dtype)
+        let scaledSigma = scaledTimesteps(timestep)
         let adalnParams: MLXArray
         let embedded: MLXArray
         if let videoTimesteps {
-            let scaled = videoTimesteps.asType(video.dtype)
-                * MLXArray(timestepScaleMultiplier).asType(video.dtype)
-            let values = adalnSingle(timestep: scaled.reshaped(-1), hiddenDType: video.dtype)
+            let values = adalnSingle(timestep: scaledTimesteps(videoTimesteps), hiddenDType: video.dtype)
             adalnParams = values.0.reshaped(batch, tokens, -1)
             embedded = values.1.reshaped(batch, tokens, -1)
         } else {

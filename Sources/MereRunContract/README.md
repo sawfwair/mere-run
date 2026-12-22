@@ -15,6 +15,17 @@ second copy of the command surface.
 Studio validation. Numeric capability ranges remain display hints; they do not
 replace runtime constraints.
 
+`MereRunEnvironmentRegistry` (`MereRunEnvironmentRegistry.swift`,
+`MereRunEnvironmentCatalog.swift`, and `MereRunEnvironmentCatalog+Qwen.swift`)
+holds the canonical registry of `MERERUN_*` environment variables and dynamic
+prefixes (`MERERUN_SECRET_*`, `MERERUN_TEST_*`), their categories, expected
+value kinds, and secret redaction rules. It covers only what the `mere.run`
+process reads, and a variable's value kind must match how its reader parses it.
+The CLI audits process environments at startup to warn on likely typos or invalid
+values and surfaces active overrides in `mere.run status` and `/runtime/status`.
+`MereRunEnvironmentRegistryTests` enforces that every production `MERERUN_*`
+variable literal stays registered.
+
 To change a capability, open its `CommandCapabilityCatalog+<family>.swift` file.
 Model benchmark definitions have their own file. Shared receipt and progress
 options belong to `CommandCapabilityCatalog+Options.swift`; typed text and video
@@ -83,6 +94,14 @@ After changing options, regenerate the shell's derived constants with
 continue to read the live command declarations.
 
 ## Runtime families
+
+`TextChatFamily(managedModel:)` and `resolveFamily` recognize a listed
+model's current and previous IDs without a runtime lookup for the alias.
+Keep the families in the catalog canonical.
+Register renames once in [`MereRunModelIDs`](../MereRunModelIDs/KnownModelID.swift),
+which also backs `ManagedModelID`. A previously serialized catalog keeps any
+old names it lists explicitly. Unlisted models, paths and repository names
+still go to the caller's identifier with their original spelling.
 
 A capability that loads a model declares `routing`
 (`CommandCapabilityRouting.swift`): the `families` of code paths that can run

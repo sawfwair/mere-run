@@ -1,4 +1,5 @@
 import Foundation
+import MereRunCore
 
 extension APIServerContract {
     static func optionalPositiveIntField(_ rawValue: String?, field: String) throws -> Int? {
@@ -12,7 +13,7 @@ extension APIServerContract {
     }
 
     static func normalizedModelID(_ rawValue: String?, defaultID: String) -> String {
-        normalizedOptional(rawValue) ?? defaultID
+        ManagedModelID.canonicalID(normalizedOptional(rawValue) ?? defaultID)
     }
 
     static func normalizedOptional(_ rawValue: String?) -> String? {

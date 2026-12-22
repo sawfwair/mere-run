@@ -112,6 +112,11 @@ final class StudioPromptBindingCoverageTests: XCTestCase {
         assertPair(whistle, "--keyword", "Studio")
     }
 
+    func testTranscribeSendsCohereTranscriptMode() throws {
+        let argv = try arguments(.listen, model: "speech-asr-cohere-transcribe-2-nano", ["--cohere-mode": .text("clean")])
+        assertPair(argv, "--cohere-mode", "clean")
+    }
+
     func testVideoGenerateSendsLoRAsAndPromptEnhancement() throws {
         let argv = try arguments(.video, model: "video-ltx25-full-bf16", [
             "--enhance-prompt": .flag(true),

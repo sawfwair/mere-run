@@ -3,7 +3,7 @@ import MereRunCore
 
 /// Resource paths and validation for Qwen3-ASR models
 public struct Qwen3ASRResources: Sendable, Hashable {
-    public static let defaultModelId = "speech-asr-qwen3"
+    public static let defaultModelId = ManagedModelID.qwen3ASR.rawValue
     public static let defaultRepoId = "mlx-community/Qwen3-ASR-1.7B-8bit"
     public static let defaultRevision = "main"
     public static let sampleRate = 16000

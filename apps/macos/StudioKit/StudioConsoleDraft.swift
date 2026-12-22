@@ -217,6 +217,9 @@ package enum StudioConsoleCommand {
                 return "\(option.label) (\(option.flag)) is required."
             }
         }
+        if ["music.ace", "music.ace-serve"].contains(capability.id), draft[CommandFlags.MusicAce.acceptModelLicense].flag != true {
+            return "Accept the ACE Music V1 Flash Community License Agreement before generating."
+        }
         for option in capability.options where carries(option, in: draft) {
             for value in values(option, in: draft) {
                 if option.kind == .integer, Int(value) == nil {
@@ -240,6 +243,14 @@ package enum StudioConsoleCommand {
                 let label = capability.options.first { $0.flag == flag }?.label ?? flag
                 return "\(label) \(issue.message)."
             }
+        }
+        if capability.id == "image.decompose" {
+            do {
+                _ = try ImageLayerPlan(
+                    specification: draft.text("--prompt"), count: Int(draft.text("--num-layers")),
+                    boxes: values(capability.options.first { $0.flag == "--box" }, in: draft)
+                )
+            } catch { return error.localizedDescription }
         }
         if let message = StudioCommandChecks.message(for: capability, draft: draft) { return message }
         // A launch waits for the CLI's answer about a command line only it can place.
@@ -357,6 +368,12 @@ package enum StudioConsoleCommand {
         command.imageMaskPath = value("--mask").isEmpty ? nil : value("--mask")
         command.imageOutpaint = value("--outpaint").isEmpty ? nil : value("--outpaint")
         command.imageMaskFeather = Int(value("--mask-feather"))
+        if template.id == .imageUpscale {
+            command.imageUpscaleScale = Int(value("--scale"))
+            command.imageUpscaleCreativity = Int(value("--creativity"))
+            command.modelRoot = value("--model-path")
+            command.quiet = draft["--quiet"].flag == true
+        }
         command.loraPath = value("--lora")
         command.loraScale = Double(value("--lora-scale")) ?? 1
         command.maxTokens = Int(value("--max-tokens")) ?? 0

@@ -192,7 +192,9 @@ public final class ModelStorageManager {
         let identityOwners = ownersByIdentity(ownerFiles)
         let garbagePlan = try garbageCollectionPlan(references: references, limitingTo: nil)
 
-        let models = try modelIDs.map { id in
+        var seen: Set<String> = []
+        let ids = modelIDs.map(ManagedModelID.canonicalID).filter { seen.insert($0).inserted }
+        let models = try ids.map { id in
             try modelUsage(
                 id: id,
                 ownerFiles: ownerFiles,
@@ -220,8 +222,9 @@ public final class ModelStorageManager {
     }
 
     public func cacheUnitsReferenced(by owner: String) throws -> [URL] {
+        let canonical = ManagedModelID.canonicalID(owner)
         let units = try symlinkReferences()
-            .filter { $0.owner == owner }
+            .filter { $0.owner == canonical }
             .compactMap(\.cacheUnit)
         return uniqueURLs(units)
     }
@@ -271,7 +274,7 @@ public final class ModelStorageManager {
         externalOwnerFiles: [String: [FileIdentity: FileRecord]],
         identityOwners: [FileIdentity: Set<String>]
     ) throws -> ModelStorageModelUsage {
-        let installURL = modelsDirectory.appendingPathComponent(id, isDirectory: true)
+        let installURL = MereRunModelPaths.modelDir(id, in: modelsDirectory, fileManager: fileManager)
         let installed = fileManager.fileExists(atPath: installURL.path)
         guard installed else {
             return ModelStorageModelUsage(
@@ -500,7 +503,7 @@ public final class ModelStorageManager {
 
         if includeLocalFiles {
             for id in ManagedModelCatalog.allSpecs.map(\.id) {
-                let root = modelsDirectory.appendingPathComponent(id, isDirectory: true)
+                let root = MereRunModelPaths.modelDir(id, in: modelsDirectory, fileManager: fileManager)
                 for record in fileRecords(at: root) {
                     result[id, default: [:]][record.identity] = record
                 }
@@ -531,10 +534,11 @@ public final class ModelStorageManager {
             let modelsPath = Self.pathKey(modelsDirectory)
             let relative = String(linkPath.dropFirst(modelsPath.count + 1))
             let first = relative.split(separator: "/").first.map(String.init) ?? relative
-            if first == CodeGenResources.managedRelativePath {
-                return ModelResolver.ModelID.qwen3Code.rawValue
+            if first.hasSuffix(".gguf"),
+               let id = ManagedModelID(rawValue: String(first.dropLast(5))) {
+                return id.rawValue
             }
-            return first
+            return ManagedModelID.canonicalID(first)
         }
         let linkPath = Self.pathKey(link)
         let applicationSupportPath = Self.pathKey(applicationSupportDirectory)

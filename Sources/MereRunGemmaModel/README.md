@@ -26,8 +26,12 @@ embedder. See [the user guide](../../docs/runtime/embeddinggemma2.md).
   `Gemma4Experts.swift`, and `Gemma4DecoderLayer.swift`: model stages.
 - `Gemma4LanguageModel.swift`: embeddings, per-layer inputs, shared KV routing,
   hidden-state capture, and logits.
-- `Gemma4TextCausalLM.swift`, `Gemma4VisionEmbeddings.swift`, and
-  `Gemma4UnifiedCausalLM.swift`: text and multimodal forward paths.
+- `Gemma4TextCausalLM.swift`, `Gemma4VisionEmbeddings.swift`, `Gemma4AudioEmbeddings.swift`,
+  and `Gemma4UnifiedCausalLM.swift`: text and multimodal forward paths.
+- `Gemma4AcousticProjectorConfig.swift` and `Gemma4AcousticProjector.swift`:
+  multi-layer gated sub-pixel (`Gemma4GatedAcousticSubPixelProjector`) and
+  fixed-length Perceiver (`Gemma4AcousticPrefixProjector`) audio projectors
+  from Parakeet encoder taps into Gemma 4 embedding space.
 - `Gemma4AttentionCache.swift`, `Gemma4FullKVCache.swift`, and
   `Gemma4SlidingKVCache.swift`: cache protocols, allocation, forks, and batching.
 - `Gemma4ForwardAttentionCache.swift`: the query position and attention context
@@ -69,6 +73,9 @@ per-layer inputs, RMS scales, softcapping, and MoE routing arithmetic unchanged.
 Fusion and compiled segments must invalidate when source modules or captured
 parameters change, including LoRA injection and requantization. Fused decode
 kernels and compiled segments retain their explicit opt-in policies.
+The managed 12B Q4 inference path can prepare shared projection storage
+before its first forward pass. The existing source modules keep their layout
+and receive contiguous row views of the fused affine tensors.
 
 MTP reads target KV state without appending to it. Core verifies each emitted
 token against the target model and restores a retained prefix after rejection.

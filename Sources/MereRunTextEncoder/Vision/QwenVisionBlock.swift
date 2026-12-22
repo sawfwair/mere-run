@@ -4,26 +4,26 @@ import MLXNN
 
 final class QwenVisionBlock: Module {
   let blockIndex: Int
-  @ModuleInfo(key: "norm1") private var norm1: LayerNorm
-  @ModuleInfo(key: "norm2") private var norm2: LayerNorm
+  @ModuleInfo(key: "norm1") private var norm1: any UnaryLayer
+  @ModuleInfo(key: "norm2") private var norm2: any UnaryLayer
   @ModuleInfo(key: "attn") private var attention: QwenVisionAttention
   @ModuleInfo(key: "mlp") private var mlp: QwenVisionMLP
 
-  init(configuration: QwenVisionConfiguration, blockIndex: Int) {
+  init(configuration: QwenVisionConfiguration, blockIndex: Int, attentionScale: Float) {
     self.blockIndex = blockIndex
-    self._norm1.wrappedValue = LayerNorm(
-      dimensions: configuration.embedDim,
-      eps: configuration.eps,
-      affine: true,
-      bias: configuration.normBias
+    func norm() -> any UnaryLayer {
+      if configuration.usesRMSNorm {
+        return RMSNorm(dimensions: configuration.embedDim, eps: configuration.eps)
+      }
+      return LayerNorm(dimensions: configuration.embedDim, eps: configuration.eps, bias: configuration.normBias)
+    }
+    self._norm1.wrappedValue = norm()
+    self._norm2.wrappedValue = norm()
+    self._attention.wrappedValue = QwenVisionAttention(
+      embedDim: configuration.embedDim,
+      numHeads: configuration.numHeads,
+      scale: attentionScale
     )
-    self._norm2.wrappedValue = LayerNorm(
-      dimensions: configuration.embedDim,
-      eps: configuration.eps,
-      affine: true,
-      bias: configuration.normBias
-    )
-    self._attention.wrappedValue = QwenVisionAttention(embedDim: configuration.embedDim, numHeads: configuration.numHeads)
     let hiddenDim = configuration.mlpHiddenDim
     self._mlp.wrappedValue = QwenVisionMLP(
       dim: configuration.embedDim,

@@ -1,21 +1,59 @@
 import Foundation
 
-public enum RuntimeServingEngine: String, Codable, CaseIterable, Hashable, Sendable {
-    case textCode = "text-code"
-    case textChatKlein = "text-chat-klein"
-    case textChatGemma4 = "text-chat-gemma4"
-    case textChatDiffusionGemma = "text-chat-diffusiongemma"
-    case textChatInkling2 = "text-chat-inkling2"
-    case textChatFlint = "text-chat-flint"
-    case textChatKolibri = "text-chat-kolibri"
-    case textChatLaguna = "text-chat-laguna"
-    case textChatQ36 = "text-chat-q36"
-    case textChatQ35 = "text-chat-q35"
-    case textChatLFM2 = "text-chat-lfm2"
-    case textChatDeepseekV4Flash = "text-chat-deepseek-v4-flash"
-    case textChatMuseGlimmer = "text-chat-muse-glimmer"
-    case textChatNemotronH = "text-chat-nemotron-h"
-    case textChatNemotronOmni = "text-chat-nemotron-omni"
+public struct RuntimeServingEngine: RawRepresentable, Codable, CaseIterable, Hashable, Sendable, CustomStringConvertible {
+    package enum Known: String, CaseIterable, Sendable {
+        case textCode = "text-code"
+        case textChatKlein = "text-chat-klein"
+        case textChatGemma4 = "text-chat-gemma4"
+        case textChatDiffusionGemma = "text-chat-diffusiongemma"
+        case textChatInkling2 = "text-chat-inkling2"
+        case textChatNemoChonk = "text-chat-nemochonk"
+        case textChatFlint = "text-chat-flint"
+        case textChatKolibri = "text-chat-kolibri"
+        case textChatLaguna = "text-chat-laguna"
+        case textChatQ36 = "text-chat-q36"
+        case textChatQ35 = "text-chat-q35"
+        case textChatLFM2 = "text-chat-lfm2"
+        case textChatLFM3 = "text-chat-lfm3"
+        case textChatDeepseekV4Flash = "text-chat-deepseek-v4-flash"
+        case textChatMuseGlimmer = "text-chat-muse-glimmer"
+        case textChatNemotronH = "text-chat-nemotron-h"
+        case textChatNemotronOmni = "text-chat-nemotron-omni"
+    }
+
+    package let known: Known
+
+    public var rawValue: String { known.rawValue }
+    public var description: String { String(describing: known) }
+
+    public init?(rawValue: String) {
+        guard let known = Known(rawValue: rawValue) else { return nil }
+        self.init(known)
+    }
+
+    private init(_ known: Known) {
+        self.known = known
+    }
+
+    public static let allCases = Known.allCases.map(Self.init)
+
+    public static let textCode = Self(.textCode)
+    public static let textChatKlein = Self(.textChatKlein)
+    public static let textChatGemma4 = Self(.textChatGemma4)
+    public static let textChatDiffusionGemma = Self(.textChatDiffusionGemma)
+    public static let textChatInkling2 = Self(.textChatInkling2)
+    public static let textChatNemoChonk = Self(.textChatNemoChonk)
+    public static let textChatFlint = Self(.textChatFlint)
+    public static let textChatKolibri = Self(.textChatKolibri)
+    public static let textChatLaguna = Self(.textChatLaguna)
+    public static let textChatQ36 = Self(.textChatQ36)
+    public static let textChatQ35 = Self(.textChatQ35)
+    public static let textChatLFM2 = Self(.textChatLFM2)
+    public static let textChatLFM3 = Self(.textChatLFM3)
+    public static let textChatDeepseekV4Flash = Self(.textChatDeepseekV4Flash)
+    public static let textChatMuseGlimmer = Self(.textChatMuseGlimmer)
+    public static let textChatNemotronH = Self(.textChatNemotronH)
+    public static let textChatNemotronOmni = Self(.textChatNemotronOmni)
 
     public var canonical: RuntimeServingEngine {
         switch self {
@@ -295,6 +333,18 @@ public struct RuntimeModelSettingsDocument: Codable, Equatable, Sendable {
         self.version = version
         self.models = models
     }
+
+    /// Prefer settings explicitly saved under the current name if a file contains both.
+    fileprivate var normalized: Self {
+        var result = models.mapValues(\.normalized)
+        for key in models.keys.sorted() {
+            let id = ManagedModelID.canonicalID(key)
+            if id != key, let previous = result.removeValue(forKey: key), result[id] == nil {
+                result[id] = previous
+            }
+        }
+        return Self(version: version, models: result)
+    }
 }
 
 public enum RuntimeModelSettingsError: LocalizedError, Equatable {
@@ -354,10 +404,7 @@ public struct RuntimeModelSettingsStore {
         }
         let data = try Data(contentsOf: url)
         let document = try JSONDecoder().decode(RuntimeModelSettingsDocument.self, from: data)
-        return RuntimeModelSettingsDocument(
-            version: document.version,
-            models: document.models.mapValues(\.normalized)
-        )
+        return document.normalized
     }
 
     public func save(_ document: RuntimeModelSettingsDocument) throws {
@@ -365,16 +412,12 @@ public struct RuntimeModelSettingsStore {
         try fileManager.createDirectory(at: parent, withIntermediateDirectories: true)
         let encoder = JSONEncoder()
         encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
-        let normalized = RuntimeModelSettingsDocument(
-            version: document.version,
-            models: document.models.mapValues(\.normalized)
-        )
-        let data = try encoder.encode(normalized)
+        let data = try encoder.encode(document.normalized)
         try data.write(to: url, options: .atomic)
     }
 
     public func settings(for modelID: String) throws -> RuntimeModelSettings {
-        try load().models[modelID] ?? RuntimeModelSettings()
+        try load().models[ManagedModelID.canonicalID(modelID)] ?? RuntimeModelSettings()
     }
 
     public func writeSettings(_ settings: RuntimeModelSettings, for modelID: String) throws {
@@ -394,7 +437,7 @@ public struct RuntimeModelSettingsStore {
     public func resolveModelID(aliasOrID: String, defaultModelID: String) throws -> String {
         let requested = aliasOrID.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !requested.isEmpty else {
-            return defaultModelID
+            return ManagedModelID.canonicalID(defaultModelID)
         }
 
         let document = try load()
@@ -424,7 +467,7 @@ public extension ManagedModelSpec {
 
     var isAPISidecarRuntimeModel: Bool {
         switch validationKind {
-        case .flux1, .flux2Klein, .zimageTurbo, .hidreamO1, .krea2, .ideogram4SDNQ,
+        case .flux1, .flux2Klein, .zimageTurbo, .hidreamO1, .krea2, .ideogram4SDNQ, .ideogram46,
              .qwen3TTS, .breezeTTS, .drama3TTS, .phononTTS, .qwen3ASR, .parakeet, .qwen3Embedding:
             return true
         default:

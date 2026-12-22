@@ -8,6 +8,43 @@ import MereRunMLXTestSupport
 @testable import MereRunQwenModel
 
 final class Q38DiskNGramTableTests: MLXTestCase {
+    func testBF16ShardsPreserveRowsAndPrefetchOrder() throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: root) }
+        var keys: [String: String] = [:]
+        let rows = MLXArray(0..<Int32(32)).reshaped(8, 4).asType(.bfloat16)
+        for part in 0..<2 {
+            let key = "table.shard_\(part).weight"
+            let file = "part-\(part).safetensors"
+            keys[key] = file
+            try MLX.save(arrays: [key: rows[(4 * part)..<(4 * part + 4)]], url: root.appending(path: file))
+        }
+        let index = root.appending(path: "model.safetensors.index.json")
+        try JSONEncoder().encode(HFSafetensorsIndex(metadata: nil, weightMap: keys)).write(to: index)
+        let table = try Q38DiskNGramTable(indexURL: index, base: "table", layout: .bf16RowShards(2), dimensions: 4, minimumRowCount: 8)
+        let ids: [Int32] = [7, 4, 3, 4, 0]
+        let expected = rows.take(MLXArray(ids), axis: 0).asArray(Float.self)
+        XCTAssertEqual(table.lookup(ids).asArray(Float.self), expected)
+        XCTAssertEqual(table.prefetch(ids).materialize().asArray(Float.self), expected)
+        XCTAssertEqual(table.tableByteCount, 64)
+        XCTAssertThrowsError(try Q38DiskNGramTable(indexURL: index, base: "table", layout: .bf16RowShards(2), dimensions: 4, minimumRowCount: 9))
+    }
+
+    func testPerHeadTablesUseLogicalRowOffsets() throws {
+        let fixture = try Fixture(headTables: true)
+        defer { fixture.remove() }
+        let table = try fixture.load(layout: .headTables([3, 5]))
+        let rows = table.lookup([2, 3, 7, 0])
+        let expected = MLX.concatenated([
+            fixture.embeddings[0](MLXArray([Int32(2)])),
+            fixture.embeddings[1](MLXArray([Int32(0), 4])),
+            fixture.embeddings[0](MLXArray([Int32(0)])),
+        ], axis: 0)
+        XCTAssertEqual(rows.asArray(Float.self), expected.asArray(Float.self))
+        XCTAssertThrowsError(try fixture.load(layout: .headTables([4, 4])))
+    }
+
     func testDiskEmbeddingPreservesBatchedHashAndIncrementalHistory() throws {
         let fixture = try Fixture(rows: [17, 19])
         defer { fixture.remove() }
@@ -221,7 +258,7 @@ final class Q38DiskNGramTableTests: MLXTestCase {
         static let base = "language_model.model.layers.0.ple.ple_embedding.ngram_embedding"
 
         init(dtype: DType = .bfloat16, bits: Int = 4, omitBias: Bool = false, mismatchedRows: Bool = false,
-             rows: [Int] = [3, 5]) throws {
+             rows: [Int] = [3, 5], headTables: Bool = false) throws {
             MLXRandom.seed(104)
             root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
             try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
@@ -230,7 +267,7 @@ final class Q38DiskNGramTableTests: MLXTestCase {
             var weightMap: [String: String] = [:]
             var embeddings: [PreQuantizedEmbedding] = []
             for (part, rows) in rows.enumerated() {
-                let prefix = "\(Self.base).shard_\(part)"
+                let prefix = headTables ? "\(Self.base).\(part)" : "\(Self.base).shard_\(part)"
                 let (weight, scales, biases) = MLX.quantized(
                     MLXRandom.normal([rows, 160]).asType(dtype), groupSize: 32, bits: bits
                 )
@@ -253,10 +290,12 @@ final class Q38DiskNGramTableTests: MLXTestCase {
                 .write(to: root.appendingPathComponent("model.safetensors.index.json"))
         }
 
-        func load(minimumRows: Int = 8, dimensions: Int = 160) throws -> Q38DiskNGramTable {
+        func load(
+            minimumRows: Int = 8, dimensions: Int = 160, layout: Q38DiskNGramTable.Layout = .rowShards(2)
+        ) throws -> Q38DiskNGramTable {
             try Q38DiskNGramTable(
                 indexURL: root.appendingPathComponent("model.safetensors.index.json"),
-                base: Self.base, shardCount: 2, dimensions: dimensions, minimumRowCount: minimumRows
+                base: Self.base, layout: layout, dimensions: dimensions, minimumRowCount: minimumRows
             )
         }
 

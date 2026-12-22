@@ -7,16 +7,19 @@ import MereRunContract
 /// and name the contract family that runtime is.
 extension ModelFamilyIdentifier {
     static let imageProbes: [String: Probe] = [
+        "image.decompose": { model, _ in
+            MingDesignLayerResources.isLayerCheckpoint(URL(fileURLWithPath: model)) ? .family("ming-design-layer") : nil
+        },
         "image.generate": { model, _ in imageManifest(for: model).flatMap(imageGenerateFamily).map { .family($0) } },
         "image.train-lora": { model, _ in imageManifest(for: model).flatMap(imageTrainLoRAFamily).map { .family($0) } },
     ]
 
     /// The manifest both image commands load for `model`: an existing path first, then a
-    /// managed id, as `ImageGenerationModelSelection` orders them. A folder without a readable
-    /// manifest is unidentified; the command reports it when it runs.
+    /// managed id, as `ImageGenerationModelSelection` orders them.
     static func imageManifest(for model: String) -> MereRunModelManifest? {
-        switch ImageGenerationModelSelection(model) {
-        case .local(let root): return try? MereRunModelManifest.loadRequired(from: root)
+        let selection = ImageGenerationModelSelection(model)
+        switch selection {
+        case .local(let root): return try? selection.loadManifest(at: root)
         case .managed(let id): return MereRunModelManifest.template(for: id)
         case .unknown: return nil
         }
@@ -29,6 +32,7 @@ extension ModelFamilyIdentifier {
     static func imageGenerateFamily(_ manifest: MereRunModelManifest) -> String? {
         switch try? ImageGenerationBackend(manifest: manifest) {
         case .flux1: "flux1"
+        case .nemotronImage: "nemotron-image"
         case .miniMaxH3Image: "h3-image"
         case .flux3: "flux3"
         case .flux2Klein:
@@ -41,9 +45,10 @@ extension ModelFamilyIdentifier {
         case .hiDreamO1: "hidream"
         case .senseNovaU15: "sensenova"
         case .krea2: "krea"
-        case .ideogram4: "ideogram"
+        case .ideogram4: manifest.usesIdeogram46 ? "ideogram-4.6" : "ideogram"
         case .qwenImage21: manifest.tier == .turbo ? "qwen-21-turbo" : "qwen-21"
         case .qwenImageEdit: manifest.id == QwenImageEditRepository.lightning2511Id ? "qwen-edit-lightning" : "qwen-edit"
+        case .cosmos3Super: "cosmos3-super"
         case nil: nil
         }
     }

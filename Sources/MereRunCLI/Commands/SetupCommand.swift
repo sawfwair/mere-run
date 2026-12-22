@@ -456,7 +456,7 @@ struct SetupAgentRuntime {
     }
 
     static func recommendation(forManagedModelID modelID: String) -> MereRunAgentModelRecommendation? {
-        let normalized = modelID.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+        let normalized = ManagedModelID.canonicalID(modelID.trimmingCharacters(in: .whitespacesAndNewlines).lowercased())
         return MereRunAgentModelCatalog.allTierRecommendations(
             on: MereRunMachineProfile(
                 physicalMemoryBytes: 512 * 1_073_741_824,
@@ -507,10 +507,13 @@ struct SetupAgentRuntime {
                 "\(recommendation.displayName) does not have a cataloged API profile."
             )
         }
+        let isInklingMini = [Inkling2Resources.miniModelID, Inkling2Resources.miniQ8HeadModelID].contains(modelID)
         return try PiProviderModel(
             id: recommendation.id,
             name: "\(recommendation.displayName) (mere.run)",
-            profile: profile
+            profile: profile,
+            contextLimit: isInklingMini ? APIServe.defaultContextSize : nil,
+            outputLimit: isInklingMini ? 4_096 : nil
         )
     }
 }

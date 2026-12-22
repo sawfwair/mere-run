@@ -83,8 +83,10 @@ let linuxPackageSwiftSettings: [SwiftSetting] = isLinuxPackage
 let commonSwiftSettings: [SwiftSetting] = [
   .interoperabilityMode(.Cxx)
 ] + prebuiltMLXSwiftSettings + linuxPackageSwiftSettings
-let hasMediaIOTarget = packageDirectoryContainsSwiftSources("Sources/MediaIO")
-let hasMagentaRT2Binary = !isLinuxPackage && packagePathExists("vendor/magentart.xcframework")
+// Check known source files first. Recursive URL enumeration can block on
+// the macOS volume metadata service even for a local checkout.
+let hasMediaIOTarget = packagePathExists("Sources/MediaIO/AppleMediaAudioIO.swift")
+  || packageDirectoryContainsSwiftSources("Sources/MediaIO")
 
 func mlxDependency(_ name: String) -> [Target.Dependency] {
   useLinuxPrebuiltMLX ? [] : [.product(name: name, package: "mlx-swift")]
@@ -147,6 +149,12 @@ var products: [Product] = [
   .library(name: "MereRunQwenModel", targets: ["MereRunQwenModel"]),
   .library(name: "MereRunDecode", targets: ["MereRunDecode"]),
   .library(name: "MereRunCore", targets: ["MereRunCore"]),
+  .library(name: "MereRun3D", targets: ["MereRun3D"]),
+  .library(name: "MereRunGeo", targets: ["MereRunGeo"]),
+  .library(name: "MereRunMusic", targets: ["MereRunMusic"]),
+  .library(name: "MereRunTextUtilities", targets: ["MereRunTextUtilities"]),
+  .library(name: "MereRunVideo", targets: ["MereRunVideo"]),
+  .library(name: "MereRunVision", targets: ["MereRunVision"]),
   .library(name: "MereRunKVCache", targets: ["MereRunKVCache"]),
   .library(name: "AudioParakeetModel", targets: ["AudioParakeetModel"]),
   .library(name: "AudioQwen3TTSModel", targets: ["AudioQwen3TTSModel"]),
@@ -182,15 +190,14 @@ mereRunCoreDependencies.append(contentsOf: mlxDependency("MLXFFT"))
 mereRunCoreDependencies.append(contentsOf: mlxDependency("MLXNN"))
 mereRunCoreDependencies.append(contentsOf: mlxDependency("MLXOptimizers"))
 mereRunCoreDependencies.append(contentsOf: mlxDependency("MLXRandom"))
-mereRunCoreDependencies.append("AudioCore")
 mereRunCoreDependencies.append("MereRunAudioModels")
-mereRunCoreDependencies.append("MereRunSheetSageModel")
 mereRunCoreDependencies.append("MereRunH3Model")
 mereRunCoreDependencies.append("MereRunLagunaModel")
 mereRunCoreDependencies.append("MereRunModelKit")
 mereRunCoreDependencies.append("MereRunExecution")
 // Shared video plans consume the public quality, output-mode, and variant enums.
 mereRunCoreDependencies.append("MereRunContract")
+mereRunCoreDependencies.append("MereRunEnvironment")
 mereRunCoreDependencies.append("MereRunTensor")
 mereRunCoreDependencies.append("MereRunTextEncoder")
 mereRunCoreDependencies.append("MereRunLayaModel")
@@ -202,29 +209,19 @@ mereRunCoreDependencies.append("MereRunDecode")
 mereRunCoreDependencies.append("MereRunQwenModel")
 mereRunCoreDependencies.append("MereRunKolibriModel")
 mereRunCoreDependencies.append("MereRunFlintModel")
+mereRunCoreDependencies.append("MereRunNemoChonkModel")
 mereRunCoreDependencies.append("MereRunInkling2Model")
-mereRunCoreDependencies.append("MereRunUnlimitedOCRModel")
+mereRunCoreDependencies.append("MereRunLFM3Model")
 mereRunCoreDependencies.append("MereRunNemotronBoltModel")
 mereRunCoreDependencies.append("MereRunGemmaModel")
-mereRunCoreDependencies.append("MereRunCoreMLModel")
 mereRunCoreDependencies.append("MereRunLTXModel")
 mereRunCoreDependencies.append("AudioCodecs")
 mereRunCoreDependencies.append("AudioDrama3Model")
-mereRunCoreDependencies.append("AudioQwen3ASRModel")
+mereRunCoreDependencies.append("AudioHaruModel")
+mereRunCoreDependencies.append("AudioSOVTranscribeModel")
 mereRunCoreDependencies.append(.product(name: "Crypto", package: "swift-crypto"))
 mereRunCoreDependencies.append(.product(name: "Transformers", package: "swift-transformers"))
-if !isLinuxPackage {
-  mereRunCoreDependencies.append(
-    .product(
-      name: "CONNXRuntime",
-      package: "swift-onnxruntime",
-      condition: .when(platforms: [.macOS])
-    )
-  )
-  mereRunCoreDependencies.append(
-    .target(name: "COnnxRuntimeCoreML", condition: .when(platforms: [.macOS]))
-  )
-}
+
 
 if hasMediaIOTarget {
   targets.append(
@@ -249,7 +246,8 @@ if hasMediaIOTarget {
       swiftSettings: commonSwiftSettings
     )
   )
-  if packageDirectoryContainsSwiftSources("Sources/MediaIOSmoke") {
+  if packagePathExists("Sources/MediaIOSmoke/main.swift")
+    || packageDirectoryContainsSwiftSources("Sources/MediaIOSmoke") {
     targets.append(
       .executableTarget(
         name: "MediaIOSmoke",
@@ -287,17 +285,7 @@ if isLinuxPackage {
   // phone app.
   mereRunCoreDependencies.append(.target(name: "llama", condition: .when(platforms: [.macOS])))
 }
-if hasMagentaRT2Binary {
-  targets.append(
-    .binaryTarget(
-      name: "magentart",
-      path: "vendor/magentart.xcframework"
-    )
-  )
-  // The Magenta RT2 binary ships macOS slices only; iOS builds of the core
-  // exclude realtime music.
-  mereRunCoreDependencies.append(.target(name: "magentart", condition: .when(platforms: [.macOS])))
-}
+targets.append(.target(name: "CMereRunMagenta", path: "Sources/CMereRunMagenta"))
 if !isLinuxPackage {
   targets.append(
     .target(
@@ -334,7 +322,7 @@ if !isLinuxPackage {
   mereRunCoreLinkerSettings.append(.linkedFramework("IOKit", .when(platforms: [.macOS])))
 }
 
-var audioCodecsDependencies: [Target.Dependency] = mlxDependency("MLX")
+var audioCodecsDependencies: [Target.Dependency] = ["MereRunEnvironment"] + mlxDependency("MLX")
 if hasMediaIOTarget {
   audioCodecsDependencies.append("MediaIO")
 }
@@ -359,6 +347,12 @@ var mereRunCoreTestDependencies: [Target.Dependency] = [
   "MereRunGLiNERModel",
   "MereRunImageModels",
   "MereRunCore",
+  "MereRun3D",
+  "MereRunMusic",
+  "MereRunGeo",
+  "MereRunVision",
+  "MereRunTextUtilities",
+  "MereRunVideo",
   "AudioCore",
   "AudioCodecs",
   "AudioSTT",
@@ -387,6 +381,9 @@ audioRuntimeDependencies.append(contentsOf: mlxDependency("MLXNN"))
 audioRuntimeDependencies.append(contentsOf: mlxDependency("MLXRandom"))
 
 var mereRunCLIDependencies: [Target.Dependency] = [
+  "AudioDialogDCNModel",
+  "AudioFishRealtimeModel",
+  "MereRunEnvironment",
   "MereRunExecution",
   "MereRunAdmission",
   "MereRunResidency",
@@ -394,6 +391,12 @@ var mereRunCLIDependencies: [Target.Dependency] = [
   "MereRunEvaluation",
   "MereRunRelayKit",
   "MereRunCore",
+  "MereRun3D",
+  "MereRunMusic",
+  "MereRunGeo",
+  "MereRunVision",
+  "MereRunTextUtilities",
+  "MereRunVideo",
   "AudioCore",
   "AudioCodecs",
   "AudioSTT",
@@ -404,6 +407,9 @@ var mereRunCLIDependencies: [Target.Dependency] = [
 ]
 if hasMediaIOTarget {
   mereRunCLIDependencies.append("MediaIO")
+}
+if !isLinuxPackage {
+  mereRunCLIDependencies.append(.target(name: "MereRunMingModel", condition: .when(platforms: [.macOS])))
 }
 
 var mereRunAudioModelsDependencies: [Target.Dependency] = []
@@ -467,6 +473,16 @@ targets.append(
   )
 )
 targets.append(
+  .target(
+    name: "MereRunUnlimitedSVGModel",
+    dependencies: ["MereRunUnlimitedOCRModel", "MereRunKVCache"] + mlxDependency("MLX") + mlxDependency("MLXFast"),
+    path: "Sources/MereRunUnlimitedSVGModel",
+    exclude: ["README.md"],
+    swiftSettings: commonSwiftSettings,
+    linkerSettings: prebuiltMLXLinkerSettings
+  )
+)
+targets.append(
   .testTarget(
     name: "UnlimitedOCRRuntimeTests",
     dependencies: ["MereRunUnlimitedOCRModel", "MereRunMLXTestSupport"] + mlxDependency("MLX") + mlxDependency("MLXFast"),
@@ -476,6 +492,24 @@ targets.append(
     linkerSettings: prebuiltMLXLinkerSettings
   )
 )
+targets.append(
+  .target(
+    name: "MereRunNemoChonkModel",
+    dependencies: ["MereRunTensor"] + mlxDependency("MLX") + mlxDependency("MLXFast") + mlxDependency("MLXNN"),
+    path: "Sources/MereRunNemoChonkModel",
+    exclude: ["README.md"],
+    swiftSettings: commonSwiftSettings
+  )
+)
+targets.append(
+  .testTarget(
+    name: "NemoChonkRuntimeTests",
+    dependencies: ["MereRunNemoChonkModel", "MereRunMLXTestSupport"] + mlxDependency("MLX") + mlxDependency("MLXNN"),
+    path: "Tests/NemoChonkRuntimeTests",
+    swiftSettings: commonSwiftSettings
+  )
+)
+
 targets.append(
   .target(
     name: "MereRunFlintModel",
@@ -498,7 +532,7 @@ targets.append(
 targets.append(
   .target(
     name: "MereRunInkling2Model",
-    dependencies: mlxDependency("MLX"),
+    dependencies: ["MereRunEnvironment"] + mlxDependency("MLX"),
     path: "Sources/MereRunInkling2Model",
     exclude: ["README.md"],
     swiftSettings: commonSwiftSettings
@@ -514,7 +548,29 @@ targets.append(
   )
 )
 
-var mereRunLagunaModelDependencies: [Target.Dependency] = ["MereRunTensor", "MereRunGemmaModel", "MereRunDecode"]
+targets.append(
+  .target(
+    name: "MereRunLFM3Model",
+    dependencies: ["MereRunTensor", "MereRunDecode"] + mlxDependency("MLX"),
+    path: "Sources/MereRunLFM3Model",
+    exclude: ["README.md"],
+    swiftSettings: commonSwiftSettings
+  )
+)
+targets.append(
+  .testTarget(
+    name: "LFM3RuntimeTests",
+    dependencies: [
+      "MereRunLFM3Model", "MereRunMLXTestSupport", "MereRunDecode", "MereRunTensor",
+      .product(name: "Crypto", package: "swift-crypto")
+    ] + mlxDependency("MLX"),
+    path: "Tests/LFM3RuntimeTests",
+    swiftSettings: commonSwiftSettings,
+    linkerSettings: linuxNativeLinkerSettings
+  )
+)
+
+var mereRunLagunaModelDependencies: [Target.Dependency] = ["MereRunEnvironment", "MereRunTensor", "MereRunGemmaModel", "MereRunDecode"]
 mereRunLagunaModelDependencies.append(contentsOf: mlxDependency("MLX"))
 mereRunLagunaModelDependencies.append(contentsOf: mlxDependency("MLXFast"))
 mereRunLagunaModelDependencies.append(contentsOf: mlxDependency("MLXNN"))
@@ -539,7 +595,9 @@ targets.append(
   )
 )
 
-var mereRunGemmaModelDependencies: [Target.Dependency] = [.target(name: "MereRunTensor"), .target(name: "MereRunDecode")]
+var mereRunGemmaModelDependencies: [Target.Dependency] = [
+  .target(name: "MereRunEnvironment"), .target(name: "MereRunTensor"), .target(name: "MereRunDecode")
+]
 mereRunGemmaModelDependencies.append(contentsOf: mlxDependency("MLX"))
 mereRunGemmaModelDependencies.append(contentsOf: mlxDependency("MLXFast"))
 mereRunGemmaModelDependencies.append(contentsOf: mlxDependency("MLXNN"))
@@ -555,7 +613,10 @@ targets.append(
   )
 )
 
-var mereRunQwenModelDependencies: [Target.Dependency] = [.target(name: "MereRunTensor"), .target(name: "MereRunKVCache"), .target(name: "MereRunTextEncoder")]
+var mereRunQwenModelDependencies: [Target.Dependency] = [
+  .target(name: "MereRunEnvironment"), .target(name: "MereRunTensor"), .target(name: "MereRunKVCache"),
+  .target(name: "MereRunTextEncoder")
+]
 mereRunQwenModelDependencies.append(contentsOf: mlxDependency("MLX"))
 mereRunQwenModelDependencies.append(contentsOf: mlxDependency("MLXFast"))
 mereRunQwenModelDependencies.append(contentsOf: mlxDependency("MLXNN"))
@@ -565,7 +626,7 @@ targets.append(
     name: "MereRunQwenModel",
     dependencies: mereRunQwenModelDependencies,
     path: "Sources/MereRunQwenModel",
-    exclude: ["README.md"],
+    exclude: ["README.md", "NativeMetal/README.md"],
     swiftSettings: commonSwiftSettings
   )
 )
@@ -612,6 +673,53 @@ targets.append(
 
 targets.append(
   .target(
+    name: "AudioHaruModel",
+    dependencies: ["MereRunQwenModel", "MereRunKVCache"]
+      + mlxDependency("MLX") + mlxDependency("MLXFast") + mlxDependency("MLXNN") + mlxDependency("MLXRandom"),
+    path: "Sources/AudioHaruModel",
+    exclude: ["README.md"],
+    swiftSettings: commonSwiftSettings
+  )
+)
+targets.append(
+  .testTarget(
+    name: "HaruRuntimeTests",
+    dependencies: ["AudioHaruModel", "MereRunMLXTestSupport"]
+      + mlxDependency("MLX") + mlxDependency("MLXNN"),
+    path: "Tests/HaruRuntimeTests",
+    resources: [.copy("Fixtures")],
+    swiftSettings: commonSwiftSettings
+  )
+)
+
+targets.append(
+  .target(
+    name: "AudioDialogDCNModel",
+    dependencies: [
+      .product(name: "Hub", package: "swift-transformers"),
+      .product(name: "Tokenizers", package: "swift-transformers")
+    ],
+    path: "Sources/AudioDialogDCNModel",
+    exclude: ["README.md"],
+    swiftSettings: commonSwiftSettings
+  )
+)
+
+targets.append(
+  .target(
+    name: "AudioFishRealtimeModel",
+    dependencies: ["AudioCodecs", "AudioDrama3Model", "MereRunQwenModel",
+                   .product(name: "Crypto", package: "swift-crypto"),
+                   .product(name: "Tokenizers", package: "swift-transformers")]
+      + mlxDependency("MLX") + mlxDependency("MLXFast") + mlxDependency("MLXNN"),
+    path: "Sources/AudioFishRealtimeModel",
+    exclude: ["README.md"],
+    swiftSettings: commonSwiftSettings
+  )
+)
+
+targets.append(
+  .target(
     name: "AudioDrama3Model",
     dependencies: ["MereRunQwenModel", "MereRunKVCache", "MereRunTensor"]
       + mlxDependency("MLX") + mlxDependency("MLXFast") + mlxDependency("MLXNN") + mlxDependency("MLXRandom"),
@@ -644,7 +752,7 @@ targets.append(
 targets.append(
   .target(
     name: "MereRunTensor",
-    dependencies: [.target(name: "MereRunModelKit")]
+    dependencies: [.target(name: "MereRunEnvironment"), .target(name: "MereRunModelKit")]
       + mlxDependency("MLX") + mlxDependency("MLXFast") + mlxDependency("MLXNN"),
     path: "Sources/MereRunTensor",
     exclude: ["README.md"],
@@ -696,18 +804,46 @@ targets.append(
 targets.append(
   .target(
     name: "MereRunImageModels",
-    dependencies: [.target(name: "MereRunTensor")]
+    dependencies: [.target(name: "MereRunEnvironment"), .target(name: "MereRunTensor")]
       + mlxDependency("MLX") + mlxDependency("MLXFast") + mlxDependency("MLXNN") + mlxDependency("MLXRandom"),
     path: "Sources/MereRunImageModels",
     exclude: [
       "README.md",
       "Flux2/Transformer/README.md",
+      "Ideogram/README.md",
       "Idol/README.md",
       "QwenImage21/README.md",
       "ZImage/README.md",
       "ZImage/Transformer/README.md",
       "VAE/README.md"
     ],
+    swiftSettings: commonSwiftSettings
+  )
+)
+
+if !isLinuxPackage {
+  targets.append(
+    .target(
+      name: "MereRunMingModel",
+      dependencies: [
+        .target(name: "MereRunQwenModel"),
+        .target(name: "MereRunTextEncoder"),
+        .product(name: "Hub", package: "swift-transformers"),
+        .product(name: "Tokenizers", package: "swift-transformers")
+      ] + mlxDependency("MLX") + mlxDependency("MLXFast") + mlxDependency("MLXNN") + mlxDependency("MLXRandom"),
+      path: "Sources/MereRunMingModel",
+      exclude: ["README.md"],
+      swiftSettings: commonSwiftSettings
+    )
+  )
+}
+
+targets.append(
+  .target(
+    name: "AudioCohereASRModel",
+    dependencies: ["MereRunKVCache"] + mlxDependency("MLX") + mlxDependency("MLXNN"),
+    path: "Sources/AudioCohereASRModel",
+    exclude: ["README.md"],
     swiftSettings: commonSwiftSettings
   )
 )
@@ -812,7 +948,7 @@ targets.append(
 targets.append(
   .target(
     name: "AudioQwen3ASRModel",
-    dependencies: [.target(name: "MereRunKVCache")]
+    dependencies: [.target(name: "MereRunEnvironment"), .target(name: "MereRunKVCache")]
       + mlxDependency("MLX") + mlxDependency("MLXFast") + mlxDependency("MLXNN"),
     path: "Sources/AudioQwen3ASRModel",
     exclude: ["README.md"],
@@ -833,8 +969,25 @@ targets.append(
 
 targets.append(
   .target(
-    name: "MereRunContract",
+    name: "MereRunEnvironment",
     dependencies: [],
+    path: "Sources/MereRunEnvironment",
+    exclude: ["README.md"]
+  )
+)
+
+targets.append(
+  .target(
+    name: "MereRunModelIDs",
+    dependencies: [],
+    path: "Sources/MereRunModelIDs"
+  )
+)
+
+targets.append(
+  .target(
+    name: "MereRunContract",
+    dependencies: ["MereRunModelIDs"],
     path: "Sources/MereRunContract",
     exclude: [
       "README.md"
@@ -889,7 +1042,7 @@ targets.append(
 targets.append(
   .target(
     name: "MereRunModelKit",
-    dependencies: [.product(name: "Crypto", package: "swift-crypto")],
+    dependencies: ["MereRunModelIDs", .product(name: "Crypto", package: "swift-crypto")],
     path: "Sources/MereRunModelKit",
     exclude: ["README.md"]
   )
@@ -901,89 +1054,56 @@ targets.append(
     dependencies: mereRunCoreDependencies,
     path: "Sources/MereRunCore",
     exclude: [
-      "README.md",
       "ACEStep/README.md",
-      "ACEStep/Model/README.md",
-      "ACEStep/VAE/README.md",
-      "APBWE/README.md",
-      "Asset3D/README.md",
       "CodeGen/README.md",
       "Cosmos3/README.md",
       "Decode/README.md",
       "DeepseekV4Flash/README.md",
       "DiffusionGemma/README.md",
-      "DepthAnything3/README.md",
-      "FaceAnalysis/README.md",
-      "FalconPerception/README.md",
+      "Flint/README.md",
       "Flux1/README.md",
       "Flux2Klein/README.md",
       "Flux3/README.md",
       "Gemma4/README.md",
-      "Embeddings/README.md",
-      "GLiNER/README.md",
-      "Geometry/README.md",
       "HiDreamO1/README.md",
       "Ideogram4/README.md",
       "Inkling/README.md",
       "Inkling2/README.md",
-      "InstantMesh/README.md",
       "Krea2/README.md",
-      "Laguna/README.md",
-      "Flint/README.md",
-      "MuScriptor/README.md",
-      "MuseGlimmer/README.md",
-      "NemotronH/README.md",
-      "NemotronBolt/README.md",
-      "NemotronOmni/README.md",
       "LFM2/README.md",
-      "LightOnOCR/README.md",
-      "UnlimitedOCR/README.md",
+      "LFM3/README.md",
       "LTX/README.md",
+      "Laguna/README.md",
       "LoRA/README.md",
-      "MagentaRT2/README.md",
       "MLX/README.md",
-      "MMAudio/README.md",
-      "MultimodalEmbeddings/README.md",
+      "Mirage/README.md",
       "MiniMaxH3/README.md",
       "MiniMaxH3Image/README.md",
-      "MiniMaxMusic3/README.md",
-      "YuE2/README.md",
-      "PrivacyFilter/README.md",
-      "Laya/README.md",
-      "Clef/README.md",
-      "D1/README.md",
-      "RoFormer/README.md",
-      "UniverSR/README.md",
-      "Pose/README.md",
-      "OpticalFlow/README.md",
-      "OlmoEarth/README.md",
+      "MultimodalEmbeddings/README.md",
+      "MuseGlimmer/README.md",
+      "NemoChonk/README.md",
+      "NemotronBolt/README.md",
+      "NemotronH/README.md",
+      "NemotronImage/README.md",
+      "NemotronOmni/README.md",
       "Psi/README.md",
       "Q35/README.md",
       "Quantization/README.md",
-      "MarigoldV2/README.md",
-      "QwenImageEdit/README.md",
       "QwenImage21/README.md",
       "QwenImageEdit/Model/Transformer/README.md",
       "QwenImageEdit/Model/VAE/README.md",
-      "SAM3/README.md",
+      "QwenImageEdit/README.md",
+      "README.md",
+      "DeFormer/README.md",
+      "RoFormer/README.md",
       "SenseNovaU15/README.md",
-      "SCAIL2/README.md",
       "Support/README.md",
-      "TESSERA/README.md",
-      "Trellis2/README.md",
-      "Idol/README.md",
-      "TerraMindFire/README.md",
-      "TerraMindFlood/README.md",
-      "TripoSR/README.md",
       "VLM/README.md",
-      "VideoDepth/README.md",
-      "VideoDepth/VDA/README.md",
-      "VisionGeometry/MoGe2/README.md",
-      "Wan2/README.md",
       "Woosh/README.md",
-      "ZImageI2L/README.md",
       "ZImageI2L/Model/README.md",
+      "ZImageI2L/README.md",
       "ZImageTurbo/README.md",
+      "ZImageTurbo/Tokenizer/README.md",
       "ZImageTurbo/Util/README.md"
     ],
     resources: [
@@ -991,6 +1111,261 @@ targets.append(
     ],
     swiftSettings: commonSwiftSettings,
     linkerSettings: mereRunCoreLinkerSettings
+  )
+)
+
+var mereRun3DDependencies: [Target.Dependency] = ["MereRunCore"]
+mereRun3DDependencies.append(contentsOf: mlxDependency("MLX"))
+mereRun3DDependencies.append(contentsOf: mlxDependency("MLXFast"))
+mereRun3DDependencies.append(contentsOf: mlxDependency("MLXNN"))
+mereRun3DDependencies.append(contentsOf: mlxDependency("MLXRandom"))
+mereRun3DDependencies.append(.product(name: "Crypto", package: "swift-crypto"))
+if hasMediaIOTarget {
+  mereRun3DDependencies.append("MediaIO")
+}
+var mereRun3DLinkerSettings: [LinkerSetting] = linuxNativeLinkerSettings
+if !isLinuxPackage {
+  mereRun3DLinkerSettings.append(.linkedFramework("Metal"))
+  mereRun3DLinkerSettings.append(.linkedFramework("Vision"))
+  mereRun3DLinkerSettings.append(.linkedFramework("ImageIO"))
+  mereRun3DLinkerSettings.append(.linkedFramework("CoreVideo"))
+}
+targets.append(
+  .target(
+    name: "MereRun3D",
+    dependencies: mereRun3DDependencies,
+    path: "Sources/MereRun3D",
+    exclude: [
+      "README.md",
+      "Asset3D/README.md",
+      "DepthAnything3/README.md",
+      "FLiTo/README.md",
+      "Geometry/README.md",
+      "Idol/README.md",
+      "InstantMesh/README.md",
+      "MarigoldV2/README.md",
+      "Trellis2/README.md",
+      "TripoSR/README.md",
+      "VideoDepth/README.md",
+      "VideoDepth/VDA/README.md",
+      "VisionGeometry/MoGe2/README.md"
+    ],
+    swiftSettings: commonSwiftSettings,
+    linkerSettings: mereRun3DLinkerSettings
+  )
+)
+
+var mereRunMusicDependencies: [Target.Dependency] = [
+  "MereRunCore",
+  "MereRunExecution",
+  "AudioCore",
+  "AudioCodecs",
+  "MereRunAudioModels",
+  "MereRunSheetSageModel"
+]
+mereRunMusicDependencies.append(contentsOf: mlxDependency("MLX"))
+mereRunMusicDependencies.append(contentsOf: mlxDependency("MLXFast"))
+mereRunMusicDependencies.append(contentsOf: mlxDependency("MLXFFT"))
+mereRunMusicDependencies.append(contentsOf: mlxDependency("MLXNN"))
+mereRunMusicDependencies.append(contentsOf: mlxDependency("MLXOptimizers"))
+mereRunMusicDependencies.append(contentsOf: mlxDependency("MLXRandom"))
+mereRunMusicDependencies.append(.product(name: "Crypto", package: "swift-crypto"))
+mereRunMusicDependencies.append(.product(name: "Transformers", package: "swift-transformers"))
+if hasMediaIOTarget {
+  mereRunMusicDependencies.append("MediaIO")
+}
+mereRunMusicDependencies.append(.target(name: "CMereRunMagenta", condition: .when(platforms: [.macOS])))
+var mereRunMusicLinkerSettings: [LinkerSetting] = linuxNativeLinkerSettings
+if !isLinuxPackage {
+  mereRunMusicLinkerSettings.append(.linkedFramework("Metal"))
+  mereRunMusicLinkerSettings.append(.linkedFramework("Accelerate"))
+}
+targets.append(
+  .target(
+    name: "MereRunMusic",
+    dependencies: mereRunMusicDependencies,
+    path: "Sources/MereRunMusic",
+    exclude: [
+      "README.md",
+      "ACEMusic/README.md",
+      "ACEStep/Model/README.md",
+      "ACEStep/README.md",
+      "ACEStep/VAE/README.md",
+      "APBWE/README.md",
+      "MMAudio/README.md",
+      "MagentaRT2/README.md",
+      "MagentaRT3/README.md",
+      "MiniMaxMusic3/README.md",
+      "MuScriptor/README.md",
+      "DeFormer/README.md",
+      "RoFormer/README.md",
+      "UniverSR/README.md",
+      "Woosh/README.md",
+      "YuE2/README.md"
+    ],
+    swiftSettings: commonSwiftSettings,
+    linkerSettings: mereRunMusicLinkerSettings
+  )
+)
+
+var mereRunGeoDependencies: [Target.Dependency] = ["MereRunCore"]
+mereRunGeoDependencies.append(contentsOf: mlxDependency("MLX"))
+mereRunGeoDependencies.append(contentsOf: mlxDependency("MLXFast"))
+mereRunGeoDependencies.append(contentsOf: mlxDependency("MLXNN"))
+targets.append(
+  .target(
+    name: "MereRunGeo",
+    dependencies: mereRunGeoDependencies,
+    path: "Sources/MereRunGeo",
+    exclude: [
+      "OlmoEarth/README.md",
+      "README.md",
+      "TESSERA/README.md",
+      "TerraMindFire/README.md",
+      "TerraMindFlood/README.md"
+    ],
+    swiftSettings: commonSwiftSettings,
+    linkerSettings: linuxNativeLinkerSettings
+  )
+)
+
+var mereRunVisionDependencies: [Target.Dependency] = [
+  "MereRunEnvironment",
+  "MereRunCore",
+  "MereRunDecode",
+  "MereRunQwenModel",
+  "MereRunUnlimitedOCRModel",
+  "MereRunUnlimitedSVGModel"
+]
+mereRunVisionDependencies.append(contentsOf: mlxDependency("MLX"))
+mereRunVisionDependencies.append(contentsOf: mlxDependency("MLXFast"))
+mereRunVisionDependencies.append(contentsOf: mlxDependency("MLXNN"))
+mereRunVisionDependencies.append(contentsOf: mlxDependency("MLXRandom"))
+mereRunVisionDependencies.append(.product(name: "Crypto", package: "swift-crypto"))
+mereRunVisionDependencies.append(.product(name: "Transformers", package: "swift-transformers"))
+if hasMediaIOTarget {
+  mereRunVisionDependencies.append("MediaIO")
+}
+if !isLinuxPackage {
+  mereRunVisionDependencies.append(
+    .product(
+      name: "CONNXRuntime",
+      package: "swift-onnxruntime",
+      condition: .when(platforms: [.macOS])
+    )
+  )
+  mereRunVisionDependencies.append(
+    .target(name: "COnnxRuntimeCoreML", condition: .when(platforms: [.macOS]))
+  )
+}
+var mereRunVisionLinkerSettings: [LinkerSetting] = linuxNativeLinkerSettings
+if !isLinuxPackage {
+  mereRunVisionLinkerSettings.append(.linkedFramework("Metal"))
+  mereRunVisionLinkerSettings.append(.linkedFramework("Vision"))
+  mereRunVisionLinkerSettings.append(.linkedFramework("ImageIO"))
+  mereRunVisionLinkerSettings.append(.linkedFramework("CoreVideo"))
+  mereRunVisionLinkerSettings.append(.linkedFramework("AVFoundation"))
+}
+targets.append(
+  .target(
+    name: "MereRunVision",
+    dependencies: mereRunVisionDependencies,
+    path: "Sources/MereRunVision",
+    exclude: [
+      "Clairic/README.md",
+      "FaceAnalysis/README.md",
+      "FalconPerception/README.md",
+      "LightOnOCR/README.md",
+      "OpticalFlow/README.md",
+      "Pose/README.md",
+      "README.md",
+      "SAM3/README.md",
+      "UnlimitedOCR/README.md",
+      "UnlimitedSVG/README.md"
+    ],
+    swiftSettings: commonSwiftSettings,
+    linkerSettings: mereRunVisionLinkerSettings
+  )
+)
+
+var mereRunTextUtilitiesDependencies: [Target.Dependency] = [
+  "MereRunCore",
+  "AudioCodecs",
+  "AudioQwen3ASRModel",
+  "MereRunCoreMLModel",
+  "MereRunD1Model",
+  "MereRunGLiNERModel",
+  "MereRunLayaModel",
+  "MereRunQwenModel",
+  "MereRunTensor"
+]
+mereRunTextUtilitiesDependencies.append(contentsOf: mlxDependency("MLX"))
+mereRunTextUtilitiesDependencies.append(contentsOf: mlxDependency("MLXFast"))
+mereRunTextUtilitiesDependencies.append(contentsOf: mlxDependency("MLXNN"))
+mereRunTextUtilitiesDependencies.append(contentsOf: mlxDependency("MLXRandom"))
+mereRunTextUtilitiesDependencies.append(.product(name: "Transformers", package: "swift-transformers"))
+if hasMediaIOTarget {
+  mereRunTextUtilitiesDependencies.append("MediaIO")
+}
+targets.append(
+  .target(
+    name: "MereRunTextUtilities",
+    dependencies: mereRunTextUtilitiesDependencies,
+    path: "Sources/MereRunTextUtilities",
+    exclude: [
+      "Clef/README.md",
+      "D1/README.md",
+      "Embeddings/README.md",
+      "GLiNER/README.md",
+      "Laya/README.md",
+      "NemotronDecision/README.md",
+      "PrivacyFilter/README.md",
+      "README.md"
+    ],
+    swiftSettings: commonSwiftSettings,
+    linkerSettings: linuxNativeLinkerSettings
+  )
+)
+
+var mereRunVideoDependencies: [Target.Dependency] = [
+  "MereRunEnvironment",
+  "MereRunCore",
+  "MereRunVision",
+  "MereRunContract",
+  "AudioCodecs"
+]
+mereRunVideoDependencies.append(contentsOf: mlxDependency("MLX"))
+mereRunVideoDependencies.append(contentsOf: mlxDependency("MLXFast"))
+mereRunVideoDependencies.append(contentsOf: mlxDependency("MLXNN"))
+mereRunVideoDependencies.append(contentsOf: mlxDependency("MLXRandom"))
+mereRunVideoDependencies.append(.product(name: "Transformers", package: "swift-transformers"))
+if hasMediaIOTarget {
+  mereRunVideoDependencies.append("MediaIO")
+}
+var mereRunVideoLinkerSettings: [LinkerSetting] = linuxNativeLinkerSettings
+if !isLinuxPackage {
+  mereRunVideoLinkerSettings.append(.linkedFramework("Metal"))
+  mereRunVideoLinkerSettings.append(.linkedFramework("Accelerate"))
+  mereRunVideoLinkerSettings.append(.linkedFramework("IOKit", .when(platforms: [.macOS])))
+}
+targets.append(
+  .target(
+    name: "MereRunVideo",
+    dependencies: mereRunVideoDependencies,
+    path: "Sources/MereRunVideo",
+    exclude: [
+      "Cosmos3/README.md",
+      "LTX/README.md",
+      "MiniMaxH3/README.md",
+      "README.md",
+      "SCAIL2/README.md",
+      "Wan2/README.md"
+    ],
+    resources: [
+      .process("Resources")
+    ],
+    swiftSettings: commonSwiftSettings,
+    linkerSettings: mereRunVideoLinkerSettings
   )
 )
 
@@ -1020,7 +1395,7 @@ targets.append(
 targets.append(
   .target(
     name: "AudioSTT",
-    dependencies: ["AudioSOVTranscribeModel", .product(name: "Crypto", package: "swift-crypto")] + audioRuntimeDependencies + (hasMediaIOTarget ? ["MediaIO"] : []) + ["AudioNemotronTranscribeModel", "AudioQwen3ASRModel", "AudioSortformer", "AudioParakeetModel", "AudioWhistleModel"],
+    dependencies: ["AudioCohereASRModel", "AudioSOVTranscribeModel", "MereRunEnvironment", .product(name: "Crypto", package: "swift-crypto")] + audioRuntimeDependencies + (hasMediaIOTarget ? ["MediaIO"] : []) + ["AudioNemotronTranscribeModel", "AudioQwen3ASRModel", "AudioSortformer", "AudioParakeetModel", "AudioWhistleModel"],
     path: "Sources/AudioSTT",
     exclude: [
       "README.md",
@@ -1039,7 +1414,7 @@ targets.append(
 targets.append(
   .target(
     name: "AudioTTS",
-    dependencies: audioRuntimeDependencies + ["AudioQwen3TTSModel", "AudioBreezeTTSModel", "AudioPhononModel", "AudioDrama3Model"],
+    dependencies: audioRuntimeDependencies + ["MereRunEnvironment","AudioQwen3TTSModel", "AudioBreezeTTSModel", "AudioPhononModel", "AudioDrama3Model"],
     path: "Sources/AudioTTS",
     exclude: [
       "Qwen3TTS/README.md"
@@ -1059,7 +1434,9 @@ targets.append(
     ],
     resources: [
       .process("Guides"),
-      .process("BenchmarkSuites")
+      .copy("Resources/ACEMusicExamples.json"),
+      .process("BenchmarkSuites"),
+      .copy("VoiceRouting")
     ],
     swiftSettings: commonSwiftSettings,
     linkerSettings: linuxNativeLinkerSettings
@@ -1189,6 +1566,14 @@ targets.append(
 
 targets.append(
   .testTarget(
+    name: "MereRunEnvironmentTests",
+    dependencies: ["MereRunEnvironment"],
+    path: "Tests/MereRunEnvironmentTests"
+  )
+)
+
+targets.append(
+  .testTarget(
     name: "MereRunContractTests",
     dependencies: ["MereRunContract"],
     path: "Tests/MereRunContractTests"
@@ -1262,7 +1647,7 @@ targets.append(
 targets.append(
   .testTarget(
     name: "MereRunCLITests",
-    dependencies: ["MereRunCLI", "MereRunEvaluation", "MediaIO", "AudioCore", "MereRunMLXTestSupport"],
+    dependencies: ["AudioDialogDCNModel", "AudioFishRealtimeModel", "MereRunCLI", "MereRun3D", "MereRunMusic", "MereRunGeo", "MereRunVision", "MereRunTextUtilities", "MereRunVideo", "MereRunEvaluation", "MediaIO", "AudioCore", "MereRunMLXTestSupport"],
     path: "Tests/MereRunCLITests",
     resources: [
       .copy("Fixtures")
@@ -1303,7 +1688,7 @@ if !isLinuxPackage {
       path: "apps/macos/StudioUI",
       exclude: ["README.md"],
       resources: [
-        // Caveat (OFL 1.1) for the sidebar wordmark; registered at launch by MereRunTheme.Brand.
+        // Caveat and Instrument Serif (OFL 1.1); registered at launch by MereRunTheme.Brand.
         .copy("Resources/Fonts")
       ],
       linkerSettings: [
@@ -1366,7 +1751,7 @@ if !isLinuxPackage {
 var packageDependencies: [Package.Dependency] = (useLinuxPrebuiltMLX ? [] : [
   .package(
     url: "https://github.com/sawfwair/mlx-swift",
-    revision: "1e077ba968b291e0237d1ab522b271d433fa1713"
+    revision: "c10dd6afe7d0923e2dfc9e8eeeeb6828b26b6fc9"
   )
 ]) + [
   .package(

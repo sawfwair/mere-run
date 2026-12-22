@@ -65,7 +65,7 @@ final class MereRunControllerTests: XCTestCase {
         draft.reset(for: .createImage)
 
         controller.checkReadiness(for: .createImage, draft: draft)
-        draft.model = "image-klein-9b"
+        draft.model = "image-flux2-klein-9b-bf16"
         controller.checkReadiness(for: .createImage, draft: draft)
 
         // `model capabilities --all --json` does not depend on the model, so the second request
@@ -78,7 +78,7 @@ final class MereRunControllerTests: XCTestCase {
         XCTAssertTrue(controller.jobs.running(in: .inference).isEmpty)
         XCTAssertEqual(controller.readinessByMode[.createImage], .checking)
 
-        runner.starts[0].stdout(supportedCapabilitiesOutput(for: "image-klein-9b", minimum: 64))
+        runner.starts[0].stdout(supportedCapabilitiesOutput(for: "image-flux2-klein-9b-bf16", minimum: 64))
         runner.starts[0].termination(0)
         await settle()
         XCTAssertEqual(controller.readinessByMode[.createImage], .checking)
@@ -88,7 +88,7 @@ final class MereRunControllerTests: XCTestCase {
         // The result is evaluated against the model current at completion: the new one is
         // installed, the original is not.
         runner.starts[1].stdout(
-            "ID Category Status Size\nimage-klein-9b image installed 12 GB\nimage-zimage-nano image missing 1 GB\n"
+            "ID Category Status Size\nimage-flux2-klein-9b-bf16 image installed 12 GB\nimage-zimage-turbo-4bit image missing 1 GB\n"
         )
         runner.starts[1].termination(0)
         await settle()
@@ -117,20 +117,20 @@ final class MereRunControllerTests: XCTestCase {
         XCTAssertTrue(runner.starts[1].configuration.arguments.contains("--models-root"))
 
         // The superseded probe still reports before it dies; nothing of it is applied.
-        runner.starts[0].stdout(supportedCapabilitiesOutput(for: "image-zimage-nano", minimum: 12))
+        runner.starts[0].stdout(supportedCapabilitiesOutput(for: "image-zimage-turbo-4bit", minimum: 12))
         runner.starts[0].termination(0)
         await settle()
         XCTAssertEqual(controller.readinessByMode[.createImage], .checking)
         XCTAssertTrue(controller.modelCapabilitiesByID.isEmpty)
         XCTAssertEqual(runner.starts.count, 2)
 
-        runner.starts[1].stdout(supportedCapabilitiesOutput(for: "image-zimage-nano", minimum: 12))
+        runner.starts[1].stdout(supportedCapabilitiesOutput(for: "image-zimage-turbo-4bit", minimum: 12))
         runner.starts[1].termination(0)
         await settle()
-        XCTAssertEqual(controller.modelCapabilitiesByID["image-zimage-nano"]?.minimumUnifiedMemoryGB, 12)
+        XCTAssertEqual(controller.modelCapabilitiesByID["image-zimage-turbo-4bit"]?.minimumUnifiedMemoryGB, 12)
         XCTAssertEqual(runner.starts.count, 3)
 
-        runner.starts[2].stdout("ID Category Status Size\nimage-zimage-nano media installed 1 GB\n")
+        runner.starts[2].stdout("ID Category Status Size\nimage-zimage-turbo-4bit media installed 1 GB\n")
         runner.starts[2].termination(0)
         await settle()
         XCTAssertEqual(controller.readinessByMode[.createImage], .ready)
@@ -142,7 +142,7 @@ final class MereRunControllerTests: XCTestCase {
         controller.cliPath = "/usr/bin/true"
         var draft = StudioDraft()
         draft.reset(for: .readImage)
-        draft.model = "vision-ocr-lighton"
+        draft.model = "vision-ocr-lighton-3-1b"
 
         controller.checkReadiness(for: .readImage, draft: draft)
         XCTAssertEqual(runner.starts.count, 1)
@@ -154,7 +154,7 @@ final class MereRunControllerTests: XCTestCase {
         XCTAssertEqual(controller.readinessByMode[.readImage], .ready)
         XCTAssertEqual(runner.processes[0].terminateCallCount, 1)
 
-        runner.starts[0].stdout(supportedCapabilitiesOutput(for: "vision-ocr-lighton", minimum: 8))
+        runner.starts[0].stdout(supportedCapabilitiesOutput(for: "vision-ocr-lighton-3-1b", minimum: 8))
         runner.starts[0].termination(15)
         await settle()
         XCTAssertEqual(controller.readinessByMode[.readImage], .ready)
@@ -171,7 +171,7 @@ final class MereRunControllerTests: XCTestCase {
         controller.checkReadiness(for: .createImage, draft: draft)
         runner.starts[0].stdout(
             unsupportedCapabilitiesOutput(
-                for: "image-zimage-nano",
+                for: "image-zimage-turbo-4bit",
                 minimum: 12,
                 detected: 8
             )
@@ -184,7 +184,77 @@ final class MereRunControllerTests: XCTestCase {
             controller.readinessByMode[.createImage],
             .unsupported("Requires at least 12 GB unified memory; detected 8 GB.")
         )
-        XCTAssertEqual(controller.modelCapabilitiesByID["image-zimage-nano"]?.minimumUnifiedMemoryGB, 12)
+        XCTAssertEqual(controller.modelCapabilitiesByID["image-zimage-turbo-4bit"]?.minimumUnifiedMemoryGB, 12)
+    }
+
+    func testMemoryOverrideRechecksReadinessAndOnlyRelaxesMemoryOnlyPulls() async throws {
+        let runner = RecordingProcessRunner()
+        let controller = MereRunController(secretStore: InMemorySecretStore(), processRunner: runner, resolvesCLIOnInit: false)
+        let original = controller.allowInsufficientMemory
+        defer {
+            controller.allowInsufficientMemory = original
+            controller.terminateAllProcesses()
+        }
+        controller.allowInsufficientMemory = false
+        controller.cliPath = "/usr/bin/true"
+        let draft = StudioDraft.baseline(for: .createImage)
+        controller.checkReadiness(for: .createImage, draft: draft)
+        runner.starts[0].stdout("""
+        {"models":[
+          {"id":"image-zimage-turbo-4bit","supported":false,"blockedOnlyByMemory":true,"reasons":["Low memory"]},
+          {"id":"platform","supported":false,"blockedOnlyByMemory":false,"reasons":["Unsupported platform"]},
+          {"id":"legacy","supported":false,"reasons":["Low memory"]}]}
+        """)
+        runner.starts[0].termination(0)
+        await settle()
+        XCTAssertEqual(controller.readinessByMode[.createImage], .unsupported("Low memory"))
+        controller.allowInsufficientMemory = true
+        XCTAssertEqual(Set(controller.blockedModelsByID.keys), ["platform", "legacy"])
+        XCTAssertEqual(controller.readinessByMode[.createImage], .checking)
+        let probe = try XCTUnwrap(runner.starts.dropFirst().first)
+        XCTAssertEqual(probe.configuration.arguments.suffix(2), ["model", "list"])
+        probe.stdout("ID Category Status Size\nimage-zimage-turbo-4bit image installed 1 GB\n")
+        probe.termination(0)
+        await settle()
+        XCTAssertEqual(controller.readinessByMode[.createImage], .ready)
+
+        let template = try XCTUnwrap(CommandCatalog.template(id: .modelPull))
+        func pull(_ id: String, all: Bool = false) throws -> [String] {
+            var options = template.defaultDraft()
+            options.model = id
+            options.all = all
+            let request = StudioRunRequest(mode: .createImage, templateID: .modelPull, template: template, draft: options)
+            XCTAssertTrue(controller.modelStore.startPull(request))
+            return try XCTUnwrap(controller.jobs.job(requestID: request.id)).request.configuration.arguments
+        }
+        let allowed = try pull("image-zimage-turbo-4bit")
+        XCTAssertTrue(allowed.contains("--allow-unsupported"))
+        XCTAssertFalse(allowed.contains("--accept-model-license"))
+        XCTAssertFalse(try pull("platform").contains("--allow-unsupported"))
+        XCTAssertFalse(try pull("legacy").contains("--allow-unsupported"))
+        XCTAssertFalse(try pull("bulk", all: true).contains("--allow-unsupported"))
+        controller.allowInsufficientMemory = false
+        XCTAssertEqual(controller.readinessByMode[.createImage], .unsupported("Low memory"))
+    }
+
+    func testReadinessMatchesSavedAliasToCanonicalInventory() async throws {
+        let runner = RecordingProcessRunner()
+        let controller = MereRunController(secretStore: InMemorySecretStore(), processRunner: runner, resolvesCLIOnInit: false)
+        controller.cliPath = "/usr/bin/true"
+        var draft = StudioDraft()
+        draft.reset(for: .createImage)
+        draft.model = "image-klein-max"
+        controller.checkReadiness(for: .createImage, draft: draft)
+        let probe = try XCTUnwrap(runner.starts.first)
+        probe.stdout(#"{"models":[{"id":"image-flux2-klein-4b-bf16","aliases":["image-klein-max"],"supported":true}]}"#)
+        probe.termination(0)
+        await settle()
+        XCTAssertEqual(controller.modelCapabilitiesByID[draft.model]?.modelID, "image-flux2-klein-4b-bf16")
+        let list = try XCTUnwrap(runner.starts.dropFirst().first)
+        list.stdout("ID Category Status Size\nimage-flux2-klein-4b-bf16 image installed 8 GB\n")
+        list.termination(0)
+        await settle()
+        XCTAssertEqual(controller.readinessByMode[.createImage], .ready)
     }
 
     func testReadinessCapturesRecommendedModelsFromJSONCapabilities() async throws {
@@ -320,7 +390,7 @@ final class MereRunControllerTests: XCTestCase {
         controller.cliPath = "/usr/bin/true"
         let template = try XCTUnwrap(CommandCatalog.template(id: .modelPull))
         controller.select(template)
-        controller.draft.model = "image-zimage-nano"
+        controller.draft.model = "image-zimage-turbo-4bit"
 
         controller.run()
 
@@ -328,7 +398,7 @@ final class MereRunControllerTests: XCTestCase {
         XCTAssertEqual(controller.status, "Downloading model")
         XCTAssertEqual(
             runner.starts.first?.configuration.arguments,
-            ["model", "pull", "image-zimage-nano"]
+            ["model", "pull", "image-zimage-turbo-4bit"]
         )
     }
 
@@ -340,7 +410,7 @@ final class MereRunControllerTests: XCTestCase {
 
         let task = Task {
             await controller.utilityCommandResult(
-                args: ["model", "pull", "image-klein-nano"],
+                args: ["model", "pull", "image-flux2-klein-4b-4bit"],
                 commandID: commandID
             )
         }
@@ -367,8 +437,9 @@ final class MereRunControllerTests: XCTestCase {
         controller.draft.imagePath = "/tmp/start.png"
         controller.draft.endImagePath = "/tmp/end.png"
         controller.draft.seed = "73"
-        // The session's default model runs whichever LTX-2.3 folder is installed; a launch waits
-        // until `catalog resolve` says which.
+        // Exercise the install-dependent identity of an explicitly selected legacy session.
+        XCTAssertEqual(controller.draft.model, "video-ltx25-full-bf16")
+        controller.draft.model = "video-ltx23-full-mlx"
         controller.modelIdentities.use { _ in
             MereRunFamilyResolutionReport(
                 capability: "video.session", family: "ltx23-full", familyTitle: "LTX-2.3 Full",
@@ -696,6 +767,32 @@ final class MereRunControllerTests: XCTestCase {
         XCTAssertTrue(captured.hasPrefix("A"))
     }
 
+    func testStreamingTurnUpdatesTranscriptWithoutInvalidatingWorkspace() async throws {
+        let runner = RecordingProcessRunner()
+        let controller = MereRunController(secretStore: InMemorySecretStore(), processRunner: runner, resolvesCLIOnInit: false)
+        controller.cliPath = "/usr/bin/true"
+        let template = try XCTUnwrap(CommandCatalog.template(id: .custom))
+        var draft = template.defaultDraft()
+        draft.extraArguments = "turn"
+        let id = UUID()
+        let request = StudioRunRequest(mode: .chat, templateID: .custom, template: template, draft: draft, conversationID: id)
+        XCTAssertTrue(controller.run(studio: request))
+        let stream = try XCTUnwrap(controller.conversationStreams[id])
+        var invalidations = 0
+        let subscription = controller.objectWillChange.sink { invalidations += 1 }
+        let chunk = String(repeating: "hello ", count: 16)
+        for _ in 0..<12 { runner.starts[0].stdout(chunk) }
+        await Task.yield()
+        XCTAssertEqual(stream.reply?.answer, String(repeating: chunk, count: 12).trimmingCharacters(in: .whitespaces))
+        XCTAssertEqual(invalidations, 0)
+        runner.starts[0].termination(0)
+        await Task.yield()
+        await Task.yield()
+        XCTAssertNil(controller.conversationStreams[id])
+        XCTAssertGreaterThan(invalidations, 0)
+        subscription.cancel()
+    }
+
     func testConversationReplyStripsThinkTagsLiveAndFinal() async throws {
         let runner = RecordingProcessRunner()
         let controller = MereRunController(secretStore: InMemorySecretStore(), processRunner: runner, resolvesCLIOnInit: false)
@@ -713,14 +810,14 @@ final class MereRunControllerTests: XCTestCase {
         runner.starts[0].stdout("<think>deliberating</think>Final answer.")
         await Task.yield()
         // Live, think-stripped text is published for the streaming bubble.
-        XCTAssertEqual(controller.conversationLiveReplies[conversationID]?.answer, "Final answer.")
+        XCTAssertEqual(controller.conversationStreams[conversationID]?.reply?.answer, "Final answer.")
 
         runner.starts[0].termination(0)
         await Task.yield()
         await Task.yield()
         XCTAssertEqual(controller.lastRunResult?.outputText, "Final answer.")
         // Cleared once finalized so the bubble switches to the persisted message.
-        XCTAssertNil(controller.conversationLiveReplies[conversationID])
+        XCTAssertNil(controller.conversationStreams[conversationID]?.reply)
     }
 
     func testTurnWithThinkingShownKeepsReasoningBesideTheReplyAndHiddenDropsIt() async throws {
@@ -744,11 +841,11 @@ final class MereRunControllerTests: XCTestCase {
         await Task.yield()
         // Live: the shown turn is thinking, with its reasoning so far; the hidden one just waits.
         XCTAssertEqual(
-            controller.conversationLiveReplies[shown],
+            controller.conversationStreams[shown]?.reply,
             ConversationTranscript.Reply(answer: "", reasoning: "weigh both", isThinking: true)
         )
         XCTAssertEqual(
-            controller.conversationLiveReplies[hidden],
+            controller.conversationStreams[hidden]?.reply,
             ConversationTranscript.Reply(answer: "", reasoning: nil, isThinking: false)
         )
 
@@ -785,7 +882,7 @@ final class MereRunControllerTests: XCTestCase {
     private func chatTurn(_ conversationID: UUID, prompt: String = "hi") throws -> StudioRunRequest {
         var draft = StudioDraft()
         draft.reset(for: .chat)
-        draft.model = "text-chat-q36-nano"
+        draft.model = "text-chat-qwen36-35b-a3b-optiq-4bit"
         draft.prompt = prompt
         return try StudioCommandAdapter.makeRequest(mode: .chat, draft: draft, conversationID: conversationID, validating: false, source: .contract)
     }
@@ -1126,13 +1223,13 @@ final class MereRunControllerTests: XCTestCase {
         XCTAssertEqual(controller.status, "Idle")
         XCTAssertTrue(controller.logs.isEmpty)
 
-        runner.starts[0].stdout("ID Category\nimage-zimage-nano image\n")
+        runner.starts[0].stdout("ID Category\nimage-zimage-turbo-4bit image\n")
         runner.starts[0].stderr("warning: slow disk\n")
         runner.starts[0].termination(0)
         let result = await pending.value
 
         XCTAssertEqual(result.exitCode, 0)
-        XCTAssertEqual(result.stdout, "ID Category\nimage-zimage-nano image\n")
+        XCTAssertEqual(result.stdout, "ID Category\nimage-zimage-turbo-4bit image\n")
         XCTAssertEqual(result.stderr, "warning: slow disk\n")
         XCTAssertEqual(result.commandPreview, "/usr/bin/true model list")
         XCTAssertEqual(job.result?.templateID, .custom)

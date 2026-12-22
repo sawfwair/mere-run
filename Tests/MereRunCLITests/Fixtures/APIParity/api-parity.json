@@ -14,7 +14,7 @@
       "evidence": "ImageGenerationPlan.issues has no Krea guidance check and Krea2Generator never reads guidance.",
       "branch": "warns",
       "warnings": [
-        "--cfg has no effect with Krea 2. It applies to MiniMax-H3-Image, FLUX 3 Klein, FLUX.1-dev, FLUX.2 Klein, FLUX.2-dev, Z-Image, HiDream-O1, SenseNova U1.5, Qwen-Image 2.1, Qwen-Image 2.1 Turbo, Qwen-Image-Edit, Qwen-Image-Edit Lightning and Ideogram 4."
+        "--cfg has no effect with Krea 2. It applies to Nemotron Labs Image 30B-A3B, MiniMax-H3-Image, FLUX 3 Klein, FLUX.1-dev, FLUX.2 Klein, FLUX.2-dev, Z-Image, HiDream-O1, SenseNova U1.5, Qwen-Image 2.1, Qwen-Image 2.1 Turbo, Qwen-Image-Edit, Qwen-Image-Edit Lightning, Ideogram 4, Ideogram 4.6 Dev and Cosmos3-Super 4-Step."
       ]
     },
     {
@@ -256,7 +256,7 @@
       "evidence": "Parakeet never reads the token budget.",
       "branch": "warns",
       "warnings": [
-        "--max-tokens has no effect with Parakeet. It applies to SOV-Transcribe-1, Nemotron 3.5 Transcribe, Whistle and Qwen3-ASR."
+        "--max-tokens has no effect with Parakeet. It applies to Cohere Transcribe 2, SOV-Transcribe-1, Nemotron 3.5 Transcribe, Whistle and Qwen3-ASR."
       ]
     },
     {
@@ -273,7 +273,7 @@
       "evidence": "SpeechTranscriptionResolver runs translation on Qwen3-ASR and drops the Parakeet id.",
       "branch": "warns",
       "warnings": [
-        "--model speech-asr-parakeet has no effect: the other options select Qwen3-ASR."
+        "--model speech-asr-parakeet-tdt-0.6b-v3 has no effect: the other options select Qwen3-ASR."
       ]
     },
     {
@@ -344,8 +344,8 @@
       "evidence": "The route accepts them for DiffusionGemma, whose generator reads neither.",
       "branch": "warns",
       "warnings": [
-        "--top-p has no effect with DiffusionGemma. It applies to Gemma 4, Gemma 4 12B vision, Recursive Flint, Inkling 2 Small, Kolibri 1, Laguna, Inkling-Small, Muse Glimmer, Nemotron 3.5 Bolt, Nemotron 3.5 Lightning, Nemotron 3 Nano Omni, LFM2.5, LFM2.5 24B-A2B, LFM2.5 A1B 8-bit, LFM2.5-VL, Qwen3.6 text, Qwen3.6 vision, Qwen3.8, llama.cpp GGUF and Psi.",
-        "--top-k has no effect with DiffusionGemma. It applies to Recursive Flint, Inkling 2 Small, Kolibri 1, Laguna, Inkling-Small, Muse Glimmer, Nemotron 3.5 Bolt, Nemotron 3.5 Lightning, Nemotron 3 Nano Omni, LFM2.5, LFM2.5 24B-A2B, LFM2.5 A1B 8-bit, LFM2.5-VL, Qwen3.6 text, Qwen3.6 vision and Qwen3.8."
+        "--top-p has no effect with DiffusionGemma. It applies to Gemma 4, Gemma 4 12B vision, Salesforce SOV-Omni-1-Mini, MedGemma 2 E4B, MedGemma 2 26B-A4B, Recursive Flint, NemoChonk Nano Preview, Inkling 2 Small, Inkling 2 Mini, Inkling 2 Mini Base, Kolibri 1, Laguna, Inkling-Small, Muse Glimmer, Nemotron 3.5 Bolt, Nemotron 3.5 Lightning, Nemotron 3 Nano Omni, LFM2.5, LFM2.5 24B-A2B, LFM2.5 A1B 8-bit, LFM2.5-VL, LFM3, LFM3-VL, Qwen3.6 text, Qwen3.6 vision, Qwen3.8, Qwen4, Bonsai 2.5, llama.cpp GGUF and GLM-4.7-Flash.",
+        "--top-k has no effect with DiffusionGemma. It applies to Salesforce SOV-Omni-1-Mini, Recursive Flint, NemoChonk Nano Preview, Inkling 2 Small, Inkling 2 Mini, Inkling 2 Mini Base, Kolibri 1, Laguna, Inkling-Small, Muse Glimmer, Nemotron 3.5 Bolt, Nemotron 3.5 Lightning, Nemotron 3 Nano Omni, LFM2.5, LFM2.5 24B-A2B, LFM2.5 A1B 8-bit, LFM2.5-VL, LFM3, LFM3-VL, Qwen3.6 text, Qwen3.6 vision, Qwen3.8, Qwen4 and Bonsai 2.5."
       ]
     },
     {
@@ -367,9 +367,8 @@
       "route": "chat",
       "body": "{\"model\":\"text-chat-q36-nano\",\"messages\":[{\"role\":\"user\",\"content\":\"hi\"}],\"seed\":1}",
       "main": "refuses",
-      "evidence": "APIServerContract.chatRequest: deterministic seeds are not supported by this engine (the CLI now accepts --seed; the route is unchanged).",
-      "branch": "refuses",
-      "field": "seed"
+      "evidence": "Main refused seed at the adapter despite native Qwen seed support; the corrected catalog profile now passes it to the runtime.",
+      "branch": "passes"
     },
     {
       "route": "chat",

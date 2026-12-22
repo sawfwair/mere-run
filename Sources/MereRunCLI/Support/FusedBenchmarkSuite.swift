@@ -235,6 +235,7 @@ struct FusedBenchmarkProvenance: Codable, Hashable {
 
 enum FusedExternalTextMetric: String, Codable {
     case phraseChecks = "phrase-checks"
+    case exactAnswer = "exact-answer"
     case qaF1 = "qa-f1"
     case rougeL = "rouge-l"
     case retrieval = "retrieval"
@@ -288,6 +289,30 @@ struct FusedBenchmarkSamplingProfile: Codable, Hashable {
                 )
             }
         }
+        if modelID == NemoChonkResources.modelID {
+            return [FusedBenchmarkSamplingProfile(
+                name: "nemochonk-nano-native-high",
+                temperature: NemoChonkResources.recommendedTemperature,
+                topP: NemoChonkResources.recommendedTopP,
+                topK: 0,
+                minP: NemoChonkResources.recommendedMinP,
+                reasoningEffort: 0.5,
+                reasoningTier: "high",
+                showThinking: false
+            )]
+        }
+        if modelID == MuseGlimmerResources.glimmer15ModelId {
+            return [FusedBenchmarkSamplingProfile(
+                name: "glimmer-1.5-native-xhigh",
+                temperature: MuseGlimmerResources.recommendedTemperature,
+                topP: MuseGlimmerResources.recommendedTopP,
+                topK: MuseGlimmerResources.recommendedTopK,
+                minP: 0,
+                reasoningEffort: 1,
+                reasoningTier: "xhigh",
+                showThinking: false
+            )]
+        }
         if NemotronHResources.handles(modelSpec: modelID) {
             return [FusedBenchmarkSamplingProfile(
                 name: "nemotron-lightning-native",
@@ -313,14 +338,15 @@ struct FusedBenchmarkSamplingProfile: Codable, Hashable {
             )]
         }
         if let recommended = Q35Resources.recommendedSampling(forModelId: modelID) {
+            let isQwen4 = modelID == Q35Resources.qwen4ThirtyFiveB4BitModelId
             return [FusedBenchmarkSamplingProfile(
-                name: "catalog-native",
+                name: isQwen4 ? "qwen4-native-high" : "catalog-native",
                 temperature: recommended.temperature,
                 topP: recommended.topP,
                 topK: recommended.topK,
                 minP: 0,
-                reasoningEffort: nil,
-                reasoningTier: nil,
+                reasoningEffort: isQwen4 ? 0.5 : nil,
+                reasoningTier: isQwen4 ? "high" : nil,
                 showThinking: Q35Resources.thinkingDefault(forModelId: modelID)
             )]
         }
@@ -650,10 +676,21 @@ enum FusedExternalBenchmarkContract {
                 "\(descriptor.id) has a non-positive generation budget"
             )
         }
+        if benchmarkCase.textMetric == .exactAnswer {
+            guard benchmarkCase.kind == .chat || benchmarkCase.kind == .vision,
+                  let references = benchmarkCase.referenceAnswers,
+                  !references.isEmpty,
+                  references.allSatisfy({ !$0.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }),
+                  (benchmarkCase.passThreshold ?? 1) == 1 else {
+                throw FusedBenchmarkError.invalidExternalFixture(
+                    "\(descriptor.id) exact-answer scoring requires text references and a pass threshold of 1"
+                )
+            }
+        }
         switch benchmarkCase.kind {
         case .chat:
             let metric = benchmarkCase.textMetric ?? .phraseChecks
-            if metric != .phraseChecks {
+            if metric != .phraseChecks && metric != .exactAnswer {
                 guard benchmarkCase.referenceAnswers?.isEmpty == false,
                       let threshold = benchmarkCase.passThreshold,
                       (0...1).contains(threshold) else {
@@ -829,6 +866,8 @@ struct FusedBenchmarkCaseResult: Codable, Hashable {
     let acceleration: ChatAccelerationDiagnostics?
     let response: String?
     let error: String?
+    var answerCorrect: Bool?
+    var formatCompliant: Bool?
 }
 
 enum FusedBenchmarkHash {

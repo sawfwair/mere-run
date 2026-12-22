@@ -85,7 +85,7 @@ def parse_args() -> argparse.Namespace:
     )
     parser.add_argument(
         "--model-root",
-        help="Optional local video-ltx-av model root to scan for audio/vocoder config hints.",
+        help="Optional local video-ltx2-distilled-bf16 model root to scan for audio/vocoder config hints.",
     )
     parser.add_argument("--json-out", help="Optional path for a full JSON report.")
     parser.add_argument("--fail-on-warning", action="store_true", help="Exit 2 when drift warnings are detected.")
@@ -444,12 +444,19 @@ def add_video_timing_warnings(label: str, report: dict[str, Any], warnings: list
 
 
 def inspect_local_reference(repo_root: Path) -> dict[str, Any]:
-    ffmpeg_io = read_text(repo_root / "Sources/MediaIO/FFmpegMediaIO.swift")
-    apple_io = read_text(repo_root / "Sources/MediaIO/AppleMediaVideoIO.swift")
-    writer = read_text(repo_root / "Sources/MereRunCore/LTX/LTXVideoMP4Writer.swift")
-    geometry = read_text(repo_root / "Sources/MereRunLTXModel/LTXAudioGeometry.swift")
-    vocoder = read_text(repo_root / "Sources/MereRunCore/LTX/LTXVocoder.swift")
-    video_command = read_text(repo_root / "Sources/MereRunCLI/Commands/VideoCommand.swift")
+    def required_source(relative_path: str) -> str:
+        path = repo_root / relative_path
+        try:
+            return path.read_text(encoding="utf-8")
+        except OSError as error:
+            raise DiagnosticError(f"Cannot read local source {path}: {error}") from error
+
+    ffmpeg_io = required_source("Sources/MediaIO/FFmpegMediaIO.swift")
+    apple_io = required_source("Sources/MediaIO/AppleMediaVideoIO.swift")
+    writer = required_source("Sources/MereRunVideo/LTX/LTXVideoMP4Writer.swift")
+    geometry = required_source("Sources/MereRunLTXModel/LTXAudioGeometry.swift")
+    vocoder = required_source("Sources/MereRunVideo/LTX/LTXVocoder.swift")
+    video_command = required_source("Sources/MereRunCLI/Commands/VideoCommand.swift")
     mux_block = extract_swift_func(ffmpeg_io, "static func mux")
 
     sample_rate = None

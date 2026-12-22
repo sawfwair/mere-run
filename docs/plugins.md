@@ -1,21 +1,22 @@
 # Companion plugins
 
-Official plugins extend `mere.run` without loading code into its process. Each
-plugin is a separate executable shipped outside the Swift package. Plugins can
-add operational integrations and typed workflow-graph nodes, but they run
-out of process and speak one fixed protocol. A plugin manifest can't inject a
-shell command into your workflow bundle.
+Use [official plugins](https://plugins.mere.run/) to add tools and workflow
+nodes. Each plugin runs as a separate executable outside the Swift package.
+It communicates with mere.run through a fixed protocol. A plugin manifest
+can't insert a shell command into your workflow bundle.
 
-For business setup guides, see
-[Route tickets with GLiNER and Cua Driver](./business/direct-ticket-triage.md),
-[Triage tickets and save drafts](./business/customer-support.md) with Ornith,
-and [Search your document archive](./business/shared-archive.md) with Archive
-Tools.
+For task-based setup, see [Business use cases](./business/index.md). The guides
+cover research and records, editable media, local adapter training, geospatial
+examples, and customer support. Start with
+[Set up companion workflows](./business/plugin-workflows.md) for installation
+and readiness checks.
 
 ## Discover plugins
 
-The CLI reads the public plugin catalog and returns either a human-readable
-list or machine-readable JSON:
+[See a document plugin in a graph](https://mere.run/workflow/#plugin). The example passes text from an RTF file to two built-in nodes.
+
+List the plugins in the public catalog or inspect one by name. Add `--json`
+to use the results in a script.
 
 ```bash
 mere.run plugin list
@@ -82,6 +83,21 @@ Screen Recording access yourself in macOS System Settings.
 Use `--channel` to select a non-default catalog channel and `--force` only when
 you intentionally want to forward a forced reinstall to the package manager.
 
+### Switch a managed package to pipx
+
+On a supported Mac, the catalog install uses the signed bundle. To choose
+pipx for a fresh install, add `--source` to `mere.run plugin install`.
+To switch an active bundle to pipx, review and confirm removal first.
+
+```bash
+mere.run plugin uninstall mere-workflow-tools
+mere.run plugin uninstall mere-workflow-tools --yes
+mere.run plugin install mere-doc-tools --source --yes
+```
+
+Removal affects every plugin in the named package and its retained versions.
+Studio offers the same action under **Remove bundle** in the Plugins view.
+
 ### Update or repair a plugin
 
 To replace a plugin with the selected catalog version, preview the command and
@@ -119,8 +135,11 @@ To check an installed plugin, run its doctor:
 mere.run plugin doctor mere-runpod
 ```
 
-The doctor command resolves the catalog entry, verifies that its executable is
-on `PATH`, verifies its manifest, and invokes the plugin's fixed `doctor` verb.
+The doctor command resolves the catalog entry, verifies the installed plugin
+manifest, and invokes the plugin's `doctor` command. It can launch managed
+bundles and source installs on `PATH`. Plugin commands started through
+`mere.run` can find the invoking Core executable even when its directory is
+outside the caller's `PATH`.
 If the entrypoint cannot start, `mere.run` diagnoses the installation before
 delegating. A stale editable `pipx` install reports its missing source path and
 the exact forced-reinstall command instead of exposing only a Python traceback.

@@ -33,9 +33,27 @@ instead of asking for a specific number of hidden reasoning tokens.
 `text-chat-gemma4-26b-a4b-bf16` selects the original-precision MLX export of
 Gemma 4 26B-A4B, pinned to revision `e13fae2a81ec07e3092a3ebb70c80970b640dc3c`.
 Its approximately 51.6 GB BF16 weights need more memory than the NVFP4
-`text-chat-gemma4-turbo` export. The catalog's 64 GB minimum and 96 GB
+`text-chat-gemma4-26b-a4b-nvfp4` export. The catalog's 64 GB minimum and 96 GB
 recommendation are planning estimates. This entry serves text chat and uses
 the existing native Gemma runtime; it does not enable image input.
+
+### MedGemma 2
+
+Both 4-bit MedGemma 2 variants accept text, images, and local video. E4B also
+accepts a local audio clip up to 30 seconds. The runtime samples up to 32
+timestamped frames per video.
+
+Review the [Health AI Developer Foundations Terms of Use](https://developers.google.com/health-ai-developer-foundations/terms)
+before pulling the checkpoint.
+
+```bash
+mere.run model pull vision-chat-medgemma-2-e4b-4bit --accept-model-license
+mere.run text chat --model vision-chat-medgemma-2-e4b-4bit --image ./sample.png \
+  --prompt "Describe the visible features of this image."
+```
+
+See the [MedGemma 2 model card](https://huggingface.co/google/medgemma-2-E4B-it)
+for intended uses and evaluation results.
 
 ## Iterate and review
 
@@ -81,13 +99,15 @@ save the prompt or input, model ID, parameters, and output together.
 This guide covers the following managed model IDs:
 
 - `text-chat-gemma4`
-- `text-chat-gemma4-turbo`
+- `text-chat-gemma4-26b-a4b-nvfp4`
 - `text-chat-gemma4-26b-a4b-bf16`
 - `text-chat-gemma4-12b`
 - `text-chat-gemma4-12b-4bit`
 - `vision-chat-gemma4-12b`
-- `text-chat-gemma4-nano`
-- `text-chat-gemma4-max`
+- `text-chat-gemma4-e4b-bf16`
+- `text-chat-gemma4-31b-bf16`
+- `vision-chat-medgemma-2-e4b-4bit`
+- `vision-chat-medgemma-2-26b-a4b-4bit`
 
 ## Sources and validation
 

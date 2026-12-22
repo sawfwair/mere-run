@@ -56,7 +56,7 @@ package struct StudioFixedModelIdentities: StudioModelIdentifying {
 /// One controller's answers from `catalog resolve`, keyed by capability and the tokens that can
 /// change the family: the routing flags (`MereRunCapabilityRouting.routingFlags`), a folder by its
 /// standardized path, and every choice and switch, which the CLI's identifier may read (video
-/// generate's `--output-mode` picks the folder `video-ltx-av` runs). Typing a prompt or stepping a
+/// generate's `--output-mode` picks the folder `video-ltx2-distilled-bf16` runs). Typing a prompt or stepping a
 /// number never asks again. `MereRunController` supplies the resolver (a utility-lane CLI run),
 /// republishes each answer so every surface that waited re-renders scoped, and forgets every
 /// answer when what the CLI would say changes: another CLI, model location, or hub cache, a
@@ -85,7 +85,7 @@ package final class StudioModelIdentityStore: ObservableObject, StudioModelIdent
         /// the family resolver reads it.
         let resolver: [String]
         /// The choices and switches outside the routing flags, which only the CLI's identifier
-        /// may read (the folder `video-ltx-av` runs follows `--output-mode`).
+        /// may read (the folder `video-ltx2-distilled-bf16` runs follows `--output-mode`).
         let choices: [String]
         /// The folders among the tokens, whose modification dates an answer is kept against.
         let folders: [URL]

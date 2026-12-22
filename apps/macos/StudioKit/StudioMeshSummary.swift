@@ -4,22 +4,22 @@ import Foundation
 // leaves in the output folder: the run manifest (`<stem>-run-manifest.json`,
 // `<stem>-trellis2-run-manifest.json`) carries the counts under `mesh`, and the shared mesh
 // manifest (`<stem>-manifest.json`, `MeshOutputManifest`) carries them at the top level. TRELLIS.2
-// alone reports its sparse PBR voxels. IDOL writes a Gaussian splat rather than a mesh, and its
-// `manifest.json` (`IdolRunManifest`) counts the Gaussians at the top level.
+// alone reports its sparse PBR voxels. IDOL and FLiTo count Gaussians at the top level of
+// `manifest.json`. FLiTo can also include a mesh.
 
 /// The vertex, triangle, and (TRELLIS.2) PBR voxel counts of a reconstructed mesh, or the
-/// Gaussian count of an IDOL splat, for the one line a 3D result card shows under its tile.
+/// Gaussian count of a splat, for the one line a 3D result card shows under its tile.
 package struct StudioMeshSummary: Equatable {
     package let vertexCount: Int?
     package let triangleCount: Int?
     package let pbrVoxelCount: Int?
     package let gaussianCount: Int?
 
-    package init(vertexCount: Int, triangleCount: Int, pbrVoxelCount: Int? = nil) {
+    package init(vertexCount: Int, triangleCount: Int, pbrVoxelCount: Int? = nil, gaussianCount: Int? = nil) {
         self.vertexCount = vertexCount
         self.triangleCount = triangleCount
         self.pbrVoxelCount = pbrVoxelCount
-        gaussianCount = nil
+        self.gaussianCount = gaussianCount
     }
 
     package init(gaussianCount: Int) {
@@ -29,7 +29,7 @@ package struct StudioMeshSummary: Equatable {
         self.gaussianCount = gaussianCount
     }
 
-    /// Whether the run wrote a Gaussian splat rather than a mesh.
+    /// Whether the run wrote a Gaussian splat.
     package var isSplat: Bool { gaussianCount != nil }
 
     /// "12,480 vertices · 24,956 triangles · 1,203,776 PBR voxels", or "262,144 Gaussians".
@@ -43,10 +43,15 @@ package struct StudioMeshSummary: Equatable {
     }
 
     /// The counts in one manifest file: a run manifest's `mesh` object, else a mesh manifest's
-    /// own top level, else an IDOL manifest's Gaussian count. Nil for any other JSON.
+    /// own top level, else the splat manifest's Gaussian count. Nil for any other JSON.
     package static func decode(_ data: Data) -> StudioMeshSummary? {
         let decoder = JSONDecoder()
-        if let run = try? decoder.decode(RunManifest.self, from: data) { return run.mesh.summary }
+        if let run = try? decoder.decode(RunManifest.self, from: data) {
+            return StudioMeshSummary(
+                vertexCount: run.mesh.vertexCount, triangleCount: run.mesh.triangleCount,
+                pbrVoxelCount: run.mesh.pbrVoxelCount, gaussianCount: run.gaussianCount
+            )
+        }
         if let mesh = try? decoder.decode(MeshCounts.self, from: data) { return mesh.summary }
         return (try? decoder.decode(SplatManifest.self, from: data)).map { StudioMeshSummary(gaussianCount: $0.gaussianCount) }
     }
@@ -81,6 +86,7 @@ package struct StudioMeshSummary: Equatable {
 
     private struct RunManifest: Decodable {
         let mesh: MeshCounts
+        let gaussianCount: Int?
     }
 
     private struct MeshCounts: Decodable {
@@ -93,7 +99,7 @@ package struct StudioMeshSummary: Equatable {
         }
     }
 
-    /// `IdolRunManifest`'s top-level count of the splats in `object.ply`.
+    /// The top-level count of the splats in a PLY or SPZ file.
     private struct SplatManifest: Decodable {
         let gaussianCount: Int
     }

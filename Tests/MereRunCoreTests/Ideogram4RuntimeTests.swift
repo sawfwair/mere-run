@@ -1,9 +1,140 @@
+import Foundation
 import MLX
+import MLXNN
 import MLXRandom
 import XCTest
 @testable import MereRunCore
 
 final class Ideogram4RuntimeTests: MereRunCoreTestCase {
+    func testIdeogram46ManifestAndOutputValidation() throws {
+        let manifest = MereRunModelManifest.template(for: .ideogram46Dev, createdAt: Date(timeIntervalSince1970: 0))
+        XCTAssertEqual(manifest.engine, .ideogram4)
+        XCTAssertEqual(manifest.variant, .distilled)
+        XCTAssertEqual(manifest.supports, [.txt2img, .img2img, .referenceEdit])
+        XCTAssertNil(manifest.components?.unconditionalTransformer)
+        let options = ImageGenerationOptions(prompt: "A mug", outputURL: URL(fileURLWithPath: "/tmp/image.png"))
+        XCTAssertTrue(ImageGenerationPlan.issues(options, manifest: manifest).isEmpty)
+        var invalid = options
+        invalid.width = 8_192
+        invalid.height = 4_096
+        invalid.steps = 20
+        XCTAssertEqual(
+            ImageGenerationPlan.issues(invalid, manifest: manifest).map(\.code),
+            ["sampling_unsupported", "dimensions_invalid"]
+        )
+    }
+
+    func testIdeogram46MLX8BitBundleUsesItsPackedTransformerWithoutManifest() throws {
+        let spec = try XCTUnwrap(ManagedModelCatalog.spec(for: "image-ideogram4-6-dev-mlx-8bit"))
+        XCTAssertEqual(spec.hubFallback?.repoId, "Sawfwair/Ideogram-4.6-dev-MLX-8bit")
+        XCTAssertEqual(spec.hubFallback?.revision, "dfcf4c0fa7cc224720477375dc6063586b4d10a5")
+        XCTAssertTrue(Set(["LICENSE", "Notice", "LICENSE-APACHE-2.0", "THIRD_PARTY_NOTICES"])
+            .isSubset(of: spec.hubFallback?.patterns ?? []))
+        let root = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: root) }
+        for path in Ideogram46Resources.mlx8BitRequired {
+            let file = root.appending(path: path)
+            try FileManager.default.createDirectory(at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
+            try Data().write(to: file)
+        }
+        XCTAssertTrue(spec.missingPaths(in: root).isEmpty)
+        XCTAssertFalse(Ideogram46Resources(root: root).missingFiles().isEmpty)
+        XCTAssertNil(Ideogram46Resources.bundledManifest(at: root))
+        try MLX.save(
+            arrays: ["test": MLXArray([1])], metadata: packedMetadata(projections: 170),
+            url: root.appending(path: Ideogram46Resources.mlx8BitTransformer)
+        )
+        let manifest = try ImageGenerationModelSelection(root.path).loadManifest(at: root)
+        XCTAssertTrue(manifest.usesIdeogram46MLX8Bit)
+        XCTAssertEqual(manifest.quantization?.groupSize, 64)
+        XCTAssertEqual(ModelFamilyIdentifier.imageGenerateFamily(manifest), "ideogram-4.6")
+        try manifest.write(to: root)
+        let report = MereRunModelValidator.validate(modelRoot: root, expectedModelID: spec.id)
+        XCTAssertFalse(report.warnings.contains { $0.contains("Missing model root marker") })
+    }
+
+    func testIdeogram46MLX8BitLoaderReplacesOnlyPackedProjections() throws {
+        let config = Ideogram4TransformerConfiguration(
+            adalnDim: 16, attentionHeadDim: 64, inChannels: 128, intermediateSize: 128,
+            llmFeaturesDim: 64, mropeSection: [8, 12, 12], normEps: 1e-5, numAttentionHeads: 1,
+            numLayers: 1, ropeTheta: 5_000_000
+        )
+        let model = Ideogram4Transformer(configuration: config, fusedKernelsEnabled: false, referenceChannels: 512)
+        let projections = [
+            "layers.0.attention.qkv", "layers.0.attention.o", "layers.0.feed_forward.w1",
+            "layers.0.feed_forward.w2", "layers.0.feed_forward.w3",
+        ]
+        var arrays = Dictionary(uniqueKeysWithValues: model.parameters().flattened())
+        for path in projections {
+            let name = path + ".weight"
+            let dense = try XCTUnwrap(arrays[name])
+            let groups = [dense.dim(0), dense.dim(1) / 64]
+            arrays[name] = MLXArray.zeros([dense.dim(0), dense.dim(1) / 4], dtype: .uint32)
+            arrays[path + ".scales"] = MLXArray.ones(groups, dtype: .bfloat16)
+            arrays[path + ".biases"] = MLXArray.zeros(groups, dtype: .bfloat16)
+        }
+
+        let metadata = packedMetadata(projections: projections.count)
+        var missingScale = arrays
+        missingScale.removeValue(forKey: projections[0] + ".scales")
+        XCTAssertThrowsError(try Ideogram46Weights.loadMLX8BitProjections(into: model, arrays: missingScale, metadata: metadata))
+
+        try Ideogram46Weights.loadMLX8BitProjections(into: model, arrays: arrays, metadata: metadata)
+        let replaced = model.leafModules().flattened().compactMap { $0.1 is QuantizedLinear ? $0.0 : nil }
+        XCTAssertEqual(Set(replaced), Set(projections))
+    }
+
+    private func packedMetadata(projections: Int) -> [String: String] {
+        [
+            "architecture": "mere.run Ideogram 4.6 Dev transformer",
+            "source": Ideogram46Resources.repoID, "revision": Ideogram46Resources.revision,
+            "quantization": "affine", "bits": "8", "group_size": "64",
+            "quantized_projections": String(projections),
+        ]
+    }
+
+    func testIdeogram46SamplerAndPromptFormatting() {
+        let times = Ideogram4Scheduler.distilledTimesteps(width: 1_024, height: 1_024)
+        XCTAssertEqual(times.count, 13)
+        XCTAssertEqual(times[3], 0.0425263, accuracy: 1e-6)
+        XCTAssertEqual(times[0], 0.0001233946, accuracy: 1e-6)
+        XCTAssertEqual(times[12], 0.9994472, accuracy: 1e-6)
+        XCTAssertEqual(times, times.sorted())
+        XCTAssertEqual(Ideogram46Pipeline.formattedPrompt("edit", editing: true), "<|im_start|>user\nedit<|im_end|>\n")
+        XCTAssertEqual(
+            Ideogram46Pipeline.formattedPrompt("draw", editing: false),
+            "<|im_start|>user\ndraw<|im_end|>\n<|im_start|>assistant\n"
+        )
+    }
+
+    func testIdeogram46PositionsKeepReferencesInInputOrder() {
+        let positions = Ideogram46Grid.positions(
+            textCount: 2, references: [.init(height: 1, width: 2), .init(height: 2, width: 1)],
+            output: .init(height: 1, width: 2)
+        )
+        XCTAssertEqual(positions.shape, [3, 1, 8])
+        XCTAssertEqual(positions.asArray(Int32.self), [
+            0, 1, 2, 2, 5, 5, 65_536, 65_536,
+            0, 1, 2, 2, 5, 6, 65_536, 65_536,
+            0, 1, 2, 3, 5, 5, 65_536, 65_537,
+        ])
+    }
+
+    func testIdeogram46FusesSplitCheckpointWeightsInProjectionOrder() throws {
+        let prefix = "layers.0.attention"
+        let weights = [
+            prefix + ".to_v.weight": MLXArray([Float(3)]).reshaped(1, 1),
+            prefix + ".to_q.weight": MLXArray([Float(1)]).reshaped(1, 1),
+            prefix + ".to_k.weight": MLXArray([Float(2)]).reshaped(1, 1),
+            prefix + ".to_out.0.weight": MLXArray([Float(4)]).reshaped(1, 1),
+        ]
+        let mapped = try Ideogram46Weights.fuseAttention(weights)
+        let projection = try XCTUnwrap(mapped[prefix + ".qkv.weight"])
+        XCTAssertEqual(Set(mapped.keys), [prefix + ".qkv.weight", prefix + ".o.weight"])
+        XCTAssertEqual(projection.shape, [3, 1])
+        XCTAssertEqual(projection.asType(.float32).asArray(Float.self), [1, 2, 3])
+    }
+
     func testQwenEncoderWeightMapperStripsUpstreamModelPrefix() {
         let value = MLXArray([Float(1)], [1])
 

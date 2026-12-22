@@ -3,7 +3,7 @@ import Tokenizers
 
 /// Honors BPE's whole-piece vocabulary lookup before falling back to merges.
 /// The pinned Swift tokenizer supports merge-based BPE but omits ignore_merges.
-final class LFM2IgnoreMergesEncoder: @unchecked Sendable {
+package final class LFM2IgnoreMergesEncoder: @unchecked Sendable {
     private struct Envelope: Decodable {
         struct Model: Decodable {
             let ignoreMerges: Bool?
@@ -67,9 +67,16 @@ final class LFM2IgnoreMergesEncoder: @unchecked Sendable {
     private let addedTokens: [String: Int]
     private let addedPattern: NSRegularExpression
     private let splitPattern: NSRegularExpression
-    private let fallback: any Tokenizer
+    package typealias Merge = @Sendable (_ piece: String, _ bytes: String, _ vocab: [String: Int]) -> [Int]
+    private let merge: Merge
 
     static func load(from root: URL, fallback: any Tokenizer) throws -> LFM2IgnoreMergesEncoder? {
+        try load(from: root) { piece, _, _ in
+            fallback.encode(text: piece, addSpecialTokens: false)
+        }
+    }
+
+    package static func load(from root: URL, merge: @escaping Merge) throws -> LFM2IgnoreMergesEncoder? {
         let data = try Data(contentsOf: root.appending(path: "tokenizer.json"))
         guard try JSONDecoder().decode(Envelope.self, from: data).model.ignoreMerges == true else { return nil }
         let contract = try JSONDecoder().decode(Contract.self, from: data)
@@ -87,14 +94,14 @@ final class LFM2IgnoreMergesEncoder: @unchecked Sendable {
         return try LFM2IgnoreMergesEncoder(
             vocab: contract.model.vocab, pattern: pattern,
             addedTokens: Dictionary(uniqueKeysWithValues: contract.addedTokens.map { ($0.content, $0.id) }),
-            fallback: fallback
+            merge: merge
         )
     }
 
-    init(vocab: [String: Int], pattern: String, addedTokens: [String: Int], fallback: any Tokenizer) throws {
+    private init(vocab: [String: Int], pattern: String, addedTokens: [String: Int], merge: @escaping Merge) throws {
         self.vocab = vocab
         self.addedTokens = addedTokens
-        self.fallback = fallback
+        self.merge = merge
         self.splitPattern = try NSRegularExpression(pattern: pattern)
         let alternatives = addedTokens.keys.sorted {
             $0.utf8.count == $1.utf8.count ? $0 < $1 : $0.utf8.count > $1.utf8.count
@@ -102,7 +109,7 @@ final class LFM2IgnoreMergesEncoder: @unchecked Sendable {
         self.addedPattern = try NSRegularExpression(pattern: alternatives.isEmpty ? "(?!)" : alternatives.joined(separator: "|"))
     }
 
-    func encode(_ text: String) -> [Int] {
+    package func encode(_ text: String) -> [Int] {
         let source = text as NSString
         var result: [Int] = []
         var offset = 0
@@ -120,7 +127,7 @@ final class LFM2IgnoreMergesEncoder: @unchecked Sendable {
         return result
     }
 
-    private func encodePlain(_ text: String, into result: inout [Int]) {
+    package func encodePlain(_ text: String, into result: inout [Int]) {
         let source = text as NSString
         for match in splitPattern.matches(in: text, range: NSRange(location: 0, length: source.length)) {
             let piece = source.substring(with: match.range)
@@ -129,7 +136,7 @@ final class LFM2IgnoreMergesEncoder: @unchecked Sendable {
             if let id = vocab[bytes] {
                 result.append(id)
             } else {
-                result.append(contentsOf: fallback.encode(text: piece, addSpecialTokens: false))
+                result.append(contentsOf: merge(piece, bytes, vocab))
             }
         }
     }

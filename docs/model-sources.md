@@ -1,28 +1,30 @@
 # Model sources
 
-For provider cookbooks, prompt formats, and research gaps by managed model, see
-the [provider prompting guide tracker](./provider-prompting-guides.md).
+Run `mere.run model list --json` to see the models that the CLI recognizes,
+including companion checkpoints. To check the disk space and terms for a
+download, run `mere.run model pull <id> --preflight --json`.
 
-Weights reach `mere.run` in three ways, all local-first:
+| Where are your model files? | How to use them |
+| --- | --- |
+| In a Hugging Face snapshot in the catalog | Run `mere.run model pull <id>` to install the snapshot in the local model store. |
+| In a folder you want to keep in place | Use `mere.run model location` to register a read-only search path or associate a folder with a model ID. |
+| In a folder for a single run | Pass its path with `--model`, `--model-root`, or the equivalent option for the command. |
 
-- **Managed pulls**: cataloged Hugging Face snapshots that `mere.run model pull`
-  installs into the local model store.
-- **Registered locations**: read-only search roots or explicit canonical-ID
-  bindings that you manage with `mere.run model location`.
-- **Local paths**: a directory that you pass with `--model`, `--model-root`, or
-  the command's equivalent option.
+Local files can differ from the managed snapshot. When sharing results,
+include the source and revision or file hashes. For prompt formats and
+examples, see the [provider guides](./provider-prompting-guides.md).
 
-No private model archive, credentialed mirror, or central host sits in between.
-The catalog records every managed model's source repository and pinned
-revision, so you can see where each byte came from.
-
-The canonical local model store is:
-
-```text
-~/Library/Application Support/MereRun/models
-```
+On macOS, the default model store is
+`~/Library/Application Support/MereRun/models`.
 
 To use a different store, set `MERERUN_MODELS_DIR` or pass `--models-root`.
+
+At launch, macOS Studio scans its configured MereRun Hub cache for complete
+catalog snapshots and restores missing model entries. The scan uses local
+files only and leaves the weights in the cache, including on mounted external
+storage. It skips installed models, explicitly removed models, incomplete
+snapshots, and models whose terms require acceptance. To scan from the CLI,
+run `mere.run model list --restore-cache`.
 
 Registered locations augment the normal persisted primary store without
 copying payloads or creating symlinks. Search roots use
@@ -45,14 +47,37 @@ and `/runtime/status`. The same output names a location where macOS denied
 access; to allow it, go to **System Settings** > **Privacy & Security** >
 **Files & Folders**.
 
+## MedGemma 2
+
+mere.run runs both MedGemma 2 instruction models locally using native Swift and
+MLX. The managed IDs pin the [nativ-community 4-bit MLX exports](https://huggingface.co/collections/nativ-community/medgemma-2).
+
+| Model ID | Inputs | Approximate download |
+| --- | --- | --- |
+| `vision-chat-medgemma-2-e4b-4bit` | Text, images, video, audio | 5.2 GB |
+| `vision-chat-medgemma-2-26b-a4b-4bit` | Text, images, video | 15.4 GB |
+
+Review the [Health AI Developer Foundations Terms of Use](https://developers.google.com/health-ai-developer-foundations/terms)
+before installing. Use local image files or image data URLs and local video
+and audio files. Video prompts include timestamps for up to 32 sampled frames.
+E4B accepts audio clips up to 30 seconds. To serve the checkpoint locally, pass its ID to
+`mere.run api serve --engine text-chat-gemma4 --model MODEL_ID`. Both models
+use the existing Gemma tool-call interface. Google describes intended use and
+validation requirements in the [MedGemma 2 model card](https://huggingface.co/google/medgemma-2-E4B-it).
+
+```sh
+mere.run model pull vision-chat-medgemma-2-e4b-4bit --accept-model-license
+mere.run text chat --model vision-chat-medgemma-2-e4b-4bit --image ./sample.png \
+  --prompt "Describe the visible features of this image."
+```
+
 ## Canonical managed model IDs
 
-The following table is the authoritative public catalog list. It matches
-`ManagedModelCatalog.allSpecs`, and the test suite fails if the table drifts
-from the runtime catalog that `mere.run model list`,
-`mere.run model capabilities --all`, and `mere.run model pull` use. Hidden
-companion checkpoints are listed separately in
-[Companion checkpoints](#companion-checkpoints).
+The following table lists the primary models in this source tree. Tests
+compare the IDs and categories with `ManagedModelCatalog.allSpecs`. See
+[companion checkpoints](#companion-checkpoints) for auxiliary components
+and [model ID aliases](./runtime/model-management.md#model-id-aliases) for
+older names. The CLI shipped with a release can have a different catalog.
 
 API-served catalog entries also own a typed profile for their task, serving
 engine, input/output modalities, tool and structured-output support, reasoning
@@ -70,21 +95,26 @@ Use `mere.run guide --model text-chat-gemma4-26b-a4b-bf16` for its text workflow
 <!-- managed-model-catalog:start -->
 | Catalog category | Model ID |
 | --- | --- |
+| `image` | `image-kandinsky-imagesr-2` |
+| `image` | `image-ming-design-layer` |
+| `image` | `image-nemotron-labs-30b-a3b-q6` |
+| `image` | `image-nemotron-labs-30b-a3b-q8` |
+| `image` | `image-nemotron-labs-30b-a3b` |
 | `image` | `image-minimax-h3` |
 | `image` | `image-cosmos3-super-t2i-4step` |
 | `image` | `image-flux3-klein` |
-| `image` | `image-klein-nano` |
-| `image` | `image-klein-max` |
-| `image` | `image-klein-9b` |
-| `image` | `image-klein-base` |
-| `image` | `image-klein-base-9b` |
-| `image` | `image-klein-shared` |
+| `image` | `image-flux2-klein-4b-4bit` |
+| `image` | `image-flux2-klein-4b-bf16` |
+| `image` | `image-flux2-klein-9b-bf16` |
+| `image` | `image-flux2-klein-base-4b` |
+| `image` | `image-flux2-klein-base-9b` |
+| `image` | `image-flux2-klein-shared` |
 | `image` | `image-flux2-dev` |
 | `image` | `image-flux1-dev` |
 | `image` | `image-bonsai-binary` |
 | `image` | `image-bonsai-ternary` |
-| `image` | `image-zimage-nano` |
-| `image` | `image-zimage-max` |
+| `image` | `image-zimage-turbo-4bit` |
+| `image` | `image-zimage-turbo` |
 | `image` | `image-zimage-base` |
 | `image` | `image-hidream-o1` |
 | `image` | `image-hidream-o1-dev` |
@@ -96,30 +126,41 @@ Use `mere.run guide --model text-chat-gemma4-26b-a4b-bf16` for its text workflow
 | `image` | `image-qwen-edit-2511` |
 | `image` | `image-qwen-edit-2511-lightning` |
 | `image` | `image-ideogram4-sdnq-uint4` |
+| `image` | `image-ideogram4-6-dev` |
+| `image` | `image-ideogram4-6-dev-mlx-8bit` |
+| `vision-chat` | `vision-chat-nemochonk-nano-95b-a7b` |
 | `vision-chat` | `vision-chat-inkling-2-small` |
+| `vision-chat` | `vision-chat-inkling-2-mini` |
+| `vision-chat` | `vision-chat-inkling-2-mini-base` |
+| `vision-chat` | `vision-chat-inkling-2-mini-official` |
+| `vision-chat` | `vision-chat-inkling-2-mini-q8-head` |
 | `text-chat` | `text-chat-flint-4bit` |
 | `text-chat` | `text-chat-flint-bf16` |
 | `text-chat` | `text-chat-mebot` |
-| `text-chat` | `text-chat-psi-agent` |
+| `text-chat` | `text-chat-glm-4.7-flash` |
 | `text-chat` | `text-chat-gemma4` |
 | `text-chat` | `text-chat-diffusiongemma-26b-optiq-4bit` |
-| `text-chat` | `text-chat-gemma4-turbo` |
+| `text-chat` | `text-chat-gemma4-26b-a4b-nvfp4` |
 | `text-chat` | `text-chat-gemma4-26b-a4b-bf16` |
 | `text-chat` | `text-chat-gemma4-12b` |
 | `text-chat` | `text-chat-gemma4-12b-4bit` |
 | `vision-chat` | `vision-chat-gemma4-12b` |
-| `text-chat` | `text-chat-gemma4-nano` |
-| `text-chat` | `text-chat-gemma4-max` |
+| `text-chat` | `text-chat-gemma4-e4b-bf16` |
+| `text-chat` | `text-chat-gemma4-31b-bf16` |
 | `text-chat` | `text-chat-laguna-s-2-1` |
 | `text-chat` | `text-chat-laguna-xs-2-1` |
 | `text-chat` | `text-chat-inkling-small` |
 | `vision-chat` | `vision-chat-muse-glimmer-30b` |
+| `vision-chat` | `vision-chat-muse-glimmer-1.5-30b-int4` |
 | `vision-chat` | `vision-chat-nemotron-35-bolt-24gb` |
 | `text-chat` | `text-chat-nemotron-35-lightning` |
 | `omni-chat` | `omni-chat-nemotron3-nano-30b-a3b-bf16` |
-| `text-chat` | `text-chat-q36-nano` |
+| `omni-chat` | `omni-chat-sov-omni-1-mini` |
+| `omni-chat` | `omni-chat-sov-omni-1-mini-mixed` |
+| `text-chat` | `text-chat-qwen36-35b-a3b-optiq-4bit` |
 | `vision-chat` | `vision-chat-q38-27b` |
 | `vision-chat` | `vision-chat-q38-27b-4bit` |
+| `vision-chat` | `vision-chat-qwen4-35b-4bit` |
 | `vision-chat` | `vision-chat-q38-flash-next-mixed` |
 | `vision-chat` | `vision-chat-q38-flash-next-3bit` |
 | `vision-chat` | `vision-chat-q38-flash-next-3bit-native-ple` |
@@ -130,6 +171,7 @@ Use `mere.run guide --model text-chat-gemma4-26b-a4b-bf16` for its text workflow
 | `text-chat` | `text-chat-bonsai-2-4b-2bit` |
 | `text-chat` | `text-chat-bonsai-2-9b-2bit` |
 | `text-chat` | `text-chat-bonsai-2-27b-2bit` |
+| `text-chat` | `text-chat-bonsai-2-5-27b-2bit` |
 | `text-code` | `text-agent-ornith-9b` |
 | `vision-chat` | `text-agent-ornith-35b-mlx-4bit` |
 | `text-code` | `text-agent-ornith-35b-mlx-6bit` |
@@ -139,8 +181,10 @@ Use `mere.run guide --model text-chat-gemma4-26b-a4b-bf16` for its text workflow
 | `text-code` | `text-agent-qwen35-9b` |
 | `text-code` | `text-code-north-mini` |
 | `text-code` | `text-agent-ornith-35b` |
-| `text-chat` | `text-chat-q36-nano-gguf` |
+| `text-chat` | `text-chat-qwen36-35b-a3b-ud-q4-k-m-gguf` |
 | `text-chat` | `text-agent-deepseek-v4-flash` |
+| `text-chat` | `text-chat-lfm3-1.7b-qad-4bit` |
+| `vision-chat` | `vision-chat-lfm3-2b-qad-4bit` |
 | `text-chat` | `text-chat-lfm25-a1b-8bit` |
 | `text-chat` | `text-chat-lfm25-a1b-bf16` |
 | `text-chat` | `text-chat-lfm25-24b-a2b-bf16` |
@@ -151,6 +195,15 @@ Use `mere.run guide --model text-chat-gemma4-26b-a4b-bf16` for its text workflow
 | `text-chat` | `text-chat-lfm25-2.6b-bf16` |
 | `vision-chat` | `vision-chat-lfm25-3b-8bit` |
 | `vision-chat` | `vision-chat-lfm25-3b-bf16` |
+| `vision-chat` | `vision-chat-medgemma-2-e4b-4bit` |
+| `vision-chat` | `vision-chat-medgemma-2-26b-a4b-4bit` |
+| `speech-asr` | `speech-asr-cohere-transcribe-2` |
+| `speech-asr` | `speech-asr-cohere-transcribe-2-nano` |
+| `audio` | `speech-dialog-dcn-1-7b-coreml` |
+| `audio` | `speech-dialog-dcn-1-7b-coreml-small` |
+| `audio` | `speech-fish-realtime1-mini-atd` |
+| `audio` | `speech-fish-realtime1-mini-thinker` |
+| `audio` | `speech-haru-4b` |
 | `speech-asr` | `speech-asr-sov-transcribe-1` |
 | `speech-asr` | `speech-asr-nemotron-35-transcribe` |
 | `speech-asr` | `speech-asr-nemotron-35-transcribe-bf16` |
@@ -158,15 +211,15 @@ Use `mere.run guide --model text-chat-gemma4-26b-a4b-bf16` for its text workflow
 | `speech-tts` | `speech-tts-phonon-31m` |
 | `speech-asr` | `speech-asr-whistle` |
 | `speech-tts` | `speech-tts-breeze-2` |
-| `speech-tts` | `speech-tts-qwen3-nano` |
-| `speech-tts` | `speech-tts-qwen3-customvoice` |
-| `speech-asr` | `speech-asr-qwen3` |
-| `speech-asr` | `speech-asr-parakeet` |
-| `speech-diarization` | `speech-diarization-sortformer` |
+| `speech-tts` | `speech-tts-qwen3-1.7b-voicedesign` |
+| `speech-tts` | `speech-tts-qwen3-1.7b-customvoice` |
+| `speech-asr` | `speech-asr-qwen3-1.7b-8bit` |
+| `speech-asr` | `speech-asr-parakeet-tdt-0.6b-v3` |
+| `speech-diarization` | `speech-diarization-sortformer-4spk-v2.1` |
 | `speech-diarization` | `speech-diarization-nemotron3` |
 | `text-embed` | `text-embed-embeddinggemma2` |
 | `text-embed` | `text-embed-embeddinggemma2-coreml` |
-| `text-code` | `text-code-qwen3` |
+| `text-code` | `text-code-qwen3-coder-next-q4-k-m` |
 | `text-embed` | `text-embed-qwen3-0.6b` |
 | `vision-embed` | `vision-embed-qwen3-vl-2b` |
 | `text-anonymize` | `text-anonymize-privacy-filter` |
@@ -181,13 +234,19 @@ Use `mere.run guide --model text-chat-gemma4-26b-a4b-bf16` for its text workflow
 | `text-decide` | `text-decide-laya-typed-decisions` |
 | `text-decide` | `text-decide-d1-3b-bf16` |
 | `text-decide` | `text-decide-d1-omni-600m-fp32` |
+| `text-decide` | `text-decide-nemotron-3.5-8b-nvfp4` |
 | `text-decide` | `text-decide-clef-4bit` |
 | `text-decide` | `text-decide-clef-flash-4bit` |
 | `text-decide` | `text-decide-clef-omni` |
+| `text-decide` | `text-decide-clef-2` |
+| `text-decide` | `text-decide-clef-2-4bit` |
+| `text-extract` | `text-extract-clairic-flash-bf16` |
+| `text-extract` | `text-extract-clairic-bf16` |
+| `vision-vectorize` | `vision-vectorize-unlimited-svg` |
 | `vision-ocr` | `vision-ocr-unlimited-2` |
 | `vision-ocr` | `vision-ocr-infinity-pro` |
 | `vision-ocr` | `vision-ocr-infinity-pro-int8` |
-| `vision-ocr` | `vision-ocr-lighton` |
+| `vision-ocr` | `vision-ocr-lighton-3-1b` |
 | `vision-ocr` | `vision-ocr-lighton-3-0.8b` |
 | `vision-ocr` | `vision-ocr-lighton-3-4b` |
 | `vision-segment` | `vision-segment-sam31` |
@@ -202,10 +261,13 @@ Use `mere.run guide --model text-chat-gemma4-26b-a4b-bf16` for its text workflow
 | `image-3d` | `image-3d-triposr` |
 | `image-3d` | `image-3d-instantmesh-base` |
 | `image-3d` | `image-3d-trellis2-4b` |
+| `image-3d` | `image-3d-flito-1step` |
+| `image-3d` | `image-3d-flito-4step-mfinit` |
+| `image-3d` | `image-3d-flito-4step-dmdinit` |
 | `music` | `music-yue2-vae-legacy` |
 | `music` | `music-sheetsage2` |
 | `music` | `music-yue2` |
-| `music` | `music-acestep` |
+| `music` | `music-acestep-1.5-turbo` |
 | `music` | `music-acestep-xl-base` |
 | `music` | `music-acestep-xl-sft` |
 | `music` | `music-acestep-xl-turbo` |
@@ -215,6 +277,7 @@ Use `mere.run guide --model text-chat-gemma4-26b-a4b-bf16` for its text workflow
 | `music` | `music-minimax-music3` |
 | `music` | `music-magenta-rt2-small` |
 | `music` | `music-magenta-rt2-base` |
+| `music` | `music-magenta-rt3-base` |
 | `music` | `music-muscriptor-small` |
 | `music` | `music-muscriptor-medium` |
 | `music` | `music-muscriptor-large` |
@@ -222,6 +285,10 @@ Use `mere.run guide --model text-chat-gemma4-26b-a4b-bf16` for its text workflow
 | `music` | `music-separate-bs-roformer-4stem` |
 | `music` | `music-separate-mel-roformer-dereverb` |
 | `music` | `music-separate-mel-roformer-denoise` |
+| `music` | `music-separate-deformer-s` |
+| `music` | `music-separate-deformer-m` |
+| `music` | `music-separate-deformer-paper` |
+| `music` | `music-separate-deformer-paper-adv` |
 | `audio` | `audio-auk-base` |
 | `audio` | `audio-auk-flash` |
 | `audio` | `audio-auk-thinker` |
@@ -234,7 +301,7 @@ Use `mere.run guide --model text-chat-gemma4-26b-a4b-bf16` for its text workflow
 | `sfx` | `sfx-woosh-vflow-8s` |
 | `sfx` | `sfx-woosh-dvflow-8s` |
 | `sfx` | `sfx-mmaudio-large-44k-v2` |
-| `video` | `video-ltx-av` |
+| `video` | `video-ltx2-distilled-bf16` |
 | `video` | `video-ltx23-av-mlx` |
 | `video` | `video-ltx23-full-mlx` |
 | `video` | `video-ltx23-a2vid-mlx` |
@@ -273,21 +340,27 @@ existing-install preservation, and the measured accuracy/memory tradeoff.
 
 ### Restricted model downloads
 
-mere.run is free and open source, but model and component licenses remain the
-terms of their respective owners. mere.run does not bundle these weights or
-decide whether your intended use qualifies. Before downloading an access-gated
-model or one with a material use limit, such as non-commercial, research-only,
-or revenue-limited terms, review the listed terms and pass
-`--accept-model-license`. Passing the flag and continuing with the download
-confirms that you accept those terms and agree to comply with them:
+Review each publisher's terms before downloading a model or component. You
+can inspect the requirements without accepting them or downloading weights.
+
+```bash
+mere.run model pull vision-face-buffalo-l --preflight --json
+mere.run model pull --all --preflight --json
+```
+
+A blocked check exits with a nonzero status after printing JSON. For each
+entry in `result.models`, inspect `usage_terms` for the components and
+license links. The batch report includes companion checkpoints and the
+reason a model would be skipped. Check the required disk space on both
+the model store and cache volumes before considering a batch download.
+
+If you accept the listed terms and agree to comply, pass
+`--accept-model-license` when pulling the model. For example, to install
+the InsightFace checkpoint for a permitted use, run the following command.
 
 ```bash
 mere.run model pull vision-face-buffalo-l --accept-model-license
-mere.run model pull --all --accept-model-license
 ```
-
-`--all` includes managed companion checkpoints as well as primary models.
-Preflight lists each catalog entry so a batch run can account for every model.
 
 Without that flag, a single-model pull and its preflight are blocked; `--all`
 skips restricted models. Restricted models never auto-download from an
@@ -300,34 +373,47 @@ validates all configured models before downloading any; both accept the same
 
 | Models | Upstream terms that require acceptance |
 | --- | --- |
+| `image-nemotron-labs-30b-a3b-q6` | NVIDIA License for non-commercial research and evaluation |
+| `image-nemotron-labs-30b-a3b-q8` | NVIDIA License for non-commercial research and evaluation |
+| `image-nemotron-labs-30b-a3b` | NVIDIA License for non-commercial research and evaluation |
 | `image-minimax-h3` | MiniMax-H3-Image Community License; excludes the US, EU, UK, and Republic of Korea; revenue above USD 1 million or hosted services require separate authorization |
 | `image-flux3-klein` | FLUX Kommunity License v1.0; use restrictions, a Qualifying User commercial-output exception, and filtering or output-review conditions |
 | `image-flux1-dev` | FLUX.1 dev Non-Commercial License v1.1.1; non-commercial, non-production use |
 | `image-flux2-dev` | FLUX Non-Commercial License and BFL Acceptable Use Policy; non-commercial, non-production use |
-| `image-klein-9b`, `image-klein-base-9b` | FLUX Non-Commercial License v2.1; non-commercial, non-production use |
+| `image-flux2-klein-9b-bf16`, `image-flux2-klein-base-9b` | FLUX Non-Commercial License v2.1; non-commercial, non-production use |
 | `image-krea2-raw`, `image-krea2-turbo` | Krea 2 Community License; commercial use is limited to entities below USD 1M trailing annual revenue, plus use/distribution conditions |
 | `image-qwen-21`, `image-qwen-21-turbo` | Qwen Research License Agreement; non-commercial research and evaluation only |
 | `image-ideogram4-sdnq-uint4` | Ideogram Non-Commercial Model Agreement |
-| LFM2.5 text and vision targets plus their DSpark companions | LFM Open License v1.0; commercial use by entities at or above USD 10M annual revenue is excluded |
+| `image-ideogram4-6-dev` | Ideogram 4.6 Non-Commercial Model Agreement |
+| `image-ideogram4-6-dev-mlx-8bit` | Ideogram 4.6 Non-Commercial Model Agreement |
+| LFM3 and LFM3-VL with DFlash2, LFM2.5 with DSpark | LFM Open License v1.0; commercial use by entities at or above USD 10M annual revenue is excluded |
 | `text-decide-d1-3b-bf16`, `text-decide-d1-omni-600m-fp32` | LFM Open License v1.0 |
 | `omni-chat-nemotron3-nano-30b-a3b-bf16` | NVIDIA Open Model Agreement |
 | `speech-asr-nemotron-35-transcribe`, `speech-asr-nemotron-35-transcribe-bf16`, `speech-diarization-nemotron3` | OpenMDW-1.1; the catalog asks you to acknowledge its use and redistribution terms |
+| `speech-fish-realtime1-mini-atd` | [Fish Audio Community License 1.1](https://huggingface.co/fishaudio/realtime1-mini-atd/blob/main/LICENSE) |
+| `speech-fish-realtime1-mini-thinker` | [Fish Audio Community License 1.1](https://huggingface.co/fishaudio/realtime1-mini-thinker/blob/main/LICENSE) |
 | `speech-tts-drama-3` | Fish Audio Community License 1.0; revenue, hosted-service, attribution, and voice-consent terms |
 | `speech-tts-breeze-2` | BreezeBlue Research and Non-Commercial License; weights and self-hosted outputs are for research and non-commercial use |
-| `vision-chat-muse-glimmer-30b` | Apache-2.0 plus Meta's bundled usage policy; upstream says the model is not intended for download or use by people under 18 |
+| `vision-chat-medgemma-2-e4b-4bit`, `vision-chat-medgemma-2-26b-a4b-4bit` | [Health AI Developer Foundations Terms of Use](https://developers.google.com/health-ai-developer-foundations/terms) |
+| `vision-chat-muse-glimmer-1.5-30b-int4`, `vision-chat-muse-glimmer-1.5-30b-int4-dflash2` | Apache-2.0 plus Meta’s bundled usage policy for users aged 18 and older |
+| `vision-chat-muse-glimmer-30b`, `vision-chat-muse-glimmer-30b-assistant` | Apache-2.0 plus Meta's bundled usage policy; upstream says the model is not intended for download or use by people under 18 |
+| `vision-chat-nemochonk-nano-95b-a7b` | Mistral 5 Ecosystem Open-Weight License. Review sections 2 and 3 for service provider and revenue restrictions and evaluation exceptions. |
 | `vision-chat-q38-flash-next-mixed`, `vision-chat-q38-flash-next-3bit`, `vision-chat-q38-flash-next-3bit-native-ple`, `vision-chat-q38-flash-next-4bit` | Qwen Community License 1.0; redistribution, attribution, and restricted-use terms |
 | `vision-segment-sam31` | Meta SAM License custom use, trade-control, attribution, and redistribution conditions |
 | `vision-face-buffalo-l` | InsightFace pretrained weights; non-commercial research use |
 | `vision-embed-olmoearth-v12-{nano,tiny,small,base}` | OlmoEarth Artifact License; prohibited military, defense, intelligence, human-surveillance, policing, and listed extractive uses |
 | `video-minimax-h3-fl2va-mlx`, `video-minimax-h3-fl2va-bf16-mlx`, `video-minimax-h3-fl2va-8bit-mlx`, `video-minimax-h3-fasth3-vsa-datafree-mlx`, `video-minimax-h3-ref2va-mlx` | MiniMax-H3 Community License; use, distribution, and display are excluded in the United States, European Union, United Kingdom, and Republic of Korea, with downstream notice and safeguard obligations |
 | `image-3d-trellis2-4b` | the mounted DINOv3 encoder is gated under Meta's custom DINOv3 License |
+| `image-3d-flito-1step`, `image-3d-flito-4step-mfinit`, `image-3d-flito-4step-dmdinit` | [Apple FLiTo model license](https://huggingface.co/apple/FLiTo/blob/main/LICENSE) limits the weights to research use |
 | `music-yue2`, `music-yue2-vae-legacy` | CC BY-NC 4.0 for the pinned YuE2 weights; upstream separately publishes individual creator permissions |
 | `music-sheetsage2` | CC BY-NC 4.0 for the SheetSage2 adapter and MERT2 parent |
 | `music-minimax-music3` | MiniMax-Music3 Community License; product attribution, revenue-threshold authorization, and hosted-generation safeguards |
+| `music-magenta-rt3-base` | CC BY 4.0 for the weights and Google’s published model terms |
+| `music-separate-deformer-s`, `music-separate-deformer-m`, `music-separate-deformer-paper`, `music-separate-deformer-paper-adv` | CC BY-NC 4.0 for the DeFormer weights |
 | `music-muscriptor-{small,medium,large}` | CC BY-NC 4.0 model weights |
 | `sfx-woosh-*` | CC BY-NC 4.0 Woosh or MMAudio Synchformer weights |
 | `sfx-mmaudio-large-44k-v2` | CC BY-NC 4.0 MMAudio checkpoints plus Apple's research-only DFN5B encoder terms |
-| `video-ltx-av`, `video-ltx23-av-mlx`, `video-ltx23-full-mlx`, `video-ltx23-a2vid-mlx`, `video-ltx25-distilled-bf16`, `video-ltx25-full-bf16` | LTX-2 Community License; entities at or above USD 10M annual revenue need a paid commercial license, plus acceptable-use conditions. The 2.3 MLX paths also install a hidden Gemma 3 text encoder under Google's Gemma Terms and Prohibited Use Policy. The 2.5 checkpoints include Gemma 4 weights under Apache License 2.0. |
+| `video-ltx2-distilled-bf16`, `video-ltx23-av-mlx`, `video-ltx23-full-mlx`, `video-ltx23-a2vid-mlx`, `video-ltx25-distilled-bf16`, `video-ltx25-full-bf16` | LTX-2 Community License; entities at or above USD 10M annual revenue need a paid commercial license, plus acceptable-use conditions. The 2.3 MLX paths also install a hidden Gemma 3 text encoder under Google's Gemma Terms and Prohibited Use Policy. The 2.5 checkpoints include Gemma 4 weights under Apache License 2.0. |
 
 The catalog pins every restricted download source to an immutable commit. New
 managed installs write those repository revisions, every applicable
@@ -371,12 +457,12 @@ downloaded official `woongzip1/universr-audio` checkpoint is CC BY 4.0. The
 managed install verifies the checkpoint, source configuration, and model card
 by frozen revision, byte count, and SHA-256 before loading.
 
-`image-zimage-nano` also does not require separate acceptance. Its canonical
+`image-zimage-turbo-4bit` also does not require separate acceptance. Its canonical
 `Tongyi-MAI/Z-Image-Turbo` base is Apache-2.0; the pinned mflux conversion's
 model-card license label is inconsistent with that canonical source and is not
 treated as a new restriction on the converted weights.
 
-`speech-diarization-sortformer` installs the fp16 conversion from
+`speech-diarization-sortformer-4spk-v2.1` installs the fp16 conversion from
 `mlx-community/diar_streaming_sortformer_4spk-v2.1-fp16` at immutable revision
 `e23e6404bd9859e93edbf94a740eb1c7fc58f12e`. Its source checkpoint is NVIDIA's
 `diar_streaming_sortformer_4spk-v2.1`, referenced at immutable revision
@@ -399,15 +485,12 @@ Install most catalog IDs from managed Hugging Face sources with `mere.run model
 pull`. A small number of legacy and local catalog IDs remain so
 existing installs and explicit local paths keep working:
 
-- `image-klein-shared`
+- `image-flux2-klein-shared`
 - `text-chat-mebot`
-- `text-chat-psi-agent`
-- `video-dreamx-world-5b-ar-mlx`
+- `text-chat-glm-4.7-flash`
 
-`image-klein-shared` is an internal shared-component install shape. The other
-IDs have no managed download and resolve only from a local path; see
-[`video-dreamx-world-5b-ar-mlx`](#video-dreamx-world-5b-ar-mlx) for the DreamX
-root.
+`image-flux2-klein-shared` is an internal shared-component install shape. The other
+two IDs resolve only from a local path.
 
 `text-agent-qwen35-9b` is a low-memory GGUF coding model. It uses the public
 Hugging Face source `unsloth/Qwen3.5-9B-GGUF` and selects
@@ -491,11 +574,26 @@ Smaller Qwen setup agents are lower-memory alternatives, not upgrades from
 DeepSeek V4 Flash. Avoid repeatedly unloading and reloading this tier under
 memory pressure.
 
-`text-chat-q36-nano` uses the public `mlx-community/Qwen3.6-35B-A3B-OptiQ-4bit`
+`text-chat-qwen36-35b-a3b-optiq-4bit` uses the public `mlx-community/Qwen3.6-35B-A3B-OptiQ-4bit`
 snapshot. That Hugging Face repo includes an MTP head (`mtp.safetensors`) for
 OptiQ serving; mere.run loads that draft head when present, but only uses it for
 adaptive speculative decode when the effective prompt and context window are
 long enough. Short-context requests decode with the main chat weights.
+
+### Qwen4 35B-A3B
+
+`vision-chat-qwen4-35b-4bit` installs the Apache-2.0 mixed-precision
+[Qwen4-35B-A3B MLX HC8 Attention Down checkpoint](https://huggingface.co/Sawfwair/Qwen4-35B-A3B-MLX-HC8-Attention-Down/tree/cf60e3e7410a08698f6de4901f9c3842d40aaaa9)
+at revision `cf60e3e7410a08698f6de4901f9c3842d40aaaa9`. It keeps the HC8 precision allocation
+and uses the stock affine 4-bit, group-size-64 tensors for the attention
+down projections in layers 0 through 3. The Swift loader reads packed n-gram
+rows from disk as needed.
+
+Mere uses the same model ID for the new checkpoint. To replace an existing
+managed Qwen4 install, run `mere.run model pull vision-chat-qwen4-35b-4bit --force`.
+[Stock MLX source](https://huggingface.co/mlx-community/Qwen4-35B-A3B-4bit/tree/8f55c0174eea7d6ee46ccaefdc1b59b219800209)
+
+### Qwen3.8
 
 `vision-chat-q38-27b` installs Qwen's official `Qwen/Qwen3.8-27B` BF16
 checkpoint at immutable revision
@@ -609,10 +707,21 @@ low-bit linear and embedding kernels, and the published thinking and sampling
 defaults. Both models are Apache-2.0 licensed; managed pulls retain upstream
 license and notice files.
 
-`text-chat-q36-nano-gguf` installs the Unsloth
+`text-chat-qwen36-35b-a3b-ud-q4-k-m-gguf` installs the Unsloth
 `Qwen3.6-35B-A3B-UD-Q4_K_M.gguf` quant. It is the llama.cpp/GGUF companion to
-the Apple Silicon MLX `text-chat-q36-nano` path and is the default chat model
+the Apple Silicon MLX `text-chat-qwen36-35b-a3b-optiq-4bit` path and is the default chat model
 for Linux CUDA hosts.
+
+`vision-chat-muse-glimmer-1.5-30b-int4` pins
+[Meta’s INT4 target](https://huggingface.co/meta-models/Muse-Glimmer-1.5-30B-INT4/tree/a40eef960bfbb0afd41ced4ba1fc168f46d968bf)
+at `a40eef960bfbb0afd41ced4ba1fc168f46d968bf` and installs
+[Meta’s matching DFlash-2 assistant](https://huggingface.co/meta-models/Muse-Glimmer-1.5-30B-INT4-assistant/tree/1966a87abdb368b106ae19d1382667ecf6d0b928)
+at `1966a87abdb368b106ae19d1382667ecf6d0b928`. Both are explicit downloads.
+The native runtime preserves the original 256-weight groups, FP16 scales and
+fractional offsets. It applies dynamic INT8 activation quantization to the
+target projections and group-32 Q4 rounding to global keys and values.
+The assistant uses BF16 activations, its own five attention layers, and the
+target’s embedding and output matrices. See [Glimmer 1.5](./runtime/text.md#glimmer-1-5-int4).
 
 `vision-chat-muse-glimmer-30b` pins Sawfwair's 21.38 GB selective MLX Q4
 artifact at revision `6532e898dc5c1a55b51b1b108cd36728b79be751`. Its conversion
@@ -702,7 +811,7 @@ speculation after text, image, or audio prefill has produced target hidden state
 and shared KV; raw local model paths and sampled generations fall back to
 baseline decode. `text-chat-gemma4` is the dense bf16 Gemma 4 31B alias and is
 gated for larger machines. On 32 GB Apple Silicon Macs, use
-`text-chat-gemma4-turbo`, which installs the MLX NVFP4 Gemma 4 26B-A4B-it MoE
+`text-chat-gemma4-26b-a4b-nvfp4`, which installs the MLX NVFP4 Gemma 4 26B-A4B-it MoE
 snapshot and runs through the native Swift Gemma runtime. On smaller supported
 machines, `text-chat-gemma4-12b-4bit` installs the
 checksum-pinned `Sawfwair/gemma-4-12B-it-MLX-4bit` snapshot as the compact
@@ -721,6 +830,17 @@ uses a causal prompt cache plus a bidirectional denoising canvas, and supports
 text and function-tool output with at most 256 generated tokens. The text
 runtime validates the vision sidecar but rejects image input because that path
 has no real-checkpoint qualification.
+
+The [LFM3 chat models](./runtime/text.md#lfm3-with-dflash2) use three pinned
+LiquidAI repositories per installation. The root holds the tokenizer, template,
+generation settings, configuration and license. The `target/` directory holds
+the QAD Q4_0 GGUF and, for VL, the F16 projector. The `dflash2/` directory
+holds the matching Q4_0 drafter. Each component includes its own license.
+
+| Managed ID | Root | Target | Drafter |
+| --- | --- | --- | --- |
+| `text-chat-lfm3-1.7b-qad-4bit` | [LFM3-1.7B](https://huggingface.co/LiquidAI/LFM3-1.7B/tree/f72dfe953f534820b0cbbbff63b003fd2d43ced5) | [GGUF](https://huggingface.co/LiquidAI/LFM3-1.7B-GGUF/tree/cd0c74c575b5c416f3011b5b4c298077f26ca8c2) | [DFlash2](https://huggingface.co/LiquidAI/LFM3-1.7B-DFlash2-GGUF/tree/d061c25fbbc1c516a1e0ff077e0195bf860d2277) |
+| `vision-chat-lfm3-2b-qad-4bit` | [LFM3-VL-2B](https://huggingface.co/LiquidAI/LFM3-VL-2B/tree/f0d0e1df7bbbfad5bee7ea013f07ab1e9045645e) | [GGUF](https://huggingface.co/LiquidAI/LFM3-VL-2B-GGUF/tree/1add221a5ea6c047fcf1eaaf2d247939d7cf8849) | [DFlash2](https://huggingface.co/LiquidAI/LFM3-VL-2B-DFlash2-GGUF/tree/029d22bdaef815fd6ec44e9a6b01521b947a1729) |
 
 `text-chat-lfm25-a1b-8bit` uses the public
 `LiquidAI/LFM2.5-8B-A1B-MLX-8bit` snapshot at the pinned catalog revision. It is
@@ -815,9 +935,9 @@ quantized targets was outside that release's scope. See the
 [LFM2.5-VL-DSpark release](https://www.liquid.ai/blog/lfm2-5-vl-dspark)
 for upstream measurements. They are not mere.run results.
 
-`image-klein-9b` installs the ungated `mlx-community/FLUX.2-klein-9B` mirror for
+`image-flux2-klein-9b-bf16` installs the ungated `mlx-community/FLUX.2-klein-9B` mirror for
 larger distilled Klein generation and reference-image workflows. It is distinct
-from `image-klein-base-9b`, which pulls the undistilled Base 9B transformer plus
+from `image-flux2-klein-base-9b`, which pulls the undistilled Base 9B transformer plus
 shared 9B components for higher-capacity LoRA training and research workflows.
 
 `image-flux1-dev` installs the gated Diffusers layout from
@@ -1076,6 +1196,16 @@ lane adds about 810 MiB. These sizes and the current runtime's memory behavior
 require physical Apple Silicon qualification before publishing a supported
 memory class or performance claim.
 
+`image-ideogram4-6-dev` pulls the gated BF16 components from
+[ideogram-ai/Ideogram-4.6-dev](https://huggingface.co/ideogram-ai/Ideogram-4.6-dev)
+at `48eb1ca3d883642d8c2ca6fc6b869a68329a3f84`. The snapshot includes the
+transformer shards, text encoder, tokenizer, VAE, and scheduler configuration.
+
+`image-ideogram4-6-dev-mlx-8bit` pulls the public
+[Sawfwair MLX snapshot](https://huggingface.co/Sawfwair/Ideogram-4.6-dev-MLX-8bit)
+at `dfcf4c0fa7cc224720477375dc6063586b4d10a5`. It includes the affine 8-bit
+transformer, BF16 text encoder and VAE, tokenizer, scheduler, and license files.
+
 `image-ideogram4-sdnq-uint4` maps to WaveCut's public SDNQ uint4 Ideogram 4
 snapshot:
 
@@ -1115,7 +1245,7 @@ before conversion. The converted weights remain licensed under CC BY 4.0.
 The schema-v3 artifact contains compiled Core ML encoder and decoder models, a
 decoder embedding table, a compact 13-tensor MLX fallback checkpoint, generated
 runtime configuration and vocabulary, and the pinned upstream tokenizer. It
-replaces `speech-asr-parakeet` for this provider path. Pass its directory
+replaces `speech-asr-parakeet-tdt-0.6b-v3` for this provider path. Pass its directory
 explicitly with `speech transcribe --backend parakeet --provider coreml
 --coreml-encoder PATH`. Schema-v2 packages use the compact MLX decoder. Legacy
 schema-v1 encoder-only artifacts use a separate MLX checkpoint.
@@ -1127,7 +1257,7 @@ when you want large models on an external disk:
 
 ```bash
 export MERERUN_HUB_CACHE=/Volumes/Models/huggingface
-swift run mere.run model pull image-zimage-nano
+swift run mere.run model pull image-zimage-turbo-4bit
 ```
 
 Model pulls are resumable at the file level through the Hugging Face snapshot
@@ -1163,16 +1293,16 @@ Examples:
 
 ```bash
 # Pull into the default model store
-swift run mere.run model pull image-zimage-nano
+swift run mere.run model pull image-zimage-turbo-4bit
 
 # Pull into a custom SSD-backed store
-MERERUN_MODELS_DIR=/Volumes/Models swift run mere.run model pull text-chat-q36-nano
+MERERUN_MODELS_DIR=/Volumes/Models swift run mere.run model pull text-chat-qwen36-35b-a3b-optiq-4bit
 MERERUN_MODELS_DIR=/Volumes/Models swift run mere.run model pull text-chat-lfm25-a1b-8bit --accept-model-license
 
 # Inspect installed models
 swift run mere.run status
 swift run mere.run model list
-swift run mere.run model info image-klein-max
+swift run mere.run model info image-flux2-klein-4b-bf16
 ```
 
 ## Music, SFX, and video layouts
@@ -1184,7 +1314,7 @@ Some retained surfaces have more structure than a flat model root.
 The top-level model roots are:
 
 ```text
-.../models/music-acestep
+.../models/music-acestep-1.5-turbo
 .../models/music-acestep-xl-turbo
 .../models/music-acestep-xl-turbo-lm4b
 .../models/music-acestep-xl-sft
@@ -1225,7 +1355,7 @@ component is downloaded at the immutable revision listed in
 
 `mere.run music generate`, `music analyze`, and `music serve` first look for a
 planner in the selected checkpoint root, then reuse an installed standalone or
-`music-acestep` 1.7B planner, and finally pull `music-acestep-lm-1.7b` when LM
+`music-acestep-1.5-turbo` 1.7B planner, and finally pull `music-acestep-lm-1.7b` when LM
 planning is required. Override that resolution with `--lm-model` or the legacy
 same-root `--lm-subdirectory`.
 
@@ -1355,11 +1485,21 @@ and sample-rate controls.
 
 MiniMax publishes its optional `music-caption-rewriter` agent skill separately
 in the official
-[MiniMax-Music-3 repository](https://github.com/MiniMax-AI/MiniMax-Music-3/tree/91410fb657c007ae57c60df8240f5ece5be089c7/music-caption-rewriter).
+[MiniMax-Music3 repository](https://github.com/MiniMax-AI/MiniMax-Music3/blob/main/skills/music-caption-rewriter/SKILL.md).
 It is not part of the checkpoint snapshot or this distribution. The
 model-specific `mere.run guide music generate --model music-minimax-music3`
 shows the official install command, the reviewed source commit, and the
 complete raw Diffusers parameter mapping.
+
+### `music-magenta-rt3-base`
+
+The managed install pulls the streaming MLX exports and MusicCoCa assets from
+[`google/magenta-realtime-3`](https://huggingface.co/google/magenta-realtime-3/tree/d432ee581d834114ee99e1b11cca1b1d91f5b61b).
+Google releases the weights under CC BY 4.0 and publishes additional usage
+terms in the model card. Review the terms, then pass
+`--accept-model-license` to `mere.run model pull music-magenta-rt3-base` to
+install the model. See [Magenta RealTime 3 accompaniment](./runtime/music.md#magenta-realtime-3-accompaniment)
+for Mac setup and examples.
 
 ### `music-magenta-rt2-small` and `music-magenta-rt2-base`
 
@@ -1480,15 +1620,15 @@ BigVGAN-v2 source and model are MIT-licensed. The managed install retains the
 exact Apple and NVIDIA license files beside those components. Review all model
 terms before downloading or using generated output.
 
-### `video-ltx-av`
+### `video-ltx2-distilled-bf16`
 
 The unified AV model root is:
 
 ```text
-.../models/video-ltx-av
+.../models/video-ltx2-distilled-bf16
 ```
 
-`mere.run video generate --quality draft --model video-ltx-av` is the faster
+`mere.run video generate --quality draft --model video-ltx2-distilled-bf16` is the faster
 video-only draft path. The legacy `--variant` selector remains available for
 older scripts using this root.
 `MERERUN_VIDEO_LTX_MODEL_ROOT` can still point at this layout explicitly.
@@ -1859,18 +1999,21 @@ The managed image entry installs
 at revision `4ef3565cbc05bf3e2867ced9c2cb761df52c6105`, a 37.03 GB
 MLX affine INT4/group-64 export of NVIDIA's four-step text-to-image checkpoint.
 It includes generation assets without the Edge reasoner or vision encoder.
-Use the native Cosmos3 command:
+Use `image generate`, or the native Cosmos3 command:
 
 ```bash
 mere.run model pull image-cosmos3-super-t2i-4step
+mere.run image generate --model image-cosmos3-super-t2i-4step \
+  --prompt "A red cube on a clean neutral background" \
+  --width 768 --height 768 --output cosmos3-super.png
 mere.run video cosmos3 "A red cube on a clean neutral background" \
   --model image-cosmos3-super-t2i-4step --mode text-to-image \
   --width 768 --height 768 --steps 4 --guidance-scale 1 --output cosmos3-super.png
 mere.run guide --model image-cosmos3-super-t2i-4step
 ```
 
-The converted artifact uses OpenMDW-1.1. This entry is CLI-only; `image generate`
-and the image API do not serve it. Its four-step schedule and guidance scale 1
+The converted artifact uses OpenMDW-1.1. `image generate` and the image API
+serve this entry on the same runtime. Its four-step schedule and guidance scale 1
 come from the distilled checkpoint. Video, reference images, actions, sound,
 reasoning, and custom schedules are unsupported by this export. See the bundled
 model handbook for the published 768 × 768 qualification and memory limits.
@@ -1908,19 +2051,28 @@ Diffusers v0.39.0 commit `a3608b512ed7248499a44c61d954965ed9bdae4d`.
 
 ### `video-dreamx-world-5b-ar-mlx`
 
-The native DreamX-World autoregressive checkpoint root is:
+Run `mere.run model pull video-dreamx-world-5b-ar-mlx` to install the BF16
+causal transformer from
+[`Sawfwair/DreamX-World-5B-AR-MLX`](https://huggingface.co/Sawfwair/DreamX-World-5B-AR-MLX/tree/aa6c2d88bb8bf13a608d50e868bf227590edb871)
+at revision `aa6c2d88bb8bf13a608d50e868bf227590edb871`. The pull also resolves
+[`video-wan22-ti2v-5b-mlx`](#video-wan22-ti2v-5b-mlx) for the tokenizer,
+text encoder and VAE. Allow about 10.6 GB for DreamX and another 24.2 GB
+if Wan is missing.
 
-```text
-.../models/video-dreamx-world-5b-ar-mlx
-```
+The source is the MIT-licensed autoregressive
+[`GD-ML/DreamX-World-5B`](https://huggingface.co/GD-ML/DreamX-World-5B/tree/67487c4a61466bb7166d30b7187dd465e0ac9f6c)
+checkpoint. The snapshot includes the MIT license and the Apache 2.0 license
+for the Wan base. Both weight files are named `model.safetensors`.
 
-The public CLI does not convert this local-only checkpoint. Supply a previously
-converted `GD-ML/DreamX-World-5B` root at the documented managed path or pass its
-directory to `mere.run world serve --model`. The runtime pairs it with
-`video-wan22-ti2v-5b-mlx` for tokenizer, text encoder, and VAE resources. The
-checkpoint provides learned camera conditioning, block-causal attention,
-persistent attention caches, and autoregressive forcing for long-lived local
-world sessions. It is never downloaded or converted automatically at runtime.
+| Layout | Bytes | SHA-256 |
+| --- | ---: | --- |
+| Upstream FP32 | 21,132,560,104 | `fba4fd99fe1955b3fd9b2fe452a8029c9a625dc42441b5a482481f877520ebef` |
+| Native BF16 | 10,566,339,320 | `6f9390eaac60fd16cb992fe5f886c726badbf26f743450c9ac27382d95b4a59c` |
+
+The [world server](./runtime/world.md) uses the native BF16 file at
+`.../models/video-dreamx-world-5b-ar-mlx/model.safetensors`. Existing
+conversions also work with `mere.run world serve --model <directory>`.
+The server never downloads or converts weights at startup.
 
 See [Persistent world runtime](./runtime/world.md) for the server and request
 lifecycle.
@@ -1937,6 +2089,22 @@ Apple Silicon. The encoder download includes the two original shards containing
 its text and audio tensors. Read the setup and qualification scope with
 `mere.run guide --model audio-auk-base`.
 
+<a name="bonsai-2-5-mlx"></a>
+## Bonsai 2.5 MLX
+
+`text-chat-bonsai-2-5-27b-2bit` pins Prism ML's Apache-2.0 MLX pack at
+`aa432fd0e17612f6684e728d4d3c42b6656bcabb`. The 8.88 GB managed download
+includes group-128, 2-bit signed Hadamard language weights, the FP16 vision
+tower, and the 266 MB affine Q4/group-32 MTP v2 head. The native runtime
+loads the original safetensors. [Pinned model files](https://huggingface.co/prism-ml/Ternary-Bonsai-2.5-27B-mlx-2bit/tree/aa432fd0e17612f6684e728d4d3c42b6656bcabb)
+
+The checkpoint declares a 262,144-token context window. Sampling defaults are
+temperature 1.0, top-p 0.95, top-k 20, and min-p 0. The chat template supports
+`low`, `medium`, and `xhigh` reasoning, and defaults to `xhigh`. The draft head
+shares the target embedding and output projection. To opt in, set
+`MERERUN_Q35_MTP_SPECULATION=1` before running eligible text requests.
+See the [Apple Silicon qualification results](benchmarks/bonsai-25-native-qualification-2026-11-24.md).
+
 ## Bonsai 2 MLX
 
 `text-chat-bonsai-2-27b-2bit` pins
@@ -1951,6 +2119,16 @@ The pack requires the matching native loader; ordinary affine loading omits
 required transforms. Short text and synthetic vision smoke checks passed
 locally; full-model parity and broad quality evaluation remain unverified.
 
+## Kandinsky ImageSR 2.0
+
+`image-kandinsky-imagesr-2` pins the official baked BF16 checkpoint at
+`124c46dec91d01085e2f13cb791bb8ca04ff5722`. The roughly 8.1 GB download
+contains the transformer and its FLUX.1-schnell VAE. Swift and MLX load both
+safetensors files directly for `mere.run image upscale`. The transformer and
+reference pipeline use the MIT License. The bundled VAE uses Apache-2.0.
+[Pinned model files](https://huggingface.co/kandinskylab/Kandinsky-ImageSR-2.0/tree/124c46dec91d01085e2f13cb791bb8ca04ff5722)
+
+<a name="qwen-image-2-1"></a>
 ## Qwen Image 2.1
 
 `image-qwen-21` pins `Qwen/Qwen-Image-2.1` to
@@ -2114,26 +2292,33 @@ review the upstream repository's license before you use the weights.
 
 | Model ID | Upstream repository | Approximate download | License acceptance |
 | --- | --- | --- | --- |
-| `image-klein-nano` | `stereovoid/flux2-klein-4b-4bit` | 4.63 GB | Not required |
-| `image-zimage-max` | `Tongyi-MAI/Z-Image-Turbo` | 32.85 GB | Not required |
+| `image-flux2-klein-4b-4bit` | `stereovoid/flux2-klein-4b-4bit` | 4.63 GB | Not required |
+| `image-zimage-turbo` | `Tongyi-MAI/Z-Image-Turbo` | 32.85 GB | Not required |
 | `image-zimage-base` | `Tongyi-MAI/Z-Image` | 5.91 GB | Not required |
 | `text-chat-flint-4bit` | `RecursiveSI/flint-int4` | 22.58 GB | Not required |
 | `text-chat-flint-bf16` | `RecursiveSI/flint` | 79.59 GB | Not required |
-| `text-chat-gemma4-nano` | `google/gemma-4-E4B-it` | 16.02 GB | Not required |
-| `text-chat-gemma4-max` | `google/gemma-4-31B-it` | 62.58 GB | Not required |
+| `text-chat-gemma4-e4b-bf16` | `google/gemma-4-E4B-it` | 16.02 GB | Not required |
+| `text-chat-gemma4-31b-bf16` | `google/gemma-4-31B-it` | 62.58 GB | Not required |
 | `text-chat-laguna-s-2-1` | `poolside/Laguna-S-2.1-NVFP4-mlx` | 71.91 GB | Not required |
 | `text-chat-laguna-xs-2-1` | `poolside/Laguna-XS-2.1-NVFP4-mlx` | 21.57 GB | Not required |
 | `text-chat-inkling-small` | `Sawfwair/Inkling-Small-MLX-Mixed-2bit` | 84.56 GB | Not required |
+| `speech-dialog-dcn-1-7b-coreml` | `typealias/Dialog-DCN-1-1.7B-CoreML` | 2.70 GB | Not required |
+| `speech-dialog-dcn-1-7b-coreml-small` | `typealias/Dialog-DCN-1-1.7B-CoreML` | 2.20 GB | Not required |
+| `speech-fish-realtime1-mini-atd` | `fishaudio/realtime1-mini-atd` | 9.73 GB | Required |
+| `speech-fish-realtime1-mini-thinker` | `fishaudio/realtime1-mini-thinker` | 72.36 GB | Required |
+| `speech-haru-4b` | `higurashi-ai/Haru-4B` | 10.56 GB | — |
 | `speech-tts-drama-3` | `fishaudio/drama-3` | 27.41 GB | Required |
 | `speech-tts-phonon-31m` | `gradium/phonon-31m-en` | 103 MB | Not required |
+| `speech-asr-cohere-transcribe-2` | `CohereLabs/cohere-transcribe-2.0` | 4.30 GB | Not required |
+| `speech-asr-cohere-transcribe-2-nano` | `CohereLabs/cohere-transcribe-2.0-nano` | 916 MB | Not required |
 | `speech-asr-whistle` | `Cactus-Compute/whistle` | 17 MB | Not required |
 | `speech-tts-breeze-2` | `BreezeBlue/Breeze-TTS-2` | 7.65 GB | Required |
-| `speech-tts-qwen3-nano` | `Qwen/Qwen3-TTS-12Hz-1.7B-VoiceDesign` | 4.52 GB | Not required |
-| `speech-tts-qwen3-customvoice` | `Qwen/Qwen3-TTS-12Hz-1.7B-CustomVoice` | 4.52 GB | Not required |
-| `speech-asr-qwen3` | `mlx-community/Qwen3-ASR-1.7B-8bit` | 2.47 GB | Not required |
+| `speech-tts-qwen3-1.7b-voicedesign` | `Qwen/Qwen3-TTS-12Hz-1.7B-VoiceDesign` | 4.52 GB | Not required |
+| `speech-tts-qwen3-1.7b-customvoice` | `Qwen/Qwen3-TTS-12Hz-1.7B-CustomVoice` | 4.52 GB | Not required |
+| `speech-asr-qwen3-1.7b-8bit` | `mlx-community/Qwen3-ASR-1.7B-8bit` | 2.47 GB | Not required |
 | `text-embed-embeddinggemma2` | `google/embeddinggemma-2` | 1.49 GB | Not required |
 | `text-embed-embeddinggemma2-coreml` | `FluidInference/embeddinggemma-2-coreml` | 1.48 GB | Not required |
-| `text-code-qwen3` | `Qwen/Qwen3-Coder-Next-GGUF` | 48.41 GB | Not required |
+| `text-code-qwen3-coder-next-q4-k-m` | `Qwen/Qwen3-Coder-Next-GGUF` | 48.41 GB | Not required |
 | `text-embed-qwen3-0.6b` | `Qwen/Qwen3-Embedding-0.6B` | 2.15 GB | Not required |
 | `vision-embed-qwen3-vl-2b` | `Qwen/Qwen3-VL-Embedding-2B` | 4.27 GB | Not required |
 | `text-anonymize-privacy-filter` | `openai/privacy-filter` | 2.83 GB | Not required |
@@ -2144,13 +2329,19 @@ review the upstream repository's license before you use the weights.
 | `text-decide-laya-typed-decisions` | `convaiinnovations/laya` | 846 MB | Not required |
 | `text-decide-d1-3b-bf16` | `LiquidAI/d1-3B` | 6.30 GB | Required |
 | `text-decide-d1-omni-600m-fp32` | `LiquidAI/d1-omni-600M` | 2.40 GB | Required |
+| `text-decide-nemotron-3.5-8b-nvfp4` | `nvidia/NVIDIA-Nemotron-3.5-Decision-8B-NVFP4` | 7.11 GB | Not required |
 | `text-decide-clef-4bit` | `mlx-community/clef-4bit` | 16.31 GB | Not required |
 | `text-decide-clef-flash-4bit` | `mlx-community/clef-flash-4bit` | 6.21 GB | Not required |
 | `text-decide-clef-omni` | `Cloudflare/clef-omni` | 70.80 GB | Not required |
+| `text-decide-clef-2` | `Cloudflare/clef-2` | 113.86 GB | Not required |
+| `text-decide-clef-2-4bit` | `Sawfwair/Clef-2-MLX-4bit` | 39.70 GB | Not required |
+| `text-extract-clairic-flash-bf16` | `Cloudflare/clairic-flash` | 19.33 GB | Not required |
+| `text-extract-clairic-bf16` | `Cloudflare/clairic` | 55.59 GB | Not required |
+| `vision-vectorize-unlimited-svg` | `baidu/Unlimited-SVG` | 6.69 GB | Not required |
 | `vision-ocr-unlimited-2` | `baidu/Unlimited-OCR-2` | 6.70 GB | Not required |
 | `vision-ocr-infinity-pro` | `infly/Infinity-Parser2-Pro` | 140.66 GB | Not required |
 | `vision-ocr-infinity-pro-int8` | `Sawfwair/Infinity-Parser2-Pro-Int8` | 40.80 GB | Not required |
-| `vision-ocr-lighton` | `lightonai/LightOnOCR-3-1B` | 2.02 GB | Not required |
+| `vision-ocr-lighton-3-1b` | `lightonai/LightOnOCR-3-1B` | 2.02 GB | Not required |
 | `vision-ocr-lighton-3-0.8b` | `lightonai/LightOnOCR-3-0.8B` | 1.71 GB | Not required |
 | `vision-ocr-lighton-3-4b` | `lightonai/LightOnOCR-3-4B` | 9.11 GB | Not required |
 | `vision-ground-falcon-perception` | `tiiuae/Falcon-Perception` | 2.53 GB | Not required |
@@ -2175,15 +2366,20 @@ review the upstream repository's license before you use the weights.
 
 ## Companion checkpoints
 
-Some managed models install a hidden companion checkpoint. Companions are
-separately addressable for repair and inspection, appear in `model list` and
-`model pull --all`, and aren't standalone chat models.
+Some models pull a companion automatically. Others support optional
+components that you install separately. Use `mere.run model list` to check
+their installation status and `mere.run model pull <companion-id>` to
+install one component. `model capabilities --all` describes the primary
+models.
 
-| Companion ID | Upstream repository | Installed with |
+| Companion ID | Upstream repository | Installation or use |
 | --- | --- | --- |
+| `speech-asr-sov-transcribe-1-dflash` | `salesforce-sovereign-intelligence/SOV-Transcribe-1-DFlash` | Optional [SOV transcription draft](./runtime/sov-transcribe.md#enable-dflash). Install separately and select with `--draft-model`. |
+| `text-chat-gemma4-26b-a4b-nvfp4-acoustic-projector` | `Sawfwair/Gemma-4-26B-A4B-Acoustic-Prefix-Projector-v2` | Optional [Gemma 4 acoustic projector](./runtime/sov-omni.md#attach-an-acoustic-prefix-projector-to-gemma-4). Install separately and pass to `api serve --acoustic-projector`. |
 | `text-agent-ornith-35b-mtp` | `ornith-ai/Ornith-1.5-35B-A3B` | Ornith 1.5 Q6, Q8, and BF16 MLX targets |
 | `text-chat-gemma4-12b-mtp` | `google/gemma-4-12B-it-assistant` | `text-chat-gemma4-12b`, `vision-chat-gemma4-12b` |
 | `text-chat-laguna-s-2-1-dflash` | `poolside/Laguna-S-2.1-DFlash` | `text-chat-laguna-s-2-1` |
+| `vision-chat-muse-glimmer-1.5-30b-int4-dflash2` | `meta-models/Muse-Glimmer-1.5-30B-INT4-assistant` | `vision-chat-muse-glimmer-1.5-30b-int4` |
 | `vision-chat-muse-glimmer-30b-dflash2` | `z-lab/Muse-Glimmer-30B-DFlash2` | `vision-chat-muse-glimmer-30b` |
 | `vision-chat-muse-glimmer-30b-assistant` | `meta-models/Muse-Glimmer-30B-assistant` | Existing Muse Glimmer installs (compatible fallback) |
 | `text-chat-nemotron-35-lightning-dspark` | `Sawfwair/NVIDIA-Nemotron-3.5-Lightning-30B-A3B-NVFP4-DSpark-MLX` | `text-chat-nemotron-35-lightning` |
@@ -2193,10 +2389,28 @@ separately addressable for repair and inspection, appear in `model list` and
 | `vision-chat-lfm25-3b-dspark` | `LiquidAI/LFM2.5-VL-3B-DSpark` | `vision-chat-lfm25-3b-bf16` |
 | `text-encoder-ltx-gemma3-12b-4bit` | `mlx-community/gemma-3-12b-it-4bit` | LTX 2.3 MLX video models |
 
-## Inkling 2 Small
+## Mistral NemoChonk Nano Preview
 
-`vision-chat-inkling-2-small` pins `thinkingmachines/Inkling-2-Small` at
-`aac974122acd33ddb0d3e1f54433a9c5dd2249ce` under Apache-2.0. The explicit
-managed pull includes the original mixed NVFP4/MXFP8 shards and tokenizer;
-it excludes the auxiliary MTP predictor. See [Native Inkling 2](./runtime/inkling2.md)
-for reference-path precision, disk requirements, and validation limits.
+| Managed ID | Upstream repository | Revision |
+| --- | --- | --- |
+| `vision-chat-nemochonk-nano-95b-a7b` | [mistralai/NemoChonk-Nano-95B-A7B-Preview](https://huggingface.co/mistralai/NemoChonk-Nano-95B-A7B-Preview) | `734979ee6f2e51b194a223139ce58b00f7a6dde2` |
+
+The original four consolidated shards, index, Tekken vocabulary and parameters
+use the Mistral 5 Ecosystem Open-Weight License. See the
+[native runtime notes](./runtime/text.md#nemochonk-nano-preview) for memory
+estimates and supported inputs.
+
+## Inkling 2
+
+| Managed ID | Upstream repository | Revision |
+| --- | --- | --- |
+| `vision-chat-inkling-2-mini` | [Sawfwair/Inkling-2-Mini-Speed](https://huggingface.co/Sawfwair/Inkling-2-Mini-Speed) | `54db8d3e8137dd2a7c890df7d4c1d2f862942860` |
+| `vision-chat-inkling-2-mini-base` | [thinkingmachines/Inkling-2-Mini-Base](https://huggingface.co/thinkingmachines/Inkling-2-Mini-Base) | `b733a3f3232b24bf3f8015d80ca16705d972d40a` |
+| `vision-chat-inkling-2-mini-official` | [thinkingmachines/Inkling-2-Mini](https://huggingface.co/thinkingmachines/Inkling-2-Mini) | `ed40e7da625f594fc9c4990f5f66be24873c22d7` |
+| `vision-chat-inkling-2-mini-q8-head` | [Sawfwair/Inkling-2-Mini-Q8-Head](https://huggingface.co/Sawfwair/Inkling-2-Mini-Q8-Head) | `6e2909a5ed4956cec636e6517d365676086f90df` |
+| `vision-chat-inkling-2-small` | [thinkingmachines/Inkling-2-Small](https://huggingface.co/thinkingmachines/Inkling-2-Small) | `aac974122acd33ddb0d3e1f54433a9c5dd2249ce` |
+
+These checkpoints are Apache-2.0. Each pull includes the mixed NVFP4/MXFP8
+experts and tokenizer. The Q8 head variant also bundles the prepacked output
+head and official DSpark weights. See [Native Inkling 2](./runtime/inkling2.md)
+for runtime details and disk requirements.

@@ -15,7 +15,7 @@ extension MereRunCapabilityCatalog {
                 kind: .choice,
                 choices: [
                     "text-chat-q36", "text-code", "text-chat-klein", "text-chat-gemma4",
-                    "text-chat-laguna", "text-chat-inkling2", "text-chat-flint", "text-chat-kolibri", "text-chat-lfm2", "text-chat-deepseek-v4-flash"
+                    "text-chat-laguna", "text-chat-inkling2", "text-chat-nemochonk", "text-chat-flint", "text-chat-kolibri", "text-chat-lfm2", "text-chat-lfm3", "text-chat-deepseek-v4-flash"
                 ]
             ),
             .init(flag: "--webui-host", label: "WebUI host", kind: .string),
@@ -69,15 +69,17 @@ extension MereRunCapabilityCatalog {
                 kind: .choice,
                 choices: [
                     "text-chat-q36", "text-code", "text-chat-klein", "text-chat-gemma4",
-                    "text-chat-laguna", "text-chat-inkling2", "text-chat-flint", "text-chat-kolibri", "text-chat-lfm2", "text-chat-deepseek-v4-flash"
+                    "text-chat-laguna", "text-chat-inkling2", "text-chat-nemochonk", "text-chat-flint", "text-chat-kolibri", "text-chat-lfm2", "text-chat-lfm3", "text-chat-deepseek-v4-flash"
                 ]
             ),
             .init(flag: "--lora", label: "Adapter", kind: .string),
+            .init(flag: "--acoustic-projector", label: "Acoustic projector", kind: .file, group: Group.modelAndAdapters, tier: .expert),
             .init(flag: "--api-key", label: "API key", kind: .string),
             .init(flag: "--rate-limit-per-minute", label: "Rate limit", kind: .integer),
             .init(flag: "--max-active-requests", label: "Active requests", kind: .integer),
             .init(flag: "--memory-guard", label: "Memory guard", kind: .choice, choices: ["off", "safe", "balanced", "aggressive", "custom"]),
             .init(flag: "--memory-guard-custom-ceiling-gb", label: "Memory ceiling", kind: .number),
+            .init(flag: "--mlx-buffer-cache-mib", label: "MLX buffer cache (MiB)", kind: .integer),
             .init(flag: "--context-size", label: "Context", kind: .integer),
             .init(flag: "--kv-bits", label: "KV bits", kind: .number),
             .init(flag: "--kv-quant-scheme", label: "KV scheme", kind: .string),

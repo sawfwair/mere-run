@@ -85,7 +85,16 @@ public final class MelSpectrogram {
     /// - Parameter audio: Audio samples in range [-1, 1] at 16kHz
     /// - Returns: MLXArray of shape [1, nMels, numFrames]
     public func extract(from audio: [Float]) -> MLXArray {
-        let paddedAudio = reflectPad(audio, pad: winLength / 2)
+        extractFrames(reflectPad(audio, pad: winLength / 2), dropLast: true, floor: nil)
+    }
+
+    /// Complete windows only. Streaming callers provide the window overlap themselves.
+    package func nonCentered(_ audio: [Float], dropLast: Bool, floor: Float? = nil) -> MLXArray {
+        precondition(audio.count >= winLength)
+        return extractFrames(audio, dropLast: dropLast, floor: floor)
+    }
+
+    private func extractFrames(_ paddedAudio: [Float], dropLast: Bool, floor: Float?) -> MLXArray {
         let numFrames = max(1, 1 + (paddedAudio.count - winLength) / hopLength)
         var melSpec = [[Float]](repeating: [Float](repeating: 0, count: numFrames), count: nMels)
 
@@ -113,7 +122,7 @@ public final class MelSpectrogram {
         }
 
         // Convert to log scale (matching WhisperFeatureExtractor)
-        let outFrames = max(1, numFrames - 1)  // drop last frame like Whisper
+        let outFrames = dropLast ? max(1, numFrames - 1) : numFrames
         var flatMel = [Float](repeating: 0, count: nMels * outFrames)
         var maxVal: Float = -Float.infinity
 
@@ -128,7 +137,7 @@ public final class MelSpectrogram {
         }
 
         // Clamp dynamic range and scale
-        let clampFloor = maxVal - 8.0
+        let clampFloor = floor ?? (maxVal - 8.0)
         for i in 0..<flatMel.count {
             flatMel[i] = max(flatMel[i], clampFloor)
             flatMel[i] = (flatMel[i] + 4.0) / 4.0

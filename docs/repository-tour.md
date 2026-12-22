@@ -14,6 +14,7 @@ mere-run/
   apps/
     macos/              optional macOS Studio (StudioKit, StudioUI, MereRunStudio)
     ios/                XcodeGen-managed iOS Studio app
+  design/nouveau/       colors, fonts, and wordmark shared by the docs and mere.run
   docs/                 VitePress documentation site
   scripts/              validation, packaging, conversion, and qualification scripts
   vendor/               vendored native runtimes and the MLX shader bundle
@@ -32,23 +33,159 @@ mere-run/
 | Model identity, storage, and scheduling | `MereRunModelKit`, `MereRunExecution`, `MereRunAdmission`, `MereRunResidency` |
 | Shared runtime | `MereRunTensor`, `MereRunDecode`, `MereRunKVCache`, `MereRunTextEncoder` |
 | Model runtimes | `MereRunQwenModel`, `MereRunGemmaModel`, `MereRunLTXModel`, `MereRunH3Model`, `MereRunLagunaModel`, `MereRunImageModels`, `MereRunAudioModels` |
+| Desktop modalities | `MereRun3D`, `MereRunMusic`, `MereRunGeo`, `MereRunVision`, `MereRunTextUtilities`, `MereRunVideo` |
 | Speech runtimes | `AudioQwen3ASRModel`, `AudioQwen3TTSModel`, `AudioParakeetModel`, `AudioSortformer` |
 | Orchestration | `MereRunCore`, `AudioCore`, `AudioCodecs`, `AudioSTT`, `AudioTTS` |
 | Media | `MediaIO` (when its source target is present) |
 
-It also defines two executable products:
+### Use the Swift package in a Mac project
+
+Use the CLI or [local HTTP API](./runtime/api-server.md) to run inference in
+a separate process. To check a model ID inside a Swift client, import
+`MereRunModelKit`. Add `MereRunContract` to look up the command's runtime
+family. Neither operation needs checkpoint files.
+
+This example uses a [local source checkout](./getting-started.md#build-the-package)
+named `mere-run`. Create a sibling directory called `ModelLookup` with
+`Package.swift` and `Sources/ModelLookup/main.swift`. Use the same Swift
+toolchain as the checkout.
+
+Use this manifest for `ModelLookup/Package.swift`.
+
+```swift
+// swift-tools-version: 6.1
+import PackageDescription
+
+let package = Package(
+    name: "ModelLookup",
+    platforms: [.macOS(.v15)],
+    dependencies: [.package(path: "../mere-run")],
+    targets: [
+        .executableTarget(
+            name: "ModelLookup",
+            dependencies: [
+                .product(name: "MereRunModelKit", package: "mere-run"),
+                .product(name: "MereRunContract", package: "mere-run")
+            ]
+        )
+    ]
+)
+```
+
+Use the public types in `Sources/ModelLookup/main.swift`.
+
+```swift
+import MereRunContract
+import MereRunModelKit
+
+for input in CommandLine.arguments.dropFirst() {
+    guard let model = ManagedModelID(rawValue: input) else {
+        print("Unknown model ID: \(input)")
+        continue
+    }
+    let family = MereRunCapabilityCatalog.TextChatFamily(managedModel: model.rawValue)
+    print(model.rawValue, family?.rawValue ?? "no text chat family")
+}
+```
+
+From `ModelLookup`, run the following command. SwiftPM can fetch package
+dependencies on the first build.
+
+```bash
+swift run ModelLookup text-chat-gemma4-12b-4bit image-bonsai-binary
+```
+
+The chat model maps to the Gemma 4 family. The image model has a valid ID
+and no chat family.
+
+```text
+text-chat-gemma4-12b-4bit gemma4
+image-bonsai-binary no text chat family
+```
+
+The lookup describes routing. To check installation and hardware support
+on the target Mac, use `mere.run model list` and
+`mere.run model capabilities --all`.
+
+### Migrating desktop Swift clients
+
+Code that previously imported desktop modality APIs from `MereRunCore` must
+add the owning library product to its SwiftPM target dependencies and import
+the module with the same name. For example, add
+`.product(name: "MereRunVideo", package: "mere-run")` and `import MereRunVideo`
+for `VideoGenerationOperation`. Keep `MereRunCore` for shared types such as
+`VideoGenerationOptions` and `ImageGenerationOperation`.
+
+Use `MereRun3D` for reconstruction, `MereRunMusic` for music and sound effects,
+`MereRunGeo` for earth observation, `MereRunVision` for vision and OCR, and
+`MereRunTextUtilities` for embedding and structured text operations.
+For the default image generators, including Cosmos3-Super, depend on both
+`MereRunCore` and `MereRunVideo` and import both modules. Call
+`ImageGenerationOperation.execute(plan)` to run a prepared plan. Clients
+supplying their own executor can use `MereRunCore` alone.
+
+### Matching managed model IDs in Swift
+
+`ManagedModelID` in `MereRunModelKit` and its alias `ModelResolver.ModelID` in
+`MereRunCore` are the same struct. If you previously switched over every enum
+case, add a `default` branch so your code compiles when the SDK adds models.
+For example, a model picker can display the canonical ID for new entries.
+
+```swift
+import MereRunModelKit
+
+func displayName(for id: ManagedModelID) -> String {
+    switch id {
+    case .kleinNano: "FLUX.2 Klein 4B 4-bit"
+    default: id.rawValue
+    }
+}
+```
+
+`ManagedModelID.allCases` lists the IDs known to the installed SDK.
+`ManagedModelID(rawValue:)` accepts exact current IDs and
+[previous catalog IDs](runtime/model-management.md#model-id-aliases).
+For example, `ManagedModelID(rawValue: "image-klein-nano")?.rawValue` returns
+`"image-flux2-klein-4b-4bit"`. Unknown IDs, repository names, and file paths
+return `nil`.
+
+The same switch pattern works for `MereRunModelManifest.Engine`, `.Family`,
+`.Capability`, `MereRunCapabilityCatalog.TextChatFamily`,
+`ManagedModelValidationKind`, and `RuntimeServingEngine`. Each type has named
+constants and an ordered `allCases` list. Its `init(rawValue:)` returns `nil`
+for a string the installed SDK doesn't recognize. Manifest and serving engine
+values still encode as strings.
+
+To find a chat family from a model ID, use
+`MereRunCapabilityCatalog.TextChatFamily(managedModel:)`.
+For example, both `text-chat-psi-agent` and `text-chat-glm-4.7-flash` select
+`.psi`. A non-chat model or a file path returns `nil`.
+
+### Accessing a native chat generator
+
+`NativeChatRuntime` keeps the same construction syntax, such as
+`.textChatGemma4(generator, modelPath: path)`. Replace enum pattern matching
+with `runtime.generator(as: Gemma4Generator.self)`. It returns the original
+generator or `nil` for another type. Read `runtime.modelPath` directly and
+use `runtime.useStandalone` for Klein's standalone setting. Code that calls
+`runtime.chat` can use any supported generator without identifying its type.
+
+### Executables
+
+The package also defines two executable products.
 
 - `mere.run`, backed by the `MereRunCLI` target.
 - `mere.run.app`, the optional macOS Studio, backed by the `MereRunApp` target.
   The Linux package graph omits it.
 
 Many runtime targets are internal: they build as part of the package but
-aren't products. They include `MereRunCoreMLModel`, `MereRunD1Model`,
-`MereRunFlintModel`, `MereRunInkling2Model`, `MereRunGLiNERModel`, `MereRunKolibriModel`,
-`MereRunLayaModel`, `MereRunNemotronBoltModel`, `AudioBreezeTTSModel`,
-`AudioDrama3Model`, `AudioNemotronTranscribeModel`, `AudioSOVTranscribeModel`, `AudioPhononModel`, and
-`AudioWhistleModel`. Platform adapters (`llama`, `magentart`, and
-`COnnxRuntimeCoreML`), the `MediaIOSmoke` executable, and the
+aren't products. They include `MereRunCoreMLModel`,
+`MereRunD1Model`, `MereRunFlintModel`, `MereRunInkling2Model`,
+`MereRunGLiNERModel`, `MereRunKolibriModel`, `MereRunLayaModel`, `MereRunLFM3Model`,
+`MereRunNemoChonkModel`, `MereRunNemotronBoltModel`, `AudioBreezeTTSModel`, `AudioDrama3Model`, `AudioFishRealtimeModel`,
+`AudioHaruModel`, `AudioNemotronTranscribeModel`, `AudioSOVTranscribeModel`,
+`AudioPhononModel`, and `AudioWhistleModel`. Platform adapters (`llama`,
+`magentart`, and `COnnxRuntimeCoreML`), the `MediaIOSmoke` executable, and the
 `MereRunMLXTestSupport` test fixtures are internal too.
 
 Every target and product is registered in `scripts/package-policy.json`, which
@@ -69,6 +206,9 @@ holds the two Apple clients. Shared runtime and relay behavior stays in SwiftPM
 library targets under `Sources/`, so neither app becomes a second backend.
 
 ### `apps/macos`
+
+The [Studio v2 workflow guide](./macos-studio-v2-completion.md) covers the
+features introduced in September 2026.
 
 The optional macOS Studio is split into three parts:
 
@@ -117,6 +257,8 @@ The public command-line surface. To understand the CLI end to end, start here.
 
 ## Model identity, storage, and scheduling
 
+- `Sources/MereRunModelIDs` shares canonical model IDs and previous spellings
+  between Contract and ModelKit. This package-internal target has no dependencies.
 - `Sources/MereRunModelKit`: model identities, manifests, configured paths,
   registered locations, artifact pins, and installed lookup. It depends on
   Foundation and Crypto. Callers supply catalog descriptors and runtime
@@ -132,6 +274,9 @@ The public command-line surface. To understand the CLI end to end, start here.
 
 ## Shared runtime libraries
 
+- `Sources/MereRunEnvironment`: the one parser for `MERERUN_*` on/off switches.
+  It has no dependencies, so every runtime target reads switches the same way.
+  It is internal and has no product.
 - `Sources/MereRunTensor`: checkpoint loading and shared tensor kernels.
 - `Sources/MereRunDecode`: shared autoregressive token sampling, streaming, and
   logprob diagnostics. Core keeps model loading, tokenizer adapters, resource
@@ -157,10 +302,12 @@ family.
 | `MereRunAudioModels` | BigVGAN vocoder layers shared by H3 and MMAudio | [H3 and Laguna runtime boundaries](./internals/h3-laguna-runtime-boundaries.md) |
 | `MereRunSheetSageModel` | MERT2 frontend and encoder, SheetSage2 adapters, BART decoder, and event grammar | [Music runtime](./runtime/music.md) |
 | `MereRunImageModels` | FLUX.2, FLUX 3, and ZImage transformer layers and the shared VAE | [Image runtime boundaries](./internals/image-runtime-boundaries.md) |
+| `MereRunLFM3Model` | LFM3 GGUF loading, hybrid decoder, vision encoder and DFlash2 verification | [LFM3 with DFlash2](./runtime/text.md#lfm3-with-dflash2) |
 | `MereRunKolibriModel` | Kolibri attention, sigmoid expert routing, stacked projections, and decoder arithmetic | [Native Kolibri-1](./runtime/kolibri.md) |
 | `MereRunFlintModel` | Recursive Flint attention, sigmoid routing, and expert projections | [Run Recursive Flint](./runtime/flint.md) |
 | `MereRunInkling2Model` | Inkling 2 text and vision computation, original checkpoint decoding, and disk-streamed experts | [Native Inkling 2](./runtime/inkling2.md) |
 | `MereRunUnlimitedOCRModel` | Unlimited-OCR-2 SAM/CLIP vision, DeepSeek MoE, and page-aware DASH attention | [Unlimited-OCR-2](./runtime/unlimited-ocr-2.md) |
+| `MereRunUnlimitedSVGModel` | Unlimited-SVG causal DeepSeek MoE and image conditioning | [Unlimited-SVG](./runtime/unlimited-svg.md) |
 | `MereRunNemotronBoltModel` | Nemotron Bolt packed IQ2, Q8, and NVFP4 weights, hybrid blocks, and C-RADIO vision | [Nemotron Bolt](./runtime/nemotron-bolt.md) |
 | `MereRunLayaModel` | Native ModernBERT and Laya decision heads | [Laya decisions](./runtime/laya.md) |
 | `MereRunGLiNERModel` | Native DeBERTa and the GLiNER2.5 classification, count, and span heads | [GLiNER2.5 Decide](./runtime/gliner25-decide.md) |
@@ -184,7 +331,7 @@ families include:
 - Image generation and editing: `Flux1/`, `Flux2Klein/`, `Flux3/`,
   `ZImageTurbo/`, `ZImageI2L/`, `HiDreamO1/`, `Ideogram4/`, `Krea2/`,
   `QwenImage21/`, `QwenImageEdit/`, and `SenseNovaU15/`.
-- Text and vision-language chat: `Gemma4/`, `Q35/`, `LFM2/`, `Psi/`,
+- Text and vision-language chat: `Gemma4/`, `Q35/`, `LFM2/`, `LFM3/`, `Psi/`,
   `Inkling/`, `Inkling2/`, `Laguna/`, `Kolibri/`, `Flint/`, `NemotronH/`, `NemotronBolt/`,
   `NemotronOmni/`, `MuseGlimmer/`, `DiffusionGemma/`, `DeepseekV4Flash/`, and
   `MeBot/`.
@@ -196,7 +343,7 @@ families include:
   `FaceAnalysis/`, `Pose/`, `OpticalFlow/`, `DepthAnything3/`, `VideoDepth/`,
   `MarigoldV2/`, `VisionGeometry/`, and `Geometry/`.
 - 3D reconstruction: `Asset3D/` (the shared mesh contract), `TripoSR/`,
-  `InstantMesh/`, and `Trellis2/`.
+  `InstantMesh/`, `Trellis2/`, `Idol/`, and `FLiTo/`.
 - Music and audio: `ACEStep/`, `YuE2/`, `MiniMaxMusic3/`, `MagentaRT2/`,
   `MuScriptor/`, `RoFormer/`, `APBWE/`, `UniverSR/`, `Woosh/`, `MMAudio/`, and
   `Drama3/`.
@@ -281,7 +428,7 @@ SwiftPM test targets live under `Tests/`:
 - `MereRunCLITests`: command parsing, CLI behavior, serving, and the
   documentation contract. When you change the public surface or command
   semantics, add or update coverage here.
-- Library tests: `MereRunContractTests`, `MereRunEvaluationTests`,
+- Library tests: `MereRunContractTests`, `MereRunEnvironmentTests`, `MereRunEvaluationTests`,
   `MereRunRelayKitTests`, `MereRunModelKitTests`, `MereRunExecutionTests`,
   `MereRunAdmissionTests`, `MereRunResidencyTests`, `AudioCoreTests`, and
   `AudioTTSTests`.
@@ -337,8 +484,8 @@ third-party material.
 - `vendor/mlx-swift_Cmlx.bundle`: the MLX Metal shader library used by the
   macOS runtime, with a provenance stamp that the build verifies. See
   [mlx-swift fork policy](./mlx-swift-fork.md).
-- `vendor/magentart.xcframework`: the optional Magenta RealTime 2 runtime for
-  realtime music on macOS.
+- `vendor/magentart.xcframework` and `vendor/magentart3.xcframework`: the bundled
+  Magenta RealTime 2 and 3 runtimes for realtime music on macOS.
 - `vendor/ds4`: prebuilt DwarfStar binaries that serve DeepSeek V4 Flash.
 
 Hosted Linux CI stays CPU MLX-oriented and fixture-sized. CUDA runtime smokes

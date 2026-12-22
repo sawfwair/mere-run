@@ -6,6 +6,8 @@ MediaIO, or CLI dependencies.
 
 - `LTXDistilledTransformer.swift`: shared attention, feed-forward, and timestep layers
 - `LTXUnifiedAVTransformer*.swift`: legacy and LTX 2.3/2.5 joint A/V transformers
+- `LTXAttentionPerturbation.swift`: guidance branches and per-evaluation prefix reuse
+- `LTXVideoBlockKernels.swift`: eager BF16 video normalization, activation and rotary kernels
 - `LTXAudioOnlyTransformerV2.swift`: audio-only transformer stages
 - `LTXVideoEncoder.swift` and `LTXVideoDecoder.swift`: convolutional video VAE
 - `LTXDiffVAE*.swift` and `LTXDiffusionVideoDecoder.swift`: diffusion video decoder,

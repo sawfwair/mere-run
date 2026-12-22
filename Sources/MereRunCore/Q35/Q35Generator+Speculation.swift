@@ -79,7 +79,7 @@ extension Q35Generator {
         let mtpDraftSession = prefillMTPSession ?? Q35MTPDraftSession(
             promptTokens: promptTokens,
             promptHidden: prefillMTPHidden,
-            historyCache: model.config.textConfig.isQwen4Exp ? Q38QSACache() : KVCacheSimple()
+            historyCache: model.config.textConfig.usesQwen4Architecture ? Q38QSACache() : KVCacheSimple()
         )
         let draftHistoryTokens = mtpDraftSession.committedHistoryCount
         let mtpProfile = generationConfig.temperature == 0 && mtpModel != nil ? Q35MTPProfile.make() : nil
@@ -132,7 +132,7 @@ extension Q35Generator {
 
         while generated.count < tokenBudget {
             try Task.checkCancellation()
-            if model.config.textConfig.isQwen4Exp {
+            if model.config.textConfig.usesQwen4Architecture {
                 clearMLXCacheUnderPressureIfNeeded()
             }
             let samplingStart = mtpProfile?.clock()

@@ -24,6 +24,7 @@ package enum StudioDomain: String, CaseIterable, Codable, Identifiable {
     case sound
     case voice
     case threeD
+    case write
     case chat
     case vision
     case audio
@@ -38,7 +39,7 @@ package enum StudioDomain: String, CaseIterable, Codable, Identifiable {
 
     package var group: StudioDomainGroup {
         switch self {
-        case .image, .video, .music, .sound, .voice, .threeD: return .create
+        case .image, .video, .music, .sound, .voice, .threeD, .write: return .create
         case .chat: return .converse
         case .vision, .audio, .text, .earth: return .understand
         case .models, .server, .runs, .plugins: return .system
@@ -53,6 +54,7 @@ package enum StudioDomain: String, CaseIterable, Codable, Identifiable {
         case .sound: return "Sound"
         case .voice: return "Voice"
         case .threeD: return "3D"
+        case .write: return "Write"
         case .chat: return "Chat"
         case .vision: return "Vision"
         case .audio: return "Audio"
@@ -70,11 +72,12 @@ package enum StudioDomain: String, CaseIterable, Codable, Identifiable {
         switch self {
         case .image: return "Images from text or a reference, on this Mac"
         case .video: return "Generate, edit, and animate clips"
-        case .music: return "Songs from prompts, with live steering"
+        case .music: return "Compose songs, play live, and add accompaniment"
         case .sound: return "Sound effects from prompts, Foley, and scoring"
         case .voice: return "Speech with cloned and saved voices"
         case .threeD: return "Meshes, depth, and scene geometry"
-        case .chat: return "Chat with a local model on this Mac"
+        case .write: return "Branching drafts with a base model"
+        case .chat: return "Text and spoken conversations on this Mac"
         case .vision: return "Read, find, and track in images and video"
         case .audio: return "Transcribe, identify speakers, and enhance"
         case .text: return "Embed, anonymize, classify, and extract"
@@ -94,6 +97,7 @@ package enum StudioDomain: String, CaseIterable, Codable, Identifiable {
         case .sound: return "speaker.wave.2"
         case .voice: return "waveform"
         case .threeD: return "cube.transparent"
+        case .write: return "text.book.closed"
         case .chat: return "bubble.left.and.bubble.right"
         case .vision: return "eye"
         case .audio: return "waveform.badge.mic"
@@ -129,16 +133,17 @@ package enum StudioDomain: String, CaseIterable, Codable, Identifiable {
     /// than under the prompt mode a specialist view happened to attribute them to.
     package init(templateID: CommandTemplateID) {
         switch templateID {
-        case .imageGenerate, .imageTrainLoRA, .imageValidate, .imageDatasetDiscover, .imageRunPlan,
+        case .imageGenerate, .imageUpscale, .imageDecompose, .imageTrainLoRA, .imageValidate, .imageDatasetDiscover, .imageRunPlan,
              .imageVisualizeRun:
             self = .image
-        case .imageReconstruct3D, .imageReconstruct3DTrellis2, .imageReconstruct3DMultiview, .visionImageTo3DIdol,
+        case .imageReconstruct3D, .imageReconstruct3DTrellis2, .imageReconstruct3DMultiview,
+             .visionImageTo3DIdol, .visionImageTo3DFLiTo,
              .visionDepth, .visionDepthVideo, .visionGeometry, .visionGeometryMultiview:
             self = .threeD
         case .videoGenerate, .videoRetake, .videoDubIt, .videoAnimate, .videoCosmos3, .videoPrepareMasks,
              .videoExportLatents, .videoSession:
             self = .video
-        case .musicGenerate, .musicAnalyze, .musicTranscribe, .musicSeparate, .musicRealtime,
+        case .musicGenerate, .musicAccompany, .musicACE, .musicACEExamples, .musicAnalyze, .musicTranscribe, .musicSeparate, .musicRealtime,
              .musicTrainAdapter, .musicYue2Plan, .musicYue2Semantic, .musicYue2Synthesize, .musicYue2Decode,
              .musicYue2Inspect, .musicYue2Validate, .musicYue2Instrumentalize, .musicYue2Transcribe,
              .musicYue2Cover, .musicYue2Export, .musicYue2Batch:
@@ -148,13 +153,13 @@ package enum StudioDomain: String, CaseIterable, Codable, Identifiable {
             self = .sound
         case .speechSynthesize, .speechProfileList, .speechProfileCreate, .speechProfileDelete, .audioEdit:
             self = .voice
-        case .textChat, .textCode, .textTrainLoRA:
+        case .textChat, .textCode, .textTrainLoRA, .speechConverse:
             self = .chat
-        case .visionInspect, .visionEmbed, .visionCaption, .visionOCR, .visionGround, .visionSegment,
+        case .visionInspect, .visionEmbed, .visionCaption, .visionWatch, .visionOCR, .visionVectorize, .visionGround, .visionSegment,
              .visionTrack, .visionTrackLive, .visionFaceDetect, .visionFaceEmbed, .visionFaceCompare,
              .visionFaceBatch, .visionPose, .visionFlow:
             self = .vision
-        case .speechTranscribe, .speechDiarize, .speechDiarizeLive, .speechListen, .audioEnhance:
+        case .speechTranscribe, .speechDecide, .speechRoute, .speechDiarize, .speechDiarizeLive, .speechListen, .speechRealtime, .audioEnhance:
             self = .audio
         case .textEmbed, .textAnonymize, .textDecide, .textClassify, .textExtract:
             self = .text
@@ -169,7 +174,7 @@ package enum StudioDomain: String, CaseIterable, Codable, Identifiable {
              .modelBenchmarkGemma4KV, .modelBenchmarkGemma4MTP, .modelBenchmarkParakeetCoreML,
              .modelBenchmarkAPIWorkload:
             self = .models
-        case .apiServe, .visionServe, .musicServe, .musicYue2Serve, .openWebui, .worldServe, .statusSnapshot, .agentOnboard,
+        case .apiServe, .visionServe, .musicServe, .musicYue2Serve, .musicACEServe, .openWebui, .worldServe, .statusSnapshot, .agentOnboard,
              .agentStatus, .agentInstallPi, .agentStart, .setup, .graphStudio, .nodeConsole, .custom:
             self = .server
         case .runList, .runInspect, .runWatch, .runFetch, .runCancel, .runRetry, .evaluationPackValidate,
@@ -186,6 +191,7 @@ package enum StudioDomain: String, CaseIterable, Codable, Identifiable {
 /// sheet inline in the detail area.
 package enum StudioTask: String, CaseIterable, Codable, Identifiable {
     case imageGenerate = "image.generate"
+    case imageDecompose = "image.decompose"
     case imageDatasets = "image.datasets"
     case imageTrain = "image.train"
 
@@ -195,6 +201,7 @@ package enum StudioTask: String, CaseIterable, Codable, Identifiable {
     case videoSubjects = "video.subjects"
 
     case musicCompose = "music.compose"
+    case musicAccompany = "music.accompany"
     case musicRealtime = "music.realtime"
     case musicAnalyze = "music.analyze"
     case musicTranscribe = "music.transcribe"
@@ -216,7 +223,11 @@ package enum StudioTask: String, CaseIterable, Codable, Identifiable {
     case visionDepth = "vision.depth"
     case visionGeometry = "vision.geometry"
 
+    case writeDraft = "write.draft"
+
     case chatChat = "chat.chat"
+    case chatConversation = "chat.conversation"
+    case chatVoiceRouter = "chat.voiceRouter"
     case chatCode = "chat.code"
     case chatTrain = "chat.train"
 
@@ -232,6 +243,7 @@ package enum StudioTask: String, CaseIterable, Codable, Identifiable {
 
     case audioTranscribe = "audio.transcribe"
     case audioWhoSpoke = "audio.whoSpoke"
+    case audioRealtime = "audio.realtime"
     case audioEnhance = "audio.enhance"
     case audioLive = "audio.live"
 
@@ -265,18 +277,19 @@ package enum StudioTask: String, CaseIterable, Codable, Identifiable {
 
     package var domain: StudioDomain {
         switch self {
-        case .imageGenerate, .imageDatasets, .imageTrain: return .image
+        case .imageGenerate, .imageDecompose, .imageDatasets, .imageTrain: return .image
         case .videoGenerate, .videoEdit, .videoCosmos, .videoSubjects: return .video
-        case .musicCompose, .musicRealtime, .musicAnalyze, .musicTranscribe, .musicSeparate, .musicTrain:
+        case .musicCompose, .musicAccompany, .musicRealtime, .musicAnalyze, .musicTranscribe, .musicSeparate, .musicTrain:
             return .music
         case .soundGenerate, .soundFoley, .soundScore, .soundLatents: return .sound
         case .voiceSpeak, .voiceEdit, .voiceVoices: return .voice
         case .threeDFromImage, .visionDepth, .visionGeometry: return .threeD
-        case .chatChat, .chatCode, .chatTrain: return .chat
+        case .writeDraft: return .write
+        case .chatChat, .chatConversation, .chatVoiceRouter, .chatCode, .chatTrain: return .chat
         case .visionRead, .visionFind, .visionSegment, .visionTrack, .visionDocument, .visionFaces,
              .visionPose, .visionFlow, .visionLive:
             return .vision
-        case .audioTranscribe, .audioWhoSpoke, .audioEnhance, .audioLive: return .audio
+        case .audioTranscribe, .audioWhoSpoke, .audioRealtime, .audioEnhance, .audioLive: return .audio
         case .textEmbeddings, .textAnonymize, .textDecide, .textClassify, .textExtract: return .text
         case .earthFlood, .earthFire, .earthTessera, .earthOlmoEarth: return .earth
         case .modelsInstalled, .modelsLocations, .modelsHealth, .modelsBenchmarks, .modelsAdapters:
@@ -290,12 +303,14 @@ package enum StudioTask: String, CaseIterable, Codable, Identifiable {
     package var title: String {
         switch self {
         case .imageGenerate, .videoGenerate, .soundGenerate: return "Generate"
+        case .imageDecompose: return "Layers"
         case .imageDatasets: return "Datasets"
         case .imageTrain, .musicTrain, .chatTrain: return "Train"
         case .videoEdit: return "Edit"
         case .videoCosmos: return "Cosmos"
         case .videoSubjects: return "Animate"
         case .musicCompose: return "Compose"
+        case .musicAccompany: return "Accompany"
         case .musicRealtime: return "Realtime"
         case .musicAnalyze: return "Analyze"
         case .musicTranscribe, .audioTranscribe: return "Transcribe"
@@ -307,7 +322,10 @@ package enum StudioTask: String, CaseIterable, Codable, Identifiable {
         case .voiceEdit: return "Edit"
         case .voiceVoices: return "Voices"
         case .threeDFromImage: return "From image"
+        case .writeDraft: return "Draft"
         case .chatChat: return "Chat"
+        case .chatConversation: return "Conversation"
+        case .chatVoiceRouter: return "Voice Router"
         case .chatCode: return "Code"
         case .visionRead: return "Read"
         case .visionFind: return "Find"
@@ -321,6 +339,7 @@ package enum StudioTask: String, CaseIterable, Codable, Identifiable {
         case .visionGeometry: return "Geometry"
         case .visionLive, .audioLive: return "Live"
         case .audioWhoSpoke: return "Speakers"
+        case .audioRealtime: return "Fish Realtime"
         case .audioEnhance: return "Enhance"
         case .textDecide: return "Decide"
         case .textClassify: return "Classify"

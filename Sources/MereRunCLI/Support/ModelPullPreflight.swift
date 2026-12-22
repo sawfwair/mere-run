@@ -295,7 +295,7 @@ struct ModelPullPreflightAnalyzer {
     ) -> ModelPullModelPreflightSummary {
         let support = ManagedModelCapabilityCatalog.support(for: spec)
         let hasSource = spec.hasAnyManagedDownloadSource()
-        let installPath = modelStore.appendingPathComponent(spec.id, isDirectory: true).standardizedFileURL
+        let installPath = MereRunModelPaths.modelDir(spec.id, in: modelStore, fileManager: fileManager).standardizedFileURL
         let installedInPrimary = ManagedModelResolver.isManagedInstallComplete(
             spec: spec,
             at: installPath,
@@ -314,8 +314,9 @@ struct ModelPullPreflightAnalyzer {
         } ?? false)
         let runtimeURL = unifiedResolution?.rootURL
             ?? runtimeURL(for: spec, installPath: installPath, installed: installedInPrimary)
-        let runtimeReady = runtimeURL != nil
-        let conversionRequired = spec.requiresManagedConversion && installedInPrimary && !runtimeReady
+        let runtimeBytes = MagentaRuntime.forModel(spec.id)?.pendingDownloadBytes(modelsRoot: modelStore)
+        let runtimeReady = runtimeURL != nil && runtimeBytes == nil
+        let conversionRequired = spec.requiresManagedConversion && installedInPrimary && runtimeURL == nil
         let selected = true
         let blockedBySupport = !input.allowUnsupported && !support.isSupported
         let blockedBySource = !hasSource
@@ -347,6 +348,16 @@ struct ModelPullPreflightAnalyzer {
             all: input.all,
             blockedByUsageTerms: blockedByUsageTerms
         )
+
+        if let runtimeBytes, hasSource, !blockedBySupport, !blockedByUsageTerms {
+            let size = ByteCountFormatter.string(fromByteCount: Int64(runtimeBytes), countStyle: .file)
+            diagnostics.append(PreflightDiagnostic(
+                id: "magenta_runtime_download",
+                severity: .note,
+                title: "Magenta runtime download",
+                message: "Pulling \(spec.id) installs its \(size) native runtime in the model store."
+            ))
+        }
 
         if !input.all, blockedBySupport {
             diagnostics.append(

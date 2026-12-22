@@ -345,6 +345,20 @@ extension MereRunCommandCapability {
         flags.lazy.compactMap { invocation.value($0) }.first { !$0.isEmpty }
     }
 
+    /// Selectors and option diagnostics use the same identity as ordinary model routing.
+    private func identifiedModelID(
+        _ name: String,
+        routing: MereRunCapabilityRouting,
+        identify: (String) -> MereRunModelIdentification?
+    ) -> String {
+        let id = routing.catalogModelID(name)
+        guard !routing.declaresModel(id) else { return id }
+        if case .managedModel(let managed)? = identify(id) {
+            return routing.catalogModelID(managed)
+        }
+        return id
+    }
+
     /// The model `family` runs when the command's router picked it over the declared rules: the
     /// named model when the family lists it or no family does (a local path, an unlisted id), and
     /// otherwise the family's default.
@@ -356,8 +370,7 @@ extension MereRunCommandCapability {
         identify: (String) -> MereRunModelIdentification?
     ) -> MereRunFamilyResolution {
         if let named = modelValue(invocation, flags: family.modelFlag.map { [$0] } ?? routing.modelFlags) {
-            var canonical = named
-            if case .managedModel(let managed)? = identify(named) { canonical = managed }
+            let canonical = identifiedModelID(named, routing: routing, identify: identify)
             if family.models.contains(canonical) {
                 return .family(id: family.id, model: canonical, source: .model)
             }
@@ -381,6 +394,7 @@ extension MereRunCommandCapability {
         chooseDefault: ([String]) -> String?,
         allowIdentify: Bool
     ) -> MereRunFamilyResolution {
+        let model = routing.catalogModelID(model)
         // What is installed decides first for a model whose family depends on it, and for an
         // excluded model the command only reaches behind a root it loads first.
         if routing.identifiedModels.contains(model), case .family(let id)? = identify(model), let family = routing.family(id: id) {
@@ -460,7 +474,7 @@ extension MereRunCommandCapability {
         if familyIDs.count == 1, let only = routing.family(id: familyIDs[0]) {
             family = only
             model = rule.models.count == 1 ? rule.models.first : nil
-        } else if let chosen = chooseDefault(rule.models), rule.models.contains(chosen),
+        } else if let chosen = chooseDefault(rule.models).map(routing.catalogModelID), rule.models.contains(chosen),
                   let owner = routing.families.first(where: { $0.models.contains(chosen) }) {
             family = owner
             model = chosen
@@ -494,12 +508,7 @@ extension MereRunCommandCapability {
             let defaultRule = routing.defaultModels.first { $0.applies(on: platform) && $0.family == family.id }
             return .family(id: family.id, model: defaultRule?.models.first, source: .selector)
         }
-        let canonical: String
-        if case .managedModel(let managed)? = identify(model) {
-            canonical = managed
-        } else {
-            canonical = model
-        }
+        let canonical = identifiedModelID(model, routing: routing, identify: identify)
         if let excluded = routing.excludedModel(id: canonical) {
             guard excluded.severity == .warning else { return .excluded(excluded) }
             let defaultRule = routing.defaultModels.first { $0.applies(on: platform) && $0.family == family.id }
@@ -599,12 +608,7 @@ extension MereRunCommandCapability {
     ) -> [MereRunOptionViolation] {
         guard modelValue(invocation, flags: routing.modelFlags) == invocation.value(flag),
               let named = invocation.value(flag) else { return [] }
-        let canonical: String
-        if case .managedModel(let managed)? = identify(named) {
-            canonical = managed
-        } else {
-            canonical = named
-        }
+        let canonical = identifiedModelID(named, routing: routing, identify: identify)
         guard !family.models.contains(canonical), routing.families.contains(where: { $0.models.contains(canonical) }) else {
             return []
         }
@@ -648,8 +652,7 @@ extension MereRunCommandCapability {
     ) -> MereRunExcludedModel? {
         let flags = routing.modelFlags + routing.families.compactMap(\.modelFlag)
         guard flags.contains(flag), let named = modelValue(invocation, flags: [flag]) else { return nil }
-        var canonical = named
-        if case .managedModel(let managed)? = identify(named) { canonical = managed }
+        let canonical = identifiedModelID(named, routing: routing, identify: identify)
         return routing.excludedModel(id: canonical).flatMap { $0.severity == .warning ? $0 : nil }
     }
 

@@ -143,7 +143,7 @@ enum Gemma4UnifiedImageProcessor {
         return MLXArray(values, [1, values.count])
     }
 
-    private static func decodeImage(_ reference: String) throws -> MediaImage {
+    static func decodeImage(_ reference: String) throws -> MediaImage {
         let trimmed = reference.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty else {
             throw Gemma4Error.unsupportedConfiguration("Image URL is empty.")

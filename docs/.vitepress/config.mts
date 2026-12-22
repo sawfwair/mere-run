@@ -2,6 +2,8 @@ import { defineConfig } from 'vitepress'
 import { existsSync } from 'node:fs'
 import { cp } from 'node:fs/promises'
 import { join } from 'node:path'
+import { fileURLToPath } from 'node:url'
+import { checkSite } from './check-site.mjs'
 import { mereMarkdown } from './theme/mere/markdown'
 
 function resolveBase(): string {
@@ -24,14 +26,22 @@ function resolveBase(): string {
 
 export default defineConfig({
   title: 'mere.run',
-  description: 'Local multimodal inference, portable workflow graphs, and headless executors from one public Swift CLI.',
+  description: 'Run AI models on your Mac with Studio or the mere.run CLI. Find setup instructions, model requirements, and examples.',
   base: resolveBase(),
+  head: [
+    ['meta', { property: 'og:site_name', content: 'mere.run Docs' }],
+    ['meta', { property: 'og:image', content: 'https://mere.run/docs-cover.jpg' }],
+    ['meta', { property: 'og:image:alt', content: 'A yellow coupe and a tall cactus from the hands-on vision tutorial.' }],
+    ['meta', { name: 'twitter:card', content: 'summary_large_image' }]
+  ],
   cleanUrls: true,
   lastUpdated: true,
   async buildEnd(config) {
     const rawAssets = [
       'benchmarks/receipts',
+      'benchmarks/glimmer-1.5-m5-max-summary.json',
       'benchmarks/lightonocr3-2026-10-08',
+      'qualification/flito-native-20261219',
       'qualification/unlimited-ocr-2-metal-20261030',
       'benchmarks/embeddinggemma2-coreml-tokenizer-2026-10-13.json'
     ]
@@ -42,10 +52,15 @@ export default defineConfig({
         { recursive: true }
       )
     }
+    await cp(
+      fileURLToPath(new URL('../../design/nouveau/fonts', import.meta.url)),
+      join(config.outDir, 'fonts'),
+      { recursive: true, filter: path => !path.endsWith('.woff2') }
+    )
+    await checkSite(config)
   },
   srcExclude: [
     'README.md',
-    'macos-studio-roadmap.md',
     'macos-studio-capability-review.md',
     'macos-studio-v2.md',
     'falcon-perception-disparity-report.md',
@@ -54,17 +69,31 @@ export default defineConfig({
   ],
   markdown: mereMarkdown(),
   themeConfig: {
-    siteTitle: 'mere.run / docs',
+    siteTitle: '<span class="visually-hidden">mere.run </span>Docs',
     search: {
-      provider: 'local'
+      provider: 'local',
+      options: {
+        translations: {
+          // Use the button text and the platform-specific shortcut as its name.
+          button: { buttonAriaLabel: '' }
+        }
+      }
     },
     nav: [
-      { text: 'Create', link: '/runtime/image' },
-      { text: 'Understand', link: '/runtime/vision' },
-      { text: 'Automate', link: '/workflows' },
-      { text: 'For business', link: '/business/' },
-      { text: 'Serve', link: '/runtime/api-server' },
-      { text: 'Reference', link: '/cli' }
+      { text: 'Guides', items: [
+        { text: 'Get started', link: '/getting-started' },
+        { text: 'How many doors?', link: '/showcase' },
+        { text: 'Generate images', link: '/runtime/image' },
+        { text: 'Analyze images and video', link: '/runtime/vision' },
+        { text: 'Automate a workflow', link: '/workflows' },
+        { text: 'For business', link: '/business/' },
+        { text: 'Serve a model', link: '/runtime/api-server' },
+        { text: 'Graph Studio, Relay, and Plugins', link: 'https://mere.run/#ecosystem' }
+      ] },
+      { text: 'Models', link: '/runtime/model-management' },
+      { text: 'CLI reference', link: '/cli' },
+      { text: 'Capabilities', link: 'https://mere.run/capabilities/' },
+      { text: 'Annual', link: 'https://mere.run/showcase/' }
     ],
     sidebar: [
       {
@@ -72,6 +101,8 @@ export default defineConfig({
         items: [
           { text: 'Docs home', link: '/' },
           { text: 'Getting started', link: '/getting-started' },
+          { text: 'How many doors?', link: '/showcase' },
+          { text: 'Troubleshoot on Mac', link: '/troubleshooting' },
           { text: 'macOS deep links', link: '/macos-deep-links' },
           { text: 'Linux quickstart', link: '/linux-quickstart' },
           { text: 'CLI reference', link: '/cli' },
@@ -82,6 +113,16 @@ export default defineConfig({
         text: 'For business',
         items: [
           { text: 'Business use cases', link: '/business/' },
+          { text: 'Set up companion workflows', link: '/business/plugin-workflows' },
+          { text: 'Collect research with traceable sources', link: '/business/cited-research' },
+          { text: 'Review documents and extract fields', link: '/business/document-review' },
+          { text: 'Prepare transcripts and timed captions', link: '/business/meeting-records' },
+          { text: 'Retake shots and export timelines', link: '/business/editable-media' },
+          { text: 'Prepare audio for an edit', link: '/business/audio-post' },
+          { text: 'Hand off World captures and 3D assets', link: '/business/visual-handoffs' },
+          { text: 'Review and export redacted images', link: '/business/approved-media' },
+          { text: 'Train and evaluate a text adapter', link: '/business/local-text-adapters' },
+          { text: 'Review pinned satellite observations', link: '/business/geospatial-review' },
           { text: 'Route tickets with GLiNER and Cua Driver', link: '/business/direct-ticket-triage' },
           { text: 'Triage tickets and save drafts', link: '/business/customer-support' },
           { text: 'Adapt an Ornith support workflow', link: '/business/adapt-support-workflow' },
@@ -128,21 +169,26 @@ export default defineConfig({
           { text: 'Image runtime', link: '/runtime/image' },
           { text: 'Text runtime', link: '/runtime/text' },
           { text: 'Recursive Flint', link: '/runtime/flint' },
-          { text: 'Inkling 2 Small', link: '/runtime/inkling2' },
+          { text: 'Inkling 2', link: '/runtime/inkling2' },
           { text: 'Nemotron 3.5 Bolt', link: '/runtime/nemotron-bolt' },
           { text: 'EmbeddingGemma 2', link: '/runtime/embeddinggemma2' },
           { text: 'PPLX Embed v2', link: '/runtime/pplx-embed-v2' },
           { text: 'Native Kolibri-1', link: '/runtime/kolibri' },
           { text: 'GLiNER2.5 classification', link: '/runtime/gliner25-decide' },
+          { text: 'Clairic extraction', link: '/runtime/clairic' },
           { text: 'Laya decisions', link: '/runtime/laya' },
           { text: 'Clef decisions', link: '/runtime/clef' },
           { text: 'D1 decisions', link: '/runtime/d1' },
+          { text: 'Nemotron Decision', link: '/runtime/nemotron-decision' },
           { text: 'Speech runtime', link: '/runtime/speech' },
           { text: 'Native Whistle', link: '/runtime/whistle' },
           { text: 'Native SOV-Transcribe-1', link: '/runtime/sov-transcribe' },
+          { text: 'SOV-Omni-1-Mini', link: '/runtime/sov-omni' },
+          { text: 'SOV-Omni speech evaluation', link: '/runtime/sov-omni-validation' },
           { text: 'Nemotron Transcribe', link: '/runtime/nemotron-transcribe' },
           { text: 'Vision runtime', link: '/runtime/vision' },
           { text: 'Unlimited-OCR-2', link: '/runtime/unlimited-ocr-2' },
+          { text: 'Unlimited-SVG', link: '/runtime/unlimited-svg' },
           { text: 'Geospatial runtime', link: '/runtime/geo' },
           { text: 'Audio enhancement', link: '/runtime/audio' },
           { text: 'Music runtime', link: '/runtime/music' },
@@ -172,6 +218,7 @@ export default defineConfig({
       },
       {
         text: 'Runtime boundaries',
+        link: '/internals/cli-and-runtime#runtime-family-pattern',
         collapsed: true,
         items: [
           { text: 'Decode', link: '/internals/decode-runtime-boundaries' },
@@ -185,6 +232,7 @@ export default defineConfig({
       },
       {
         text: 'Shared operations',
+        link: '/internals/cli-and-runtime#top-level-flow',
         collapsed: true,
         items: [
           { text: 'Chat execution', link: '/internals/chat-execution' },

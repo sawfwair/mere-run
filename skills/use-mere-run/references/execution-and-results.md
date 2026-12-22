@@ -59,15 +59,15 @@ logs, and expected model behavior. `--progress-json` takes precedence over
 For speech, prepare the model with a pull preflight first:
 
 ```bash
-mere.run model pull speech-tts-qwen3-nano --preflight --json
+mere.run model pull speech-tts-qwen3-1.7b-voicedesign --preflight --json
 ```
 
 After resolving blockers, run the selected model with a receipt:
 
 ```bash
-mere.run model pull speech-tts-qwen3-nano
+mere.run model pull speech-tts-qwen3-1.7b-voicedesign
 mere.run speech synthesize "Hello from mere.run" \
-    --model speech-tts-qwen3-nano --output ./hello.wav \
+    --model speech-tts-qwen3-1.7b-voicedesign --output ./hello.wav \
     --receipt --progress-json
 ```
 

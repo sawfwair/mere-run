@@ -1,13 +1,12 @@
 import Foundation
+import MereRunEnvironment
 import MLX
 
 enum Q35Sampling {
     static func packedGreedyVerificationEnabled(
         environment: [String: String] = ProcessInfo.processInfo.environment
     ) -> Bool {
-        let raw = environment["MERERUN_Q35_PACKED_GREEDY_VERIFICATION"]?
-            .trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
-        return raw == "1" || raw == "true" || raw == "on"
+        MereRunEnvironmentSwitch.isEnabled("MERERUN_Q35_PACKED_GREEDY_VERIFICATION", default: false, environment: environment)
     }
 
     static func greedyVerificationTokenIDs(
@@ -38,6 +37,14 @@ enum Q35Sampling {
 
     /// Create keys on the request's stream instead of extending a global lazy
     /// random-state graph that can belong to another thread's GPU stream.
+    static func withSyncRequestState<Result>(
+        seed: UInt64?,
+        _ operation: () throws -> Result
+    ) rethrows -> Result {
+        let state = seed.map { MLXRandom.RandomState(seed: $0) } ?? MLXRandom.RandomState()
+        return try withRandomState(state, body: operation)
+    }
+
     static func withRequestState<Result: Sendable>(
         seed: UInt64?,
         _ operation: @Sendable () async throws -> Result

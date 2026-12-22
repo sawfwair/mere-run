@@ -148,8 +148,8 @@ package enum StudioFailureSummary {
         failureLine: String
     ) -> StudioModelInventoryRow? {
         guard item.status == .failed, let modelID = item.recordedModelID,
-              let row = inventory.first(where: { $0.id == modelID }), row.isMissing,
-              failureLine.range(of: modelID, options: .caseInsensitive) != nil else { return nil }
+              let row = inventory.first(where: { $0.matchesModelID(modelID) }), row.isMissing,
+              ([row.id] + row.aliases).contains(where: { failureLine.localizedCaseInsensitiveContains($0) }) else { return nil }
         return row
     }
 

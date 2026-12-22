@@ -2,9 +2,9 @@ import Foundation
 
 public struct Gemma4Resources: Sendable, Hashable {
     public static let defaultModelId = "text-chat-gemma4"
-    public static let nanoModelId = "text-chat-gemma4-nano"
-    public static let maxModelId = "text-chat-gemma4-max"
-    public static let turboModelId = "text-chat-gemma4-turbo"
+    public static let nanoModelId = ManagedModelID.gemma4Nano.rawValue
+    public static let maxModelId = ManagedModelID.gemma4Max.rawValue
+    public static let turboModelId = ManagedModelID.gemma4Turbo.rawValue
     public static let a4bBF16ModelId = "text-chat-gemma4-26b-a4b-bf16"
     public static let a4bBF16UpstreamModelId = "mlx-community/gemma-4-26b-a4b-it-bf16"
     public static let a4bBF16UpstreamRevision = "e13fae2a81ec07e3092a3ebb70c80970b640dc3c"
@@ -104,7 +104,14 @@ public struct Gemma4Resources: Sendable, Hashable {
         if normalized.isEmpty || normalized == defaultModelId {
             return true
         }
-        return normalized.contains("gemma-4") || normalized.contains("gemma4")
+        return normalized.contains("gemma-4") || normalized.contains("gemma4") || isMedGemma2(normalized)
+    }
+
+    static func isMedGemma2(_ modelSpec: String) -> Bool {
+        let normalized = modelSpec.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+        return ManagedModelCatalog.medGemma2Specs.contains {
+            $0.id == normalized || $0.upstreamRepoId?.lowercased() == normalized
+        }
     }
 
     public static func isLikelyHubRepoID(_ raw: String) -> Bool {
@@ -120,7 +127,7 @@ public struct Gemma4Resources: Sendable, Hashable {
         let normalized = raw
             .trimmingCharacters(in: .whitespacesAndNewlines)
             .lowercased()
-        return normalized == turboModelId || normalized == turboUpstreamModelId.lowercased()
+        return ManagedModelID.canonicalID(normalized) == turboModelId || normalized == turboUpstreamModelId.lowercased()
     }
 
     public static func supportsVision(modelSpec raw: String) -> Bool {
@@ -129,5 +136,6 @@ public struct Gemma4Resources: Sendable, Hashable {
             .lowercased()
         return normalized == visionTwelveBModelId
             || normalized == twelveBUpstreamModelId.lowercased()
+            || isMedGemma2(normalized)
     }
 }

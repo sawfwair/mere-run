@@ -27,6 +27,13 @@ public enum SpeechTranscriptionResolver {
         let effectiveOverride = route.modelOverride
         var plan: SpeechTranscriptionPlan
         switch decision.backend {
+        case .cohere:
+            let root = existingPath(from: effectiveOverride)
+            let id = root.flatMap(CohereASRResources.localModelID)
+                ?? effectiveOverride.flatMap(CohereASRResources.managedModelID)
+                ?? effectiveOverride ?? CohereASRResources.nanoID
+            plan = SpeechTranscriptionPlan(request: request, decision: decision, modelID: id,
+                                           modelPath: root?.path, provider: parakeetExecutionProvider)
         case .sov:
             let root = existingPath(from: effectiveOverride)
             plan = SpeechTranscriptionPlan(request: request, decision: decision,
@@ -88,7 +95,7 @@ public enum SpeechTranscriptionResolver {
     ) throws -> SpeechTranscriptionRoute {
         let normalizedOverride = normalized(
             modelOverride ?? parakeetExecutionProvider.bundledModelURL?.path
-        )
+        ).map { existingPath(from: $0) == nil ? ManagedModelID.canonicalID($0) : $0 }
         if let normalizedOverride, SOVTranscribeResources.isDraft(normalizedOverride) {
             throw SpeechTranscriptionIssue("draft_requires_target", "SOV DFlash requires SOV-Transcribe-1; pass it with --draft-model.")
         }
@@ -98,6 +105,9 @@ public enum SpeechTranscriptionResolver {
             return inferredBackend
         }()
 
+        if effectivePreferredBackend == .cohere {
+            _ = try CohereASRGenerator.validate(task: task, language: language)
+        }
         if effectivePreferredBackend == .sov {
             _ = try SOVTranscribeGenerator.validate(task: task, language: language)
         }
@@ -120,7 +130,7 @@ public enum SpeechTranscriptionResolver {
             task: task,
             languageHint: routesByFolder ? nil : language,
             preferredBackend: effectivePreferredBackend,
-            availableBackends: ASRBackendAvailability(parakeetAvailable: true, qwenAvailable: true, whistleAvailable: true, nemotronAvailable: true, sovAvailable: true),
+            availableBackends: ASRBackendAvailability(parakeetAvailable: true, qwenAvailable: true, whistleAvailable: true, nemotronAvailable: true, sovAvailable: true, cohereAvailable: true),
             parakeetSupportedLanguageCodes: parakeetCodes
         )
 
@@ -153,7 +163,12 @@ public enum SpeechTranscriptionResolver {
         let modelRoot = plan.decision.backend == .parakeet ? ParakeetResources.resolveNestedIfNeeded(base: root) : root
         var files = ["config.json", "tokenizer.json", "tokenizer_config.json", MereRunModelManifest.filename]
             .map { modelRoot.appendingPathComponent($0) }
+        if plan.decision.backend == .cohere {
+            files += ["processor_config.json", "alignment_tokenizer/tokenizer.json", "alignment_tokenizer/tokenizer_config.json"]
+                .map { root.appendingPathComponent($0) }
+        }
         if plan.decision.backend == .sov {
+            files.append(root.appendingPathComponent(SOVTranscribeBundleManifest.filename))
             files += ["preprocessor_config.json", "processor_config.json", "generation_config.json"].map { root.appendingPathComponent($0) }
             if let draft = plan.request.sov?.draftModel {
                 let draftRoot = existingPath(from: draft) ?? MereRunModelPaths.modelDir(SOVTranscribeResources.draftModelID)
@@ -179,7 +194,8 @@ public enum SpeechTranscriptionResolver {
         _ modelOverride: String?, inferredBackend: ASRBackend, selectedBackend: ASRResolvedBackend
     ) throws -> String? {
         guard let modelOverride else { return nil }
-        let matches = inferredBackend == .sov && selectedBackend == .sov
+        let matches = inferredBackend == .cohere && selectedBackend == .cohere
+            || inferredBackend == .sov && selectedBackend == .sov
             || inferredBackend == .nemotron && selectedBackend == .nemotron
             || inferredBackend == .qwen && selectedBackend == .qwen
             || inferredBackend == .parakeet && selectedBackend == .parakeet
@@ -205,22 +221,32 @@ public enum SpeechTranscriptionResolver {
         let fm = FileManager.default
         let base = MereRunModelPaths.resolveModelDir(Qwen3ASRResources.defaultModelId) { root in
             fm.fileExists(atPath: root.appendingPathComponent("config.json").path)
-                || fm.fileExists(atPath: root.appendingPathComponent("\(Qwen3ASRResources.defaultModelId)/config.json").path)
+                || hasConfig(MereRunModelPaths.modelDir(Qwen3ASRResources.defaultModelId, in: root))
         }
-        let nested = base.appendingPathComponent(Qwen3ASRResources.defaultModelId, isDirectory: true)
+        let nested = MereRunModelPaths.modelDir(Qwen3ASRResources.defaultModelId, in: base)
         if fm.fileExists(atPath: nested.appendingPathComponent("config.json").path) {
             return nested
         }
         return base
     }
 
+    public static func defaultParakeetModelLocation() -> (modelID: String, modelPath: String?) {
+        let localRoot = localParakeetModelRoot()
+        let path = parakeetModelPath(
+            modelOverride: nil,
+            localRoot: localRoot,
+            localAvailable: hasConfig(localRoot)
+        )
+        return (modelID: ParakeetResources.defaultModelId, modelPath: path)
+    }
+
     private static func localParakeetModelRoot() -> URL {
         let fm = FileManager.default
         let base = MereRunModelPaths.resolveModelDir(ParakeetResources.defaultModelId) { root in
             fm.fileExists(atPath: root.appendingPathComponent("config.json").path)
-                || fm.fileExists(atPath: root.appendingPathComponent("\(ParakeetResources.defaultModelId)/config.json").path)
+                || hasConfig(MereRunModelPaths.modelDir(ParakeetResources.defaultModelId, in: root))
         }
-        let nested = base.appendingPathComponent(ParakeetResources.defaultModelId, isDirectory: true)
+        let nested = MereRunModelPaths.modelDir(ParakeetResources.defaultModelId, in: base)
         if fm.fileExists(atPath: nested.appendingPathComponent("config.json").path) {
             return nested
         }
@@ -291,6 +317,7 @@ public enum SpeechTranscriptionResolver {
     private static func inferredBackendFromModelOverride(_ modelOverride: String?) -> ASRBackend {
         guard let modelOverride else { return .auto }
         if let existingPath = existingPath(from: modelOverride) {
+            if CohereASRResources.localModelID(at: existingPath) != nil { return .cohere }
             if SOVTranscribeResources.isLocalModel(existingPath) { return .sov }
             if NemotronTranscribeResources.isLocalModel(existingPath) { return .nemotron }
             if FileManager.default.fileExists(atPath: existingPath.appendingPathComponent("whistle.cact").path) {
@@ -310,6 +337,7 @@ public enum SpeechTranscriptionResolver {
             return .qwen
         }
 
+        if CohereASRResources.managedModelID(for: modelOverride) != nil { return .cohere }
         if SOVTranscribeResources.handles(modelOverride) { return .sov }
         if NemotronTranscribeResources.handles(modelOverride) { return .nemotron }
         let lowered = modelOverride.lowercased()

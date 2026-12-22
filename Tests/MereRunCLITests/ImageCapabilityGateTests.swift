@@ -1,5 +1,6 @@
 import Foundation
 import MereRunContract
+import MereRunCore
 import Testing
 
 @testable import MereRunCLI
@@ -9,6 +10,19 @@ import Testing
 
 private func report(_ commandLine: [String]) throws -> MereRunFamilyResolutionReport {
     try #require(CLICapabilityGate.evaluate(commandLine: commandLine)).report
+}
+
+@Test func nemotronImageRoutesTextPromptsAndRejectsDiffusionAndEditFlags() throws {
+    let command = ["image", "generate", "--model", "image-nemotron-labs-30b-a3b", "--prompt", "A lighthouse"]
+    #expect(try report(command).family == "nemotron-image")
+    #expect(try report(["image", "generate", "--model", "image-nemotron-labs-30b-a3b-q6",
+                        "--prompt", "A lighthouse"]).family == "nemotron-image")
+    #expect(try report(["image", "generate", "--model", "image-nemotron-labs-30b-a3b-q8",
+                        "--prompt", "A lighthouse"]).family == "nemotron-image")
+    #expect(try report(command + ["--width", "1184", "--height", "880", "--seed", "42"]).violations.isEmpty)
+    for flags in [["--steps", "4"], ["--cfg", "2"], ["--input", "/tmp/edit.png"], ["--negative-prompt", "fog"]] {
+        #expect(try report(command + flags).violations.count == 1)
+    }
 }
 
 @Test func h3ImageUsesSixPDDStepsAndSixteenReferenceLimit() throws {
@@ -38,9 +52,31 @@ private func report(_ commandLine: [String]) throws -> MereRunFamilyResolutionRe
     }
 }
 
+@Test func ideogram46RoutesOrderedReferencesAndUsesDistilledSampling() throws {
+    let command = ["image", "generate", "--model", "image-ideogram4-6-dev", "--prompt", "Recolor the coat"]
+    #expect(try report(command).family == "ideogram-4.6")
+    let edit = command + ["--input", "/tmp/edit.png", "--ref-image", "/tmp/ref.png"]
+    #expect(try report(edit + ["--steps", "12", "--cfg", "1", "--width", "4096", "--height", "2304"]).violations.isEmpty)
+    let mlx8Bit = edit.map { $0 == "image-ideogram4-6-dev" ? "image-ideogram4-6-dev-mlx-8bit" : $0 }
+    #expect(try report(mlx8Bit).family == "ideogram-4.6")
+    #expect(try report(mlx8Bit + ["--steps", "12", "--cfg", "1"]).violations.isEmpty)
+    for flags in [["--steps", "20"], ["--cfg", "7"], ["--mask", "/tmp/mask.png"], ["--strength", "0.5"]] {
+        #expect(try report(edit + flags).violations.count == 1)
+    }
+    let root = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
+    try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
+    defer { try? FileManager.default.removeItem(at: root) }
+    try MereRunModelManifest.template(for: .ideogram46Dev, createdAt: Date(timeIntervalSince1970: 0)).write(to: root)
+    let byPath = edit.map { $0 == "image-ideogram4-6-dev" ? root.path : $0 }
+    #expect(try report(byPath).family == "ideogram-4.6")
+    #expect(try report(byPath).violations.isEmpty)
+    let previous = command.map { $0 == "image-ideogram4-6-dev" ? "image-ideogram4-sdnq-uint4" : $0 }
+    #expect(try report(previous + ["--ref-image", "/tmp/ref.png"]).violations.count == 1)
+}
+
 @Test func imageGenerateDefaultsToZImageNano() throws {
     let blank = try report(["image", "generate", "--prompt", "a mug"])
-    #expect(blank.family == "zimage" && blank.model == "image-zimage-nano" && blank.source == .defaultModel)
+    #expect(blank.family == "zimage" && blank.model == "image-zimage-turbo-4bit" && blank.source == .defaultModel)
 }
 
 @Test func qwenImageTurboUsesItsSavedEightStepRecipe() throws {
@@ -58,7 +94,7 @@ private func report(_ commandLine: [String]) throws -> MereRunFamilyResolutionRe
 @Test func theKleinRecipeChoosesTheKleinBaseWhenNoModelIsGiven() throws {
     let output = ["--output", "/tmp/style.safetensors"]
     let klein = try report(["image", "train-lora", "--data", "/tmp/data", "--recipe", "klein-fast-style"] + output)
-    #expect(klein.family == "klein" && klein.model == "image-klein-base-9b" && klein.source == .defaultModel)
+    #expect(klein.family == "klein" && klein.model == "image-flux2-klein-base-9b" && klein.source == .defaultModel)
     #expect(klein.violations.isEmpty)
 
     let krea = try report(["image", "train-lora", "--data", "/tmp/data", "--recipe", "krea-fast-style"] + output)
@@ -98,15 +134,15 @@ private func report(_ commandLine: [String]) throws -> MereRunFamilyResolutionRe
     #expect(krea.warnings == [
         "--negative-prompt has no effect with Krea 2. It applies to FLUX.2 Klein, Z-Image, HiDream-O1, SenseNova U1.5, "
             + "Qwen-Image 2.1, Qwen-Image 2.1 Turbo and Qwen-Image-Edit.",
-        "--cfg has no effect with Krea 2. It applies to MiniMax-H3-Image, FLUX 3 Klein, FLUX.1-dev, FLUX.2 Klein, FLUX.2-dev, Z-Image, HiDream-O1, "
-            + "SenseNova U1.5, Qwen-Image 2.1, Qwen-Image 2.1 Turbo, Qwen-Image-Edit, Qwen-Image-Edit Lightning and Ideogram 4."
+        "--cfg has no effect with Krea 2. It applies to Nemotron Labs Image 30B-A3B, MiniMax-H3-Image, FLUX 3 Klein, FLUX.1-dev, FLUX.2 Klein, FLUX.2-dev, Z-Image, HiDream-O1, "
+            + "SenseNova U1.5, Qwen-Image 2.1, Qwen-Image 2.1 Turbo, Qwen-Image-Edit, Qwen-Image-Edit Lightning, Ideogram 4, Ideogram 4.6 Dev and Cosmos3-Super 4-Step."
     ])
     let stacked = try report(["image", "generate", "-p", "a mug", "-m", "image-zimage-nano", "-l", "a.safetensors", "-l", "b.safetensors"])
     #expect(stacked.violations == ["Z-Image takes --lora at most 1 time; got 2."])
     let flux1 = try report(["image", "generate", "-p", "a mug", "-m", "image-flux1-dev", "-i", "/tmp/in.png"])
     #expect(flux1.violations == [
         "--input is not supported by FLUX.1-dev. It applies to MiniMax-H3-Image, FLUX 3 Klein, FLUX.2 Klein, FLUX.2-dev, Z-Image, HiDream-O1, "
-            + "SenseNova U1.5, Qwen-Image 2.1, Qwen-Image 2.1 Turbo, Qwen-Image-Edit and Qwen-Image-Edit Lightning."
+            + "SenseNova U1.5, Qwen-Image 2.1, Qwen-Image 2.1 Turbo, Qwen-Image-Edit, Qwen-Image-Edit Lightning and Ideogram 4.6 Dev."
     ])
 }
 
@@ -162,7 +198,7 @@ private func report(_ commandLine: [String]) throws -> MereRunFamilyResolutionRe
             let blank = base + ["--recipe", written]
             let resolved = try report(blank)
             #expect(resolved.family == (trainsKlein ? "klein" : "krea"), "\(written)")
-            #expect(resolved.model == (trainsKlein ? "image-klein-base-9b" : "image-krea2-raw"), "\(written)")
+            #expect(resolved.model == (trainsKlein ? "image-flux2-klein-base-9b" : "image-krea2-raw"), "\(written)")
             #expect(resolved.violations.isEmpty && resolved.warnings.isEmpty, "\(written)")
             #expect(throws: Never.self, "\(written)") { try CLICapabilityGate.check(arguments: ["mere.run"] + blank) }
 

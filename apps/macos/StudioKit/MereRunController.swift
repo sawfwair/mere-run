@@ -3,6 +3,7 @@ import AVFoundation
 import Combine
 import Foundation
 import MereRunContract
+import Observation
 import UserNotifications
 
 package enum MereRunLaunch: Equatable {
@@ -223,6 +224,16 @@ package struct MereRunUtilityCommandResult: Equatable {
     }
 }
 
+/// Only the transcript observes the current turn. A token must not redraw every window.
+@MainActor @Observable
+package final class StudioConversationStream {
+    package fileprivate(set) var reply: ConversationTranscript.Reply?
+
+    package init(reply: ConversationTranscript.Reply? = nil) {
+        self.reply = reply
+    }
+}
+
 @MainActor
 package final class MereRunController: ObservableObject {
     /// The instrument groups `music transcribe --list-instruments` printed, read once per launch
@@ -265,7 +276,7 @@ package final class MereRunController: ObservableObject {
     /// The live reply per in-flight conversation — the answer so far, split from any reasoning —
     /// so a streaming bubble can render even for a background conversation (the foreground-only
     /// liveOutputText cannot).
-    @Published package private(set) var conversationLiveReplies: [UUID: ConversationTranscript.Reply] = [:]
+    package private(set) var conversationStreams: [UUID: StudioConversationStream] = [:]
     /// Latest parsed `status --json` snapshot for the Studio status pill (nil until first probe).
     @Published package private(set) var serverStatus: StudioServerStatus?
     @Published package private(set) var queuedRunCount = 0
@@ -273,7 +284,26 @@ package final class MereRunController: ObservableObject {
     /// Readiness for the mode-less tasks on the shared task workspace, keyed by task; prompt
     /// tasks stay in `readinessByMode`. `readiness(for:)` reads whichever applies.
     @Published package var readinessByTask: [StudioTask: ModelReadinessState] = [:]
-    @Published package var modelCapabilitiesByID: [String: StudioModelCapability] = [:]
+    @Published package private(set) var modelCapabilitiesByID: [String: StudioModelCapability] = [:] {
+        didSet { updateModelBlocks() }
+    }
+    /// Keep the raw report for downloads and leave automatic model selection conservative.
+    package private(set) var blockedModelsByID: [String: StudioModelCapability] = [:]
+    @Published package var allowInsufficientMemory: Bool {
+        didSet {
+            guard oldValue != allowInsufficientMemory else { return }
+            UserDefaults.standard.set(allowInsufficientMemory, forKey: Keys.allowInsufficientMemory)
+            updateModelBlocks()
+            refreshRequestedReadiness()
+        }
+    }
+
+    private func updateModelBlocks() {
+        blockedModelsByID = modelCapabilitiesByID.filter { _, model in
+            !model.isSupported && !(allowInsufficientMemory && model.blockedOnlyByMemory)
+        }
+    }
+
     @Published package private(set) var recommendedChatModelID: String? = nil {
         didSet {
             guard oldValue != recommendedChatModelID else { return }
@@ -289,7 +319,10 @@ package final class MereRunController: ObservableObject {
     @Published package var cliPath: String {
         didSet {
             UserDefaults.standard.set(cliPath, forKey: Keys.cliPath)
-            if cliPath != oldValue { modelIdentities.forget() }
+            if cliPath != oldValue {
+                modelCapabilitiesByID = [:]
+                modelIdentities.forget()
+            }
         }
     }
     @Published package var modelsRoot: String {
@@ -344,6 +377,7 @@ package final class MereRunController: ObservableObject {
 
     private enum Keys {
         static let cliPath = "mererun.app.cliPath"
+        static let allowInsufficientMemory = "mererun.app.allowInsufficientMemory"
         static let modelsRoot = "mererun.app.modelsRoot"
         static let hubCache = "mererun.app.hubCache"
         static let workingDirectory = "mererun.app.workingDirectory"
@@ -476,6 +510,7 @@ package final class MereRunController: ObservableObject {
         let initial = CommandCatalog.templates.first!
         selectedTemplate = initial
         draft = initial.defaultDraft()
+        allowInsufficientMemory = UserDefaults.standard.bool(forKey: Keys.allowInsufficientMemory)
         cliPath = UserDefaults.standard.string(forKey: Keys.cliPath) ?? ""
         modelsRoot = UserDefaults.standard.string(forKey: Keys.modelsRoot) ?? ""
         hubCache = UserDefaults.standard.string(forKey: Keys.hubCache) ?? ""
@@ -625,6 +660,7 @@ package final class MereRunController: ObservableObject {
         to studioDraft: inout StudioDraft, for mode: StudioMode, inventory: [StudioModelInventoryRow]
     ) {
         guard studioDraft.modelSource != .chosen else { return }
+        if mode == .chat, studioDraft.localChatCheckpointPath != nil { return }
         var scope = StudioModelScope(mode: mode, draft: studioDraft, source: scopeSource)
         var defaults = Set([scope.defaultModelID])
         if mode == .chat { defaults.insert(recommendedChatModelForStudioDefault()) }
@@ -1139,6 +1175,7 @@ package final class MereRunController: ObservableObject {
         if let conversationID = request.conversationID {
             guard conversationRequests[conversationID] == nil else { return false }
             conversationRequests[conversationID] = request.id
+            conversationStreams[conversationID] = StudioConversationStream()
             objectWillChange.send()
         }
         var handedOff = false
@@ -1161,9 +1198,16 @@ package final class MereRunController: ObservableObject {
         ) {
             return shortCircuit
         }
+        var launchDraft = request.draft
+        if request.templateID == .modelPull, !launchDraft.all, request.execution == nil,
+           allowInsufficientMemory, modelStore.blockedOnlyByMemory(launchDraft.model) {
+            // The pull template maps this field to --allow-unsupported. Only the CLI
+            // can certify that memory is the sole reason for rejecting this model.
+            launchDraft.stream = true
+        }
         handedOff = submitInferenceJob(
             template: request.template,
-            draft: request.draft,
+            draft: launchDraft,
             requestID: request.id,
             conversationID: request.conversationID,
             queueNotice: "Queued \(request.mode.title.lowercased()) job.",
@@ -1243,7 +1287,7 @@ package final class MereRunController: ObservableObject {
         readinessRequests[task] = request
         setReadiness(.checking, for: task)
 
-        if let message = modelCapabilitiesByID[modelID]?.unavailableMessage(titles: modelStore.titles) {
+        if let message = blockedModelsByID[modelID]?.unavailableMessage(titles: modelStore.titles) {
             cancelReadinessProbe(for: task)
             setReadiness(.unsupported(message), for: task)
             return
@@ -1258,9 +1302,9 @@ package final class MereRunController: ObservableObject {
 
     /// Recheck current model requests after installation changes; never restore a captured draft.
     package func refreshRequestedReadiness() {
-        for task in readinessRequests.keys {
-            setReadiness(.checking, for: task)
-            probeModelList(for: task)
+        for (task, request) in readinessRequests {
+            cancelReadinessProbe(for: task)
+            checkReadiness(task: task, requirement: .managedModel(request.modelID))
         }
     }
 
@@ -1287,7 +1331,7 @@ package final class MereRunController: ObservableObject {
         }
 
         guard let modelID = readinessRequests[task]?.modelID else { return }
-        if let message = modelCapabilitiesByID[modelID]?.unavailableMessage(titles: modelStore.titles) {
+        if let message = blockedModelsByID[modelID]?.unavailableMessage(titles: modelStore.titles) {
             readinessProbes[task] = nil
             setReadiness(.unsupported(message), for: task)
             return
@@ -1312,7 +1356,7 @@ package final class MereRunController: ObservableObject {
             guard let self else { return }
             readinessProbes[task] = nil
             guard let modelID = readinessRequests[task]?.modelID else { return }
-            if let message = modelCapabilitiesByID[modelID]?.unavailableMessage(titles: modelStore.titles) {
+            if let message = blockedModelsByID[modelID]?.unavailableMessage(titles: modelStore.titles) {
                 setReadiness(.unsupported(message), for: task)
                 return
             }
@@ -1321,7 +1365,7 @@ package final class MereRunController: ObservableObject {
                 return
             }
             setReadiness(ModelReadinessParser.state(
-                for: modelID,
+                for: modelCapabilitiesByID[modelID]?.modelID ?? modelID,
                 modelListOutput: result.standardOutput ?? "",
                 titles: modelStore.titles
             ), for: task)
@@ -1628,11 +1672,15 @@ package final class MereRunController: ObservableObject {
     /// Mirrors `job`'s live state into the published console fields while it is the foreground.
     private func mirrorForeground(_ job: Job) {
         guard job === foregroundJob else { return }
-        logs = job.log.lines
-        liveOutputText = job.liveText
-        currentProgress = job.progress
-        status = job.status
-        if let url = job.primaryArtifactURL { lastOutputURL = url }
+        // The console observes the Job directly. Conversation output belongs to its
+        // transcript until finish copies the final buffers into the controller.
+        if job.request.conversationID == nil {
+            logs = job.log.lines
+            liveOutputText = job.liveText
+        }
+        if currentProgress != job.progress { currentProgress = job.progress }
+        if status != job.status { status = job.status }
+        if let url = job.primaryArtifactURL, url != lastOutputURL { lastOutputURL = url }
     }
 
     /// Publishes the per-request and per-conversation state every run reports, foreground or not.
@@ -1642,14 +1690,14 @@ package final class MereRunController: ObservableObject {
         }
         if let conversationID = job.request.conversationID, let requestID = job.request.requestID,
            conversationRequests[conversationID] == requestID,
-           conversationLiveReplies[conversationID] != job.conversationLiveReply {
-            conversationLiveReplies[conversationID] = job.conversationLiveReply
+           let stream = conversationStreams[conversationID], stream.reply != job.conversationLiveReply {
+            stream.reply = job.conversationLiveReply
         }
     }
 
     private func releaseConversation(requestID: UUID?, conversationID: UUID?) {
         guard let requestID, let conversationID, conversationRequests[conversationID] == requestID else { return }
-        conversationLiveReplies[conversationID] = nil
+        conversationStreams[conversationID] = nil
         conversationRequests[conversationID] = nil
         objectWillChange.send()
     }

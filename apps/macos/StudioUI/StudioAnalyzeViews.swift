@@ -439,7 +439,9 @@ struct StudioAnalyzeResultPanel: View {
             header
             hairline(0.4)
             rows
-            actionRow
+            if !nextActions.isEmpty {
+                actionRow
+            }
         }
         .mereAnalyzePanel()
         .accessibilityElement(children: .contain)

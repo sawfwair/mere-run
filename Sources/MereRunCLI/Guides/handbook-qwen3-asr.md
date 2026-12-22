@@ -60,7 +60,7 @@ file-preparation checklists. Reading a guide doesn't start inference.
 To read this guide in a terminal, run the following command:
 
 ```bash
-mere.run guide --model speech-asr-qwen3
+mere.run guide --model speech-asr-qwen3-1.7b-8bit
 ```
 
 To inspect the available command options, run the following command:
@@ -74,7 +74,7 @@ save the prompt or input, model ID, parameters, and output together.
 
 ## Covered models
 
-This guide covers the `speech-asr-qwen3` model.
+This guide covers the `speech-asr-qwen3-1.7b-8bit` model.
 
 ## Sources and validation
 

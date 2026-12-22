@@ -46,4 +46,10 @@ final class Gemma4MLP: Module {
         }
         return fusedGateUp
     }
+
+    func prepareSharedProjectionStorage() {
+        guard let fusion = FusedQuantizedProjection.fuse([gateProj, upProj], shareSourceStorage: true) else { return }
+        fusedGateUp = fusion
+        fusedGateUpAttempted = true
+    }
 }

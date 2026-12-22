@@ -14,7 +14,34 @@ extension CommandCatalog {
             secondaryLabel: "Lyrics",
             outputKind: .file("wav"),
             defaultPrompt: "upbeat electronic groove",
-            defaultModel: "music-acestep"
+            defaultModel: "music-acestep-1.5-turbo"
+        ),
+        CommandTemplate(
+            id: .musicAccompany,
+            category: .media,
+            title: "Accompany music",
+            subtitle: "Magenta RT3 accompaniment for a track or live audio",
+            systemImage: "waveform.badge.plus",
+            inputKind: .audio,
+            outputKind: .file("wav"),
+            defaultModel: "music-magenta-rt3-base"
+        ),
+        CommandTemplate(
+            id: .musicACE,
+            category: .media,
+            title: "ACE Music",
+            subtitle: "Generate a stereo WAV with a local V1 Flash checkpoint",
+            systemImage: "music.note",
+            promptLabel: "Song description",
+            outputKind: .file("wav")
+        ),
+        CommandTemplate(
+            id: .musicACEServe, category: .server, title: "ACE Music server",
+            subtitle: "Queue ACE Music jobs on this Mac", systemImage: "server.rack", outputKind: .directory
+        ),
+        CommandTemplate(
+            id: .musicACEExamples, category: .media, title: "ACE Music examples",
+            subtitle: "Browse the built-in V1 Flash prompts", systemImage: "music.note.list"
         ),
         CommandTemplate(
             id: .musicAnalyze,
@@ -23,7 +50,7 @@ extension CommandCatalog {
             subtitle: "ACE-Step audio understanding (JSON)",
             systemImage: "waveform.badge.magnifyingglass",
             inputKind: .audio,
-            defaultModel: "music-acestep"
+            defaultModel: "music-acestep-1.5-turbo"
         ),
         CommandTemplate(
             id: .musicTranscribe,
@@ -39,7 +66,7 @@ extension CommandCatalog {
             id: .musicSeparate,
             category: .media,
             title: "Separate or restore",
-            subtitle: "RoFormer stems, dereverb, and denoise",
+            subtitle: "RoFormer and DeFormer stems, dereverb, and denoise",
             systemImage: "slider.horizontal.3",
             inputKind: .audio,
             outputKind: .directory,
@@ -64,7 +91,7 @@ extension CommandCatalog {
             systemImage: "tuningfork",
             inputKind: .file([.json]),
             outputKind: .file("safetensors"),
-            defaultModel: "music-acestep"
+            defaultModel: "music-acestep-1.5-turbo"
         ),
         CommandTemplate(
             id: .musicServe,
@@ -72,7 +99,7 @@ extension CommandCatalog {
             title: "Resident music API",
             subtitle: "Keep ACE-Step, LM, and adapters warm",
             systemImage: "server.rack",
-            defaultModel: "music-acestep"
+            defaultModel: "music-acestep-1.5-turbo"
         )
     ]
 }
@@ -80,6 +107,46 @@ extension CommandCatalog {
 // MARK: - Music arguments
 
 extension CommandArguments {
+    package static func musicAccompany(_ draft: CommandDraft) -> [String] {
+        typealias F = CommandFlags.MusicAccompany
+        var args = ArgumentBuilder(F.self)
+        if !draft.inputPath.isBlank { args.option(F.inputAudio, draft.inputPath) }
+        if !draft.prompt.isBlank { args.option(F.prompt, draft.prompt) }
+        if !draft.model.isBlank { args.option(F.model, draft.model) }
+        if !draft.outputPath.isBlank { args.option(F.output, draft.outputPath) }
+        if draft.useDuration { args.option(F.duration, format(draft.durationSeconds)) }
+        return args.arguments
+    }
+
+    package static func musicACE(_ draft: CommandDraft) -> [String] {
+        typealias F = CommandFlags.MusicAce
+        var args = ArgumentBuilder(F.self)
+        if !draft.prompt.isBlank { args.value(draft.prompt) }
+        if !draft.model.isBlank { args.option(F.model, draft.model) }
+        if !draft.outputPath.isBlank { args.option(F.output, draft.outputPath) }
+        if !draft.musicLyricsFile.isBlank { args.option(F.lyricsFile, draft.musicLyricsFile) }
+        if draft.useDuration { args.option(F.duration, format(draft.durationSeconds)) }
+        if !draft.seed.isBlank { args.option(F.seed, draft.seed) }
+        if draft.acceptModelLicense { args.flag(F.acceptModelLicense) }
+        return args.arguments
+    }
+
+    package static func musicACEServe(_ draft: CommandDraft) -> [String] {
+        typealias F = CommandFlags.MusicAceServe
+        var args = ArgumentBuilder(F.self)
+        if !draft.model.isBlank { args.option(F.model, draft.model) }
+        if !draft.outputPath.isBlank { args.option(F.output, draft.outputPath) }
+        if draft.acceptModelLicense { args.flag(F.acceptModelLicense) }
+        return args.arguments
+    }
+
+    package static func musicACEExamples(_ draft: CommandDraft) -> [String] {
+        typealias F = CommandFlags.MusicAceExamples
+        var args = ArgumentBuilder(F.self)
+        if draft.json { args.flag(F.json) }
+        return args.arguments
+    }
+
     package static func musicGenerate(_ draft: CommandDraft) -> [String] {
         typealias F = CommandFlags.MusicGenerate
         var args = ArgumentBuilder(F.self)

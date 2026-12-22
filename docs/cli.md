@@ -1,29 +1,20 @@
 # mere.run CLI reference
 
-This page lists every `mere.run` command, then documents each one's options,
-defaults, and output. Media commands are grouped by what they work on:
-`image`, `text`, `speech`, `vision`, `geo`, `audio`, `music`, `sfx`, `video`,
-and `world`. Separate families cover portable graphs, executors, run
-artifacts, evaluation, models, adapters, configuration, serving, plugins, and
-setup.
+Find a command in the [command tree](#overview) or start with a
+[workflow example](#common-workflows). For your first run on a Mac, see
+[Getting started](/getting-started).
 
-The `--help` output of each command is the authoritative list of its options.
-For per-command advice, including prompting patterns, important flags, and
-troubleshooting, read the offline [command cookbooks](/cookbooks) with
-`mere.run guide <command path>`.
-
-If you're new to mere.run, start with [Getting started](/getting-started).
+Run `mere.run COMMAND --help` to check the options in your installed
+version. For prompts and troubleshooting advice, read an
+[offline cookbook](/cookbooks) with `mere.run guide <command path>`.
 
 ## Overview
 
-To print the top-level command list, run:
+To list the top-level commands, run `mere.run --help`. From a source
+checkout, use `swift run mere.run --help`.
 
-```bash
-swift run mere.run --help
-```
-
-The following tree is generated from the binary. The repository tests it
-against the CLI and fails if they disagree.
+The CLI generates this command tree. A repository test checks that it
+matches the commands in the source tree.
 
 <!-- BEGIN GENERATED: CLI TREE -->
 - [`mere.run guide`](/cookbooks) — Read offline mere.run command cookbooks.
@@ -34,11 +25,13 @@ against the CLI and fails if they disagree.
   - `mere.run image dataset` — Inspect image training datasets.
     - `mere.run image dataset discover` — Find image-caption dataset candidates under a root directory.
   - `mere.run image generate` — Generate images with local image models.
+  - `mere.run image decompose` — Extract editable RGBA layers from an image with native Ming Image 0.2.
   - `mere.run image reconstruct-3d` — Reconstruct a colored object mesh from one image with native TripoSR.
   - `mere.run image reconstruct-3d-trellis2` — Reconstruct a 512-resolution PBR O-Voxel mesh with native MLX TRELLIS.2.
   - `mere.run image reconstruct-3d-multiview` — Reconstruct a colored mesh from four or six supplied views with native InstantMesh.
   - `mere.run image run-plan` — Run a saved image workflow plan.
   - `mere.run image train-lora` — Train a local image LoRA adapter.
+  - `mere.run image upscale` — Enhance or upscale an image with native Kandinsky ImageSR 2.0.
   - `mere.run image visualize-run` — Open a local LoRA training run viewer.
   - `mere.run image validate` — Run advanced deterministic validation for local image model families.
 - [`mere.run text`](/runtime/text) — Run local chat, code, embedding, anonymization, classification, and decision workflows.
@@ -46,21 +39,25 @@ against the CLI and fails if they disagree.
   - `mere.run text code` — Run local code generation with GGUF models via llama.cpp.
   - `mere.run text embed` — Generate native text, multimodal, or PPLX multi-vector embeddings.
   - `mere.run text anonymize` — Detect and redact PII using OpenAI Privacy Filter.
-  - `mere.run text decide` — Evaluate typed questions with native Laya, Clef, or D1 decision models.
+  - `mere.run text decide` — Evaluate typed questions with native decision models.
   - `mere.run text classify` — Classify text with native GLiNER2.5 Decide.
-  - `mere.run text extract` — Extract entities, relations, and structures with native GLiNER2.5 Decide.
+  - `mere.run text extract` — Run native GLiNER2.5 Decide or Clairic extraction.
   - `mere.run text train-lora` — Train a native text or image-conditioned LoRA adapter from chat-style SFT JSONL.
-- [`mere.run speech`](/runtime/speech) — Synthesize, transcribe, diarize, and manage voice profiles.
+- [`mere.run speech`](/runtime/speech) — Synthesize, transcribe, diarize, converse, and manage voice profiles.
   - `mere.run speech synthesize` — Generate speech from text using a native TTS model.
   - `mere.run speech transcribe` — Transcribe or translate speech to text using native ASR backends.
   - `mere.run speech diarize` — Identify who spoke when in an audio file with native MLX diarization.
   - `mere.run speech diarize-live` — Stream Nemotron 3 speaker activity from a microphone or raw PCM stdin.
   - `mere.run speech listen` — Transcribe a macOS microphone with live Qwen, Parakeet, Whistle, or Nemotron ASR.
+  - `mere.run speech converse` — Run a full-duplex spoken conversation with Haru-4B.
+  - `mere.run speech realtime` — Detect speech turns or answer spoken questions with Fish Realtime1-Mini.
+  - `mere.run speech decide` — Evaluate real-time audio multiple-choice decisions with Dialog-DCN-1 on the Apple Neural Engine.
+  - `mere.run speech route` — Route a recorded conversation between compact speech models and SOV Mixed.
   - `mere.run speech profile` — Manage saved voice clone profiles.
     - `mere.run speech profile list` — List saved speech voice profiles.
     - `mere.run speech profile create` — Create a speech profile from reference audio.
     - `mere.run speech profile delete` — Delete a speech profile by ID.
-- [`mere.run vision`](/runtime/vision) — Embed, caption, inspect, face-analyze, segment, track, pose, depth, geometry, optical flow, and OCR visual media.
+- [`mere.run vision`](/runtime/vision) — Analyze visual media, extract text, and convert raster images to SVG.
   - `mere.run vision embed` — Generate shared text/image embeddings with native Qwen3-VL.
   - `mere.run vision caption` — Generate training-friendly captions for images.
   - `mere.run vision inspect` — Describe or answer questions about an image using Qwen3-VL.
@@ -74,6 +71,7 @@ against the CLI and fails if they disagree.
   - `mere.run vision segment` — Segment prompted objects in an image with the native SAM 3.1 runtime.
   - `mere.run vision track` — Track prompted objects through a video with the native SAM 3.1 runtime.
   - `mere.run vision track-live` — Capture from a camera and track text-prompted objects with the native SAM 3.1 runtime.
+  - `mere.run vision watch` — Watch a local video with MIRAGE and stream timestamped replies as JSON Lines.
   - `mere.run vision pose` — Detect body, hand, and face landmarks in an image with the native platform runtime.
   - `mere.run vision flow` — Generate dense optical flow between two equal-size images.
   - `mere.run vision depth` — Estimate affine-invariant depth for a still image with native Marigold V2.
@@ -83,8 +81,10 @@ against the CLI and fails if they disagree.
   - `mere.run vision image-to-3d` — Reconstruct a colored object mesh from one image with native TripoSR.
   - `mere.run vision image-to-3d-trellis2` — Reconstruct a 512-resolution PBR O-Voxel mesh with native MLX TRELLIS.2.
   - `mere.run vision image-to-3d-idol` — Generate object Gaussian splats with native MLX IDOL.
+  - `mere.run vision image-to-3d-flito` — Generate 3D Gaussian splats from one object image with native Swift/MLX FLiTo.
   - `mere.run vision image-to-3d-multiview` — VFX alias for native four-view or six-view InstantMesh reconstruction.
   - `mere.run vision ocr` — Extract text from images using LightOnOCR, GLM-OCR, Infinity-Parser2, or Unlimited-OCR-2.
+  - `mere.run vision vectorize` — Convert a raster image to editable SVG with native Unlimited-SVG.
 - [`mere.run geo`](/runtime/geo) — Run native geospatial inference models on local Earth-observation data.
   - `mere.run geo flood` — Run native TerraMind Flood tile inference with MLX on Apple Silicon.
   - `mere.run geo fire` — Run native TerraMind Fire tile inference with MLX on Apple Silicon.
@@ -94,12 +94,16 @@ against the CLI and fails if they disagree.
   - `mere.run audio generate` — Generate audio from text with the native LTX-2.5 audio-only model.
   - `mere.run audio enhance` — Extend speech or general-audio bandwidth to 48 kHz.
   - `mere.run audio edit` — Generate or edit speech with native AuK instruction conditioning.
-- [`mere.run music`](/runtime/music) — Generate, analyze, transcribe, and separate music locally.
+- [`mere.run music`](/runtime/music) — Generate, accompany, analyze, transcribe, and separate music locally.
+  - `mere.run music accompany` — Generate Magenta RealTime 3 accompaniment from a file or live audio.
+  - `mere.run music ace` — Generate music with native ACE Music V1 Flash.
+  - `mere.run music ace-serve` — Run a local queue for native ACE Music generation.
+  - `mere.run music ace-examples` — List the built-in ACE Music V1 Flash examples.
   - `mere.run music analyze` — Analyze source audio with ACE-Step audio understanding.
   - `mere.run music generate` — Generate audio from a music prompt.
   - `mere.run music realtime` — Run Magenta RealTime 2 music generation.
   - `mere.run music serve` — Start an ACE-Step or MiniMax Music 3 generation API.
-  - `mere.run music separate` — Separate or restore audio with native RoFormer models.
+  - `mere.run music separate` — Separate or restore audio with native RoFormer and DeFormer models.
   - `mere.run music train-adapter` — Train a native ACE-Step LoRA or LoKr adapter.
   - `mere.run music transcribe` — Transcribe a full music mix into instrument-separated MIDI with MuScriptor.
   - `mere.run music yue2` — Plan, reuse, and inspect native YuE2 generation stages.
@@ -252,6 +256,7 @@ against the CLI and fails if they disagree.
   - `mere.run plugin doctor` — Run an installed plugin's doctor command.
   - `mere.run plugin run` — Run an installed plugin without changing PATH.
   - `mere.run plugin rollback` — Restore a retained signed plugin bundle.
+  - `mere.run plugin uninstall` — Remove a managed plugin bundle and all its entrypoints.
 - [`mere.run setup`](/getting-started) — Choose a guided, BYOA, or manual mere.run setup path.
 - [`mere.run agent`](/getting-started) — Install and start the optional guided local setup agent.
   - `mere.run agent onboard` — Summarize this machine's model capabilities and prepare the optional Pi agent.
@@ -342,47 +347,50 @@ see [Model sources](./model-sources.md). To list every managed ID with its
 install state, run `mere.run model list`. Common managed IDs by area:
 
 - Images: `image-flux1-dev`, `image-flux2-dev`, `image-flux3-klein`,
-  `image-klein-nano`, `image-klein-9b`, `image-klein-base`,
-  `image-klein-base-9b`, `image-klein-max`, `image-bonsai-binary`,
-  `image-bonsai-ternary`, `image-zimage-nano`, `image-zimage-base`,
-  `image-zimage-max`, `image-hidream-o1`, `image-hidream-o1-dev`,
+  `image-flux2-klein-4b-4bit`, `image-flux2-klein-9b-bf16`, `image-flux2-klein-base-4b`,
+  `image-flux2-klein-base-9b`, `image-flux2-klein-4b-bf16`, `image-bonsai-binary`,
+  `image-bonsai-ternary`, `image-zimage-turbo-4bit`, `image-zimage-base`,
+  `image-zimage-turbo`, `image-hidream-o1`, `image-hidream-o1-dev`,
   `image-sensenova-u1-5-8b-mot`, `image-krea2-raw`, `image-krea2-turbo`,
   `image-qwen-21`, `image-qwen-21-turbo`, `image-qwen-edit-2511`,
-  `image-qwen-edit-2511-lightning`, `image-ideogram4-sdnq-uint4`
+  `image-qwen-edit-2511-lightning`, `image-ideogram4-sdnq-uint4`, `image-ideogram4-6-dev`, `image-ideogram4-6-dev-mlx-8bit`,
+  `image-cosmos3-super-t2i-4step`
 - Image to 3D: `image-3d-triposr`, `image-3d-trellis2-4b`,
-  `image-3d-instantmesh-base`
+  `image-3d-instantmesh-base`, `image-3d-flito-1step`,
+  `image-3d-flito-4step-mfinit`, `image-3d-flito-4step-dmdinit`
 - Text chat: `text-chat-gemma4`, `text-chat-gemma4-12b-4bit`,
   `text-chat-diffusiongemma-26b-optiq-4bit`, `text-chat-laguna-s-2-1`,
   `text-chat-laguna-xs-2-1`, `text-chat-inkling-small`,
-  `text-chat-flint-4bit`, `text-chat-mebot`, `text-chat-psi-agent`,
-  `text-chat-q36-nano`, `text-chat-bonsai-27b-1bit`,
+  `text-chat-flint-4bit`, `text-chat-mebot`, `text-chat-glm-4.7-flash`,
+  `text-chat-qwen36-35b-a3b-optiq-4bit`, `text-chat-bonsai-27b-1bit`,
   `text-chat-nemotron-35-lightning`, `text-chat-lfm25-2.6b-4bit`,
   `text-chat-lfm25-a1b-8bit`, `text-chat-lfm25-24b-a2b-bf16`
 - Vision chat: `vision-chat-gemma4-12b`, `vision-chat-q38-27b`,
   `vision-chat-q38-27b-4bit`, `vision-chat-q38-flash-next-4bit`,
-  `vision-chat-ornith-35b`, `vision-chat-muse-glimmer-30b`,
+  `vision-chat-ornith-35b`, `vision-chat-muse-glimmer-1.5-30b-int4`,
+  `vision-chat-muse-glimmer-30b`,
   `vision-chat-lfm25-3b-8bit`, `vision-chat-lfm25-3b-bf16`,
   `omni-chat-nemotron3-nano-30b-a3b-bf16`
 - Text code and agents: `text-agent-qwen35-9b`, `text-agent-ornith-9b`,
   `text-agent-ornith-35b-mlx-4bit`, `text-agent-ornith-35b-mlx-6bit`,
   `text-agent-ornith-35b-mlx-8bit`, `text-agent-ornith-35b-mlx`,
   `text-agent-ornith-35b`, `text-agent-deepseek-v4-flash`,
-  `text-code-north-mini`, `text-code-qwen3`
+  `text-code-north-mini`, `text-code-qwen3-coder-next-q4-k-m`
 - Text embed: `text-embed-qwen3-0.6b`, `text-embed-embeddinggemma2`,
   `text-embed-pplx-v2-late-0.6b`, `text-embed-pplx-v2-late-9b`,
   `text-embed-pplx-v2-context-9b-preview`
 - Text decide, classify, and anonymize: `text-decide-laya`,
-  `text-decide-clef-4bit`, `text-decide-d1-3b-bf16`,
+  `text-decide-clef-4bit`, `text-decide-d1-3b-bf16`, `text-decide-nemotron-3.5-8b-nvfp4`,
   `text-classify-gliner25-decide`, `text-anonymize-privacy-filter`
 - Multimodal embed: `vision-embed-qwen3-vl-2b`
-- Speech TTS: `speech-tts-qwen3-nano`, `speech-tts-qwen3-customvoice`,
+- Speech TTS: `speech-tts-qwen3-1.7b-voicedesign`, `speech-tts-qwen3-1.7b-customvoice`,
   `speech-tts-breeze-2`, `speech-tts-phonon-31m`, `speech-tts-drama-3`
-- Speech ASR: `speech-asr-parakeet`, `speech-asr-qwen3`, `speech-asr-whistle`,
+- Speech ASR: `speech-asr-parakeet-tdt-0.6b-v3`, `speech-asr-qwen3-1.7b-8bit`, `speech-asr-whistle`,
   `speech-asr-nemotron-35-transcribe`,
   `speech-asr-nemotron-35-transcribe-bf16`
-- Speaker diarization: `speech-diarization-sortformer`,
+- Speaker diarization: `speech-diarization-sortformer-4spk-v2.1`,
   `speech-diarization-nemotron3`
-- Vision OCR: `vision-ocr-lighton`, `vision-ocr-lighton-3-0.8b`,
+- Vision OCR: `vision-ocr-lighton-3-1b`, `vision-ocr-lighton-3-0.8b`,
   `vision-ocr-lighton-3-4b`, `vision-ocr-infinity-pro-int8`,
   `vision-ocr-infinity-pro`
 - Vision segmentation and tracking: `vision-segment-sam31`
@@ -400,7 +408,7 @@ install state, run `mere.run model list`. Common managed IDs by area:
   `vision-embed-olmoearth-v12-base`
 - Audio: `audio-auk-base`, `audio-auk-flash`,
   `audio-enhance-ap-bwe-16kto48k`, `audio-enhance-universr-audio`
-- Music: `music-acestep`, `music-acestep-xl-turbo`,
+- Music: `music-acestep-1.5-turbo`, `music-acestep-xl-turbo`,
   `music-acestep-xl-turbo-lm4b`, `music-acestep-xl-sft`,
   `music-acestep-xl-base`, `music-acestep-lm-1.7b`, `music-acestep-lm-4b`,
   `music-minimax-music3`, `music-yue2`, `music-magenta-rt2-small`,
@@ -412,7 +420,7 @@ install state, run `mere.run model list`. Common managed IDs by area:
 - SFX: `sfx-woosh-dflow`, `sfx-woosh-flow`, `sfx-woosh-clap`,
   `sfx-woosh-synchformer`, `sfx-woosh-vflow-8s`, `sfx-woosh-dvflow-8s`,
   `sfx-mmaudio-large-44k-v2`
-- Video: `video-ltx-av`, `video-ltx23-av-mlx`, `video-ltx23-full-mlx`,
+- Video: `video-ltx2-distilled-bf16`, `video-ltx23-av-mlx`, `video-ltx23-full-mlx`,
   `video-ltx23-a2vid-mlx`, `video-ltx25-distilled-bf16`,
   `video-ltx25-full-bf16`, `video-wan22-ti2v-5b-mlx`,
   `video-minimax-h3-fl2va-bf16-mlx`, `video-minimax-h3-ref2va-mlx`,
@@ -442,8 +450,8 @@ swift run mere.run model list
 swift run mere.run status
 swift run mere.run model capabilities
 swift run mere.run model runtime get text-chat-gemma4
-swift run mere.run model pull image-zimage-nano
-swift run mere.run model info image-zimage-nano
+swift run mere.run model pull image-zimage-turbo-4bit
+swift run mere.run model info image-zimage-turbo-4bit
 ```
 
 ### Generate an image
@@ -471,11 +479,13 @@ swift run mere.run speech synthesize \
 swift run mere.run speech transcribe ./hello.wav --backend auto
 ```
 
-For live microphone transcription on macOS:
+Use the default Mac microphone for live transcription. To select another
+input, append `--device` and the quoted UID from `--list-devices`. Press
+Control-C to stop.
 
 ```bash
 swift run mere.run speech listen --list-devices
-swift run mere.run speech listen --device <core-audio-uid>
+swift run mere.run speech listen
 ```
 
 ### Inspect, segment, track, and OCR
@@ -490,7 +500,7 @@ swift run mere.run vision ocr ./page.png --backend lighton
 ### Generate music
 
 ```bash
-swift run mere.run model pull music-acestep
+swift run mere.run model pull music-acestep-1.5-turbo
 swift run mere.run music generate \
   "upbeat electronic groove" \
   --output ./track.wav
@@ -584,9 +594,10 @@ For installation verification and the typed graph-provider boundary, see
 
 ## Command reference
 
-Model installation in the open-source repository is explicit. `mere.run model
-pull` uses only cataloged Hugging Face snapshots. Supply local-path-only models
-with the command-specific `--model` or `--model-root` options. See
+Run `mere.run model pull <id> --preflight --json` to check a managed model
+before downloading it. Some commands can fetch missing assets on first use.
+For local-only checkpoints, use the command's `--model` or `--model-root`
+option. See
 [Configuration](./configuration.md) and [Model sources](./model-sources.md).
 
 Public LoRA releases use the separate checksum-pinned adapter catalog:
@@ -602,8 +613,8 @@ mere.run text chat \
 
 ### `mere.run guide`
 
-Read the offline command cookbooks and model handbooks bundled with the CLI.
-Pass a command path to read its cookbook.
+Read examples and model guides without a network connection. Pass a command
+path to open its cookbook.
 
 ```bash
 mere.run guide --list
@@ -612,36 +623,38 @@ mere.run guide music generate --model music-minimax-music3
 mere.run guide --list-models
 ```
 
-- `--list`: list guide topics; add `--markdown` to render the list as a
-  Markdown table
-- `--list-models`: list model handbook families and their managed model ids
-- `--model <id>`: focus the guide on one managed model
-- `--json`: emit JSON instead of Markdown
+| Option | What it does |
+| --- | --- |
+| `--list` | List topics. Add `--markdown` for a Markdown table. |
+| `--list-models` | List model families and their managed model IDs. |
+| `--model <id>` | Show the guide for one managed model. |
+| `--json` | Print the output as JSON. |
 
 For the topic list, see [Cookbooks](/cookbooks).
 
 ### `mere.run catalog show`
 
-Print the machine-readable command capability contract, or one capability by
-id. `mere.run catalog` with no subcommand runs `catalog show`.
+Run `mere.run catalog` or `mere.run catalog show` to list command IDs and
+titles. Pass an ID to see the options for a specific command.
 
 ```bash
 mere.run catalog show
 mere.run catalog show video.generate --json
 ```
 
-`--json` emits stable JSON. For what the contract declares about receipts,
-progress, and outputs, see
+Add `--json` for machine-readable output. To check how a command reports
+progress and records its results, see
 [Machine-readable receipts and progress](#machine-readable-receipts-and-progress).
 
+<a name="mere-run-catalog-resolve"></a>
 ### `mere.run catalog resolve`
 
-Report which runtime family a command line runs, and what the
-[model scope check](#model-scope-check) decides for it. Pass the command line
-after `--`, without `mere.run`:
+Check which runtime a command uses and which options the
+[model scope check](#model-scope-check) rejects or ignores. Place the
+command after `--` and omit the `mere.run` prefix.
 
 ```bash
-mere.run catalog resolve -- music analyze song.wav --model music-acestep
+mere.run catalog resolve -- music analyze song.wav --model music-acestep-1.5-turbo
 mere.run catalog resolve --json -- music analyze song.wav --model music-acestep-lm-4b
 ```
 
@@ -686,7 +699,8 @@ swift run mere.run plugin doctor mere-runpod
 | `plugin install <id>` | Print the exact install command; with `--yes`, run it. |
 | `plugin doctor <id>` | Run an installed plugin's doctor command. |
 | `plugin run <entrypoint> [<arguments> ...]` | Run an installed plugin without changing `PATH`, forwarding the arguments. |
-| `plugin rollback <id>` | Print the plan to restore a retained signed plugin bundle; with `--yes`, activate it. |
+| `plugin rollback <id>` | Preview a retained signed bundle. Add `--yes` to restore it. |
+| `mere.run plugin uninstall <package>` | Preview removal of the managed bundle and all its entrypoints. Add `--yes` to remove them. |
 
 Options:
 
@@ -695,8 +709,7 @@ Options:
 - `--json`: print catalog or plugin metadata as JSON (`list`, `info`)
 - `--channel`: install channel; defaults to the catalog's default channel
   (`info`, `install`)
-- `--yes`: run the install or rollback; without it, the command only prints
-  what it would do
+- `--yes` applies an install, rollback, or uninstall. Omit it to preview the plan.
 - `--force`: pass `--force` to `pipx install`
 - `--source`: install from the catalog's pipx source instead of an advertised
   signed bundle
@@ -718,7 +731,7 @@ Key options:
 - `--prompt`, `-p`: required text prompt
 - `--negative-prompt`, `-n`: negative prompt, used when `--cfg` is above 1.0
 - `--model`, `-m`: canonical model id or local model path; defaults to
-  `image-zimage-nano`
+  `image-zimage-turbo-4bit`
 - `--output`, `-o`: output PNG path; defaults to
   `./mererun-image-<timestamp>.png`
 - `--width`, `-W` and `--height`, `-H`: both default to `1024`
@@ -786,7 +799,7 @@ Examples:
 ```bash
 swift run mere.run image generate --prompt "a black cat on a red sofa"
 swift run mere.run image generate --prompt "a black cat on a red sofa" --preflight --json
-swift run mere.run image generate --model image-zimage-nano --prompt "retro robot illustration" --output ./robot.png
+swift run mere.run image generate --model image-zimage-turbo-4bit --prompt "retro robot illustration" --output ./robot.png
 swift run mere.run image generate --model image-bonsai-binary --prompt "sunlit greenhouse bonsai" --output ./bonsai.png
 swift run mere.run image generate --model image-krea2-turbo --prompt "translucent portable speaker product photo" --steps 8 --krea-base-quantization-bits 4 --output ./speaker.png
 swift run mere.run image generate --prompt "turn this into a pencil sketch" --input ./photo.png --strength 0.6
@@ -803,13 +816,13 @@ swift run mere.run image generate \
   --width 2048 --height 2048 \
   --output ./sensenova-edit.png
 swift run mere.run image generate \
-  --model image-klein-base \
+  --model image-flux2-klein-base-4b \
   --prompt "a trading card character with the same sticker layout" \
   --ref-image ./card-reference.png \
   --output ./card.png
 
 swift run mere.run image generate \
-  --model image-klein-9b \
+  --model image-flux2-klein-9b-bf16 \
   --ref-image ./reference-pose.png \
   --strength 0.55 \
   --prompt "TRIGGER_TOKEN two dancers in a rainy city street, natural human anatomy, no extra limbs" \
@@ -820,6 +833,32 @@ swift run mere.run image generate \
   --seed 525252 \
   --output ./style-reference.png
 ```
+
+### `mere.run image decompose`
+
+Run `mere.run image decompose poster.png --num-layers 4 --output-dir layers`
+to split a design into editable PNGs. The directory also contains a composite
+and `layers.json`. For a specific layout, see [box-guided separation with
+Ming Image](./runtime/image.md#decompose-an-image-into-layers).
+
+<a name="mere-run-image-upscale"></a>
+### `mere.run image upscale`
+
+Kandinsky ImageSR 2.0 runs locally in Swift and MLX. It enhances an image at
+its original dimensions with `--scale 1`, or enlarges it with `--scale 2` or
+`--scale 4` (default). Set `--creativity` from 0 through 8 to adjust the strength
+of the one-step enhancement. The default is 4.
+
+```bash
+mere.run model pull image-kandinsky-imagesr-2
+mere.run image upscale ./photo.png --scale 2 --creativity 4 --output ./photo-2x.png
+```
+
+Use `--model-path` to point to a local copy of the
+[released BF16 snapshot](https://huggingface.co/kandinskylab/Kandinsky-ImageSR-2.0).
+The command writes a PNG and reports its path, dimensions, scale, and
+creativity as JSON on stdout. Use `--quiet` to suppress tile progress on stderr.
+The default output is `<input>-upscaled.png`. The checkpoint is about 8.1 GB on disk.
 
 ### `mere.run image train-lora`
 
@@ -852,13 +891,13 @@ adapter. For stronger widescreen style datasets, `krea-cinematic-style` uses
 source aspects.
 
 For practical Klein Base 9B style training, the `klein-fast-style` recipe uses
-the undistilled BF16 `image-klein-base-9b` model, 1000 steps, LR `0.00005`,
+the undistilled BF16 `image-flux2-klein-base-9b` model, 1000 steps, LR `0.00005`,
 max side `512`, the fast Klein target surface, disk-backed latent caching,
 compiled-step disablement, and 250-step checkpoints:
 
 ```bash
-swift run mere.run model pull image-klein-base-9b --accept-model-license
-swift run mere.run model pull image-klein-9b --accept-model-license
+swift run mere.run model pull image-flux2-klein-base-9b --accept-model-license
+swift run mere.run model pull image-flux2-klein-9b-bf16 --accept-model-license
 swift run mere.run image train-lora \
   --data ./style-dataset \
   --output ./style-klein.safetensors \
@@ -866,7 +905,7 @@ swift run mere.run image train-lora \
   --visualize \
   --quiet
 swift run mere.run image generate \
-  --model image-klein-9b \
+  --model image-flux2-klein-9b-bf16 \
   --prompt "TRIGGER_TOKEN a studio portrait in the trained style" \
   --lora ./style-klein.safetensors \
   --lora-scale 2.0 \
@@ -974,12 +1013,13 @@ FLUX.2 Klein training also accepts:
   `--timestep-low`, `--timestep-high`: timestep sampling and loss weighting
 - `--adam-weight-decay`: AdamW weight decay
 - `--sample-interval`, `--sample-prompt`, `--sample-model` (default
-  `image-klein-9b`), `--sample-steps` (default `8`), `--sample-cfg`,
+  `image-flux2-klein-9b-bf16`), `--sample-steps` (default `8`), `--sample-cfg`,
   `--sample-lora-scale`, `--sample-seed`: preview images during training
 - `--benchmark-steps`, `--benchmark-warmup-steps`: time training steps and
   skip saving
 - `--synthetic-samples`: train on synthetic samples for runtime smoke tests
 
+<a name="mere-run-image-dataset-discover"></a>
 ### `mere.run image dataset discover`
 
 Find image-caption dataset folders under a project root before you preflight a
@@ -1164,10 +1204,16 @@ Key options:
 
 ### `mere.run text chat`
 
-Run local text chat. The default model is `text-chat-gemma4-12b-4bit` on
-Apple Silicon and `text-chat-q36-nano-gguf` on Linux CUDA. Other families
-include DiffusionGemma, Laguna 2.1, Inkling-Small, Nemotron, Muse Glimmer,
-Qwen3.6, Qwen3.8, Bonsai, Ornith, LFM2.5, and Psi.
+For text chat, the default model is `text-chat-gemma4-12b-4bit` on Apple Silicon
+and `text-chat-qwen36-35b-a3b-ud-q4-k-m-gguf` on Linux CUDA. With `--audio`, Apple Silicon Macs
+with at least 64 GiB of unified memory default to `omni-chat-sov-omni-1-mini-mixed`.
+Install it first with `mere.run model pull omni-chat-sov-omni-1-mini-mixed`.
+Other families include DiffusionGemma, Laguna 2.1, Inkling-Small, Nemotron, Muse Glimmer,
+Qwen3.6, Qwen3.8, Bonsai, Ornith, LFM2.5, and GLM-4.7-Flash.
+
+For [Muse Glimmer 1.5](./runtime/text.md#glimmer-1-5-int4), pull
+`vision-chat-muse-glimmer-1.5-30b-int4` to install both the official INT4
+checkpoint and its DFlash-2 assistant. Pass `--stats` to see draft acceptance.
 
 ```bash
 swift run mere.run text chat --prompt "<text>" [options]
@@ -1177,15 +1223,16 @@ Key options:
 
 - `--prompt`, `-p`: required user prompt
 - `--system`, `-s`: system prompt
-- `--model`: canonical model id; defaults to `text-chat-gemma4-12b-4bit`
+- `--model` selects a model by its canonical ID. If omitted, the input and hardware determine the default.
 - `--model-root`, `-m`: explicit local model root. It locates weights and
   skips auto-download; the runtime still comes from `--model` or the default
   model.
-- `--image`: for vision checkpoints only: `vision-chat-gemma4-12b`, Muse
-  Glimmer, Nemotron 3 Nano Omni, LFM2.5-VL, Bonsai 27B, the Ornith 1.5 35B
-  vision ids, and Qwen3.8
-- `--audio`, `--video`: local audio or video input for audio- and
-  video-capable Omni chat models
+- `--image` accepts a local image or image data URL for vision checkpoints,
+  including `vision-chat-gemma4-12b`, Muse Glimmer, Nemotron 3 Nano Omni,
+  LFM2.5-VL, Bonsai 27B, the Ornith 1.5 35B vision IDs, Qwen3.8, and both
+  [MedGemma 2 checkpoints](./model-sources.md#medgemma-2).
+- `--audio` accepts a local audio file for SOV-Omni, MedGemma 2 E4B, and Nemotron 3 Nano Omni.
+- `--video` accepts a local video file for both MedGemma 2 checkpoints and Nemotron 3 Nano Omni.
 - `--seed`: request seed for Qwen-family sampling and DiffusionGemma canvases
 - `--reasoning-effort`: 0 through 1 for Qwen3.8 and Muse Glimmer, 0 through
   0.99 for Inkling-Small
@@ -1258,7 +1305,7 @@ non-terminal rendering does not emit ANSI escapes. The `NO_COLOR` environment
 variable disables color while retaining useful typography and structure.
 
 `--lora` accepts a compatible local adapter file or cataloged adapter id.
-Native Gemma 4, Laguna XS 2.1, Inkling-Small, and LFM2.5 A1B adapters produced by
+Native Gemma 4, Laguna XS 2.1, Inkling-Small, Inkling 2 Mini, and LFM2.5 A1B adapters produced by
 `text train-lora` load directly in their matching runtime; `--lora-scale`
 scales the adapter.
 
@@ -1285,8 +1332,8 @@ swift run mere.run text chat --model vision-chat-q38-flash-next-mixed --context-
 swift run mere.run text chat --model text-chat-bonsai-27b-1bit --context-size 262144 --kv-bits 4 --prompt "Plan a long-context repository review."
 swift run mere.run text chat --model text-chat-bonsai-27b-2bit --context-size 262144 --kv-bits 4 --prompt "Compare two repository migration plans."
 swift run mere.run text chat --model text-chat-inkling-small --context-size 32768 --prompt "Plan a recovery-safe repository migration."
-swift run mere.run text chat --model text-chat-q36-nano --prompt "Explain speculative decoding."
-swift run mere.run text chat --model text-chat-q36-nano --response-format json_object --prompt 'Return an object with a name and an array of tags.'
+swift run mere.run text chat --model text-chat-qwen36-35b-a3b-optiq-4bit --prompt "Explain speculative decoding."
+swift run mere.run text chat --model text-chat-qwen36-35b-a3b-optiq-4bit --response-format json_object --prompt 'Return an object with a name and an array of tags.'
 swift run mere.run text chat --model text-agent-ornith-9b --prompt "Write a compact Swift slugify helper."
 swift run mere.run text chat --model text-chat-inkling-small --reasoning-effort 0.2 --prompt "Answer directly."
 swift run mere.run text chat --model text-chat-lfm25-2.6b-4bit --prompt "Explain local inference in one paragraph."
@@ -1307,7 +1354,7 @@ on Apple Silicon.
 
 Train a LoRA from reviewed chat-style supervised fine-tuning (SFT) JSONL.
 Supported families are Gemma 4 text models, `vision-chat-gemma4-12b`,
-`text-chat-laguna-xs-2-1`, `text-chat-inkling-small`, and
+`text-chat-laguna-xs-2-1`, `text-chat-inkling-small`, the three Inkling 2 Mini checkpoints, and
 `text-chat-lfm25-a1b-8bit`.
 
 ```bash
@@ -1331,7 +1378,7 @@ tool-loop states can repeat a user question. `--dry-run --json` validates and
 fingerprints the dataset and writes the family-specific manifest without
 loading the model. Gemma 4 and Laguna default to
 `q_proj,k_proj,v_proj,o_proj`. LFM2.5 defaults to
-`q_proj,k_proj,v_proj,out_proj` under attention only. Inkling defaults to its
+`q_proj,k_proj,v_proj,out_proj` under attention only. Inkling 2 Mini trains the `unembed` output projection. Inkling-Small defaults to its
 attention projections plus `gate_proj,up_proj,down_proj,lm_head`; expert MLPs
 use shared-outer factors to keep the 256-expert adapter tractable. Inkling
 `--reasoning-effort` accepts
@@ -1502,7 +1549,7 @@ Key options:
 
 ### `mere.run text decide`
 
-Evaluate typed questions with a native Laya, Clef, or D1 decision model. The
+Evaluate typed questions with a native decision model. The
 command reads a JSON request from `--input` or stdin and prints a JSON result.
 
 ```bash
@@ -1513,7 +1560,7 @@ cat ./decision.json | swift run mere.run text decide --model text-decide-clef-4b
 Key options:
 
 - `--input`, `-i`: JSON request file; omit it or pass `-` to read stdin
-- `--model`, `-m`: managed Laya, Clef, or D1 id, or a local checkpoint
+- `--model`, `-m`: managed decision model id, or a local checkpoint
   directory; defaults to `text-decide-laya`
 - `--output`, `-o`: also save the JSON result to a file
 - `--pretty`: pretty-print JSON
@@ -1521,7 +1568,7 @@ Key options:
   weights
 
 For request formats and model choices, see the [Laya](/runtime/laya),
-[Clef](/runtime/clef), and [D1](/runtime/d1) runtime pages.
+[Clef](/runtime/clef), [D1](/runtime/d1), and [Nemotron Decision](/runtime/nemotron-decision) runtime pages.
 
 ### `mere.run text classify` and `mere.run text extract`
 
@@ -1553,8 +1600,8 @@ For request schemas, see [GLiNER2.5 Decide](/runtime/gliner25-decide).
 
 ### `mere.run speech synthesize`
 
-Generate a WAV file from text. The default model is `speech-tts-qwen3-nano`;
-`--model` also accepts `speech-tts-qwen3-customvoice`, `speech-tts-breeze-2`,
+Generate a WAV file from text. The default model is `speech-tts-qwen3-1.7b-voicedesign`;
+`--model` also accepts `speech-tts-qwen3-1.7b-customvoice`, `speech-tts-breeze-2`,
 `speech-tts-phonon-31m`, `speech-tts-drama-3`, or a local model path.
 
 ```bash
@@ -1569,7 +1616,7 @@ Key options:
   `A calm female voice with clear pronunciation`. With `--speaker`, it's an
   optional delivery instruction, and the default description isn't sent.
 - `--speaker`: a CustomVoice named speaker in style mode; for
-  `speech-tts-qwen3-customvoice`, one of `aiden`, `dylan`, `eric`,
+  `speech-tts-qwen3-1.7b-customvoice`, one of `aiden`, `dylan`, `eric`,
   `ono_anna`, `ryan`, `serena`, `sohee`, `uncle_fu`, or `vivian`
 - `--mode`: `style` (default) or `clone`
 - `--profile`: saved profile id or name for clone mode
@@ -1577,12 +1624,14 @@ Key options:
   override for clone mode
 - `--save-profile`: save the reference as a reusable profile with this name
 - `--language`: language hint; defaults to `auto`
-- `--temperature`: defaults to `0.6`
+- `--temperature` defaults to `1.0` for DRAMA-3 and `0.6` for other models.
+- `--max-new-tokens` sets the DRAMA-3 frame limit per text chunk from 1 to
+  4,096. The default is 1,024 frames, about 47.6 seconds per chunk.
 - `--seed`: sampling seed for Breeze TTS 2, Phonon, or DRAMA-3
 - `--cfg-scale`: Breeze TTS 2 voice guidance scale from 0 through 20; defaults
   to `4`
-- `--stream`, `--stream-chunk-tokens`: streaming TTS, emitting a chunk every
-  25 tokens by default
+- `--stream` enables incremental audio. `--stream-chunk-tokens` defaults to
+  7 frames for DRAMA-3 and 25 tokens for other models that use the interval.
 - `--quiet`, `-q`: suppress progress output
 - `--progress-json`: stage and token-count events on stderr as JSON lines;
   Qwen3-TTS has no known total, so events carry `total_steps: 0`
@@ -1595,7 +1644,7 @@ Examples:
 swift run mere.run speech synthesize "Hello from mere.run" --output ./hello.wav
 swift run mere.run speech synthesize "Welcome aboard" --voice "A calm British male voice" --output ./welcome.wav
 swift run mere.run speech synthesize "Read this in my cloned voice" --mode clone --profile my-voice --output ./clone.wav
-swift run mere.run speech synthesize "Welcome aboard" --model speech-tts-qwen3-customvoice --speaker ryan --output ./ryan.wav
+swift run mere.run speech synthesize "Welcome aboard" --model speech-tts-qwen3-1.7b-customvoice --speaker ryan --output ./ryan.wav
 ```
 
 ### `mere.run speech transcribe`
@@ -1669,7 +1718,7 @@ swift run mere.run speech diarize ./meeting.wav --format rttm --output ./meeting
 Key options:
 
 - `--model`, `-m`: Sortformer or Nemotron 3 model id, or a local model
-  directory; defaults to `speech-diarization-sortformer`
+  directory; defaults to `speech-diarization-sortformer-4spk-v2.1`
 - `--format`, `-f`: `json` (default) or `rttm`
 - `--output`, `-o`: optional output file
 - `--threshold`: speaker activity threshold from 0 through 1; defaults to
@@ -1727,6 +1776,15 @@ after a pause, and an utterance is cut at 30 seconds. Use the INT4 default live;
 the BF16 variant falls far behind. See
 [Nemotron 3.5 Transcribe](./runtime/nemotron-transcribe.md).
 
+### Spoken conversations and decisions
+
+| Command | When to use it |
+| --- | --- |
+| `mere.run speech converse` | [Listen and reply simultaneously with Haru-4B](./runtime/speech.md#haru-4b-spoken-conversations) using a file or microphone input. |
+| `mere.run speech realtime` | [Detect turns or answer a recording](./runtime/speech.md#fish-realtime1-mini). The two tasks use different Fish Realtime1-Mini checkpoints. |
+| `mere.run speech decide` | [Evaluate a recorded turn](./runtime/speech.md#classify-a-spoken-turn-with-dialog-dcn) with `--voice-turn` or supply `--question` and repeated `--option` values. |
+| `mere.run speech route` | Read a [conversation JSON file](./runtime/sov-omni.md#route-a-recorded-conversation) and route turns between compact speech models and SOV Mixed. |
+
 ### `mere.run speech profile`
 
 Manage reusable voice clone profiles for `speech synthesize --mode clone`.
@@ -1740,12 +1798,12 @@ Manage reusable voice clone profiles for `speech synthesize --mode clone`.
 Examples:
 
 ```bash
-swift run mere.run speech profile list
 swift run mere.run speech profile create \
   --name narrator \
   --audio ./ref.wav \
   --text "reference transcript"
-swift run mere.run speech profile delete --id <uuid>
+swift run mere.run speech profile list
+swift run mere.run speech profile delete --help
 ```
 
 ### `mere.run vision caption`
@@ -1797,6 +1855,21 @@ Key options:
 - `--max-tokens`: defaults to `2048`
 - `--temperature`: defaults to `0.7`
 - `--top-p`: defaults to `0.9`
+
+### `mere.run vision watch`
+
+Process a local video at one frame per second with a native MIRAGE Qwen3.5
+checkpoint on macOS. The command emits nonempty replies as JSON Lines.
+See [MIRAGE video understanding](./runtime/vision.md#mirage-video-understanding)
+for checkpoint setup and examples.
+
+- `--model`, `-m` selects the local checkpoint directory.
+- `--prompt` sets the question or instruction to send to the model.
+- `--at` sets when to send the prompt in whole seconds. The default is the first
+  frame, or the last frame with `--force-reply`.
+- `--force-reply` disallows silence on the frame that receives the prompt.
+- `--max-new-tokens` caps each reply at 64 tokens by default.
+- `--speak-bias` adjusts the speak logit and defaults to zero.
 
 ### `mere.run vision embed`
 
@@ -2244,6 +2317,40 @@ without loading weights), and `--json`. Other options:
   optional camera JSON file, `--resolution` sets the SDF grid from 2 through
   256 (default `128`), and `--no-vertex-colors` skips vertex colors.
 
+### `mere.run vision image-to-3d-flito`
+
+Generate a Gaussian splat from one image on Apple Silicon. Review
+[Apple's research model license](https://huggingface.co/apple/FLiTo/blob/main/LICENSE)
+before installing. If you accept its terms, run the following.
+
+```bash
+mere.run model pull image-3d-flito-1step --accept-model-license
+mere.run vision image-to-3d-flito ./chair.png -o ./chair-3d --format both --mesh
+```
+
+`--output` (`-o`) must be a new directory. `--format` accepts `ply` (default),
+`spz` or `both`. `--mesh` also writes a vertex-colored GLB. Use `--model`
+to select another installed FLiTo variant or a pinned local checkpoint.
+The checkpoint determines the number of sampling steps. `--seed` defaults
+to `42`. `--already-framed` skips background selection and cropping.
+
+`--dry-run` validates the image header and local checkpoints and prints a
+plan. A completed run prints the path to the manifest. Add `--json` to print
+the manifest itself. See [FLiTo object splats](./runtime/vision.md#flito-object-splats)
+for the file layout and validation limits.
+
+### `mere.run vision image-to-3d-idol`
+
+Convert a single object image into a Gaussian splat PLY. Supply local
+checkpoint folders with `--model`, `--dino`, and `--vae`. See [IDOL inputs
+and checkpoint layout](./runtime/vision.md#idol-object-splats).
+
+### `mere.run vision vectorize`
+
+Run `mere.run vision vectorize drawing.png --output drawing.svg` to turn
+a raster image into editable paths. See [Unlimited-SVG](./runtime/unlimited-svg.md)
+for supported inputs and generation controls.
+
 ### `mere.run vision ocr`
 
 Extract text from one or more images. Text goes to stdout unless you pass
@@ -2259,7 +2366,7 @@ Key options:
 - `--compare`: compare LightOn against the selected secondary backend; defaults
   to GLM when `--backend lighton`
 - `--model`, `-m`: managed id or path to the LightOn OCR root when using the
-  LightOn backend. The default `vision-ocr-lighton` downloads LightOnOCR 3-1B;
+  LightOn backend. The default `vision-ocr-lighton-3-1b` downloads LightOnOCR 3-1B;
   `vision-ocr-lighton-3-0.8b` and `vision-ocr-lighton-3-4b` are native Qwen3.5
   variants.
 - `--lighton-mode`: `plain` (default) for Markdown transcription or `grounding`
@@ -2292,9 +2399,9 @@ Key options:
 Examples:
 
 ```bash
-swift run mere.run model pull vision-ocr-lighton
+swift run mere.run model pull vision-ocr-lighton-3-1b
 swift run mere.run model pull vision-ocr-infinity-pro-int8
-swift run mere.run vision ocr ./page.png --backend lighton --model ~/Library/Application\ Support/MereRun/models/vision-ocr-lighton
+swift run mere.run vision ocr ./page.png --backend lighton --model ~/Library/Application\ Support/MereRun/models/vision-ocr-lighton-3-1b
 swift run mere.run vision ocr ./page.png --backend glm
 swift run mere.run vision ocr ./page.png --backend infinity --infinity-task doc2md
 swift run mere.run vision ocr ./page.png --compare --backend infinity
@@ -2443,7 +2550,7 @@ swift run mere.run music analyze "<audio>" [options]
 Key options:
 
 - `--model`, `-m`: managed ACE-Step model id or local model or checkpoints
-  root; defaults to `music-acestep`
+  root; defaults to `music-acestep-1.5-turbo`
 - `--checkpoints-root`: ACE-Step checkpoint root; discovered automatically when
   omitted
 - `--decoder-subdirectory` (alias `--turbo-subdirectory`, default
@@ -2469,10 +2576,41 @@ swift run mere.run music analyze ./song.mp3 \
 swift run mere.run music analyze ./song.mp3 --duration 30 > ./song-analysis.json
 ```
 
+### `mere.run music ace`
+
+Generate local audio or ABC scores using an ACE Music V1 Flash checkpoint.
+[ACE Music](https://acemusic.ai) · [Checkpoint setup and example](./runtime/music.md#ace-music-v1-flash).
+
+Use `mere.run music ace-examples --language en --json` to find a prompt ID.
+To queue jobs, start `mere.run music ace-serve` with a checkpoint directory
+in `--model` and a job directory in `--output`. Review the
+[license and queue setup](./runtime/music.md#ace-music-v1-flash) first.
+
+### `mere.run music yue2`
+
+Use [YuE2 stages](./runtime/music.md#reuse-a-yue2-stage) when you want to
+inspect an intermediate result or resume a song. For a single pass, use
+`mere.run music generate --model music-yue2`.
+
+| Command | Input and result |
+| --- | --- |
+| `mere.run music yue2 validate` | Check a JSON request and print its effective settings without loading weights. |
+| `mere.run music yue2 plan` | Read `--request` and save a score stage in `--output`. |
+| `mere.run music yue2 semantic` | Turn a saved score stage into semantic music tokens. |
+| `mere.run music yue2 synthesize` | Generate acoustic latents from the semantic stage. |
+| `mere.run music yue2 decode` | Render an acoustic stage to audio with the VAE. |
+| `mere.run music yue2 inspect` | Verify a saved stage without loading models. |
+| `mere.run music yue2 instrumentalize` | Move the vocal melody of a YuE2 ABC score to its instrumental part. |
+| `mere.run music yue2 transcribe` | Use SheetSage2 to [transcribe a recording](./runtime/music.md#transcribe-or-cover-a-recording) into a score. |
+| `mere.run music yue2 cover` | Combine a recording with a style request to render a new interpretation. |
+| `mere.run music yue2 export` | Copy a verified pipeline to `--output` for offline use. |
+| `mere.run music yue2 batch` | Process [JSON Lines jobs](./runtime/music.md#run-a-batch-or-serve-yue2) and report each outcome. |
+| `mere.run music yue2 serve` | Accept queued jobs over HTTP and save stage files under `--output`. |
+
 ### `mere.run music generate`
 
 Generate music from a caption and print the output WAV path to stdout.
-Progress and diagnostics go to stderr. The default model, `music-acestep`, uses
+Progress and diagnostics go to stderr. The default model, `music-acestep-1.5-turbo`, uses
 the native ACE-Step pipeline with optional lyrics. `--model` also selects
 MiniMax Music 3 (`music-minimax-music3`), YuE2 (`music-yue2`), or Magenta RT2
 (`music-magenta-rt2-small`, `music-magenta-rt2-base`). Each family fails before
@@ -2657,6 +2795,12 @@ timing. It repeats the meter event and adds a marker at the first detected
 downbeat rather than quantizing the notes. Fields without sufficient evidence
 are omitted.
 
+### `mere.run music accompany`
+
+Use [Magenta RealTime 3](./runtime/music.md#magenta-realtime-3-accompaniment)
+to follow a recording or `--live` input and produce a separate stereo
+accompaniment. To steer generation with a MIDI controller, use `music realtime`.
+
 ### `mere.run music realtime`
 
 Run Magenta RealTime 2 generation. On macOS the command plays to the default
@@ -2784,7 +2928,7 @@ Key options:
 - `--host`: defaults to `127.0.0.1`
 - `--port`, `-p`: defaults to `8081`
 - `--model`, `-m`: managed ACE-Step or MiniMax model id, or local checkpoint
-  root; defaults to `music-acestep`
+  root; defaults to `music-acestep-1.5-turbo`
 - `--api-key`: bearer token; also read from `MERERUN_API_KEY`
 - `--memory-mode resident|staged`: MiniMax Music 3 loading. `resident` keeps
   all weights warm; `staged` lowers peak residency by reloading stages per
@@ -2813,7 +2957,7 @@ Key options:
 
 - `--dataset`, `--output`: required manifest and output `.safetensors` path
 - `--model`, `-m`: managed ACE-Step model id or local checkpoint root;
-  defaults to `music-acestep`
+  defaults to `music-acestep-1.5-turbo`
 - `--kind lora|lokr`: defaults to `lora`
 - `--rank`: defaults to `8`
 - `--alpha`: defaults to `16.0`
@@ -2879,8 +3023,8 @@ swift run mere.run sfx generate \
 
 ### `mere.run sfx ae`
 
-Encode audio into normalized Woosh-AE latents or decode those latents back to a
-mono WAV.
+Use `mere.run sfx ae encode` to save normalized Woosh-AE latents. Use
+`mere.run sfx ae decode` to render those latents to a mono WAV.
 
 ```bash
 swift run mere.run sfx ae encode ./input.wav -o ./input-latents.npy
@@ -3087,6 +3231,7 @@ execution plan without loading MLX or decoding video. The converted checkpoint
 is distributed separately from the mere.run source repository; runtime
 generation is native Swift/MLX and never launches Python or ComfyUI.
 
+<a name="mere-run-video-prepare-masks"></a>
 ### `mere.run video prepare-masks`
 
 Prepare reference and driving masks from a typed schema-version 1 plan:
@@ -3119,8 +3264,8 @@ a canonical hashed manifest.
 
 Generate MP4 video with the native LTX 2.3, LTX 2.5, MiniMax-H3, and Wan2.2
 pipelines. The command prints the output MP4 path to stdout; progress and
-diagnostics go to stderr. The default is a fast LTX 2.3 draft checkpoint with
-video-only output, and the default model depends on the operation.
+diagnostics go to stderr. The default is LTX 2.5 Distilled with video-only output.
+LTX 2.3 remains available through explicit model selection.
 
 ```bash
 swift run mere.run video generate "<prompt>" [options]
@@ -3130,9 +3275,7 @@ Key options:
 
 - `--model`, `-m`: managed video model id or local model root.
   `--model-root` takes precedence over `--model`.
-- `--quality`: `draft` selects the fast LTX 2.3 standalone-distilled
-  checkpoint; `final` selects the LTX 2.3 dev + distilled-LoRA pipeline or
-  LTX 2.5 distilled
+- `--quality` defaults to `draft` for LTX 2.5 Distilled. Use `final` for LTX 2.5 Full.
 - `--output-mode`: `video-only` (default) or synchronized `audio-video`
 - `--variant`: compatibility selector; `distilled` defaults to draft
   video-only and `unified-av` defaults to final audio-video. Don't combine it
@@ -3164,7 +3307,7 @@ Key options:
   to `5.0`
 - `--negative-prompt`: negative prompt for Wan or full LTX generation;
   defaults to the selected pipeline's official prompt
-- `--audio`: source audio path; automatically selects native LTX 2.3 A2Vid
+- `--audio`: source audio path; automatically selects native LTX 2.5 Full A2Vid
 - `--audio-start-time`: source segment offset in seconds (default `0`)
 - `--a2v-guidance-scale`: audio-modality guidance (default `3`)
 - `--video-cfg-guidance-scale`: full/A2Vid video text CFG (default `3`)
@@ -3180,13 +3323,13 @@ Key options:
   `image:path`, `video:path`, or `audio:path` form
 - `--preflight`: print a structured plan without loading a model
 - `--json`: only with `--preflight`
-- `--timings`: native LTX 2.3 split-distilled, unified-AV, or A2Vid phase
+- `--timings`: native LTX split-distilled, unified-AV, or A2Vid phase
   timings on stderr; unavailable for legacy merged distilled roots
 - `--timings-output`: write those timings as JSON
 - `--quiet`, `-q`: suppress progress output
-- `--progress-json`: JSON progress lines on stderr for the MiniMax-H3 and Wan
-  lanes (stage plus `denoising` steps, and `window` for H3 sliding windows);
-  the native LTX lanes expose no per-step callback and emit none
+- `--progress-json`: JSON progress lines on stderr (stage plus `denoising`
+  steps, and `window` for H3 sliding windows). Two-stage LTX pipelines count
+  each `denoising` pass from the beginning
 - `--receipt`: final JSON result line listing the MP4 (or the EXR directory
   with `--skip-mp4`) and, on LTX lanes, the `--timings-output` JSON; see
   [Machine-readable receipts and progress](#machine-readable-receipts-and-progress)
@@ -3227,7 +3370,7 @@ a retimed clip. LTX 2.3 unified AV is trained around 24 fps; using 8 fps can
 make generated motion look slow while audio remains normal. Use `--duration`
 for clip length so the CLI can choose the nearest legal `8n+1` frame count.
 Use the default `--quality draft` lane for fast iterations. Use `--quality
-final` for the LTX 2.3 high-quality two-stage checkpoint. Output is a separate
+final` for the LTX 2.5 high-quality two-stage checkpoint. Output is a separate
 choice: both qualities default to video-only, and `--output-mode audio-video`
 adds synchronized generated audio. Suppressing audio on the same checkpoint is
 an output contract, not the source of the draft lane's speed advantage.
@@ -3237,10 +3380,10 @@ transformer and preserves its joint audio/video denoising contract because
 audio-to-video cross attention contributes to the video result. It skips
 loading the audio VAE and vocoder, and the resulting MP4 has no audio stream.
 
-With `--audio`, the command resolves `video-ltx23-full-mlx` automatically.
+With `--audio`, the command resolves `video-ltx25-full-bf16` automatically.
 The full/dev transformer performs guided half-resolution denoising with frozen
 source-audio latents; after x2 upsampling, the official distilled LoRA is fused
-for the four-step refinement. The original selected audio segment is muxed into
+for refinement. The original selected audio segment is muxed into
 the MP4. Short inputs and incompatible models fail explicitly; there is no
 soundtrack-only fallback.
 
@@ -3441,20 +3584,20 @@ swift run mere.run video generate \
 
 Keep a standalone distilled or full LTX 2.3 or LTX 2.5 runtime resident while
 processing serial JSONL generation requests. The default model is
-`video-ltx23-av-mlx`.
+`video-ltx25-distilled-bf16`. Two-stage LTX 2.5 requests default to 1536 × 1024.
 
 ```bash
 printf '%s\n' \
   '{"id":"draft-1","prompt":"a fox runs across snow","output":"./draft-1.mp4","width":512,"height":320,"num_frames":33,"fps":24,"seed":7}' \
   '{"id":"draft-2","prompt":"a fox runs across snow","output":"./draft-2.mp4","width":512,"height":320,"num_frames":33,"fps":24,"seed":7}' \
-  | swift run mere.run video session --model video-ltx23-av-mlx
+  | swift run mere.run video session --model video-ltx25-distilled-bf16
 ```
 
 Each stdin line produces one typed result or error line on stdout. A request
 requires `prompt` and `output`; it can override `width`, `height`, `num_frames`,
 `fps`, `seed`, `image`, `image_strength`, `end_image`, and
 `end_image_strength`. Successful responses include phase timings and
-`resident_model_reused`. Pass `--model video-ltx23-full-mlx` for the two-stage
+`resident_model_reused`. Pass `--model video-ltx25-full-bf16` for the two-stage
 quality lane. The full session preserves the dev checkpoint for Stage 1 and
 activates its resident distilled LoRA only during Stage 2, so repeat requests
 don't reload or mutate the base transformer.
@@ -3486,7 +3629,7 @@ swift run mere.run video export-latents \
   "a cinematic drone flyover at sunrise"
 ```
 
-The default model is `video-ltx-av`; `--model-root` takes precedence over
+The default model is `video-ltx2-distilled-bf16`; `--model-root` takes precedence over
 `--model`. `--width` and `--height` must be divisible by 64 and default to
 `768` and `512`. `--num-frames` must satisfy 8n+1 and defaults to `65`.
 `--seed` defaults to `42`, and `--quiet` suppresses progress.
@@ -3510,7 +3653,9 @@ Key options:
   also needs `--frame-rate`)
 - `--start-time`, `--end-time`: required inclusive start and exclusive end in
   seconds
-- `--preserve-video`, `--preserve-audio`: retake only audio or only video
+- `--preserve-audio` retakes only the picture and copies the first audio
+  track without re-encoding it. The output container must support that track.
+- `--preserve-video` retakes only the audio.
 - `--model`, `-m`: official LTX 2.5 id or local root; defaults to
   `video-ltx25-distilled-bf16`. `--model-root` sets an explicit root.
 - `--output`, `-o`: output MP4 path
@@ -3747,10 +3892,12 @@ values follow symlinks and are not additive when models share payloads.
 swift run mere.run model list
 swift run mere.run model list --measure-sizes
 swift run mere.run model list --json
+swift run mere.run model list --restore-cache
 ```
 
 `--json` prints the typed inventory, declared context windows, and usage
-terms.
+terms. Pass `--restore-cache` to register complete local cache snapshots
+before listing. The scan uses local files and respects explicit removals.
 
 ### `mere.run model storage` and `mere.run model gc`
 
@@ -3784,8 +3931,8 @@ bindings map one id to any directory. Both are read-only.
 ```bash
 mere.run model location list --json
 mere.run model location add /Volumes/Archive/mererun-models
-mere.run model location bind image-zimage-nano /Volumes/Archive/zimage-nano
-mere.run model location unbind image-zimage-nano
+mere.run model location bind image-zimage-turbo-4bit /Volumes/Archive/zimage-nano
+mere.run model location unbind image-zimage-turbo-4bit
 mere.run model location remove /Volumes/Archive/mererun-models
 ```
 
@@ -3843,9 +3990,9 @@ remaining managed or legacy link uses. The command asks for confirmation unless
 you pass `--force`.
 
 ```bash
-mere.run model remove image-zimage-nano
-mere.run model remove image-zimage-nano --force --json
-mere.run model remove image-zimage-nano --keep-cache
+mere.run model remove image-zimage-turbo-4bit
+mere.run model remove image-zimage-turbo-4bit --force --json
+mere.run model remove image-zimage-turbo-4bit --keep-cache
 ```
 
 `--keep-cache` removes the model links but keeps unshared Hub payloads.
@@ -3927,7 +4074,7 @@ Each setting has a matching `--clear-*` flag, such as `--clear-alias`,
 `auto`. Gemma4, Qwen-family, and LFM2 accept
 the explicit `affine8` resident-cache mode as a memory control relative to
 full-precision KV. Qwen-family and LFM2 dequantize the generic cache for
-attention. Gemma Turbo already defaults to a smaller 4-bit TurboQuant cache, so
+attention. Gemma 4 26B-A4B NVFP4 already defaults to a smaller 4-bit TurboQuant cache, so
 forcing affine 8-bit can increase its KV residency. `default` restores the
 engine/model/server default, not necessarily full precision. Gemma additionally
 accepts `polar2` and `auto`; non-Gemma4 models reject PolarKV runtime modes.
@@ -3954,12 +4101,12 @@ the model capability catalog and available disk space before downloading so unsu
 machines do not pull models they cannot run and tight disks fail with a useful cache path.
 
 ```bash
-swift run mere.run model pull image-zimage-nano
-swift run mere.run model pull image-zimage-nano --preflight --json
+swift run mere.run model pull image-zimage-turbo-4bit --preflight --json
+swift run mere.run model pull image-zimage-turbo-4bit
 swift run mere.run model pull video-minimax-h3-fl2va-bf16-mlx \
   --cache-dir /Volumes/Models/MereRun/hub \
   --accept-model-license
-swift run mere.run model pull --all
+swift run mere.run model pull --all --preflight --json
 ```
 
 Use `--preflight --json` to check support, install state, download source,
@@ -4052,10 +4199,10 @@ following subsections provide the command reference for each benchmark lane.
 
 ### `mere.run model benchmark chat` and `tool-calls`
 
-Run small evaluation slices against local chat models. `chat` runs the
-grounded-chat `mere-chat-slice` suite against the local chat comparison lane.
-`tool-calls` checks tool-call selection and defaults to Q36 and Gemma 4 12B
-4-bit.
+Use `mere.run model benchmark chat` to run the grounded-chat
+`mere-chat-slice` evaluation. Use `mere.run model benchmark tool-calls`
+to check tool selection. The tool evaluation defaults to Q36 and
+Gemma 4 12B 4-bit.
 
 ```bash
 swift run mere.run model benchmark chat --dry-run --json
@@ -4079,6 +4226,23 @@ Both commands share these options:
 
 `chat` also accepts `--concurrency` (default `1`) and
 `--laguna-dflash-routing` (default `automatic`).
+
+`tool-calls` accepts `--thinking` (off by default), `--repetition-penalty`
+(default `1`), and `--seed` (unset by default). An explicit seed resets at
+the start of each case. Thinking uses part of `--max-tokens`. Check the
+per-case `finishReason` for `length` when a response appears incomplete.
+The `route` field identifies the decoding path when the engine reports it.
+Use `--prompt-profile documented` to omit evaluation labels and describe
+the synthetic command syntax to the model. The default `original` profile
+keeps the historical prompts. Both use the same cases and grader.
+
+### Speech and image benchmarks
+
+| Command | Measurement |
+| --- | --- |
+| `mere.run model benchmark asr` | Compare [latency and transcripts](./benchmarking.md#native-asr-timing) across recordings with `--backend` and a local `--model-root`. |
+| `mere.run model benchmark sov` | Profile the [SOV encoder, projector, and decoder](./runtime/sov-transcribe.md) on a recording. Use `--draft-model` to include DFlash. |
+| `mere.run model benchmark h3-image` | Compare [cold and warm H3-Image renders](./benchmarking.md#h3-image-timing) with a fixed prompt and seed. |
 
 ### `mere.run model benchmark fused`
 
@@ -4208,7 +4372,7 @@ and process resident memory before and after each variant.
 
 ```bash
 swift run mere.run model benchmark gemma4-kv \
-  --model text-chat-gemma4-turbo \
+  --model text-chat-gemma4-26b-a4b-nvfp4 \
   --decode-tokens 48 \
   --json
 ```
@@ -4271,7 +4435,7 @@ and context limits.
 ### `mere.run model benchmark q36-mtp`
 
 Run a requested-token real-checkpoint Qwen-family MTP comparison. The command
-supports `text-chat-q36-nano` (default), Qwen3.8 27B BF16 and Q4, the
+supports `text-chat-qwen36-35b-a3b-optiq-4bit` (default), Qwen3.8 27B BF16 and Q4, the
 Flash-Next mixed, Q3, native-PLE Q3, and Q4 ids, `text-agent-ornith-9b`, and the
 official Ornith 1.5 Q4/Q6/Q8/BF16 ids. It runs the selected model with three
 policies:
@@ -4337,11 +4501,11 @@ the eventual SSD KV decision.
 MERERUN_GEMMA4_PREFIX_KV_CACHE=0 \
 swift run mere.run api serve \
   --engine text-chat-gemma4 \
-  --model text-chat-gemma4-turbo \
+  --model text-chat-gemma4-26b-a4b-nvfp4 \
   --max-active-requests 1
 
 swift run mere.run model benchmark api-workload \
-  --model text-chat-gemma4-turbo \
+  --model text-chat-gemma4-26b-a4b-nvfp4 \
   --json
 ```
 
@@ -4353,11 +4517,11 @@ compare TTFT, wall-clock throughput, and runtime status deltas:
 ```bash
 swift run mere.run api serve \
   --engine text-chat-gemma4 \
-  --model text-chat-gemma4-turbo \
+  --model text-chat-gemma4-26b-a4b-nvfp4 \
   --max-active-requests 4
 
 swift run mere.run model benchmark api-workload \
-  --model text-chat-gemma4-turbo \
+  --model text-chat-gemma4-26b-a4b-nvfp4 \
   --concurrency 4 \
   --json
 ```
@@ -4376,7 +4540,7 @@ default suite is `humaneval-slice`, a three-task HumanEval subset covering
 `HumanEval/0`, `HumanEval/3`, and `HumanEval/8`. The default model comparison
 uses the supported members of the coding comparison lane for this machine:
 `text-agent-ornith-9b` and `text-code-north-mini` on 32 GB Macs, with
-`text-code-qwen3` added on 64 GB and larger machines. Pass `--models` to force a
+`text-code-qwen3-coder-next-q4-k-m` added on 64 GB and larger machines. Pass `--models` to force a
 specific explicit comparison. The installed `vision-chat-q38-27b` and
 `vision-chat-q38-27b-4bit` code-generation lanes are available as explicit
 targets but are not added to the default comparison. The BF16 checkpoint is
@@ -4503,7 +4667,7 @@ the layout, resolved payload size, wrapper size when different, and symlink
 counts.
 
 ```bash
-swift run mere.run model info image-zimage-nano
+swift run mere.run model info image-zimage-turbo-4bit
 swift run mere.run model info /path/to/model/root --components
 swift run mere.run model info text-chat-gemma4 --json
 ```
@@ -4528,10 +4692,18 @@ for a non-mutating repair preview suitable for Studio and other thin clients.
 that you accept the model's listed third-party terms when writing a missing
 manifest.
 
+### `mere.run api connect claude-code`
+
+Start a [local Messages server](./runtime/messages-api.md#connect-claude-code)
+first. Pass its origin without `/v1` as `--base-url` and use the same
+`--model` as the server. The command previews project settings. Add
+`--write` to merge them into `.claude/settings.local.json`. Use `--scope user`
+only if you want the change to apply across projects.
+
 ### `mere.run api serve`
 
 Start an OpenAI-compatible local API server. The default engine is
-`text-chat-q36`, which serves `text-chat-q36-nano`.
+`text-chat-q36`, which serves `text-chat-qwen36-35b-a3b-optiq-4bit`.
 
 ```bash
 swift run mere.run api serve [options]
@@ -4550,6 +4722,8 @@ Key options:
 - `--max-active-requests`: defaults to `1`
 - `--memory-guard off|safe|balanced|aggressive|custom`: defaults to
   `balanced`; `custom` requires `--memory-guard-custom-ceiling-gb`
+- Use `--mlx-buffer-cache-mib` to limit how much memory MLX keeps for
+  reusing freed buffers. Use `0` to disable buffer reuse.
 - `--context-size`: defaults to `32768`
 - `--warmup` / `--no-warmup`: warm supported default-model graphs before the
   server reports healthy; on by default
@@ -4559,30 +4733,17 @@ Key options:
   runs, or file-transcription runs with their uploaded audio, under a root
 - `--preflight`, `--json`: print a structured serving plan without starting
 
-Supported endpoint surface:
+See the [HTTP route table](/runtime/api-server#http-routes) for the methods,
+paths, and supported tasks. Use `GET /health` to check availability and
+`GET /v1/models` to discover the models this server can use.
 
-- `GET /health`
-- `GET /v1/models`
-- `POST /v1/chat/completions`
-- `POST /v1/embeddings`
-- `POST /v1/images/generations`
-- `POST /v1/images/edits`
-- `POST /v1/videos/generations`
-- `POST /v1/vision/geometry`, `POST /v1/vision/geometry/multiview`,
-  `POST /v1/vision/image-to-3d`, `POST /v1/vision/image-to-3d-multiview`, and
-  `POST /v1/vision/depth-video`
-- `POST /v1/audio/speech`
-- `POST /v1/audio/transcriptions`
-- `POST /v1/audio/diarizations` and `POST /v1/audio/diarizations/stream`
-- `POST /v1/text/classifications`, `POST /v1/text/extractions`, and
-  `POST /v1/text/decisions`
-- `GET /runtime/status`
-- `POST /runtime/models/{id}/load`
-- `POST /runtime/models/{id}/unload`
-- `GET/PATCH /runtime/models/{id}/settings`
-
-The `/v1/videos` and `/v1/vision` routes accept loopback clients only. For
-each route's purpose, see [HTTP routes](/runtime/api-server#http-routes).
+- For OpenAI-compatible clients, use `/v1/chat/completions` for chat and
+  `/v1/embeddings` for embeddings. Raw `/v1/completions` has its own model limits.
+- For [Messages clients](/runtime/messages-api#endpoints), use `/v1/messages`
+  and `/v1/messages/count_tokens`.
+- Video and native vision routes accept loopback clients only.
+- The [runtime control endpoints](/runtime/api-server#runtime-control-endpoints)
+  expose status, model loading and unloading, and per-model settings.
 
 Chat, image, video, speech, transcription, and diarization requests go through
 the [model scope check](#model-scope-check): a field the selected model refuses
@@ -4626,7 +4787,7 @@ Security defaults:
   Values above `1` automatically engage supported Gemma4, Qwen-family,
   and LFM2 decode batching unless an engine-specific environment variable forces
   the serial path
-- `--warmup` is enabled by default for Gemma 4 Turbo and Qwen3.8-Flash-Next.
+- `--warmup` is enabled by default for Gemma 4 26B-A4B NVFP4 and Qwen3.8-Flash-Next.
   The server evaluates a small representative request before it starts
   listening, so model loading and the first lazy target/draft graph
   materializations are paid before `/health` reports ready.
@@ -4670,6 +4831,16 @@ Security defaults:
   the stable conversation prefix before the final message instead of cloning
   every intermediate prefill chunk. Checkpoints fork both attention KV and
   short-convolution state.
+- Native NemoChonk Metal reuses matching prefixes of the last text prompt
+  for requests of at least 4,096 tokens. Keep the document in an unchanged
+  message for follow-up questions. Set `MERERUN_NEMOCHONK_PREFIX_KV_CACHE=0`
+  to disable reuse. Image prompts bypass the cache.
+- Inkling 2 chat uses in-memory prefix KV reuse by default in `api serve`; set
+  `MERERUN_INKLING2_PREFIX_KV_CACHE=0` for a baseline. It retains exact prompts
+  and the stable conversation prefix before the final message. Each checkpoint
+  holds the attention KV and short-convolution state of every looped layer pass,
+  and the DSpark draft state when DSpark prefilled it. A reused prefix ends
+  before the first image.
 - Managed Gemma4 12B text and vision pulls install a companion MTP assistant.
   When `MERERUN_GEMMA4_MTP` is not disabled, greedy serial decode can use that
   assistant on the decode tail after prefill; sampled requests, continuous
@@ -4690,7 +4861,7 @@ Security defaults:
   `--kv-quant-scheme polar --kv-bits 2`; use it for memory-pressure and
   long-context synthetic decode testing. It is not the default until checkpoint
   benchmarks qualify the end-to-end model path.
-- API serving keeps Gemma 4 Turbo KV full precision by default because the
+- API serving keeps Gemma 4 26B-A4B NVFP4 KV full precision by default because the
   previous token-zero TurboQuant default caused severe long-prompt decode
   latency. Operators can still opt into the memory tradeoff explicitly with
   `--kv-bits 4 --kv-quant-scheme turboquant --quantized-kv-start 0`.
@@ -4713,8 +4884,11 @@ Security defaults:
   JSON-safe whitespace heartbeats while the final object remains buffered, and
   finish with declared HTTP trailers. Those trailers include standard
   `Server-Timing` entries for load, prefill, KV packing, decode, and TTFT plus
-  `x-mere-*` token, throughput, KV-mode, and final runtime-status fields. This
-  lets an outbound disconnect cancel native generation without leaking partial
+  `x-mere-*` token, throughput, KV-mode, and final runtime-status fields.
+  When the runtime reports speculative decoding counts, the trailers also
+  include `x-mere-speculative-rounds`, `x-mere-drafted-tokens`, and
+  `x-mere-accepted-draft-tokens`. The heartbeat lets an outbound disconnect
+  cancel native generation without leaking partial
   text or malformed tool calls. Closing either a streaming or non-streaming
   client releases its active-request slot; `/runtime/status` records the
   disconnect receipt, cancellation completion, and slot release separately.
@@ -4761,7 +4935,7 @@ OpenAI embeddings compatibility:
 OpenAI image/audio compatibility:
 
 - `POST /v1/images/generations` serves native image generation models such as
-  `image-zimage-nano`; it supports `prompt`, `size`, `n=1`, `response_format`
+  `image-zimage-turbo-4bit`; it supports `prompt`, `size`, `n=1`, `response_format`
   `b64_json` or `url`, and local extensions such as `seed`. Each image
   dimension must be a multiple of 16 from 16 through 4,096 pixels, and total
   area is limited to 4,194,304 pixels; explicit inference steps are limited to
@@ -4771,17 +4945,17 @@ OpenAI image/audio compatibility:
   the same image runtime with input-image conditioning and the same size
   limits. Masks are accepted for client compatibility; native edit
   models use whole-image conditioning.
-- `POST /v1/audio/speech` serves `speech-tts-qwen3-nano` and returns WAV by
+- `POST /v1/audio/speech` serves `speech-tts-qwen3-1.7b-voicedesign` and returns WAV by
   default, with `mp3`, `opus`, `aac`, and `flac` available when `ffmpeg` is
   installed. OpenAI model names such as `tts-1` map to the local default;
   normalized input plus voice instructions can total at most 32 KiB of UTF-8.
 - `POST /v1/audio/transcriptions` accepts multipart uploads for
-  `speech-asr-parakeet` or `speech-asr-qwen3`, with `json`, `text`,
+  `speech-asr-parakeet-tdt-0.6b-v3` or `speech-asr-qwen3-1.7b-8bit`, with `json`, `text`,
   `verbose_json`, `srt`, and `vtt` response formats. OpenAI model names such as
   `whisper-1` map to the local default; `max_tokens` is limited to 1 through
   4,096.
 - `POST /v1/audio/diarizations` accepts one multipart audio upload for
-  `speech-diarization-nemotron3` or `speech-diarization-sortformer`, returning
+  `speech-diarization-nemotron3` or `speech-diarization-sortformer-4spk-v2.1`, returning
   versioned JSON or RTTM. Nemotron 3 also accepts `latency` settings `offline`,
   `1.04`, `0.64`, and `0.32`.
 
@@ -4795,13 +4969,13 @@ swift run mere.run api serve --engine text-chat-diffusiongemma --model text-chat
 swift run mere.run api serve --engine text-chat-lfm2
 swift run mere.run api serve --engine text-code --model ./Qwen3-Coder-Next-Q4_K_M.gguf
 swift run mere.run api serve --host 0.0.0.0 --preflight --json
-swift run mere.run api serve --host 0.0.0.0 --port 11434 --api-key "$MERERUN_API_KEY" --rate-limit-per-minute 120 --max-active-requests 1
+swift run mere.run api serve --host 0.0.0.0 --port 11434 --rate-limit-per-minute 120 --max-active-requests 1
 curl http://127.0.0.1:8080/v1/embeddings \
   -H "Content-Type: application/json" \
   --data '{"model":"text-embed-qwen3-0.6b","input":"local RAG"}'
 curl http://127.0.0.1:8080/v1/images/generations \
   -H "Content-Type: application/json" \
-  --data '{"model":"image-zimage-nano","prompt":"a compact local AI workstation","size":"1024x1024"}'
+  --data '{"model":"image-zimage-turbo-4bit","prompt":"a compact local AI workstation","size":"1024x1024"}'
 curl http://127.0.0.1:8080/v1/images/edits \
   -F model=qwen-image-edit \
   -F prompt="make the workstation dusk-lit while preserving the layout" \
@@ -4809,9 +4983,9 @@ curl http://127.0.0.1:8080/v1/images/edits \
 curl http://127.0.0.1:8080/v1/audio/speech \
   -H "Content-Type: application/json" \
   --output speech.wav \
-  --data '{"model":"speech-tts-qwen3-nano","input":"mere.run is online","voice":"nova","response_format":"wav"}'
+  --data '{"model":"speech-tts-qwen3-1.7b-voicedesign","input":"mere.run is online","voice":"nova","response_format":"wav"}'
 curl http://127.0.0.1:8080/v1/audio/transcriptions \
-  -F model=speech-asr-parakeet \
+  -F model=speech-asr-parakeet-tdt-0.6b-v3 \
   -F file=@speech.wav
 curl http://127.0.0.1:8080/v1/audio/diarizations \
   -F model=speech-diarization-nemotron3 \
@@ -4881,36 +5055,42 @@ mere.run config path
 
 For precedence and storage, see [Configuration](/configuration).
 
+<a name="mere-run-open-webui-quickstart"></a>
 ### `mere.run open-webui quickstart`
 
-Start a mere.run API server, run the official Open WebUI Docker image, and
-connect the two. Docker must be running.
+Start the API and configure an authenticated Open WebUI container on
+loopback. Preview the manual steps without starting services or showing
+credentials.
 
 ```bash
 mere.run open-webui quickstart --dry-run
-mere.run open-webui quickstart --pull
 ```
 
-Key options:
+Set `MERERUN_OPEN_WEBUI_ADMIN_PASSWORD` and follow the
+[Open WebUI setup](./runtime/api-server.md#start-the-docker-quickstart).
+For an earlier installation, [check the volume and credentials](./runtime/api-server.md#upgrade-an-existing-installation)
+first.
 
-- `--host`, `--port`: mere.run API address; default `0.0.0.0` and `8080`
-- `--api-key`: API key for mere.run; defaults to `MERERUN_API_KEY`, or
-  `change-me` when unset
+- `--host` and `--port` set the API address, which defaults to `127.0.0.1:8080`.
+- `--api-key` overrides `MERERUN_API_KEY`. The CLI can generate a key for a
+  new local pair. Supply a private key for `--skip-server`, `--skip-docker`
+  or an API bind outside loopback.
 - `--engine`: serving engine for the text model; defaults to the managed
   model's API engine
 - `--text-model` (default `text-chat-gemma4-12b`), `--vision-model` (default
   `vision-chat-gemma4-12b`), `--embedding-model` (default
-  `text-embed-qwen3-0.6b`), `--image-model` (default `image-zimage-nano`),
-  `--tts-model` (default `speech-tts-qwen3-nano`), and `--stt-model` (default
-  `speech-asr-parakeet`): installed models to expose
+  `text-embed-qwen3-0.6b`), `--image-model` (default `image-zimage-turbo-4bit`),
+  `--tts-model` (default `speech-tts-qwen3-1.7b-voicedesign`), and `--stt-model` (default
+  `speech-asr-parakeet-tdt-0.6b-v3`): installed models to expose
 - `--tts-format`: speech response format; defaults to `wav`
-- `--webui-host`, `--webui-port`: Open WebUI address; default `127.0.0.1` and
-  `3000`
-- `--container-name`, `--volume-name`, `--image`: Docker settings; the image
-  defaults to `ghcr.io/open-webui/open-webui:main`
-- `--admin-email`, `--admin-password`: Open WebUI sign-in used while
-  configuring a fresh container. The password defaults to
-  `MERERUN_OPEN_WEBUI_ADMIN_PASSWORD`, or `admin` when unset.
+- `--webui-host` and `--webui-port` select a loopback address, by default
+  `127.0.0.1:3000`.
+- `--container-name` defaults to `open-webui-mere-run`. `--volume-name`
+  defaults to `open-webui-mere-run-auth`. `--image` defaults to
+  `ghcr.io/open-webui/open-webui:main`.
+- `--admin-email` defaults to `admin@example.com`. `--admin-password`
+  overrides `MERERUN_OPEN_WEBUI_ADMIN_PASSWORD`. Prefer the environment
+  variables for both secrets.
 - `--pull`: pull the configured models first; add `--accept-model-license` for
   restricted models
 - `--skip-server`, `--skip-docker`, `--skip-configure`: reuse a running
@@ -4919,10 +5099,6 @@ Key options:
 - `--wait-seconds`: health-check timeout; defaults to `180`
 - `--dry-run`: print the planned commands without starting anything
 - `--quiet`, `-q`: suppress model pull progress
-
-Because the API binds to `0.0.0.0` by default, replace the default API key and
-admin password before you use the setup on a shared network. For details, see
-[Open WebUI companion](/runtime/api-server#open-webui-companion).
 
 ### `mere.run setup`
 
@@ -4953,7 +5129,7 @@ Key options:
 Agent model choices:
 
 - `small`: `text-agent-ornith-9b`, a tool-capable native OptiQ setup agent for 16 GB machines
-- `tier`: the best supported tool-capable local tier for this machine: Ornith 9B, Gemma 4, Qwen3.6 nano on Linux, or DeepSeek V4 Flash on 96 GB+ machines
+- `tier`: the best supported tool-capable local tier for this machine: Ornith 9B, Gemma 4, Qwen3.6 35B-A3B GGUF on Linux, or DeepSeek V4 Flash on 96 GB+ machines
 - `premier`: `text-agent-deepseek-v4-flash`, the preferred managed 96 GB+ setup-agent tier served by the bundled DS4 engine
 
 North Mini Code (`text-code-north-mini`) is available as a managed native GGUF
@@ -5062,8 +5238,9 @@ before it starts. Key options:
 
 ### Machine-readable receipts and progress
 
-Long-running generation commands share two machine-readable surfaces, so
-wrappers and the Studio app don't need to probe the file system or parse prose.
+For long runs, use `--progress-json` to follow progress and `--receipt`
+to find the output files. Both options give scripts and Studio structured
+results.
 
 `--receipt` appends one final JSON line to stdout after the command's normal
 output. Human output before it is unchanged, so parse the last line and ignore
@@ -5107,16 +5284,20 @@ One convention holds for every lane:
 - `total_steps: 0` marks an indeterminate stage, for example
   `speech synthesize` token counts; it carries no terminal event, so treat the
   receipt or the exit status as completion.
-- Supported by `image generate` (all models), `video generate` (MiniMax-H3
-  and Wan lanes; `window` counts H3 sliding windows), `music generate`
-  (MiniMax Music 3 and Magenta RT2 lanes), `sfx generate` (Woosh and MMAudio),
-  and `speech synthesize`. The native LTX video lanes and the ACE-Step music
-  pipeline expose no cheap per-step callback and emit no progress events.
+- Supported by `image generate` (all models), `video generate` (all lanes;
+  `window` counts H3 sliding windows), `music generate` (YuE2, MiniMax Music 3,
+  and Magenta RT2 lanes), `sfx generate` (Woosh and MMAudio), and
+  `speech synthesize`. For the YuE2 `score` and `semantic` stages,
+  `total_steps` is a token limit, and most songs end before it. The ACE-Step
+  music pipeline exposes no cheap per-step callback and emits no progress
+  events.
+- Workflow graphs request these events from their image, video, music, sound
+  effect, and speech nodes and record them as
+  [`node_progress`](/workflows#follow-a-run) run events.
 
-`mere.run catalog --json` declares both flags per capability and carries the
-additive option metadata (`default_value`, `group`, `tier`, `range`,
-`depends_on`) that shells use to build forms without a second copy of the
-command surface.
+Run `mere.run catalog --json` to check which commands support these flags.
+To build a form from the catalog, use each option’s `default_value`, `group`,
+`tier`, `range`, and `depends_on` fields.
 
 Each capability's `output` describes what one successful run leaves behind.
 `kind` covers the run with no destination named: `text` prints to stdout,

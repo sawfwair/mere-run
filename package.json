@@ -8,7 +8,7 @@
   },
   "scripts": {
     "docs:dev": "vitepress dev docs",
-    "docs:build": "vitepress build docs",
+    "docs:build": "node design/nouveau/build.mjs --check && node --test docs/.vitepress/check-site.test.mjs && vitepress build docs",
     "docs:preview": "vitepress preview docs"
   },
   "pnpm": {
@@ -16,7 +16,7 @@
       "esbuild": "0.25.12",
       "nanoid": "3.3.19",
       "postcss": "8.5.28",
-      "vite": "6.4.3"
+      "vite": "6.4.6"
     }
   },
   "devDependencies": {

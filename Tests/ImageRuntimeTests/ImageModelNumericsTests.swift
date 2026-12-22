@@ -231,3 +231,20 @@ final class ImageModelNumericsTests: MLXTestCase {
         XCTAssertLessThanOrEqual(error, tolerance, file: file, line: line)
     }
 }
+
+final class Ideogram46AttentionTests: MLXTestCase {
+    func testUniformAttentionMatchesMaterializedAttention() {
+        let attention = Ideogram4Attention(hiddenSize: 128, numHeads: 2, headDim: 64, eps: 1e-5, fusedKernelsEnabled: false)
+        attention.update(parameters: attention.parameters().mapValues { $0.asType(.bfloat16) })
+        let sequenceLength = 96
+        let x = MLXRandom.normal([1, sequenceLength, 128], key: MLXRandom.key(42)).asType(.bfloat16) * 0.25
+        let rotary = IdeogramRotaryEmbedding(dim: 64, base: 5_000_000, mropeSection: [16, 8, 8])
+        let positionIds = Ideogram46Grid.positions(textCount: 32, references: [.init(height: 4, width: 4)],
+                                                  output: .init(height: 6, width: 8))
+        let (cos, sin) = rotary(positionIds: positionIds, dtype: .bfloat16)
+        let expected = attention(x, segmentIds: nil, cos: cos, sin: sin, useSDPA: false).asType(.float32)
+        let actual = attention(x, segmentIds: nil, cos: cos, sin: sin, useSDPA: true).asType(.float32)
+        XCTAssertEqual(actual.shape, [1, sequenceLength, 128])
+        XCTAssertLessThan(MLX.max(MLX.abs(actual - expected)).item(Float.self), 0.005)
+    }
+}

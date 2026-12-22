@@ -9,9 +9,9 @@ private typealias ChatFamily = MereRunCapabilityCatalog.TextChatFamily
 /// The runtime a text chat family loads; vision and text-only siblings share one.
 private func runtime(_ family: ChatFamily) -> String {
     switch family {
-    case .gemma4, .gemma4Unified: "gemma4"
+    case .gemma4, .gemma4Unified, .medGemma2E4B, .medGemma2A4B: "gemma4"
     case .lfm2, .lfm2A1B, .lfm2VL: "lfm2"
-    case .q35, .q35VL, .q38: "qwen"
+    case .q35, .q35VL, .q38, .qwen4, .bonsai25: "qwen"
     default: family.rawValue
     }
 }
@@ -31,14 +31,14 @@ private func routing(_ capability: MereRunCommandCapability) throws -> MereRunCa
             #expect(runtime(detected) == runtime(contract), "\(model): detected \(detected), listed \(contract)")
             #expect(NativeChatRuntime.commandFamily(modelID: model) == contract, "\(model)")
             switch contract {
-            case .gemma4, .gemma4Unified:
-                #expect(Gemma4Resources.supportsVision(modelSpec: model) == (contract == .gemma4Unified), "\(model)")
+            case .gemma4, .gemma4Unified, .medGemma2E4B, .medGemma2A4B:
+                #expect(Gemma4Resources.supportsVision(modelSpec: model) == (contract != .gemma4), "\(model)")
             case .lfm2, .lfm2A1B, .lfm2VL:
                 let vision = [LFM2Resources.visionModelId, LFM2Resources.visionBF16ModelId].contains(model)
                 #expect(vision == (contract == .lfm2VL), "\(model)")
                 // The one checkpoint the runtime loads a text adapter on.
                 #expect((model == LFM2Resources.defaultModelId) == (contract == .lfm2A1B), "\(model)")
-            case .q35, .q35VL, .q38:
+            case .q35, .q35VL, .q38, .qwen4, .bonsai25:
                 #expect(Q35Resources.profile(for: model) != nil, "\(model) has no Qwen profile")
                 #expect(Q35Resources.isQ38ModelId(model) == (contract == .q38), "\(model)")
             default:
@@ -55,7 +55,7 @@ private func routing(_ capability: MereRunCommandCapability) throws -> MereRunCa
         return ModelFamilyIdentifier.identify(capabilityID: "text.chat", model: model, invocation: invocation)
     }
     let cases: [(String, MereRunModelIdentification?)] = [
-        ("TEXT-CHAT-GEMMA4-NANO", .managedModel("text-chat-gemma4-nano")),
+        ("TEXT-CHAT-GEMMA4-NANO", .managedModel("text-chat-gemma4-e4b-bf16")),
         // A Gemma 4 id the contract does not list may be the unified vision checkpoint.
         ("google/gemma-4-custom", .family("gemma4-unified")),
         ("acme/Inkling-Small-SFT", .family("inkling")),
@@ -77,9 +77,9 @@ private func routing(_ capability: MereRunCommandCapability) throws -> MereRunCa
 /// Router agreement for training: the trainer the command selects, and its default targets.
 @Test func textTrainLoRADetectorsAgreeWithTheContractForEveryListedModel() throws {
     let capability = MereRunCapabilityCatalog.textTrainLoRA
-    let targets = try #require(capability.options.first { $0.flag == "--target-modules" })
     for family in try routing(capability).families {
-        let defaultTargets = targets.familyRules.first { $0.family == family.id }?.defaultValue
+        let targets = try #require(capability.options(forFamily: family.id).first { $0.flag == "--target-modules" })
+        let defaultTargets = targets.defaultValue
         for model in family.models {
             let options = TextLoRATrainingOptions(data: "", output: "", model: model)
             #expect(try options.resolvedTrainingFamily().contractFamily.rawValue == family.id, "\(model)")
@@ -132,8 +132,7 @@ private func routing(_ capability: MereRunCommandCapability) throws -> MereRunCa
     }
 }
 
-/// Linux picks its chat default by memory and accelerator among candidates that span families;
-/// Core's chooser answers the gate with one of the contract's candidates on every machine.
+/// Core's chooser answers the gate with one of the contract's candidates for the input and platform.
 @Test func theTextChatDefaultIsOneOfTheContractsCandidatesOnEveryMachine() throws {
     let rules = try routing(MereRunCapabilityCatalog.textChat).defaultModels
     for gigabytes in [8, 16, 24, 32, 64, 128] {
@@ -143,9 +142,11 @@ private func routing(_ capability: MereRunCommandCapability) throws -> MereRunCa
                 physicalMemoryBytes: memory, processorName: "test", isAppleSiliconMac: !isLinux, isLinux: isLinux
             )
             let platform = isLinux ? "linux" : "macos"
-            let chosen = TextChatDefaultModel.id(on: machine, linuxCUDA: cuda)
-            let rule = try #require(rules.first { $0.applies(on: platform) })
-            #expect(rule.models.contains(chosen), "\(platform) \(gigabytes) GB cuda=\(cuda): \(chosen)")
+            for forAudio in [false, true] {
+                let chosen = TextChatDefaultModel.id(on: machine, linuxCUDA: cuda, forAudio: forAudio)
+                let rule = try #require(rules.first { $0.applies(on: platform) && (forAudio || $0.whenAny.isEmpty) })
+                #expect(rule.models.contains(chosen), "\(platform) \(gigabytes) GB cuda=\(cuda) audio=\(forAudio): \(chosen)")
+            }
         }
     }
     let linux = try #require(rules.first { $0.applies(on: "linux") })
@@ -168,11 +169,11 @@ private func routing(_ capability: MereRunCommandCapability) throws -> MereRunCa
     #expect(NativeChatRuntime.commandFamily(modelID: root.path) == .kolibri)
     #expect(NativeChatRuntime.commandFamily(modelID: KolibriResources.mixedModelID) == .kolibri)
     let runtime = try NativeChatRuntime.command(modelID: root.path, modelPath: nil)
-    guard case .textChatKolibri(_, let selectedRoot) = runtime else {
+    guard runtime.generator(as: KolibriGenerator.self) != nil else {
         Issue.record("A local Kolibri directory must select its native runtime")
         return
     }
-    #expect(selectedRoot == root.path)
+    #expect(runtime.modelPath == root.path)
     let invocation = MereRunCommandInvocation(capability: MereRunCapabilityCatalog.textChat, arguments: ["--model", root.path])
     #expect(ModelFamilyIdentifier.identify(capabilityID: "text.chat", model: root.path, invocation: invocation) == .family("kolibri"))
     let report = MereRunCapabilityCatalog.textChat.resolutionReport(invocation) { model in

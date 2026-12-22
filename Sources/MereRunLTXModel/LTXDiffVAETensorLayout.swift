@@ -45,26 +45,39 @@ func ltxDiffVAENeighborhoodMask(
     return MLX.where(visible, zero, negativeInfinity).reshaped(1, 1, queryCount, referenceCount)
 }
 
-func ltxDiffVAEAbsoluteRoPE(_ input: MLXArray) -> MLXArray {
+func ltxDiffVAEAbsoluteRoPE(_ input: MLXArray, frameOffset: Int = 0, useMetal: Bool = true) -> MLXArray {
     let split = [16, 24, 24]
     let axes = [1, 2, 3]
-    var chunks: [MLXArray] = []
-    var offset = 0
+    var frequencies: [MLXArray] = []
     for index in 0..<3 {
         let dimension = split[index]
-        let positions = MLXArray(0..<input.dim(axes[index])).asType(.float32)
+        let start = index == 0 ? frameOffset : 0
+        let positions = MLXArray(start..<(start + input.dim(axes[index]))).asType(.float32)
         let exponents = MLXArray(Array(stride(from: 0, to: dimension, by: 2))).asType(.float32)
             / MLXArray(Float(dimension))
         let inverse = exp(-MLXArray(Float(Foundation.log(Double(10_000)))) * exponents)
         var angleShape = [1, 1, 1, 1, 1, dimension / 2]
         angleShape[axes[index]] = positions.dim(0)
         let angles = (positions.reshaped(-1, 1) * inverse.reshaped(1, -1)).reshaped(angleShape)
+        frequencies += [MLX.cos(angles), MLX.sin(angles)]
+    }
+
+    #if os(macOS) || os(iOS) || os(tvOS) || os(visionOS)
+    if useMetal, input.dtype == .bfloat16, input.dim(5) == 64, input.size <= Int(UInt32.max),
+       Device.defaultDevice().deviceType == .gpu,
+       ProcessInfo.processInfo.environment["MERERUN_LTX_DIFFVAE_ATTENTION"] != "mlx" {
+        return LTXDiffVAERotation.apply(input, frequencies: frequencies)
+    }
+    #endif
+    var chunks: [MLXArray] = []
+    var offset = 0
+    for (index, dimension) in split.enumerated() {
         let source = input[0..., 0..., 0..., 0..., 0..., offset..<(offset + dimension)]
         let pairs = source.reshaped(source.dim(0), source.dim(1), source.dim(2), source.dim(3), source.dim(4), dimension / 2, 2)
         let even = pairs[0..., 0..., 0..., 0..., 0..., 0..., 0].asType(.float32)
         let odd = pairs[0..., 0..., 0..., 0..., 0..., 0..., 1].asType(.float32)
-        let cosine = MLX.cos(angles)
-        let sine = MLX.sin(angles)
+        let cosine = frequencies[2 * index]
+        let sine = frequencies[2 * index + 1]
         chunks.append(
             MLX.stacked(
                 [even * cosine - odd * sine, even * sine + odd * cosine],
@@ -183,3 +196,49 @@ func ltxDiffVAETimestepEmbedding(_ timestep: MLXArray) -> MLXArray {
 func ltxDiffVAESiLU(_ input: MLXArray) -> MLXArray {
     input * MLX.sigmoid(input)
 }
+
+#if os(macOS) || os(iOS) || os(tvOS) || os(visionOS)
+private enum LTXDiffVAERotation {
+    static func apply(_ input: MLXArray, frequencies: [MLXArray]) -> MLXArray {
+        kernel(
+            [input] + frequencies,
+            template: [
+                ("Frames", input.dim(1)), ("Height", input.dim(2)),
+                ("Width", input.dim(3)), ("Heads", input.dim(4)),
+            ],
+            grid: (input.size / 2, 1, 1),
+            threadGroup: (256, 1, 1),
+            outputShapes: [input.shape],
+            outputDTypes: [.bfloat16]
+        )[0]
+    }
+
+    // Rotate the 8 temporal, 12 vertical and 12 horizontal pairs directly.
+    // Keep the two Float32 products rounded separately, as in the MLX graph.
+    private static let kernel = MLXFast.metalKernel(
+        name: "mere_ltx_diffvae_rotary",
+        inputNames: ["x", "ct", "st", "ch", "sh", "cw", "sw"],
+        outputNames: ["y"],
+        source: """
+            #pragma clang fp contract(off)
+            uint i = thread_position_in_grid.x;
+            uint pair = i % 32;
+            uint token = i / (32 * Heads);
+            float c, s;
+            if (pair < 8) {
+                uint index = ((token / (Width * Height)) % Frames) * 8 + pair;
+                c = ct[index]; s = st[index];
+            } else if (pair < 20) {
+                uint index = (token / Width % Height) * 12 + pair - 8;
+                c = ch[index]; s = sh[index];
+            } else {
+                uint index = token % Width * 12 + pair - 20;
+                c = cw[index]; s = sw[index];
+            }
+            float a = x[2 * i], b = x[2 * i + 1];
+            y[2 * i] = bfloat16_t(a * c - b * s);
+            y[2 * i + 1] = bfloat16_t(a * s + b * c);
+        """
+    )
+}
+#endif

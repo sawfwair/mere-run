@@ -1,5 +1,15 @@
 import Foundation
 
+public struct Trellis2CheckpointComponentManifest: Codable, Equatable, Sendable {
+    public let name: String
+    public let repository: String
+    public let revision: String
+    public let relativePath: String
+    public let byteCount: Int64
+    public let sha256: String
+    public let license: String
+}
+
 public struct Trellis2Checkpoint: Hashable, Sendable {
     public let modelID: String
     public let rootURL: URL
@@ -42,9 +52,7 @@ public struct Trellis2Checkpoint: Hashable, Sendable {
         self.textureDecoderURL = root.appendingPathComponent(
             "ckpts/tex_dec_next_dc_f16c32_fp16.safetensors"
         )
-        self.sparseStructureDecoderURL = root.appendingPathComponent(
-            "dependencies/trellis-image-large/ckpts/ss_dec_conv3d_16l8_fp16.safetensors"
-        )
+        self.sparseStructureDecoderURL = root.appendingPathComponent(Trellis2Resources.structureDecoderPin.filename)
         self.dinoV3URL = root.appendingPathComponent("dependencies/dinov3/model.safetensors")
     }
 }
@@ -96,19 +104,21 @@ public enum Trellis2Resources {
         ]
     )
 
+    static let structureDecoderMount = MountedHubFallbackConfig(
+        destinationPath: "dependencies/trellis-image-large",
+        hubFallback: HubFallbackConfig(
+            repoId: sparseStructureRepository,
+            revision: sparseStructureRevision,
+            patterns: [
+                "README.md",
+                "ckpts/ss_dec_conv3d_16l8_fp16.json",
+                "ckpts/ss_dec_conv3d_16l8_fp16.safetensors",
+            ]
+        )
+    )
+
     public static let mountedHubFallbacks = [
-        MountedHubFallbackConfig(
-            destinationPath: "dependencies/trellis-image-large",
-            hubFallback: HubFallbackConfig(
-                repoId: sparseStructureRepository,
-                revision: sparseStructureRevision,
-                patterns: [
-                    "README.md",
-                    "ckpts/ss_dec_conv3d_16l8_fp16.json",
-                    "ckpts/ss_dec_conv3d_16l8_fp16.safetensors",
-                ]
-            )
-        ),
+        structureDecoderMount,
         MountedHubFallbackConfig(
             destinationPath: "dependencies/dinov3",
             hubFallback: HubFallbackConfig(
@@ -124,6 +134,13 @@ public enum Trellis2Resources {
             )
         ),
     ]
+
+    // FLiTo's LiTo voxel head uses this same 16³ → 64³ decoder.
+    static let structureDecoderPin = ModelArtifactPin(
+        filename: "dependencies/trellis-image-large/ckpts/ss_dec_conv3d_16l8_fp16.safetensors",
+        byteCount: 147_591_972,
+        sha256: "1c76d4a40519aa2d711cc263a8404105231ac26db31d946bed48b84fee79009a"
+    )
 
     static let artifactPins = [
         ModelArtifactPin(
@@ -151,11 +168,7 @@ public enum Trellis2Resources {
             byteCount: 948_458_812,
             sha256: "97ea69addea2ecd9312910f5f548234665eef51c088386180b7cd5b258645e3c"
         ),
-        ModelArtifactPin(
-            filename: "dependencies/trellis-image-large/ckpts/ss_dec_conv3d_16l8_fp16.safetensors",
-            byteCount: 147_591_972,
-            sha256: "1c76d4a40519aa2d711cc263a8404105231ac26db31d946bed48b84fee79009a"
-        ),
+        structureDecoderPin,
         ModelArtifactPin(
             filename: "dependencies/dinov3/model.safetensors",
             byteCount: 1_212_559_808,

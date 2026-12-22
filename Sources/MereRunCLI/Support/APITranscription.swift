@@ -28,7 +28,7 @@ enum APITranscription {
                 )
             )
         }
-        return try await services.transcribe(resolved, recording: recording)
+        return try await services.transcribe(resolved, recording: recording, releaseAfterUse: options.releaseAfterUse)
     }
 
     private static func resolveModel(

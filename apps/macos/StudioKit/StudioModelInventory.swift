@@ -2,11 +2,13 @@ import Foundation
 
 package struct StudioModelCatalogMetadata: Decodable, Equatable {
     package let id: String
+    package var aliases: [String]? = nil
     package let title: String
     package let summary: String
     package let minimumUnifiedMemoryGB: Int
     package let recommendedUnifiedMemoryGB: Int
     package let supported: Bool
+    package let blockedOnlyByMemory: Bool?
     package let reasons: [String]
     package let estimatedDownloadBytes: Int64?
     package let sourceRepository: String?
@@ -39,6 +41,7 @@ package enum StudioModelCatalogParser {
                 size: row.size,
                 usageTerms: row.usageTerms,
                 title: metadata.title,
+                aliases: metadata.aliases ?? [],
                 summary: metadata.summary,
                 estimatedDownloadBytes: metadata.estimatedDownloadBytes,
                 minimumUnifiedMemoryGB: metadata.minimumUnifiedMemoryGB,

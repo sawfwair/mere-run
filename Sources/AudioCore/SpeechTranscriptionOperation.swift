@@ -27,6 +27,9 @@ public struct SpeechTranscriptionPlan: Sendable, Hashable, Codable {
         guard request.maxTokens > 0 else {
             throw SpeechTranscriptionIssue("invalid_max_tokens", "Maximum transcription tokens must be positive.")
         }
+        if request.cohere != nil, decision.backend != .cohere {
+            throw SpeechTranscriptionIssue("model_backend_mismatch", "Cohere options require the Cohere backend.")
+        }
         if request.sov != nil, decision.backend != .sov {
             throw SpeechTranscriptionIssue("model_backend_mismatch", "SOV instruction and draft options require the SOV backend.")
         }
@@ -62,6 +65,11 @@ public struct SpeechTranscriptionIssue: Error, LocalizedError, Sendable, Equatab
 
 /// Supplies a native generator or borrows one from a resident runtime pool.
 public protocol SpeechTranscriptionExecutor: Sendable {
+    func transcribeCohere(
+        request: ASRRequest, modelID: String, modelPath: String?,
+        progressHandler: (@Sendable (ASRProgress) -> Void)?
+    ) async throws -> ASRResult
+
     func transcribeSOV(
         request: ASRRequest, modelID: String, modelPath: String?,
         progressHandler: (@Sendable (ASRProgress) -> Void)?
@@ -90,6 +98,13 @@ public protocol SpeechTranscriptionExecutor: Sendable {
 }
 
 extension SpeechTranscriptionExecutor {
+    public func transcribeCohere(
+        request: ASRRequest, modelID: String, modelPath: String?,
+        progressHandler: (@Sendable (ASRProgress) -> Void)?
+    ) async throws -> ASRResult {
+        throw SpeechTranscriptionIssue("unsupported_backend", "This executor does not provide Cohere Transcribe 2.")
+    }
+
     public func transcribeSOV(
         request: ASRRequest, modelID: String, modelPath: String?,
         progressHandler: (@Sendable (ASRProgress) -> Void)?
@@ -159,6 +174,9 @@ public enum SpeechTranscriptionOperation {
             }
             let result: ASRResult
             switch plan.decision.backend {
+            case .cohere:
+                result = try await executor.transcribeCohere(
+                    request: plan.request, modelID: plan.modelID, modelPath: plan.modelPath, progressHandler: progress)
             case .sov:
                 result = try await executor.transcribeSOV(
                     request: plan.request, modelID: plan.modelID, modelPath: plan.modelPath, progressHandler: progress)

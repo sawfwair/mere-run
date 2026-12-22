@@ -78,7 +78,11 @@ package enum StudioModelNaming {
         "clip": "CLIP", "t5": "T5", "mmdit": "MMDiT", "dit": "DiT", "sdxl": "SDXL", "sam": "SAM",
         "3d": "3D", "hd": "HD", "sfx": "SFX", "ai": "AI", "gguf": "GGUF", "mlx": "MLX",
         "ace": "ACE", "q4": "Q4", "q8": "Q8", "fp8": "FP8", "bf16": "BF16", "int4": "INT4",
-        "int8": "INT8", "triposr": "TripoSR", "trellis2": "TRELLIS.2", "instantmesh": "InstantMesh"
+        "int8": "INT8", "triposr": "TripoSR", "trellis2": "TRELLIS.2", "instantmesh": "InstantMesh",
+        "flito": "FLiTo", "1step": "1-step", "4step": "4-step", "mfinit": "(MF init)", "dmdinit": "(DMD init)",
+        "flux2": "FLUX.2", "zimage": "Z-Image", "glm": "GLM", "nvfp4": "NVFP4", "4bit": "4-bit",
+        "8bit": "8-bit", "voicedesign": "VoiceDesign", "customvoice": "CustomVoice", "optiq": "OptiQ",
+        "gemma4": "Gemma 4", "e4b": "E4B", "qwen36": "Qwen3.6"
     ]
 
     /// Qualifiers that hyphenate onto the name they qualify, the way the model cards print them:
@@ -112,7 +116,13 @@ package struct StudioModelTitles: Equatable, Sendable {
     private let byID: [String: String]
 
     package init(rows: [StudioModelInventoryRow] = []) {
-        byID = Dictionary(rows.compactMap { row in row.title.map { (row.id, $0) } }, uniquingKeysWith: { first, _ in first })
+        var names = Dictionary(rows.compactMap { row in row.title.map { (row.id, $0) } }, uniquingKeysWith: { first, _ in first })
+        for row in rows {
+            for alias in row.aliases where names[alias] == nil {
+                names[alias] = row.title
+            }
+        }
+        byID = names
     }
 
     package subscript(id: String) -> String? {
@@ -138,6 +148,7 @@ package struct StudioModelInventoryRow: Identifiable, Equatable {
     package let size: String
     package let usageTerms: StudioModelUsageTerms?
     package let title: String?
+    package let aliases: [String]
     package let summary: String?
     package let estimatedDownloadBytes: Int64?
 
@@ -162,6 +173,7 @@ package struct StudioModelInventoryRow: Identifiable, Equatable {
         size: String,
         usageTerms: StudioModelUsageTerms?,
         title: String? = nil,
+        aliases: [String] = [],
         summary: String? = nil,
         estimatedDownloadBytes: Int64? = nil,
         minimumUnifiedMemoryGB: Int? = nil,
@@ -182,6 +194,7 @@ package struct StudioModelInventoryRow: Identifiable, Equatable {
         self.size = size
         self.usageTerms = usageTerms
         self.title = title
+        self.aliases = aliases
         self.summary = summary
         self.estimatedDownloadBytes = estimatedDownloadBytes
         self.minimumUnifiedMemoryGB = minimumUnifiedMemoryGB
@@ -195,6 +208,10 @@ package struct StudioModelInventoryRow: Identifiable, Equatable {
         self.sharedBytes = sharedBytes
         self.externalBytes = externalBytes
         self.contextWindow = contextWindow
+    }
+
+    package func matchesModelID(_ modelID: String) -> Bool {
+        id == modelID || aliases.contains(modelID)
     }
 
     package var isInstalled: Bool {

@@ -21,11 +21,6 @@ package struct UnlimitedOCRVision {
     }
 
     package func page(global: MLXArray, tiles: [MLXArray], columns: Int, rows: Int) -> MLXArray {
-        func withNewlines(_ features: MLXArray, height: Int, width: Int) -> MLXArray {
-            let hidden = features.dim(-1)
-            let newline = broadcast(weights.tensor("model.image_newline"), to: [height, 1, hidden])
-            return concatenated([features.reshaped(height, width, hidden), newline], axis: 1).reshaped(-1, hidden)
-        }
         let globalFeatures = withNewlines(encode(global), height: 16, width: 16)
         var pieces: [MLXArray] = []
         if !tiles.isEmpty {
@@ -39,6 +34,12 @@ package struct UnlimitedOCRVision {
         let output = concatenated(pieces, axis: 0)
         eval(output)
         return output
+    }
+
+    package func withNewlines(_ features: MLXArray, height: Int, width: Int) -> MLXArray {
+        let hidden = features.dim(-1)
+        let newline = broadcast(weights.tensor("model.image_newline"), to: [height, 1, hidden])
+        return concatenated([features.reshaped(height, width, hidden), newline], axis: 1).reshaped(-1, hidden)
     }
 
     private func sam(_ pixels: MLXArray, trace: ((String, MLXArray) -> Void)?,
@@ -116,7 +117,7 @@ package struct UnlimitedOCRVision {
         let v = qkv[2]
         let relH = Self.relativePositions(weights.tensor(path + ".rel_pos_h"), size: height)
         let relW = Self.relativePositions(weights.tensor(path + ".rel_pos_w"), size: width)
-        // Global SAM attention has 4096 rows. Chunking bounds relative-bias memory.
+        // Chunk queries to bound the relative-bias memory at both global image sizes.
         var pieces: [MLXArray] = []
         for start in stride(from: 0, to: seq, by: 64) {
             let end = min(start + 64, seq)

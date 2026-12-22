@@ -3,7 +3,7 @@ import Foundation
 public extension ManagedModelSpec {
     var usesPinnedGeometryArtifacts: Bool {
         switch validationKind {
-        case .moge2, .videoDepthAnything, .depthAnything3, .tripoSR, .instantMesh, .trellis2:
+        case .moge2, .videoDepthAnything, .depthAnything3, .tripoSR, .instantMesh, .trellis2, .flito:
             true
         default:
             false
@@ -98,14 +98,14 @@ public extension ManagedModelSpec {
             if direct.isEmpty {
                 return base
             }
-            let nested = base.appendingPathComponent(id, isDirectory: true)
+            let nested = MereRunModelPaths.modelDir(id, in: base, fileManager: fileManager)
             return missingPathsWithoutNormalization(in: nested, fileManager: fileManager).isEmpty ? nested : base
         case .parakeetNested:
             let direct = missingPathsWithoutNormalization(in: base, fileManager: fileManager)
             if direct.isEmpty {
                 return base
             }
-            let nested = base.appendingPathComponent(id, isDirectory: true)
+            let nested = MereRunModelPaths.modelDir(id, in: base, fileManager: fileManager)
             return missingPathsWithoutNormalization(in: nested, fileManager: fileManager).isEmpty ? nested : base
         }
     }
@@ -118,9 +118,28 @@ public extension ManagedModelSpec {
     }
 
     private func missingPathsWithoutNormalization(in rootURL: URL, fileManager: FileManager = .default) -> [URL] {
-        switch validationKind {
+        switch validationKind.known {
+        case .kandinskyImageSR:
+            return KandinskyImageSRResources.files.map { rootURL.appending(path: $0) }.filter {
+                var directory: ObjCBool = false
+                return !fileManager.fileExists(atPath: $0.path, isDirectory: &directory) || directory.boolValue
+            }
+        case .mingDesignLayer:
+            return MingDesignLayerResources.missingFiles(in: rootURL, fileManager: fileManager)
         case .flux1:
             return Flux1Resources(rootURL: rootURL).validate(fileManager: fileManager)
+        case .nemotronImage:
+            let files: [String]
+            if id == ManagedModelID.nemotronImageQ6.rawValue || id == ManagedModelID.nemotronImageQ8.rawValue {
+                let native = fileManager.fileExists(atPath: rootURL.appending(path: "backbone.embeddings.safetensors").path)
+                files = native ? NemotronImageResources.supportFiles + NemotronImageQuantization.files : NemotronImageCommunityPack.files
+            } else {
+                files = NemotronImageResources.files
+            }
+            return files.map { rootURL.appending(path: $0) }.filter {
+                var directory: ObjCBool = false
+                return !fileManager.fileExists(atPath: $0.path, isDirectory: &directory) || directory.boolValue
+            }
         case .miniMaxH3Image:
             return MiniMaxH3ImageResources(rootURL: rootURL).validate(fileManager: fileManager)
         case .flux3:
@@ -148,12 +167,27 @@ public extension ManagedModelSpec {
                 }
             }
             return missing
+        case .ideogram46:
+            return Ideogram46Resources(root: rootURL, mlx8Bit: id == Ideogram46Resources.mlx8BitModelID)
+                .missingFiles(fileManager: fileManager)
         case .ideogram4SDNQ:
             return Ideogram4Resources(rootURL: rootURL).validate(fileManager: fileManager)
         case .gemma4:
             return Gemma4Resources(rootURL: rootURL).validate(fileManager: fileManager)
+        case .sovOmni:
+            return SOVOmniResources.missingFiles(
+                root: rootURL, fileManager: fileManager, requireMixed: id == SOVOmniResources.mixedModelID
+            )
         case .inkling2:
-            return Inkling2Resources.missingFiles(root: rootURL, fileManager: fileManager)
+            return Inkling2Resources.missingFiles(
+                root: rootURL,
+                isBase: id == Inkling2Resources.miniBaseModelID,
+                requiresDraft: id == Inkling2Resources.miniModelID || id == Inkling2Resources.miniQ8HeadModelID,
+                requiresSpeedDraft: id == Inkling2Resources.miniModelID,
+                fileManager: fileManager
+            )
+        case .nemoChonk:
+            return NemoChonkResources.missingFiles(root: rootURL, fileManager: fileManager)
         case .flint:
             return FlintResources.missingFiles(root: rootURL, quantized: id == FlintResources.modelID, fileManager: fileManager)
         case .diffusionGemma:
@@ -162,12 +196,19 @@ public extension ManagedModelSpec {
                 requireVision: true
             )
         case .gemma4Unified:
-            return Gemma4Resources(rootURL: rootURL).validate(
-                fileManager: fileManager,
-                requireUnifiedProcessor: true
-            )
+            let resources = Gemma4Resources(rootURL: rootURL)
+            var missing = resources.validate(fileManager: fileManager, requireUnifiedProcessor: true)
+            if Gemma4Resources.isMedGemma2(id) {
+                for url in [resources.modelIndexURL, resources.processorConfigURL, resources.chatTemplateURL]
+                    where !missing.contains(url) && !fileManager.fileExists(atPath: url.path) {
+                    missing.append(url)
+                }
+            }
+            return missing
         case .gemma4MTPAssistant:
             return Gemma4MTPResources(rootURL: rootURL).validate(fileManager: fileManager)
+        case .gemma4AcousticProjector:
+            return Gemma4AcousticProjectorResources(rootURL: rootURL).validate(fileManager: fileManager)
         case .laguna:
             return LagunaResources.missingTargetFiles(rootURL: rootURL, fileManager: fileManager)
         case .lagunaDFlash:
@@ -175,6 +216,11 @@ public extension ManagedModelSpec {
         case .q35:
             let resources = Q35Resources(rootURL: rootURL)
             var missing = resources.validate(fileManager: fileManager)
+            if id == Q35Resources.bonsai25ModelId {
+                missing += Q35Resources.bonsai25SupplementalFiles
+                    .map { rootURL.appendingPathComponent($0) }
+                    .filter { !fileManager.fileExists(atPath: $0.path) }
+            }
             if id == Q35Resources.q38TwentySevenB4BitModelId {
                 missing.append(contentsOf: resources.validateQ38MTPComponent(fileManager: fileManager))
                 missing.append(contentsOf: resources.validateQ38VisionComponent(fileManager: fileManager))
@@ -196,6 +242,9 @@ public extension ManagedModelSpec {
             return Q35Resources(rootURL: rootURL).validateOrnith35BMTPCompanion(
                 fileManager: fileManager
             )
+        case .lfm3:
+            let resources = id == LFM3Resources.vision.id ? LFM3Resources.vision : LFM3Resources.text
+            return resources.missingPaths(in: rootURL, fileManager: fileManager)
         case .lfm2:
             return LFM2Resources(rootURL: rootURL).validate(
                 fileManager: fileManager,
@@ -209,6 +258,11 @@ public extension ManagedModelSpec {
             )
         case .inkling:
             return InklingResources.validate(rootURL: rootURL, fileManager: fileManager)
+        case .museGlimmer where id == MuseGlimmerResources.glimmer15ModelId,
+             .museGlimmerAssistant where id == MuseGlimmerResources.glimmer15AssistantId:
+            return MuseGlimmerResources(rootURL: rootURL).missingPackedFiles(
+                assistant: validationKind == .museGlimmerAssistant, fileManager: fileManager
+            )
         case .museGlimmer:
             return MuseGlimmerResources(rootURL: rootURL).validate(fileManager: fileManager)
         case .museGlimmerAssistant:
@@ -258,8 +312,19 @@ public extension ManagedModelSpec {
             return Self.invalidPinnedArtifacts(pin.artifacts, in: rootURL, fileManager: fileManager)
         case .trellis2:
             return Trellis2Resources.validate(rootURL: rootURL, fileManager: fileManager)
+        case .flito:
+            guard let variant = FLiToVariant(modelID: id) else { return [rootURL] }
+            return Self.invalidPinnedArtifacts(variant.artifacts, in: rootURL, fileManager: fileManager)
         case .qwen3TTS:
             return Self.missingQwen3TTSPaths(in: rootURL, fileManager: fileManager)
+        case .fishRealtimeATD, .fishRealtimeThinker:
+            let files = FishRealtimeResources.files(atd: validationKind == .fishRealtimeATD)
+            return Self.missingFiles(files, in: rootURL, fileManager: fileManager)
+        case .dialogDCN17B, .dialogDCN17BSmall:
+            let variant = validationKind == .dialogDCN17BSmall ? "imperceptible" : "faithful"
+            return Self.missingFiles(DialogDCNResources.requiredFiles(variant: variant), in: rootURL, fileManager: fileManager)
+        case .haru4B:
+            return Self.missingFiles(HaruResources.files, in: rootURL, fileManager: fileManager)
         case .drama3TTS:
             return Drama3Resources.missingFiles(root: rootURL, fileManager: fileManager)
         case .phononTTS:
@@ -278,6 +343,8 @@ public extension ManagedModelSpec {
             return Self.missingParakeetPaths(in: rootURL, fileManager: fileManager)
         case .sovTranscribe, .sovTranscribeDFlash:
             return SOVTranscribeResources.missingFiles(root: rootURL, draft: validationKind == .sovTranscribeDFlash, fileManager: fileManager)
+        case .cohereTranscribe:
+            return Self.missingFiles(CohereASRResources.files, in: rootURL, fileManager: fileManager)
         case .nemotronTranscribe:
             return NemotronTranscribeResources.missingFiles(modelID: id, root: rootURL, fileManager: fileManager)
         case .whistle:
@@ -304,10 +371,14 @@ public extension ManagedModelSpec {
             return Qwen3VLEmbeddingResources(rootURL: rootURL).validate(fileManager: fileManager)
         case .laya:
             return LayaCatalog.validate(root: rootURL, modelID: id, fileManager: fileManager)
+        case .nemotronDecision:
+            return NemotronDecisionCatalog.invalidResources(root: rootURL, includeWeights: true)
         case .d1:
             return D1Catalog.validate(root: rootURL, modelID: id, fileManager: fileManager)
+        case .clairic:
+            return ClairicCatalog.validate(root: rootURL, fileManager: fileManager)
         case .clef:
-            return ClefCatalog.validate(root: rootURL, fileManager: fileManager)
+            return ClefCatalog.validate(root: rootURL, modelID: id, fileManager: fileManager)
         case .gliner25Decide:
             return GLiNERCatalog.validate(root: rootURL, fileManager: fileManager)
         case .privacyFilter:
@@ -324,6 +395,8 @@ public extension ManagedModelSpec {
             return Self.missingLightOnOCRPaths(in: rootURL, fileManager: fileManager)
         case .unlimitedOCR:
             return UnlimitedOCRResources.missingFiles(root: rootURL, fileManager: fileManager)
+        case .unlimitedSVG:
+            return UnlimitedSVGResources.missingFiles(root: rootURL, fileManager: fileManager)
         case .aceStep:
             return Self.missingACEStepPaths(modelID: id, in: rootURL, fileManager: fileManager)
         case .aceStepLM:
@@ -337,6 +410,8 @@ public extension ManagedModelSpec {
                 .filter { !fileManager.fileExists(atPath: $0.path) }
         case .sheetSage2:
             return SheetSage2Resources(rootURL: rootURL).validate(fileManager: fileManager)
+        case .magentaRT3:
+            return MagentaRT3Resources(rootURL: rootURL).validate(fileManager: fileManager)
         case .magentaRT2:
             return Self.missingMagentaRT2Paths(modelID: id, in: rootURL, fileManager: fileManager)
         case .muScriptor:
@@ -346,6 +421,11 @@ public extension ManagedModelSpec {
                 return resources.validate(fileManager: fileManager)
             }
             if let resources = try? MelBandRoFormerResources(rootURL: rootURL, modelID: id) {
+                return resources.validate(fileManager: fileManager)
+            }
+            return [rootURL]
+        case .deformer:
+            if let resources = try? DeFormerResources(rootURL: rootURL, modelID: id) {
                 return resources.validate(fileManager: fileManager)
             }
             return [rootURL]
@@ -411,6 +491,14 @@ public extension ManagedModelSpec {
 
     func validationMessages(in rootURL: URL, fileManager: FileManager = .default) -> [String] {
         switch validationKind {
+        case .nemoChonk:
+            do {
+                try NemoChonkResources.validate(root: rootURL)
+                return []
+            } catch { return [error.localizedDescription] }
+        case .lfm3:
+            let resources = id == LFM3Resources.vision.id ? LFM3Resources.vision : LFM3Resources.text
+            return resources.validationMessages(in: rootURL, fileManager: fileManager)
         case .embeddingGemma2CoreML:
             let missing = missingPaths(in: rootURL, fileManager: fileManager)
             guard missing.isEmpty else { return missing.map { "Missing required file: \($0.path)" } }
@@ -467,6 +555,11 @@ public extension ManagedModelSpec {
                 pin.artifacts,
                 in: normalized,
                 fileManager: fileManager
+            )
+        case .flito:
+            guard let variant = FLiToVariant(modelID: id) else { return ["Unknown FLiTo model \(id)."] }
+            return Self.pinnedArtifactValidationMessages(
+                variant.artifacts, in: normalizedRootURL(rootURL, fileManager: fileManager), fileManager: fileManager
             )
         case .trellis2:
             return Trellis2Resources.validationMessages(
@@ -619,6 +712,9 @@ public extension ManagedModelSpec {
             ).validate(fileManager: fileManager).map {
                 "Missing required DreamX causal MLX file: \($0.path)"
             }
+        case .magentaRT3:
+            return MagentaRT3Resources(rootURL: normalizedRootURL(rootURL, fileManager: fileManager))
+                .validate(fileManager: fileManager).map { "Missing required Magenta RT3 file: \($0.path)" }
         case .magentaRT2:
             return Self.missingMagentaRT2Paths(
                 modelID: id,
@@ -639,6 +735,14 @@ public extension ManagedModelSpec {
                 return resources.validationMessages(fileManager: fileManager)
             }
             return ["Unsupported managed RoFormer model id: \(id)"]
+        case .deformer:
+            if let resources = try? DeFormerResources(
+                rootURL: normalizedRootURL(rootURL, fileManager: fileManager),
+                modelID: id
+            ) {
+                return resources.validationMessages(fileManager: fileManager)
+            }
+            return ["Unsupported managed DeFormer model id: \(id)"]
         case .apBWE:
             return APBWEResources(
                 rootURL: normalizedRootURL(rootURL, fileManager: fileManager)

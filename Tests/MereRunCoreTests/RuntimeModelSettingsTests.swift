@@ -3,6 +3,29 @@ import XCTest
 @testable import MereRunCore
 
 final class RuntimeModelSettingsTests: XCTestCase {
+    func testLegacySettingsApplyToBothSpellingsWithoutOverwritingNewSettings() throws {
+        let root = try makeTemporaryDirectory()
+        defer { try? FileManager.default.removeItem(at: root) }
+        let store = RuntimeModelSettingsStore(url: root.appendingPathComponent("settings.json"))
+        let old = "text-chat-gemma4-turbo"
+        let id = ManagedModelID.gemma4Turbo.rawValue
+        let previous = RuntimeModelSettings(alias: "assistant", pinned: true)
+        var document = RuntimeModelSettingsDocument(models: [old: previous])
+        let original = try JSONEncoder().encode(document)
+        try original.write(to: store.url)
+        XCTAssertEqual(try store.settings(for: id), previous)
+        XCTAssertEqual(try store.settings(for: old), previous)
+        XCTAssertEqual(try store.resolveModelID(aliasOrID: "assistant", defaultModelID: "other"), id)
+        XCTAssertEqual(try Data(contentsOf: store.url), original)
+
+        let current = RuntimeModelSettings(alias: "current")
+        document.models[id] = current
+        try JSONEncoder().encode(document).write(to: store.url)
+        XCTAssertEqual(try store.load().models, [id: current])
+        try store.writeSettings(RuntimeModelSettings(), for: old)
+        XCTAssertTrue(try store.load().models.isEmpty)
+    }
+
     func testSettingsRoundTripAndAliasResolution() throws {
         let root = try makeTemporaryDirectory()
         defer { try? FileManager.default.removeItem(at: root) }

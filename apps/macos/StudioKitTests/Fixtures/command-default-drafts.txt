@@ -42,8 +42,10 @@ geoOlmoEarth	outputPath	~/Documents/mere.run/Earth/olmoearth-embeddings-<stamp>.
 geoTessera	json	true
 geoTessera	outputPath	~/Documents/mere.run/Earth/tessera-embeddings-<stamp>.safetensors
 imageDatasetDiscover	json	true
+imageDecompose	model	image-ming-design-layer
+imageDecompose	outputPath	~/Documents/mere.run/Image/decompose-into-layers-<stamp>
 imageGenerate	maxSequenceLength	512
-imageGenerate	model	image-zimage-nano
+imageGenerate	model	image-zimage-turbo-4bit
 imageGenerate	outputPath	~/Pictures/mere.run/Image/generate-or-edit-<stamp>.png
 imageGenerate	prompt	a ceramic coffee mug in soft morning light
 imageReconstruct3D	model	image-3d-triposr
@@ -64,11 +66,13 @@ imageTrainLoRA	maxSequenceLength	512
 imageTrainLoRA	model	image-krea2-raw
 imageTrainLoRA	outputPath	~/Documents/mere.run/Image/train-lora-<stamp>.safetensors
 imageTrainLoRA	steps	1000
+imageUpscale	model	image-kandinsky-imagesr-2
+imageUpscale	outputPath	~/Pictures/mere.run/Image/upscale-image-<stamp>.png
 imageValidate	backend	all
 imageValidate	outputPath	~/Documents/mere.run/Image/validate-image-stack-<stamp>
 imageVisualizeRun	port	8787
 modelBenchmark	contextSize	16384
-modelBenchmark	model	text-chat-q36-nano
+modelBenchmark	model	text-chat-qwen36-35b-a3b-optiq-4bit
 modelBenchmark	temperature	0.0
 modelBenchmarkAPIWorkload	json	true
 modelBenchmarkChat	json	true
@@ -93,12 +97,12 @@ modelBenchmarkVLM	benchmarkDataset	synthetic-vqa-v1
 modelBenchmarkVLM	json	true
 modelBenchmarkVLM	outputPath	~/Documents/mere.run/Models/vision-language-benchmark-<stamp>
 modelGarbageCollect	json	true
-modelInfo	model	image-zimage-nano
+modelInfo	model	image-zimage-turbo-4bit
 modelLocationList	json	true
 modelOptimize	json	true
 modelOptimize	model	video-minimax-h3-fl2va-mlx
-modelPull	model	image-zimage-nano
-modelRemove	model	image-zimage-nano
+modelPull	model	image-zimage-turbo-4bit
+modelRemove	model	image-zimage-turbo-4bit
 modelRepairManifests	force	true
 modelRepairManifests	json	true
 modelRuntimeGet	json	true
@@ -106,8 +110,12 @@ modelRuntimeGet	model	text-chat-gemma4-12b-4bit
 modelRuntimeSet	json	true
 modelRuntimeSet	model	text-chat-gemma4-12b-4bit
 modelStorage	json	true
-musicAnalyze	model	music-acestep
-musicGenerate	model	music-acestep
+musicACE	outputPath	~/Music/mere.run/Music/ace-music-<stamp>.wav
+musicACEServe	outputPath	~/Documents/mere.run/Server/ace-music-server-<stamp>
+musicAccompany	model	music-magenta-rt3-base
+musicAccompany	outputPath	~/Music/mere.run/Music/accompany-music-<stamp>.wav
+musicAnalyze	model	music-acestep-1.5-turbo
+musicGenerate	model	music-acestep-1.5-turbo
 musicGenerate	outputPath	~/Music/mere.run/Music/generate-music-<stamp>.wav
 musicGenerate	prompt	upbeat electronic groove
 musicGenerate	steps	8
@@ -118,10 +126,10 @@ musicRealtime	prompt	warm ambient pads with a slow build
 musicSeparate	audioDType	Optional("float16")
 musicSeparate	model	music-separate-bs-roformer-viperx-1297
 musicSeparate	outputPath	~/Documents/mere.run/Music/separate-or-restore-<stamp>
-musicServe	model	music-acestep
+musicServe	model	music-acestep-1.5-turbo
 musicServe	port	8081
 musicTrainAdapter	alpha	16.0
-musicTrainAdapter	model	music-acestep
+musicTrainAdapter	model	music-acestep-1.5-turbo
 musicTrainAdapter	outputPath	~/Documents/mere.run/Music/train-music-adapter-<stamp>.safetensors
 musicTrainAdapter	rank	8
 musicTrainAdapter	seed	42
@@ -147,7 +155,6 @@ musicYue2Synthesize	model	music-yue2
 musicYue2Synthesize	outputPath	~/Documents/mere.run/Music/synthesize-yue2-latents-<stamp>
 musicYue2Transcribe	model	music-sheetsage2
 musicYue2Transcribe	outputPath	~/Documents/mere.run/Music/transcribe-music-to-score-<stamp>
-openWebui	host	0.0.0.0
 openWebui	model	text-chat-gemma4-12b-4bit
 pluginDoctor	prompt	mere-runpod
 pluginInfo	json	true
@@ -178,7 +185,10 @@ sfxVideo	durationSeconds	8.0
 sfxVideo	model	sfx-woosh-dvflow-8s
 sfxVideo	outputPath	~/Music/mere.run/Sound/video-foley-<stamp>.wav
 sfxVideo	prompt	footsteps on gravel
-speechDiarize	model	speech-diarization-sortformer
+speechConverse	model	speech-haru-4b
+speechConverse	outputPath	~/Music/mere.run/Chat/haru-conversation-<stamp>.wav
+speechDecide	model	speech-dialog-dcn-1-7b-coreml
+speechDiarize	model	speech-diarization-sortformer-4spk-v2.1
 speechDiarize	outputPath	~/Documents/mere.run/Audio/diarize-speakers-<stamp>.json
 speechDiarize	quiet	true
 speechDiarize	speechDiarizationFormat	Optional("json")
@@ -187,7 +197,8 @@ speechDiarize	speechDiarizationMinDuration	Optional(0.25)
 speechDiarize	speechDiarizationThreshold	Optional(0.5)
 speechDiarizeLive	model	speech-diarization-nemotron3
 speechProfileCreate	prompt	Narration profile
-speechSynthesize	model	speech-tts-qwen3-nano
+speechRealtime	model	speech-fish-realtime1-mini-atd
+speechSynthesize	model	speech-tts-qwen3-1.7b-voicedesign
 speechSynthesize	outputPath	~/Music/mere.run/Voice/synthesize-<stamp>.wav
 speechSynthesize	prompt	Hello from mere.run.
 speechSynthesize	secondaryText	A calm female voice with clear pronunciation
@@ -246,18 +257,17 @@ videoDubIt	prompt	the speaker performs on a rain-lit street
 videoDubIt	seed	42
 videoDubIt	width	768
 videoExportLatents	height	512
-videoExportLatents	model	video-ltx-av
+videoExportLatents	model	video-ltx2-distilled-bf16
 videoExportLatents	outputPath	~/Documents/mere.run/Video/export-video-latents-<stamp>.safetensors
 videoExportLatents	prompt	a cinematic drone flythrough over snowy mountains
 videoExportLatents	seed	42
 videoExportLatents	width	768
 videoGenerate	cfgScale	5.0
-videoGenerate	height	512
 videoGenerate	model	video-ltx25-full-bf16
 videoGenerate	outputPath	~/Pictures/mere.run/Video/generate-video-<stamp>.mp4
 videoGenerate	prompt	a cinematic drone flythrough over snowy mountains
 videoGenerate	steps	40
-videoGenerate	width	768
+videoGenerate	width	1536
 videoPrepareMasks	model	vision-segment-sam31
 videoPrepareMasks	outputPath	~/Documents/mere.run/Video/prepare-scail-2-masks-<stamp>
 videoRetake	model	video-ltx25-distilled-bf16
@@ -265,7 +275,7 @@ videoRetake	outputPath	~/Pictures/mere.run/Video/retake-video-<stamp>.mp4
 videoRetake	prompt	continue the performance with natural synchronized motion
 videoRetake	seed	42
 videoRetake	steps	30
-videoSession	model	video-ltx23-full-mlx
+videoSession	model	video-ltx25-full-bf16
 visionCaption	maxTokens	96
 visionCaption	outputPath	~/Documents/mere.run/Vision/caption-<stamp>
 visionCaption	prompt	Write a short, concrete caption describing the image for LoRA training. Avoid fluff.
@@ -298,13 +308,16 @@ visionGeometryMultiview	outputPath	~/Documents/mere.run/3D/multi-view-geometry-<
 visionGround	model	vision-ground-falcon-perception
 visionGround	outputPath	~/Pictures/mere.run/Vision/ground-objects-<stamp>.png
 visionGround	prompt	a person
+visionImageTo3DFLiTo	model	image-3d-flito-1step
+visionImageTo3DFLiTo	outputPath	~/Documents/mere.run/3D/flito-gaussian-splats-<stamp>
+visionImageTo3DFLiTo	seed	42
 visionImageTo3DIdol	outputPath	~/Documents/mere.run/3D/idol-gaussian-splats-<stamp>
 visionImageTo3DIdol	seed	42
 visionImageTo3DIdol	steps	50
 visionInspect	prompt	Describe this image.
 visionOCR	backend	lighton
 visionOCR	maxTokens	4096
-visionOCR	model	vision-ocr-lighton
+visionOCR	model	vision-ocr-lighton-3-1b
 visionOCR	outputPath	~/Documents/mere.run/Vision/ocr-<stamp>
 visionOCR	temperature	0.2
 visionSegment	model	vision-segment-sam31
@@ -315,5 +328,9 @@ visionTrack	outputPath	~/Pictures/mere.run/Vision/track-video-<stamp>.mp4
 visionTrackLive	model	vision-segment-sam31
 visionTrackLive	outputPath	~/Pictures/mere.run/Vision/track-camera-<stamp>.mp4
 visionTrackLive	prompt	a person
+visionVectorize	maxTokens	30000
+visionVectorize	model	vision-vectorize-unlimited-svg
+visionVectorize	outputPath	~/Pictures/mere.run/Vision/vectorize-image-<stamp>.svg
+visionVectorize	temperature	0.0
 worldServe	model	video-dreamx-world-5b-ar-mlx
 worldServe	port	8791

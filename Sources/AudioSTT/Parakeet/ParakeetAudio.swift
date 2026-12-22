@@ -26,7 +26,9 @@ public final class ParakeetAudioPreprocessor {
 
     private let fftPlan: RealFFTPlan
     private let fftWindow: [Float]
+    private let centeredFFTWindow: [Float]
     private let melFilterMatrix: [Float]
+    private let slaneyMelFilterMatrix: [Float]
 
     public init(config: ParakeetPreprocessorConfig) throws {
         self.config = config
@@ -47,11 +49,26 @@ public final class ParakeetAudioPreprocessor {
             fftWindow[index] = window[index]
         }
         self.fftWindow = fftWindow
+
+        var centeredWindow = [Float](repeating: 0, count: config.nFFT)
+        let copyCount = min(config.winLength, config.nFFT)
+        let leftPad = (config.nFFT - copyCount) / 2
+        for index in 0..<copyCount {
+            centeredWindow[leftPad + index] = window[index]
+        }
+        self.centeredFFTWindow = centeredWindow
+
         self.melFilterMatrix = Self.createMelFilterbank(
             nMels: config.features,
             nFFT: config.nFFT,
             sampleRate: config.sampleRate,
             normalize: config.normalize
+        ).flatMap { $0 }
+        self.slaneyMelFilterMatrix = Self.createMelFilterbank(
+            nMels: config.features,
+            nFFT: config.nFFT,
+            sampleRate: config.sampleRate,
+            normalize: "slaney"
         ).flatMap { $0 }
     }
 
@@ -103,6 +120,63 @@ public final class ParakeetAudioPreprocessor {
         }
 
         return MLXArray(flat).reshaped(1, frames, config.features)
+    }
+
+    /// NeMo / mlx-audio parity log-mel frontend (center-padded window, constant zero-pad STFT,
+    /// Slaney-normalized filterbank, `2^-24` log guard, unbiased per-feature normalization, BF16).
+    /// Matches the feature extraction used to train Gemma 4 acoustic prefix projectors.
+    public func acousticLogMelSpectrogram(from audio: [Float]) -> MLXArray {
+        let preprocessed = applyPaddingAndPreemphasis(audio)
+        let padCount = config.nFFT / 2
+        let padded = [Float](repeating: 0, count: padCount)
+            + preprocessed
+            + [Float](repeating: 0, count: padCount)
+        let frames = max(1, 1 + (padded.count - config.nFFT) / max(1, config.hopLength))
+
+        var frameBuffer = [Float](repeating: 0, count: config.nFFT)
+        let frequencyCount = config.nFFT / 2 + 1
+        var transposedSpectra = [Float](repeating: 0, count: frequencyCount * frames)
+
+        for frameIndex in 0..<frames {
+            let start = frameIndex * config.hopLength
+            let availableSamples = min(config.nFFT, max(0, padded.count - start))
+            for index in 0..<availableSamples {
+                frameBuffer[index] = padded[start + index] * centeredFFTWindow[index]
+            }
+            if availableSamples < config.nFFT {
+                for index in availableSamples..<config.nFFT {
+                    frameBuffer[index] = 0
+                }
+            }
+
+            let magnitudes = fftPlan.powerSpectrum(frameBuffer)
+            for frequency in 0..<frequencyCount {
+                transposedSpectra[frequency * frames + frameIndex] = magnitudes[frequency]
+            }
+        }
+
+        var mel = [Float](repeating: 0, count: config.features * frames)
+        multiplyFilterbank(
+            slaneyMelFilterMatrix,
+            by: transposedSpectra,
+            frequencyCount: frequencyCount,
+            frameCount: frames,
+            result: &mel
+        )
+        let logGuard: Float = 1.0 / 16_777_216.0 // 2^-24
+        for index in mel.indices {
+            mel[index] = logf(max(mel[index], 0) + logGuard)
+        }
+        normalize(&mel, frameCount: frames, unbiasedPerFeature: true)
+
+        var flat = [Float](repeating: 0, count: frames * config.features)
+        for t in 0..<frames {
+            for f in 0..<config.features {
+                flat[t * config.features + f] = mel[f * frames + t]
+            }
+        }
+
+        return MLXArray(flat).reshaped(1, frames, config.features).asType(.bfloat16)
     }
 
     private func applyPaddingAndPreemphasis(_ audio: [Float]) -> [Float] {
@@ -173,10 +247,11 @@ public final class ParakeetAudioPreprocessor {
         #endif
     }
 
-    private func normalize(_ mel: inout [Float], frameCount: Int) {
+    private func normalize(_ mel: inout [Float], frameCount: Int, unbiasedPerFeature: Bool = false) {
         guard !mel.isEmpty, frameCount > 0 else { return }
 
         if config.normalize == "per_feature" {
+            let varianceDenom = Float(unbiasedPerFeature ? max(frameCount - 1, 1) : frameCount)
             for feature in 0..<config.features {
                 let start = feature * frameCount
                 let end = start + frameCount
@@ -184,7 +259,7 @@ public final class ParakeetAudioPreprocessor {
                 let variance = mel[start..<end].reduce(0) { partial, value in
                     let difference = value - mean
                     return partial + difference * difference
-                } / Float(frameCount)
+                } / varianceDenom
                 let std = sqrt(max(variance, 0)) + 1e-5
 
                 for index in start..<end {

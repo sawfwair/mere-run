@@ -42,6 +42,7 @@ struct StudioTaskWorkspace: View {
     @State private var highlightedCardID: UUID?
     @State private var newResultID: UUID?
     @State private var isDropTargeted = false
+    @State private var showsLayerBoxes = false
     /// A batch some of whose files can't run, waiting on the user's answer.
     @State private var pendingBatch: StudioBatchReview?
 
@@ -118,9 +119,19 @@ struct StudioTaskWorkspace: View {
                     onKeep: { library.setFavorite(id: $0.id, isFavorite: !$0.isStarred) }, onUseSettings: useSettings)
                 .id(compared.map(\.id))
             } else if let selection = focusedResult, let item = library.items.first(where: { $0.id == selection.itemID }) {
-                StudioResultWorkspaceView(item: item, url: selection.url, items: library.items,
-                    onClose: { focusedResult = nil; promptFocused = true }, onVary: vary,
-                    onSave: saveOutput, onContinue: { _, _, _ in })
+                if item.templateID == .imageDecompose {
+                    StudioLayerResultView(
+                        item: item, selectedURL: selection.url,
+                        onClose: { focusedResult = nil; promptFocused = true }, onSave: saveOutput,
+                        onMove: { url, offset in library.setLayerOffset(offset, for: url, in: item.id) },
+                        onExport: { composition, format in exportComposition(composition, as: format, input: item.inputURL) }
+                    )
+                    .id(item.id)
+                } else {
+                    StudioResultWorkspaceView(item: item, url: selection.url, items: library.items,
+                        onClose: { focusedResult = nil; promptFocused = true }, onVary: vary,
+                        onSave: saveOutput, onContinue: { _, _, _ in })
+                }
             } else {
                 canvas
             }
@@ -128,6 +139,16 @@ struct StudioTaskWorkspace: View {
             if focusedResult == nil && comparedItems == nil {
                 if let batch = runner?.activeBatch(for: task) {
                     StudioBatchStatusBar(progress: batch, onStop: { runner?.stopBatch(batch.group) })
+                }
+                if task == .imageDecompose, !draft.primaryInputPath.isBlank {
+                    HStack {
+                        Spacer()
+                        Button { showsLayerBoxes = true } label: {
+                            Label(draft.text("--box").isBlank ? "Draw boxes" : "Edit boxes", systemImage: "rectangle.dashed")
+                        }
+                        .buttonStyle(.mereSecondary)
+                    }
+                    .padding(.horizontal, 24)
                 }
                 composer
             }
@@ -165,20 +186,17 @@ struct StudioTaskWorkspace: View {
             }
             .ignoresSafeArea()
         }
-        .dropDestination(for: URL.self) { urls, _ in
+        .onDrop(of: [.fileURL], isTargeted: $isDropTargeted) { providers in
             // A file dropped anywhere on the canvas lands in the first well slot that takes it.
-            var next = draft
-            guard next.attach(dropped: urls, slots: next.slots(source: scopeSource)) else { return false }
-            draft = next
-            error = nil
-            return true
-        } isTargeted: { targeted in
-            withAnimation(MereRunTheme.Motion.quick) {
-                isDropTargeted = targeted && !draft.slots(source: scopeSource).isEmpty
+            StudioFileDrop.receive(providers) { urls in
+                var next = draft
+                guard next.attach(dropped: urls, slots: next.slots(source: scopeSource)) else { return }
+                draft = next
+                error = nil
             }
         }
         .overlay {
-            if isDropTargeted {
+            if isDropTargeted, !draft.slots(source: scopeSource).isEmpty {
                 RoundedRectangle(cornerRadius: MereRunTheme.Radius.xl)
                     .strokeBorder(MereRunTheme.accent, style: StrokeStyle(lineWidth: 2, dash: [8, 6]))
                     .padding(8)
@@ -186,11 +204,25 @@ struct StudioTaskWorkspace: View {
                     .transition(.opacity)
             }
         }
+        .animation(MereRunTheme.Motion.quick, value: isDropTargeted)
         .onPasteCommand(of: [.fileURL, .image, .audio]) { _ in
             // The canvas takes a paste the way it takes a drop: into the first slot that fits.
             StudioAttachmentPaste.paste(into: &draft, slots: draft.slots(source: scopeSource), allowsText: false)
         }
         .studioBatchConfirmation($pendingBatch, onRun: runBatch)
+        .sheet(isPresented: $showsLayerBoxes) {
+            StudioLayerBoxEditor(
+                url: URL(fileURLWithPath: draft.primaryInputPath), initialBoxes: draft.text("--box")
+            ) { boxes in
+                var next = draft
+                next.form["--box"] = boxes.isEmpty ? .unset : .text(boxes)
+                if !boxes.isEmpty {
+                    next.form["--prompt"] = .unset
+                    next.form["--num-layers"] = .unset
+                }
+                draft = next
+            }
+        }
     }
 
     var body: some View {
@@ -242,7 +274,12 @@ struct StudioTaskWorkspace: View {
 
     @ViewBuilder
     private var canvas: some View {
-        if let archetype = task.analyzeArchetype {
+        if draft.templateID == .videoRetake, !draft.text("--source").isBlank,
+           feedCards.isEmpty, !readiness.blocksRun, activePullJob == nil,
+           StudioOutputFileKind.classify(URL(fileURLWithPath: draft.text("--source"))) == .video {
+            StudioSourceMovie(url: URL(fileURLWithPath: draft.text("--source")))
+                .frame(maxWidth: .infinity, maxHeight: .infinity).padding(24)
+        } else if let archetype = task.analyzeArchetype {
             StudioAnalyzeCanvas(
                 archetype: archetype,
                 presentation: presentation,
@@ -273,12 +310,14 @@ struct StudioTaskWorkspace: View {
     }
 
     private var composer: some View {
-        // Like a generation in the prompt workspace, a run in flight keeps Run available (the
-        // next one queues) and has Cancel on its card; only a conversation turn shows Stop.
-        StudioTaskComposer(
+        let _ = jobMonitor.generation
+        let job = runner?.currentJob(for: task)
+        let liveAccompaniment = task == .musicAccompany && job?.state.isRunning == true
+            && job?.request.configuration.arguments.contains("--live") == true
+        return StudioTaskComposer(
             task: task,
             draft: draftBinding,
-            isRunning: false,
+            isRunning: liveAccompaniment,
             queuedCount: queuedCount,
             readiness: readiness,
             modelInventory: models.rows,
@@ -528,6 +567,18 @@ struct StudioTaskWorkspace: View {
             try StudioFileExport.copy(url, to: destination)
         } catch {
             self.error = "Couldn't save \(url.lastPathComponent). \(error.localizedDescription)"
+        }
+    }
+
+    private func exportComposition(_ composition: StudioLayerComposition, as format: StudioLayerExportFormat, input: URL?) {
+        let name = input?.deletingPathExtension().lastPathComponent ?? "composition"
+        guard let destination = StudioFilePanels.saveFile(
+            title: "Export composition", suggestedName: "\(name)-edited.\(format.rawValue)", allowedContentTypes: [format.contentType]
+        ) else { return }
+        do {
+            try format.data(for: composition).write(to: destination, options: .atomic)
+        } catch {
+            self.error = "Couldn't export \(format.rawValue.uppercased()). \(error.localizedDescription)"
         }
     }
 

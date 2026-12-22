@@ -35,6 +35,7 @@ struct StudioTaskComposer: View {
     @Environment(\.studioLibraryItems) private var libraryItems
 
     @State private var editingChip: String?
+    @State private var retakeMediaIssue: String?
 
     private enum Metrics {
         static let outerInsets = EdgeInsets(top: 12, leading: 24, bottom: 20, trailing: 24)
@@ -44,7 +45,11 @@ struct StudioTaskComposer: View {
         static let sendDiameter: CGFloat = 32
     }
 
-    private var slots: [StudioAttachmentSlot] { draft.slots(source: scopeSource) }
+    private var slots: [StudioAttachmentSlot] {
+        let slots = draft.slots(source: scopeSource)
+        guard draft.templateID == .videoRetake, draft.form["--enhance-prompt"].flag != true else { return slots }
+        return slots.filter { $0.storage != .flag("--prompt-enhancer-model-root") }
+    }
     private var presentation: StudioTaskPresentation { task.presentation }
     private var promptField: StudioTaskPromptField? { draft.capability.flatMap(StudioTaskSchema.promptField) }
     private var essentials: [StudioContractField<StudioTaskDraft>] {
@@ -58,6 +63,9 @@ struct StudioTaskComposer: View {
         VStack(alignment: .leading, spacing: Metrics.rowSpacing) {
             if !slots.isEmpty {
                 attachmentWell
+            }
+            if draft.templateID == .videoRetake {
+                StudioRetakeEditor(form: $draft.form, mediaIssue: $retakeMediaIssue)
             }
             if showsPrompt, promptField != nil {
                 promptEntry
@@ -141,7 +149,10 @@ struct StudioTaskComposer: View {
 
     private var chipStrip: some View {
         HStack(alignment: .center, spacing: 6) {
-            ForEach(essentials.filter { field in !operations.contains { $0.id == field.flag } }) { field in
+            ForEach(essentials.filter { field in
+                if draft.templateID == .videoRetake && ["--start-time", "--end-time"].contains(field.flag) { return false }
+                return !operations.contains { $0.id == field.flag }
+            }) { field in
                 chip(for: field)
             }
             // A command that reads its checkpoints from folders picks them in the inspector.
@@ -157,7 +168,7 @@ struct StudioTaskComposer: View {
             }
             // A batch already runs once per file; variations of a batch are not offered.
             if let onRunVariations, slots.batchRunCount(in: draft) == nil {
-                StudioVariationsRunButton(isEnabled: sendEnabled, disabledReason: readiness.message(titles: titles), run: onRunVariations)
+                StudioVariationsRunButton(isEnabled: sendEnabled, disabledReason: blockedReason ?? "", run: onRunVariations)
             }
             if isRunning { stopButton } else { sendButton }
         }
@@ -254,7 +265,7 @@ struct StudioTaskComposer: View {
     private var sendButton: some View {
         if let count = slots.batchRunCount(in: draft) {
             StudioBatchRunButton(count: count, isEnabled: sendEnabled,
-                                 blockedReason: readiness.blocksRun ? readiness.message(titles: titles) : nil, action: onRun)
+                                 blockedReason: blockedReason, action: onRun)
         } else {
             singleSendButton
         }
@@ -272,12 +283,17 @@ struct StudioTaskComposer: View {
         }
         .buttonStyle(.plain)
         .disabled(!sendEnabled)
-        .help(readiness.blocksRun ? readiness.message(titles: titles) : "Run (⌘↩)")
+        .help(blockedReason ?? "Run (⌘↩)")
         .accessibilityLabel("Run")
-        .accessibilityHint(readiness.blocksRun ? readiness.message(titles: titles) : "")
+        .accessibilityHint(blockedReason ?? "")
     }
 
-    private var sendEnabled: Bool {
-        !readiness.blocksRun
+    private var blockedReason: String? {
+        if readiness.blocksRun { return readiness.message(titles: titles) }
+        guard draft.templateID == .videoRetake else { return nil }
+        if draft.text("--source").isBlank { return "Choose the clip to retake." }
+        return draft.form.retakeIssue ?? retakeMediaIssue
     }
+
+    private var sendEnabled: Bool { blockedReason == nil }
 }

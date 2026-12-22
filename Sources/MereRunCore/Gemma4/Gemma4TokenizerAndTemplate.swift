@@ -11,6 +11,7 @@ public final class Gemma4TokenizerAndTemplate: @unchecked Sendable {
     let canonicalChatTemplateVariant: Gemma4CanonicalChatTemplate.Variant?
 
     private let chatTemplateOverride: String?
+    private let audioChatTemplateOverride: String?
 
     public convenience init(
         tokenizer: any Tokenizer,
@@ -26,6 +27,7 @@ public final class Gemma4TokenizerAndTemplate: @unchecked Sendable {
             turnTokenId: turnTokenId,
             toolCallEndTokenId: toolCallEndTokenId,
             chatTemplateOverride: nil,
+            audioChatTemplateOverride: nil,
             canonicalChatTemplateVariant: nil
         )
     }
@@ -37,6 +39,7 @@ public final class Gemma4TokenizerAndTemplate: @unchecked Sendable {
         turnTokenId: Int?,
         toolCallEndTokenId: Int?,
         chatTemplateOverride: String?,
+        audioChatTemplateOverride: String?,
         canonicalChatTemplateVariant: Gemma4CanonicalChatTemplate.Variant?
     ) {
         self.tokenizer = tokenizer
@@ -45,13 +48,16 @@ public final class Gemma4TokenizerAndTemplate: @unchecked Sendable {
         self.turnTokenId = turnTokenId
         self.toolCallEndTokenId = toolCallEndTokenId
         self.chatTemplateOverride = chatTemplateOverride
+        self.audioChatTemplateOverride = audioChatTemplateOverride
         self.canonicalChatTemplateVariant = canonicalChatTemplateVariant
     }
 
     public static func load(
         from rootURL: URL,
         maxLengthOverride: Int? = nil,
-        hubApi: HubApi = .shared
+        hubApi: HubApi = .shared,
+        useCheckpointTemplate: Bool = false,
+        useCheckpointAudioTemplate: Bool = false
     ) async throws -> Gemma4TokenizerAndTemplate {
         let canonicalTemplate = try Gemma4CanonicalChatTemplate.override(for: rootURL)
         let tokenizer = try await AutoTokenizer.from(modelFolder: rootURL, hubApi: hubApi)
@@ -68,13 +74,19 @@ public final class Gemma4TokenizerAndTemplate: @unchecked Sendable {
             maxLength = maxLengthOverride ?? 131_072
         }
 
+        let templateFile = rootURL.appending(path: "chat_template.jinja")
+        let audioTemplate = useCheckpointAudioTemplate && FileManager.default.fileExists(atPath: templateFile.path)
+            ? try String(contentsOf: templateFile, encoding: .utf8) : nil
         return Gemma4TokenizerAndTemplate(
             tokenizer: tokenizer,
             maxLength: maxLength,
             eosTokenId: tokenizer.eosTokenId,
             turnTokenId: tokenizer.convertTokenToId("<turn|>"),
             toolCallEndTokenId: tokenizer.convertTokenToId("<tool_call|>"),
-            chatTemplateOverride: canonicalTemplate?.template,
+            chatTemplateOverride: useCheckpointTemplate
+                ? try String(contentsOf: templateFile, encoding: .utf8)
+                : canonicalTemplate?.template,
+            audioChatTemplateOverride: audioTemplate,
             canonicalChatTemplateVariant: canonicalTemplate?.variant
         )
     }
@@ -85,15 +97,18 @@ public final class Gemma4TokenizerAndTemplate: @unchecked Sendable {
         addGenerationPrompt: Bool = true,
         includeThinking: Bool,
         maxLength: Int,
-        truncate: Bool = true
+        truncate: Bool = true,
+        renderAudio: Bool = false,
+        includeAudioVideo: Bool = false
     ) throws -> [Int] {
-        let renderedMessages = Self.renderMessages(messages)
+        let renderedMessages = Self.renderMessages(messages, renderAudio: renderAudio, includeAudioVideo: includeAudioVideo)
+        let template = renderAudio ? audioChatTemplateOverride ?? chatTemplateOverride : chatTemplateOverride
 
         let toolSpecs: [ToolSpec]? = tools?.isEmpty == false ? tools!.map { $0.toToolSpec() } : nil
 
         var encoded = try tokenizer.applyChatTemplate(
             messages: renderedMessages,
-            chatTemplate: chatTemplateOverride.map { .literal($0) },
+            chatTemplate: template.map { .literal($0) },
             addGenerationPrompt: addGenerationPrompt,
             truncation: false,
             maxLength: nil,
@@ -124,19 +139,35 @@ public final class Gemma4TokenizerAndTemplate: @unchecked Sendable {
         [eosTokenId, turnTokenId].compactMap { $0 }
     }
 
-    public func stopTokenIds(withTools: Bool) -> [Int] {
-        var ids = stopTokenIds
-        if withTools, let tcEnd = toolCallEndTokenId {
+    public func stopTokenIds(withTools: Bool, parallelToolCalls: Bool = false) -> [Int] {
+        Self.stopTokenIds(
+            eosTokenId: eosTokenId,
+            turnTokenId: turnTokenId,
+            toolCallEndTokenId: toolCallEndTokenId,
+            withTools: withTools,
+            parallelToolCalls: parallelToolCalls
+        )
+    }
+
+    public static func stopTokenIds(
+        eosTokenId: Int?,
+        turnTokenId: Int?,
+        toolCallEndTokenId: Int?,
+        withTools: Bool,
+        parallelToolCalls: Bool = false
+    ) -> [Int] {
+        var ids = [eosTokenId, turnTokenId].compactMap { $0 }
+        if withTools, !parallelToolCalls, let tcEnd = toolCallEndTokenId {
             ids.append(tcEnd)
         }
         return ids
     }
 
-    static func renderMessages(_ messages: [ChatMessage]) -> [Message] {
-        messages.map(renderMessage)
+    static func renderMessages(_ messages: [ChatMessage], renderAudio: Bool = false, includeAudioVideo: Bool = false) -> [Message] {
+        messages.map { renderMessage($0, renderAudio: renderAudio, includeAudioVideo: includeAudioVideo) }
     }
 
-    private static func renderMessage(_ message: ChatMessage) -> Message {
+    private static func renderMessage(_ message: ChatMessage, renderAudio: Bool, includeAudioVideo: Bool) -> Message {
         var rendered: Message = [
             "role": message.role.rawValue,
         ]
@@ -177,14 +208,14 @@ public final class Gemma4TokenizerAndTemplate: @unchecked Sendable {
                         rendered["content"] = content
                     }
                 } else {
-                    rendered["content"] = renderContent(for: message)
+                    rendered["content"] = renderContent(for: message, renderAudio: renderAudio, includeAudioVideo: includeAudioVideo)
                 }
             }
             if let reasoningContent = message.reasoningContent, !reasoningContent.isEmpty {
                 rendered["reasoning_content"] = reasoningContent
             }
         case .tool:
-            rendered["content"] = renderContent(for: message)
+            rendered["content"] = renderContent(for: message, renderAudio: renderAudio, includeAudioVideo: includeAudioVideo)
             if let name = message.name, !name.isEmpty {
                 rendered["name"] = name
             }
@@ -192,20 +223,31 @@ public final class Gemma4TokenizerAndTemplate: @unchecked Sendable {
                 rendered["tool_call_id"] = toolCallID
             }
         default:
-            rendered["content"] = renderContent(for: message)
+            rendered["content"] = renderContent(for: message, renderAudio: renderAudio, includeAudioVideo: includeAudioVideo)
         }
 
         return rendered
     }
 
-    private static func renderContent(for message: ChatMessage) -> any Sendable {
-        if let imageURL = message.imageUrl, !imageURL.isEmpty {
+    private static func renderContent(for message: ChatMessage, renderAudio: Bool, includeAudioVideo: Bool) -> any Sendable {
+        if renderAudio, message.audioUrl != nil {
             return [
                 ["type": "text", "text": NativeChatTextContent.render(message)],
-                ["type": "image", "image_url": imageURL],
+                ["type": "audio"],
             ] as [[String: String]]
         }
-        return NativeChatTextContent.render(message)
+        let text = NativeChatTextContent.render(message)
+        var parts = [["type": "text", "text": text]]
+        if let imageURL = message.imageUrl, !imageURL.isEmpty {
+            parts.append(["type": "image", "image_url": imageURL])
+        }
+        if includeAudioVideo, let audioURL = message.audioUrl, !audioURL.isEmpty {
+            parts.append(["type": "audio", "audio_url": audioURL])
+        }
+        if includeAudioVideo, let videoURL = message.videoUrl, !videoURL.isEmpty {
+            parts.append(["type": "video", "video_url": videoURL])
+        }
+        return parts.count == 1 ? text : parts
     }
 
     private static func stripToolCalls(from text: String) -> String {

@@ -183,7 +183,7 @@ struct StudioAdaptersView: View {
                             } label: {
                                 HStack(spacing: 10) {
                                     Image(systemName: row.installed ? "checkmark.seal.fill" : "arrow.down.circle")
-                                        .foregroundStyle(row.installed ? MereRunTheme.green : MereRunTheme.accent)
+                                        .foregroundStyle(row.installed ? MereRunTheme.green : MereRunTheme.textMuted)
                                         .frame(width: 22)
                                     VStack(alignment: .leading, spacing: 3) {
                                         Text(row.title)
@@ -249,11 +249,11 @@ struct StudioAdaptersView: View {
                 Spacer()
                 Text(row.installed ? "Installed" : "Available")
                     .font(MereRunTheme.captionFont)
-                    .foregroundStyle(row.installed ? MereRunTheme.green : MereRunTheme.accent)
+                    .foregroundStyle(row.installed ? MereRunTheme.green : MereRunTheme.textMuted)
                     .padding(.horizontal, 9)
                     .padding(.vertical, 5)
                     .background {
-                        Capsule().fill((row.installed ? MereRunTheme.green : MereRunTheme.accent).opacity(0.13))
+                        Capsule().fill((row.installed ? MereRunTheme.green : MereRunTheme.textMuted).opacity(0.13))
                     }
             }
 

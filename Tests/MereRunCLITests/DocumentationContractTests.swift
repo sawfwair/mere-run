@@ -114,16 +114,60 @@ final class DocumentationContractTests: XCTestCase {
         }
     }
 
+    func testEveryPublicLeafAppearsInTheWrittenReference() throws {
+        let url = repositoryRoot.appendingPathComponent("docs/cli.md")
+        let document = try String(contentsOf: url, encoding: .utf8)
+        let treeEnd = try XCTUnwrap(document.range(of: Self.treeEnd))
+        let reference = document[treeEnd.upperBound...]
+        let entries = reference.matches(of: #/`(?:mere\.run )?([^`\n]+)`/#).map { $0.output.1 }
+
+        func check(_ commands: [CommandNode], prefix: String) {
+            for command in commands {
+                let path = prefix + command.name
+                if command.children.isEmpty {
+                    XCTAssertTrue(
+                        entries.contains { $0 == path || $0.hasPrefix(path + " ") },
+                        "Document `mere.run \(path)` in docs/cli.md outside the generated tree."
+                    )
+                } else {
+                    check(command.children, prefix: path + " ")
+                }
+            }
+        }
+        check(commandTree(), prefix: "")
+    }
+
+    func testProviderTrackerMapsEachModelToItsBundledGuide() throws {
+        let url = repositoryRoot.appendingPathComponent("docs/provider-prompting-guides.md")
+        let tracker = try String(contentsOf: url, encoding: .utf8)
+        var documented: [String] = []
+        for row in tracker.components(separatedBy: "<tr>").dropFirst() {
+            for match in row.matches(of: #/<code>([^<]+)</code>/#) {
+                let id = String(match.output.1)
+                let guide = try ModelGuideRegistry.guide(for: id)
+                XCTAssertTrue(row.contains("/Guides/\(guide.resourceName)\""), "Check the guide link for \(id)")
+                documented.append(id)
+            }
+        }
+        XCTAssertEqual(documented.sorted(), ManagedModelCatalog.allModelIDs.sorted())
+    }
+
+    private func markdownPaths(in directories: [String]) throws -> [String] {
+        var paths = ["README.md"]
+        for directory in directories {
+            let root = repositoryRoot.appendingPathComponent(directory)
+            let files = try FileManager.default.subpathsOfDirectory(atPath: root.path)
+            paths += files.filter { $0.hasSuffix(".md") }.map { "\(directory)/\($0)" }
+        }
+        return paths.sorted()
+    }
+
     func testDocumentedCommandInvocationsUseCurrentCommandTree() throws {
         let commands = commandTree()
-        let docsRoot = repositoryRoot.appendingPathComponent("docs")
-        let markdownFiles = try FileManager.default.subpathsOfDirectory(atPath: docsRoot.path)
-            .filter { $0.hasSuffix(".md") }
-            .sorted()
         var failures: [String] = []
 
-        for relativePath in markdownFiles {
-            let fileURL = docsRoot.appendingPathComponent(relativePath)
+        for relativePath in try markdownPaths(in: ["docs"]) {
+            let fileURL = repositoryRoot.appendingPathComponent(relativePath)
             let contents = try String(contentsOf: fileURL, encoding: .utf8)
             var inFence = false
             for (offset, lineValue) in contents.split(separator: "\n", omittingEmptySubsequences: false).enumerated() {
@@ -153,26 +197,22 @@ final class DocumentationContractTests: XCTestCase {
     /// model the command can't run, no option its runtime family rejects or ignores.
     func testDocumentedInvocationsOfManagedModelsPassTheCapabilityGate() throws {
         let managed = Set(ManagedModelCatalog.allModelIDs)
-        let roots = ["docs", "Sources/MereRunCLI/Guides", "skills"].map { repositoryRoot.appendingPathComponent($0) }
+        let directories = ["docs", "Sources/MereRunCLI/Guides", "skills"]
         var checked = 0
         var failures: [String] = []
-        for root in roots {
-            let markdownFiles = try FileManager.default.subpathsOfDirectory(atPath: root.path)
-                .filter { $0.hasSuffix(".md") }
-                .sorted()
-            for relativePath in markdownFiles {
-                let contents = try String(contentsOf: root.appendingPathComponent(relativePath), encoding: .utf8)
-                for (line, invocation) in fencedInvocations(in: contents) {
-                    let tokens = shellWords(invocation)
-                    let commandLine = Array(tokens.drop { $0 != "mere.run" }.dropFirst())
-                    guard commandLine.contains(where: managed.contains),
-                          let (_, report) = CLICapabilityGate.evaluate(commandLine: commandLine) else {
-                        continue
-                    }
-                    checked += 1
-                    for message in report.violations + report.warnings {
-                        failures.append("\(root.lastPathComponent)/\(relativePath):\(line): \(message)")
-                    }
+        for relativePath in try markdownPaths(in: directories) {
+            let fileURL = repositoryRoot.appendingPathComponent(relativePath)
+            let contents = try String(contentsOf: fileURL, encoding: .utf8)
+            for (line, invocation) in fencedInvocations(in: contents) {
+                let tokens = shellWords(invocation)
+                let commandLine = Array(tokens.drop { $0 != "mere.run" }.dropFirst())
+                guard commandLine.contains(where: managed.contains),
+                      let (_, report) = CLICapabilityGate.evaluate(commandLine: commandLine) else {
+                    continue
+                }
+                checked += 1
+                for message in report.violations + report.warnings {
+                    failures.append("\(relativePath):\(line): \(message)")
                 }
             }
         }

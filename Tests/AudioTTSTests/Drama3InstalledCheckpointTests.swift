@@ -31,6 +31,12 @@ final class Drama3InstalledCheckpointTests: XCTestCase {
         MLX.eval(decoded)
         XCTAssertEqual(decoded.size, 32 * Drama3Codec.samplesPerFrame)
         XCTAssertTrue(decoded.asArray(Float.self).allSatisfy { $0.isFinite })
+        let state = Drama3Codec.DecodeState()
+        let streamed = try stride(from: 0, to: 32, by: 7).map { start in
+            try codec.decode(codes.map { Array($0[start..<min(start + 7, 32)]) }, state: state)
+        }
+        let difference = MLX.abs(decoded - MLX.concatenated(streamed, axis: 0))
+        XCTAssertLessThan(MLX.max(difference).item(Float.self), 0.0001)
         try MLX.save(array: decoded, url: paths.evidence.appendingPathComponent("codec-native-decode.npy"))
         let samples = (0..<44_100).map { Float(0.1 * sin(Double($0) * 2 * .pi * 220 / 44_100)) }
         let encoded = try codec.encode(samples)

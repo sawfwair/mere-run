@@ -1,5 +1,6 @@
 import Foundation
 import MereRunContract
+import UniformTypeIdentifiers
 
 // MARK: - Speech templates
 
@@ -16,7 +17,7 @@ extension CommandCatalog {
             outputKind: .file("wav"),
             defaultPrompt: "Hello from mere.run.",
             defaultSecondaryText: "A calm female voice with clear pronunciation",
-            defaultModel: "speech-tts-qwen3-nano"
+            defaultModel: "speech-tts-qwen3-1.7b-voicedesign"
         ),
         CommandTemplate(
             id: .speechTranscribe,
@@ -35,7 +36,7 @@ extension CommandCatalog {
             systemImage: "person.2.fill",
             inputKind: .audio,
             outputKind: .file("json"),
-            defaultModel: "speech-diarization-sortformer"
+            defaultModel: "speech-diarization-sortformer-4spk-v2.1"
         ),
         CommandTemplate(id: .speechProfileList, category: .speech, title: "Voice profiles", subtitle: "List saved clone profiles", systemImage: "person.wave.2"),
         CommandTemplate(
@@ -63,6 +64,42 @@ extension CommandCatalog {
             title: "Live transcription",
             subtitle: "Stream microphone audio through live Qwen ASR",
             systemImage: "waveform.badge.mic"
+        ),
+        CommandTemplate(
+            id: .speechConverse,
+            category: .speech,
+            title: "Haru conversation",
+            subtitle: "Respond to spoken audio with Haru-4B",
+            systemImage: "waveform",
+            inputKind: .audio,
+            outputKind: .file("wav"),
+            defaultModel: "speech-haru-4b"
+        ),
+        CommandTemplate(
+            id: .speechRealtime,
+            category: .speech,
+            title: "Fish Realtime1-Mini",
+            subtitle: "Detect turns or answer a spoken question",
+            systemImage: "waveform.and.bubble.left",
+            inputKind: .audio,
+            defaultModel: "speech-fish-realtime1-mini-atd"
+        ),
+        CommandTemplate(
+            id: .speechDecide,
+            category: .speech,
+            title: "Audio decision (Dialog-DCN)",
+            subtitle: "Evaluate real-time turn, bystander, and tone questions on Apple Neural Engine",
+            systemImage: "waveform.badge.magnifyingglass",
+            inputKind: .audio,
+            defaultModel: "speech-dialog-dcn-1-7b-coreml"
+        ),
+        CommandTemplate(
+            id: .speechRoute,
+            category: .speech,
+            title: "Route recorded conversation",
+            subtitle: "Choose the compact path or SOV Mixed",
+            systemImage: "arrow.triangle.branch",
+            inputKind: .file([.json])
         ),
         CommandTemplate(
             id: .speechDiarizeLive,
@@ -102,6 +139,7 @@ extension CommandArguments {
         if !draft.language.isBlank, draft.language != "auto" { args.option(F.language, draft.language) }
         args.option(F.temperature, format(draft.temperature))
         if !draft.seed.isBlank { args.option(F.seed, draft.seed) }
+        if let limit = draft.speechMaxNewTokens { args.option(F.maxNewTokens, String(limit)) }
         if let scale = draft.speechCFGScale { args.option(F.cfgScale, format(scale)) }
         if draft.stream {
             args.flag(F.stream)
@@ -119,7 +157,6 @@ extension CommandArguments {
         if !draft.model.isBlank { args.option(F.model, draft.model) }
         args.option(F.backend, draft.backend)
         args.option(F.task, draft.task)
-        // Only Qwen3-ASR reads a token budget; Parakeet warns about one it would ignore.
         args.optionUnlessDefault(F.maxTokens, String(draft.maxTokens))
         if !draft.language.isBlank, draft.language != "auto" { args.option(F.language, draft.language) }
         if let provider = draft.speechProvider, !provider.isBlank { args.optionUnlessDefault(F.provider, provider) }
@@ -128,6 +165,7 @@ extension CommandArguments {
         if let instruction = draft.speechInstruction, !instruction.isBlank { args.option(F.instruction, instruction) }
         if let draftModel = draft.speechDraftModel, !draftModel.isBlank { args.option(F.draftModel, draftModel) }
         if let packed = draft.speechPackedWeights, !packed.isBlank { args.option(F.sovPackedWeights, packed) }
+        if let mode = draft.cohereTranscriptMode, !mode.isBlank { args.option(F.cohereMode, mode) }
         if draft.stream {
             args.flag(F.stream)
             args.option(F.streamChunkMs, String(draft.speechStreamChunkMS))
@@ -210,6 +248,39 @@ extension CommandArguments {
         return args.arguments
     }
 
+    package static func speechRealtime(_ draft: CommandDraft) -> [String] {
+        typealias F = CommandFlags.SpeechRealtime
+        var args = ArgumentBuilder(F.self)
+        if !draft.model.isBlank { args.option(F.model, draft.model) }
+        if !draft.inputPath.isBlank { args.option(F.input, draft.inputPath) }
+        return args.arguments
+    }
+
+    package static func speechConverse(_ draft: CommandDraft) -> [String] {
+        typealias F = CommandFlags.SpeechConverse
+        var args = ArgumentBuilder(F.self)
+        if !draft.model.isBlank { args.option(F.model, draft.model) }
+        if !draft.inputPath.isBlank { args.option(F.input, draft.inputPath) }
+        if !draft.outputPath.isBlank { args.option(F.output, draft.outputPath) }
+        if !draft.refAudioPath.isBlank { args.option(F.referenceAudio, draft.refAudioPath) }
+        if !draft.seed.isBlank { args.option(F.seed, draft.seed) }
+        return args.arguments
+    }
+
+    package static func speechDecide(_ draft: CommandDraft) -> [String] {
+        typealias F = CommandFlags.SpeechDecide
+        var args = ArgumentBuilder(F.self)
+        args.value(draft.inputPath)
+        if !draft.model.isBlank { args.option(F.model, draft.model) }
+        return args.arguments
+    }
+
+    package static func speechRoute(_ draft: CommandDraft) -> [String] {
+        var args = ArgumentBuilder(CommandFlags.SpeechRoute.self)
+        args.value(draft.inputPath)
+        return args.arguments
+    }
+
     package static func speechDiarizeLive(_ draft: CommandDraft) -> [String] {
         typealias F = CommandFlags.SpeechDiarizeLive
         var args = ArgumentBuilder(F.self)
@@ -234,6 +305,9 @@ extension CommandCatalog {
     package static func speechValidationMessage(for id: CommandTemplateID, draft: CommandDraft) -> String? {
         switch id {
         case .speechSynthesize:
+            if let limit = draft.speechMaxNewTokens, !(1...4096).contains(limit) {
+                return "DRAMA-3 needs between 1 and 4096 frames per text chunk."
+            }
             if draft.stream && draft.speechStreamChunkTokens < 1 {
                 return "Streaming chunk tokens must be greater than zero."
             }

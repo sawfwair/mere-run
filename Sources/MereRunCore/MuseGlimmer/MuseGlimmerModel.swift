@@ -13,14 +13,41 @@ private func museGlimmerRMSNormNoScale(_ x: MLXArray, eps: Float, fused: FusedRM
     return (promoted * MLX.rsqrt(variance + MLXArray(eps))).asType(dtype)
 }
 
+/// Reuse the same MLX graphs across prompt chunks and verification widths.
+/// The packed target rounds the centered gain in BF16 and evaluates the
+/// normalization and the gated product in FP32.
+enum MuseGlimmerPackedMath {
+    static func centeredGain(_ weight: MLXArray) -> MLXArray {
+        (1 + weight.asType(.bfloat16)).asType(.float32)
+    }
+
+    static let centeredRMSNorm = compile(shapeless: true) { (x: MLXArray, weight: MLXArray, eps: MLXArray) in
+        let promoted = x.asType(.float32)
+        let variance = (promoted * promoted).mean(axis: -1, keepDims: true)
+        return (promoted * MLX.rsqrt(variance + eps) * centeredGain(weight)).asType(x.dtype)
+    }
+
+    static let swiGLU = compile(shapeless: true) { (gate: MLXArray, up: MLXArray) in
+        let x = gate.asType(.float32)
+        return (x * sigmoid(x) * up.asType(.float32)).asType(gate.dtype)
+    }
+}
+
 final class MuseGlimmerCenteredRMSNorm: Module {
     @ParameterInfo(key: "weight") var weight: MLXArray
     private let eps: Float
     private var fused: FusedRMSNorm?
     private var useFused = false
 
-    func configureFusedNormalization(_ enabled: Bool) {
-        if enabled, fused == nil { fused = FusedRMSNorm(weight: weight, eps: eps, centered: true) }
+    private var roundGain = false
+
+    private var gain: MLXArray {
+        roundGain ? MuseGlimmerPackedMath.centeredGain(weight) : 1 + weight.asType(.float32)
+    }
+
+    func configureFusedNormalization(_ enabled: Bool, roundGain: Bool = false) {
+        self.roundGain = roundGain
+        if enabled { fused = FusedRMSNorm(weight: gain, eps: eps) }
         useFused = enabled
     }
 
@@ -32,11 +59,11 @@ final class MuseGlimmerCenteredRMSNorm: Module {
 
     func callAsFunction(_ x: MLXArray) -> MLXArray {
         if useFused { return fused!(x) }
+        if roundGain { return MuseGlimmerPackedMath.centeredRMSNorm(x, weight, MLXArray(eps)) }
         let dtype = x.dtype
         let promoted = x.asType(.float32)
         let variance = (promoted * promoted).mean(axis: -1, keepDims: true)
-        return (promoted * MLX.rsqrt(variance + MLXArray(eps)) * (1 + weight.asType(.float32)))
-            .asType(dtype)
+        return (promoted * MLX.rsqrt(variance + MLXArray(eps)) * gain).asType(dtype)
     }
 }
 
@@ -88,7 +115,44 @@ final class MuseGlimmerTextMLP: Module {
             return downProj(fused)
         }
         #endif
-        return downProj(MLXNN.silu(gateProj(x)) * upProj(x))
+        let input = FractionalQ4Input(x, for: gateProj)
+        let gate = input(gateProj)
+        let up = input(upProj)
+        let gated = gateProj is FractionalQ4Linear
+            ? MuseGlimmerPackedMath.swiGLU(gate, up)
+            : MLXNN.silu(gate) * up
+        return FractionalQ4Input(gated, for: downProj)(downProj)
+    }
+}
+
+/// One per forward pass. Local layers share the same window and absolute
+/// offset, including after a speculative fork. Global layers use MLX's
+/// causal mode so an explicit mask never blocks split attention.
+final class MuseGlimmerWindowMask {
+    private let queries: Int
+    private let window: Int
+    private let causal: Bool
+    private var local: MLXArray?
+
+    init(queries: Int, window: Int, causal: Bool) {
+        self.queries = queries
+        self.window = window
+        self.causal = causal
+    }
+
+    func mode(keys: Int, sliding: Bool) -> MLXFast.ScaledDotProductAttentionMaskMode {
+        guard sliding, keys > window else { return causal && queries > 1 ? .causal : .none }
+        if let local, local.dim(-1) == keys { return .array(local) }
+        // Express both axes relative to the oldest retained key. In a draft,
+        // every query can attend to every other position in the current block.
+        let first = Int32(keys - queries)
+        let query = MLXArray(first..<Int32(keys)).reshaped(queries, 1)
+        let key = MLXArray(Int32(0)..<Int32(keys)).reshaped(1, keys)
+        let recent = key .> (query - Int32(window))
+        let allowed = causal ? recent .&& (key .<= query) : recent .|| (key .>= first)
+        let matrix = allowed.reshaped(1, 1, queries, keys)
+        local = matrix
+        return .array(matrix)
     }
 }
 
@@ -157,43 +221,69 @@ final class MuseGlimmerTextAttention: Module {
         super.init()
     }
 
-    func callAsFunction(_ x: MLXArray, cache: Gemma4AttentionCache?) -> MLXArray {
+    func callAsFunction(_ x: MLXArray, cache: Gemma4AttentionCache?, packedMask: MuseGlimmerWindowMask?) -> MLXArray {
         let batch = x.dim(0)
         let sequence = x.dim(1)
         let offset = cache?.offset ?? 0
-        var queries = qProj(x).reshaped(batch, sequence, headCount, headDimension).transposed(0, 2, 1, 3)
-        var keys = kProj(x).reshaped(batch, sequence, keyValueHeadCount, headDimension).transposed(0, 2, 1, 3)
-        var values = vProj(x).reshaped(batch, sequence, keyValueHeadCount, headDimension).transposed(0, 2, 1, 3)
+        let fractional = qProj is FractionalQ4Linear
+        let input = FractionalQ4Input(x, for: qProj)
+        var queries = input(qProj).reshaped(batch, sequence, headCount, headDimension).transposed(0, 2, 1, 3)
+        var keys = input(kProj).reshaped(batch, sequence, keyValueHeadCount, headDimension).transposed(0, 2, 1, 3)
+        var values = input(vProj).reshaped(batch, sequence, keyValueHeadCount, headDimension).transposed(0, 2, 1, 3)
 
-        queries = museGlimmerRMSNormNoScale(queries, eps: rmsNormEps, fused: useFusedNorm ? fusedNorm : nil) * qkScaleFactor
+        queries = museGlimmerRMSNormNoScale(queries, eps: rmsNormEps, fused: useFusedNorm ? fusedNorm : nil)
+        queries = fractional
+            ? (queries.asType(.float32) * qkScaleFactor).asType(queries.dtype)
+            : queries * qkScaleFactor
         keys = museGlimmerRMSNormNoScale(keys, eps: rmsNormEps, fused: useFusedNorm ? fusedNorm : nil)
         if let rope {
             queries = rope(queries, offset: offset)
             keys = rope(keys, offset: offset)
         }
 
-        if let cache, let state = cache.attentionState(appending: keys, values: values) {
+        let packed = fractional && slidingWindow == nil
+        if packed {
+            keys = FractionalQ4Cache.pack(keys)
+            values = FractionalQ4Cache.pack(values)
+        }
+        if fractional, slidingWindow != nil, sequence == 1, let cache {
+            // Ring order changes when a serial append wraps. Keep the same
+            // chronological order as verification for reproducible reductions.
+            cache.append(keys: keys, values: values)
+            (keys, values) = cache.currentState()!
+        } else if let cache, let state = cache.attentionState(appending: keys, values: values) {
             keys = state.0
             values = state.1
         }
-        let mask = attentionMask(
-            queryLength: sequence,
+        if packed {
+            keys = FractionalQ4Cache.unpack(keys)
+            values = FractionalQ4Cache.unpack(values)
+        }
+        let attended = attend(queries, keys, values, offset: offset, packedMask: packedMask)
+        var output = attended.transposed(0, 2, 1, 3)
+            .reshaped(batch, sequence, headCount * headDimension)
+        output = output * MLX.sigmoid(input(gateProj))
+        return FractionalQ4Input(output, for: oProj)(oProj)
+    }
+
+    private func attend(
+        _ queries: MLXArray, _ keys: MLXArray, _ values: MLXArray, offset: Int, packedMask: MuseGlimmerWindowMask?
+    ) -> MLXArray {
+        #if os(macOS)
+        if packedMask != nil, let result = M5GlimmerAttention.verify(
+            queries: queries, keys: keys, values: values, window: slidingWindow
+        ) { return result }
+        #endif
+        let mask = packedMask?.mode(keys: keys.dim(2), sliding: slidingWindow != nil) ?? attentionMask(
+            queryLength: queries.dim(2),
             queryOffset: offset,
             keyLength: keys.dim(2),
             windowSize: slidingWindow,
-            dtype: x.dtype
+            dtype: queries.dtype
         )
-        let attended = MLXFast.scaledDotProductAttention(
-            queries: queries,
-            keys: keys,
-            values: values,
-            scale: attentionScale,
-            mask: mask
+        return MLXFast.scaledDotProductAttention(
+            queries: queries, keys: keys, values: values, scale: attentionScale, mask: mask
         )
-        var output = attended.transposed(0, 2, 1, 3)
-            .reshaped(batch, sequence, headCount * headDimension)
-        output = output * MLX.sigmoid(gateProj(x))
-        return oProj(output)
     }
 
     private func attentionMask(
@@ -247,8 +337,8 @@ final class MuseGlimmerTextDecoderLayer: Module {
         super.init()
     }
 
-    func callAsFunction(_ x: MLXArray, cache: Gemma4AttentionCache?) -> MLXArray {
-        let afterAttention = x + postAttentionNorm(attention(inputNorm(x), cache: cache))
+    func callAsFunction(_ x: MLXArray, cache: Gemma4AttentionCache?, packedMask: MuseGlimmerWindowMask? = nil) -> MLXArray {
+        let afterAttention = x + postAttentionNorm(attention(inputNorm(x), cache: cache, packedMask: packedMask))
         return afterAttention + postFeedForwardNorm(mlp(preFeedForwardNorm(afterAttention)))
     }
 }
@@ -293,8 +383,10 @@ final class MuseGlimmerLanguageModel: Module {
     ) -> MuseGlimmerLanguageModelOutput {
         var hidden = embeddings
         var capturedHiddenStates: [Int: MLXArray] = [:]
+        let mask = embedTokens is FractionalQ4Embedding
+            ? MuseGlimmerWindowMask(queries: hidden.dim(1), window: config.slidingWindow, causal: true) : nil
         for (index, layer) in layers.enumerated() {
-            hidden = layer(hidden, cache: cache?[index])
+            hidden = layer(hidden, cache: cache?[index], packedMask: mask)
             if captureLayerIndices.contains(index) {
                 capturedHiddenStates[index] = hidden
             }
@@ -742,7 +834,9 @@ public final class MuseGlimmerModel: Module, @unchecked Sendable {
 
     func configureFusedNormalization(_ enabled: Bool) {
         for (_, module) in namedModules() {
-            (module as? MuseGlimmerCenteredRMSNorm)?.configureFusedNormalization(enabled)
+            (module as? MuseGlimmerCenteredRMSNorm)?.configureFusedNormalization(
+                enabled, roundGain: config.quantization?.isFractionalQ4 == true
+            )
             (module as? MuseGlimmerRMSNorm)?.configureFusedNormalization(enabled)
             (module as? MuseGlimmerTextAttention)?.configureFusedNormalization(enabled)
         }
@@ -857,7 +951,9 @@ public final class MuseGlimmerModel: Module, @unchecked Sendable {
     }
 
     private func logits(_ hidden: MLXArray) -> MLXArray {
-        var output = lmHead(hidden) * config.textConfig.outputMultiplier
+        let raw = FractionalQ4Input(hidden, for: lmHead)(lmHead)
+        let logits = lmHead is FractionalQ4Linear ? raw.asType(.float32) : raw
+        var output = logits * config.textConfig.outputMultiplier
         let cap = config.textConfig.finalLogitSoftcapping
         if cap > 0 {
             output = MLX.tanh(output / cap) * cap

@@ -257,6 +257,20 @@ final class JobStoreTests: XCTestCase {
         XCTAssertEqual(store.running.count, 6)
     }
 
+    func testWorkspaceMonitorIgnoresInternalProbesButTracksVisibleJobs() async throws {
+        let runner = RecordingProcessRunner()
+        let store = JobStore(processRunner: runner)
+        let monitor = StudioJobMonitor()
+        monitor.attach(store)
+        let initial = monitor.generation
+        store.submit(try makeRequest(lane: .probe, dedupeKey: "status"))
+        runner.starts[0].termination(0)
+        await settle()
+        XCTAssertEqual(monitor.generation, initial)
+        store.submit(try makeRequest(lane: .inference))
+        XCTAssertGreaterThan(monitor.generation, initial)
+    }
+
     func testProbeSubmissionsDedupeByKeyAndSupersedeWhenTheConfigurationChanges() throws {
         let runner = RecordingProcessRunner()
         let store = JobStore(processRunner: runner)

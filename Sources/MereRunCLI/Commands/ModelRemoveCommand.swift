@@ -8,7 +8,7 @@ struct ModelRemove: ParsableCommand {
         abstract: "Remove a model from the local model store."
     )
 
-    @Argument(help: "Canonical model id (for example: image-klein-nano).")
+    @Argument(help: "Canonical model id (for example: image-flux2-klein-4b-4bit).")
     var target: String
 
     @Flag(name: [.long], help: "Skip confirmation prompt.")
@@ -97,8 +97,16 @@ struct ModelRemove: ParsableCommand {
             }
         }
 
-        try FileManager.default.removeItem(at: installURL)
-        try removeManagedAliasesIfNeeded(for: id)
+        do {
+            let lock = try ModelStorageFileLock.acquire(hubDirectory: storageManager.hubDirectory)
+            defer { lock.unlock() }
+            let modelDir = MereRunModelPaths.modelDir(id)
+            let exclusion = ManagedModelResolver.cacheRestoreExclusion(for: modelDir)
+            try FileManager.default.createDirectory(at: exclusion.deletingLastPathComponent(), withIntermediateDirectories: true)
+            try Data().write(to: exclusion, options: .atomic)
+            try FileManager.default.removeItem(at: installURL)
+            try removeManagedAliasesIfNeeded(for: id)
+        }
         let garbagePlan = keepCache
             ? ModelStorageGarbagePlan(
                 hubPath: storageManager.hubDirectory.path,
@@ -199,10 +207,7 @@ struct ModelRemove: ParsableCommand {
     /// Resolve a user-supplied string to a canonical model id.
     private func resolveID(_ raw: String) -> String? {
         let normalized = raw.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
-        if ManagedModelCatalog.spec(for: normalized) != nil {
-            return normalized
-        }
-        return ModelResolver.ModelID(rawValue: normalized)?.rawValue
+        return ManagedModelCatalog.spec(forExactID: normalized)?.id
     }
 
     private func gemmaAliasInstallURL(for id: String) -> URL? {
@@ -231,13 +236,11 @@ struct ModelRemove: ParsableCommand {
         case .none:
             return
         case .codegenGGUF:
-            let aliasURL = MereRunModelPaths.modelsDir.appendingPathComponent(
-                CodeGenResources.managedRelativePath,
-                isDirectory: false
-            )
-            if FileManager.default.fileExists(atPath: aliasURL.path)
-                || (try? FileManager.default.destinationOfSymbolicLink(atPath: aliasURL.path)) != nil {
-                try? FileManager.default.removeItem(at: aliasURL)
+            for name in ManagedModelID.storageIDs(for: spec.id) {
+                let aliasURL = MereRunModelPaths.modelsDir.appendingPathComponent(name + ".gguf")
+                if (try? FileManager.default.destinationOfSymbolicLink(atPath: aliasURL.path)) != nil {
+                    try FileManager.default.removeItem(at: aliasURL)
+                }
             }
         }
     }

@@ -296,7 +296,14 @@ extension MereRunCapabilityCatalog {
         summary: "Run a small tool-call selection evaluation against local chat models.",
         options: [
             .init(flag: "--models", label: "Models", kind: .string),
-            .init(flag: "--cases", label: "Cases", kind: .file),
+            .init(flag: "--cases", label: "Cases", kind: .string),
+            .init(
+                flag: "--prompt-profile", label: "Prompt profile", kind: .choice,
+                choices: ["original", "documented"], defaultValue: "original"
+            ),
+            .init(flag: "--thinking", label: "Thinking", kind: .boolean),
+            .init(flag: "--repetition-penalty", label: "Repetition penalty", kind: .number, defaultValue: "1.0"),
+            .init(flag: "--seed", label: "Sampling seed", kind: .integer),
             .init(flag: "--max-tokens", label: "Max tokens", kind: .integer),
             .init(flag: "--temperature", label: "Temperature", kind: .number),
             .init(flag: "--top-p", label: "Top-p", kind: .number),

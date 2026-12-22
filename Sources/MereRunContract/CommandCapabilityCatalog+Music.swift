@@ -5,6 +5,65 @@ private typealias P = MereRunCapabilityCatalog.MusicSeparateFamily
 private typealias S = MereRunCapabilityCatalog.MusicServeFamily
 
 extension MereRunCapabilityCatalog {
+    public static let musicACE = MereRunCommandCapability(
+        id: "music.ace", command: ["music", "ace"],
+        title: "ACE Music", summary: "Generate audio or ABC scores with native ACE Music V1 Flash (acemusic.ai).",
+        arguments: [.init(name: "caption", label: "Song description", kind: .string, required: false)],
+        options: [
+            .init(flag: "--model", aliases: ["-m"], label: "Local checkpoint", kind: .directory, required: true),
+            .init(flag: "--output", aliases: ["-o"], label: "Audio or ABC output", kind: .file, required: true),
+            .init(flag: "--lyrics-file", label: "Lyrics file", kind: .file),
+            .init(flag: "--duration", label: "Maximum seconds", kind: .number),
+            .init(flag: "--seed", label: "Random seed", kind: .integer, defaultValue: "0"),
+            .init(flag: "--example", label: "Example ID", kind: .string),
+            .init(flag: "--settings", label: "Generation settings JSON", kind: .file),
+            .init(flag: "--abc", label: "Plan an ABC score", kind: .boolean),
+            .init(flag: "--score-file", label: "Input ABC score", kind: .file),
+            .init(flag: "--score-output", label: "Output ABC score", kind: .file),
+            .init(flag: "--cover", label: "Source recording", kind: .file),
+            .init(flag: "--transcriber-model", label: "SheetSage2 model", kind: .string, defaultValue: "music-sheetsage2"),
+            .init(flag: "--full-score", label: "Keep the source harmony", kind: .boolean),
+            .init(flag: "--play", label: "Play audio as it is generated", kind: .boolean),
+            .init(flag: "--session", label: "Session directory", kind: .directory),
+            .init(flag: "--resume", label: "Resume the saved session", kind: .boolean),
+            .init(flag: "--retake", label: "Completed session to retake", kind: .directory),
+            .init(flag: "--at", label: "Retake second", kind: .number),
+            .init(flag: "--pause-file", label: "Pause marker file", kind: .file),
+            .init(flag: "--draft-tokens", label: "DSpark music proposals", kind: .integer),
+            .init(flag: "--draft-text-tokens", label: "DSpark plan and score proposals", kind: .integer),
+            .init(flag: "--solver", label: "Diffusion solver", kind: .choice, choices: ["ab3", "euler", "euler50"]),
+            .init(flag: "--steps", label: "Diffusion intervals", kind: .integer),
+            .init(flag: "--guidance", label: "Diffusion guidance scale", kind: .number),
+            .init(flag: "--accept-model-license", label: "Accept the ACE Music model license", kind: .boolean),
+        ],
+        output: .init(kind: .file, flag: "--output")
+    )
+
+    public static let musicACEServe = MereRunCommandCapability(
+        id: "music.ace-serve", command: ["music", "ace-serve"],
+        title: "ACE Music server", summary: "Queue native ACE Music jobs on loopback (acemusic.ai).",
+        options: [
+            .init(flag: "--model", aliases: ["-m"], label: "Local checkpoint", kind: .directory, required: true),
+            .init(flag: "--output", aliases: ["-o"], label: "Job directory", kind: .directory, required: true),
+            .init(flag: "--port", label: "Loopback port", kind: .integer, defaultValue: "8083"),
+            .init(flag: "--max-pending", label: "Queue capacity", kind: .integer, defaultValue: "16"),
+            .init(flag: "--api-key", label: "Local bearer token", kind: .string),
+            .init(flag: "--accept-model-license", label: "Accept the ACE Music model license", kind: .boolean),
+        ],
+        output: .init(kind: .service, flag: "--output")
+    )
+
+    public static let musicACEExamples = MereRunCommandCapability(
+        id: "music.ace-examples", command: ["music", "ace-examples"],
+        title: "ACE Music examples", summary: "Browse the built-in ACE Music prompts (acemusic.ai).",
+        options: [
+            .init(flag: "--language", label: "Language code", kind: .string),
+            .init(flag: "--family", label: "Genre family", kind: .string),
+            .init(flag: "--json", label: "Print JSON", kind: .boolean),
+        ],
+        output: .init(kind: .text)
+    )
+
     /// Option scopes follow `MusicGenerateCommand`: MiniMax Music 3 and YuE2 refuse an ACE-Step or
     /// Magenta option unless it carries that runtime's own default (`onlyDefaultFor`), while
     /// ACE-Step never reads Magenta's controls and Magenta never reads most of ACE-Step's.
@@ -202,7 +261,7 @@ extension MereRunCapabilityCatalog {
                 .scoped(G.except(.miniMaxMusic3, .yue2, ignoredBy: [.magentaRT2])),
             .init(
                 flag: "--model", aliases: ["-m"], label: "Model", kind: .string,
-                defaultValue: "music-acestep", group: Group.modelAndAdapters, tier: .essential
+                defaultValue: "music-acestep-1.5-turbo", group: Group.modelAndAdapters, tier: .essential
             ),
             .init(flag: "--checkpoints-root", label: "Checkpoints root", kind: .directory, group: Group.modelAndAdapters, tier: .expert)
                 .scoped(G.except(.miniMaxMusic3, .yue2, ignoredBy: [.magentaRT2])),
@@ -707,7 +766,7 @@ extension MereRunCapabilityCatalog {
         id: "music.separate",
         command: ["music", "separate"],
         title: "Separate or restore music",
-        summary: "Create stems, remove reverb, or denoise audio with native RoFormer models.",
+        summary: "Create stems, remove reverb, or denoise audio with native RoFormer and DeFormer models.",
         arguments: [
             .init(name: "audio", label: "Audio", kind: .file, required: true)
         ],
@@ -720,21 +779,70 @@ extension MereRunCapabilityCatalog {
                     P.rule(.bsRoFormer2Stem, values: roFormerOverlaps(chunkSize: 352_800), defaultValue: "2"),
                     .rule(.bsRoFormer4Stem, values: roFormerOverlaps(chunkSize: 485_100), defaultValue: "2"),
                     .rule(.melRoFormerDereverb, values: roFormerOverlaps(chunkSize: 352_800), defaultValue: "2"),
-                    .rule(.melRoFormerDenoise, values: roFormerOverlaps(chunkSize: 352_800), defaultValue: "4")
+                    .rule(.melRoFormerDenoise, values: roFormerOverlaps(chunkSize: 352_800), defaultValue: "4"),
+                    .rule(.deformer, values: roFormerOverlaps(chunkSize: 176_400), defaultValue: "2")
                 ),
             .init(
                 flag: "--dtype",
                 label: "Compute",
                 kind: .choice,
-                choices: ["float16", "float32"],
+                choices: ["float16", "bfloat16", "float32"],
                 defaultValue: "float16",
-                tier: .essential
-            ),
+                tier: .essential,
+                choiceSpellings: .caseInsensitive
+            )
+                .scoped(
+                    P.rule(.bsRoFormer2Stem, values: ["float16", "float32"]),
+                    .rule(.bsRoFormer4Stem, values: ["float16", "float32"]),
+                    .rule(.melRoFormerDereverb, values: ["float16", "float32"]),
+                    .rule(.melRoFormerDenoise, values: ["float16", "float32"]),
+                    .rule(.deformer, values: ["float16", "bfloat16", "float32"])
+                ),
             .init(flag: "--quiet", aliases: ["-q"], label: "Quiet", kind: .boolean, group: Group.run, tier: .expert)
         ],
         output: .init(kind: .directory, flag: "--output-dir"),
         routing: musicSeparateRouting
     )
+
+    public static let musicAccompany = MereRunCommandCapability(
+        id: "music.accompany",
+        command: ["music", "accompany"],
+        title: "Music accompaniment",
+        summary: "Generate Magenta RT3 accompaniment for an audio file or live input.",
+        options: [
+            .init(flag: "--input-audio", label: "Input audio", kind: .file, group: Group.inputs),
+            .init(flag: "--live", label: "Live input", kind: .boolean, group: Group.inputs, tier: .essential),
+            .init(flag: "--model", aliases: ["-m"], label: "Model", kind: .string),
+            .init(flag: "--prompt", label: "Style prompt", kind: .string, group: Group.prompt),
+            .init(flag: "--style-audio", label: "Style audio", kind: .file, group: Group.inputs),
+            .init(flag: "--role", label: "Role", kind: .choice,
+                  choices: ["auto", "bass", "drums", "other", "bass+drums", "bass+other", "drums+other", "bass+drums+other"],
+                  group: Group.prompt, tier: .essential),
+            .init(flag: "--duration", label: "Duration", kind: .number),
+            .init(flag: "--temperature", label: "Temperature", kind: .number),
+            .init(flag: "--top-k", label: "Top-k", kind: .integer),
+            .init(flag: "--cfg-musiccoca", label: "Style guidance", kind: .number),
+            .init(flag: "--cfg-audio", label: "Input audio guidance", kind: .number),
+            .init(flag: "--cfg-role", label: "Role guidance", kind: .number),
+            .init(flag: "--interactive", label: "Interactive controls", kind: .boolean),
+            .init(flag: "--calibrate", label: "Measure audio timing", kind: .boolean),
+            .init(flag: "--style-levels", label: "Style levels", kind: .integer),
+            .init(flag: "--play", label: "Play audio", kind: .boolean),
+            .init(flag: "--no-play", label: "Disable playback", kind: .boolean),
+            .init(flag: "--output", aliases: ["-o"], label: "Output WAV", kind: .file),
+            .init(flag: "--quiet", aliases: ["-q"], label: "Quiet", kind: .boolean)
+        ],
+        output: .init(kind: .text, fileExtension: "wav", flag: "--output", optional: true),
+        routing: MereRunCapabilityRouting(
+            modelFlags: ["--model"],
+            defaultModels: [.always("music-magenta-rt3-base")],
+            families: [.init(MagentaAccompanyFamily.magentaRT3, title: "Magenta RealTime 3", models: ["music-magenta-rt3-base"])]
+        )
+    )
+
+    private enum MagentaAccompanyFamily: String, MereRunFamilyID {
+        case magentaRT3 = "magenta-rt3"
+    }
 
     public static let musicRealtime = MereRunCommandCapability(
         id: "music.realtime",

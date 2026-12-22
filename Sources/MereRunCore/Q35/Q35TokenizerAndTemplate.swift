@@ -27,6 +27,28 @@ public struct Q35TokenizerAndTemplate {
         return Q35TokenizerAndTemplate(tokenizer: tokenizer)
     }
 
+    static func loadQwen4(from rootURL: URL, maxLengthOverride: Int) throws -> Q35TokenizerAndTemplate {
+        let tokenizer = try QwenTokenizer.load(
+            from: rootURL, maxLengthOverride: maxLengthOverride,
+            chatTemplateTransform: Self.qwen4TemplateForSwiftJinja
+        )
+        return Q35TokenizerAndTemplate(tokenizer: tokenizer)
+    }
+
+    static func qwen4TemplateForSwiftJinja(_ template: String) -> String {
+        // The Swift Jinja lexer reserves `call` even in variable positions.
+        template
+            .replacingOccurrences(
+                of: "for call in message.get('tool_calls')",
+                with: "for tool_call in message.get('tool_calls')"
+            )
+            .replacingOccurrences(
+                of: "if call is mapping and call.get('id')",
+                with: "if tool_call is mapping and tool_call.get('id')"
+            )
+            .replacingOccurrences(of: "[call.id | string]", with: "[tool_call.id | string]")
+    }
+
     public func encodeForGeneration(
         messages: [ChatMessage],
         tools: [ToolDefinition]? = nil,

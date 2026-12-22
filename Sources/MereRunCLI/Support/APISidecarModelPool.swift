@@ -1,4 +1,6 @@
 import Foundation
+import MereRunVideo
+import MereRunTextUtilities
 import AudioCore
 import AudioSTT
 import AudioTTS
@@ -101,6 +103,7 @@ enum APISidecarEvictionPlanner {
 /// Non-actor image generators are safe here because the resident slot holds an
 /// exclusive lease for their entire lifetime of use.
 private enum APISidecarImageGenerator: @unchecked Sendable {
+    case nemotronImage(NemotronImageGenerator)
     case miniMaxH3Image(MiniMaxH3ImageGenerator)
     case flux3(Flux3Generator)
     case flux1(Flux1Generator)
@@ -112,6 +115,7 @@ private enum APISidecarImageGenerator: @unchecked Sendable {
     case ideogram4(Ideogram4Generator)
     case qwenImage21(QwenImage21Generator)
     case qwenImageEdit(QwenImageEditGenerator)
+    case cosmos3Super(Cosmos3SuperImageGenerator)
 }
 
 private enum APISidecarASRGenerator: Sendable {
@@ -158,6 +162,8 @@ struct APISidecarEmbeddingResult: Sendable {
 /// runtime may be resident at a time. This bounds memory even when callers
 /// provide different local model paths, while repeated requests avoid reloads.
 struct APISidecarModelPool: Sendable, CLIASRTranscriptionExecutor {
+    @TaskLocal static var releaseTranscriptionAfterUse = false
+
     static let defaultIdleTTLSeconds = 300
 
     private let imageSlot: APISidecarResidentSlot<APISidecarImageKey, APISidecarImageGenerator>
@@ -249,6 +255,8 @@ struct APISidecarModelPool: Sendable, CLIASRTranscriptionExecutor {
                 },
                 make: {
                     switch kind {
+                    case .nemotronImage:
+                        return .nemotronImage(NemotronImageGenerator())
                     case .miniMaxH3Image:
                         return .miniMaxH3Image(MiniMaxH3ImageGenerator())
                     case .flux3:
@@ -271,6 +279,8 @@ struct APISidecarModelPool: Sendable, CLIASRTranscriptionExecutor {
                         return .qwenImage21(QwenImage21Generator())
                     case .qwenImageEdit:
                         return .qwenImageEdit(QwenImageEditGenerator())
+                    case .cosmos3Super:
+                        return .cosmos3Super(Cosmos3SuperImageGenerator())
                     }
                 },
                 unload: { generator in
@@ -289,7 +299,9 @@ struct APISidecarModelPool: Sendable, CLIASRTranscriptionExecutor {
                         generator.unload()
                     case .ideogram4(let generator):
                         generator.unload()
-                    case .miniMaxH3Image, .flux3, .qwenImage21:
+                    case .cosmos3Super(let generator):
+                        generator.unload()
+                    case .nemotronImage, .miniMaxH3Image, .flux3, .qwenImage21:
                         break
                     case .qwenImageEdit(let generator):
                         await generator.clearCache()
@@ -313,11 +325,15 @@ struct APISidecarModelPool: Sendable, CLIASRTranscriptionExecutor {
                         return try await generator.generate(request, progressHandler: nil)
                     case .qwenImage21(let generator):
                         return try await generator.generate(request, progressHandler: nil)
+                    case .nemotronImage(let generator):
+                        return try await generator.generate(request, progressHandler: nil)
                     case .miniMaxH3Image(let generator):
                         return try await generator.generate(request, progressHandler: nil)
                     case .flux3(let generator):
                         return try await generator.generate(request, progressHandler: nil)
                     case .qwenImageEdit(let generator):
+                        return try await generator.generate(request, progressHandler: nil)
+                    case .cosmos3Super(let generator):
                         return try await generator.generate(request, progressHandler: nil)
                     }
                 }
@@ -389,6 +405,61 @@ struct APISidecarModelPool: Sendable, CLIASRTranscriptionExecutor {
         )
     }
 
+    func extractParakeetMultiLayer(
+        samples: [Float],
+        tapLayers: [Int] = [4, 12]
+    ) async throws -> ParakeetMultiLayerOutput {
+        let location = SpeechTranscriptionResolver.defaultParakeetModelLocation()
+        let key = APISidecarASRKey(
+            backend: .parakeet,
+            modelID: location.modelID,
+            modelPath: location.modelPath.map(normalizedPath)
+        )
+        return try await withSidecarPressureCoordination(excluding: [.transcription]) {
+            let lifecycle = lifecycleSettings(modelID: key.modelID, settings: loadedSettings())
+            return try await asrSlot.withValue(
+                for: key,
+                idleTTL: .seconds(lifecycle.ttlSeconds),
+                pinned: lifecycle.pinned,
+                currentIdlePolicy: { key in
+                    let current = lifecycleSettings(
+                        modelID: key.modelID,
+                        settings: loadedSettings()
+                    )
+                    return APISidecarResidentIdlePolicy(
+                        pinned: current.pinned,
+                        ttl: .seconds(current.ttlSeconds)
+                    )
+                },
+                operationCoordinator: operationCoordinator,
+                prepareForColdOperation: { _ in
+                    try await prepareForColdSidecarLoad(
+                        excluding: [.transcription],
+                        estimatedLoadBytes: estimatedLoadBytes(
+                            modelID: key.modelID,
+                            modelPath: key.modelPath,
+                            minimumBytes: 5 * 1_073_741_824
+                        )
+                    )
+                },
+                make: {
+                    .parakeet(ParakeetGenerator(modelId: key.modelID))
+                },
+                unload: { generator in await Self.unloadASR(generator) },
+                operation: { generator in
+                    guard case .parakeet(let parakeet) = generator else {
+                        throw ParakeetError.modelNotLoaded
+                    }
+                    return try await parakeet.extractMultiLayerFeatures(
+                        samples: samples,
+                        modelPath: key.modelPath,
+                        tapLayers: tapLayers
+                    )
+                }
+            )
+        }
+    }
+
     func transcribeParakeet(
         request: ASRRequest,
         modelID: String,
@@ -451,6 +522,7 @@ struct APISidecarModelPool: Sendable, CLIASRTranscriptionExecutor {
                 for: key,
                 idleTTL: .seconds(lifecycle.ttlSeconds),
                 pinned: lifecycle.pinned,
+                releaseAfterUse: key.backend == .parakeet && Self.releaseTranscriptionAfterUse,
                 currentIdlePolicy: { key in
                     let current = lifecycleSettings(
                         modelID: key.modelID,
@@ -474,6 +546,8 @@ struct APISidecarModelPool: Sendable, CLIASRTranscriptionExecutor {
                 },
                 make: {
                     switch key.backend {
+                    case .cohere:
+                        throw SpeechTranscriptionIssue("unsupported_backend", "Cohere Transcribe 2 is available through the CLI.")
                     case .sov:
                         throw SpeechTranscriptionIssue("unsupported_backend", "SOV-Transcribe-1 is available through the CLI.")
                     case .nemotron:
@@ -1080,7 +1154,9 @@ struct APISidecarModelPool: Sendable, CLIASRTranscriptionExecutor {
             generator.unload()
         case .ideogram4(let generator):
             generator.unload()
-        case .miniMaxH3Image, .flux3, .qwenImage21:
+        case .cosmos3Super(let generator):
+            generator.unload()
+        case .nemotronImage, .miniMaxH3Image, .flux3, .qwenImage21:
             break
         case .qwenImageEdit(let generator):
             await generator.clearCache()
@@ -1130,6 +1206,16 @@ struct APISidecarModelPool: Sendable, CLIASRTranscriptionExecutor {
         height: Int,
         residentNeedsLoad: Bool
     ) -> UInt64? {
+        // Nemotron casts the generator one layer at a time. Its FP32 download size
+        // overstates the resident BF16 weights; the decoder loads after generator release.
+        if kind == .nemotronImage {
+            let manifest = try? MereRunModelManifest.loadRequired(from: URL(fileURLWithPath: modelPath))
+            switch manifest?.precision {
+            case .int4: return 32 * Self.gibibyte
+            case .int8: return 48 * Self.gibibyte
+            default: return Self.imageBaseLoadBytes(for: kind)
+            }
+        }
         // Qwen Image 2.1 releases all weights at the end of every operation.
         let needsWeights = residentNeedsLoad || kind == .qwenImage21 || kind == .flux3 || kind == .miniMaxH3Image
         let baseBytes = needsWeights
@@ -1179,7 +1265,7 @@ struct APISidecarModelPool: Sendable, CLIASRTranscriptionExecutor {
             return 40 * gibibyte
         case .flux2Klein:
             return 10 * gibibyte
-        case .miniMaxH3Image:
+        case .miniMaxH3Image, .nemotronImage:
             return 80 * gibibyte
         case .flux3:
             return 24 * gibibyte
@@ -1189,6 +1275,9 @@ struct APISidecarModelPool: Sendable, CLIASRTranscriptionExecutor {
             return 16 * gibibyte
         case .senseNovaU15:
             return 48 * gibibyte
+        case .cosmos3Super:
+            // A 768 x 768 four-step run peaked at 49.7 GiB; the catalog declares a 64 GB minimum.
+            return 64 * gibibyte
         }
     }
 
@@ -1207,7 +1296,8 @@ struct APISidecarModelPool: Sendable, CLIASRTranscriptionExecutor {
         case .miniMaxH3Image:
             let size = MiniMaxH3ImageGeometry.canvas(width: width, height: height)
             return (size.width, size.height)
-        case .flux1, .flux2Klein, .flux3, .zImageTurbo, .senseNovaU15, .krea2, .ideogram4, .qwenImageEdit, .qwenImage21:
+        case .flux1, .flux2Klein, .flux3, .zImageTurbo, .senseNovaU15, .krea2, .ideogram4, .qwenImageEdit, .qwenImage21,
+             .cosmos3Super, .nemotronImage:
             return (width, height)
         }
     }

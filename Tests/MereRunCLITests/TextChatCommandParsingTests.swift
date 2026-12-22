@@ -11,6 +11,49 @@ private func gate(_ arguments: String...) throws -> MereRunFamilyResolutionRepor
 }
 
 final class TextChatCommandParsingTests: XCTestCase {
+    func testSOVOmniRoutesManagedIDAndUpstreamNameWithAudio() throws {
+        for model in [SOVOmniResources.modelID, SOVOmniResources.repository,
+                      SOVOmniResources.mixedModelID, SOVOmniResources.mixedRepository] {
+            let report = try gate("--model", model, "--audio", "/tmp/spoken.wav", "--top-k", "64")
+            XCTAssertEqual(report.family, ChatFamily.sovOmni.rawValue)
+            XCTAssertEqual(report.violations, [])
+            XCTAssertEqual(report.warnings, [])
+            XCTAssertFalse(try gate("--model", model, "--image", "/tmp/visual.png").violations.isEmpty)
+        }
+    }
+
+    func testAudioDefaultUsesSOVOmniAtItsRecommendedMemoryTier() {
+        let recommendedMac = MereRunMachineProfile(
+            physicalMemoryBytes: 64 * 1_073_741_824, processorName: "Apple Silicon", isAppleSiliconMac: true
+        )
+        let smallerMac = MereRunMachineProfile(
+            physicalMemoryBytes: 48 * 1_073_741_824, processorName: "Apple Silicon", isAppleSiliconMac: true
+        )
+        let linux = MereRunMachineProfile(
+            physicalMemoryBytes: 64 * 1_073_741_824, processorName: "Linux", isAppleSiliconMac: false, isLinux: true
+        )
+        XCTAssertEqual(TextChatDefaultModel.id(on: recommendedMac, forAudio: true), SOVOmniResources.mixedModelID)
+        XCTAssertEqual(TextChatDefaultModel.id(on: recommendedMac), Gemma4Resources.twelveB4BitModelId)
+        XCTAssertEqual(TextChatDefaultModel.id(on: smallerMac, forAudio: true), Gemma4Resources.twelveB4BitModelId)
+        XCTAssertEqual(TextChatDefaultModel.id(on: linux, linuxCUDA: true, forAudio: true), "text-chat-qwen36-35b-a3b-ud-q4-k-m-gguf")
+    }
+
+    func testAudioDefaultAgreesWithCapabilityGateAndRespectsExplicitModel() throws {
+        let audio = ["--audio", "/tmp/spoken.wav"]
+        let command = try TextChat.parse(["--prompt", "hi"] + audio)
+        let report = try gate("--audio", "/tmp/spoken.wav")
+        XCTAssertEqual(report.family, NativeChatRuntime.commandFamily(modelID: command.model).rawValue)
+        if command.model == SOVOmniResources.mixedModelID {
+            XCTAssertEqual(report.violations, [])
+            XCTAssertEqual(report.warnings, [])
+        }
+        let explicit = try TextChat.parse(["--prompt", "hi", "--model", SOVOmniResources.modelID] + audio)
+        XCTAssertEqual(explicit.model, SOVOmniResources.modelID)
+        let blank = try TextChat.parse(["--prompt", "hi", "--audio", " "])
+        XCTAssertEqual(blank.model, TextChat.defaultChatModelId)
+        XCTAssertEqual(try gate("--audio", " ").family, NativeChatRuntime.commandFamily(modelID: blank.model).rawValue)
+    }
+
     func testTextChatDefaultsToNonStreamingCLIOutput() throws {
         let cmd = try TextChat.parse([
             "--prompt", "Say hello",
@@ -77,7 +120,7 @@ final class TextChatCommandParsingTests: XCTestCase {
     func testTextChatGateRejectsDiffusionOptionsForOtherModels() throws {
         let report = try gate("--model", Gemma4Resources.nanoModelId, "--seed", "123", "--show-unmasking")
         XCTAssertEqual(report.violations, [
-            "--seed is not supported by Gemma 4. It applies to DiffusionGemma, Recursive Flint, Inkling 2 Small, Kolibri 1, Qwen3.6 text, Qwen3.6 vision and Qwen3.8.",
+            "--seed is not supported by Gemma 4. It applies to DiffusionGemma, Recursive Flint, NemoChonk Nano Preview, Inkling 2 Small, Inkling 2 Mini, Inkling 2 Mini Base, Kolibri 1, LFM3, LFM3-VL, Qwen3.6 text, Qwen3.6 vision, Qwen3.8, Qwen4 and Bonsai 2.5.",
             "--show-unmasking is not supported by Gemma 4. It applies to DiffusionGemma."
         ])
     }
@@ -206,6 +249,32 @@ final class TextChatCommandParsingTests: XCTestCase {
         }
     }
 
+    func testLFM3RoutesTextAndVisionWithSeedAndThinkingOptions() throws {
+        let text = LFM3Resources.text.id, vision = LFM3Resources.vision.id
+        let report = try gate("--model", vision, "--image", "photo.png", "--seed", "42", "--no-thinking")
+        XCTAssertEqual(report.family, "lfm3-vl")
+        for id in [text, vision] {
+            let preflight = try TextChat.parse(["--model", id, "--prompt", "hi", "--preflight"])
+            let result = preflight.makePreflightReport(modelID: id, installedModelPath: nil)
+            XCTAssertFalse(result.installed)
+            XCTAssertEqual(result.diagnostics.map(\.id), ["text_chat_model_not_installed"])
+            XCTAssertTrue(try XCTUnwrap(result.diagnostics.first).message.contains("--accept-model-license"))
+        }
+        XCTAssertTrue(report.violations.isEmpty)
+        XCTAssertFalse(try gate("--model", text, "--image", "photo.png").violations.isEmpty)
+        XCTAssertFalse(try gate("--model", text, "--kv-bits", "4").violations.isEmpty)
+        XCTAssertFalse(try gate("--model", vision, "--response-format", "json_object").violations.isEmpty)
+        XCTAssertFalse(try gate("--model", text, "--lora", "adapter").violations.isEmpty)
+        let command = try TextChat.parse(["--model", text, "--prompt", "hello", "--no-thinking", "--seed", "42"])
+        let request = try command.resolvedChatRequest(modelID: text, messages: [.init(role: .user, content: "hello")])
+        XCTAssertEqual(request.temperature, 0.1)
+        XCTAssertEqual(request.topP, 1)
+        XCTAssertEqual(request.topK, 50)
+        XCTAssertEqual(request.repetitionPenalty, 1.1)
+        XCTAssertEqual(request.seed, 42)
+        XCTAssertFalse(request.showThinking)
+    }
+
     func testDenseLFM2ParsesAsNativeMLX() throws {
         let command = try TextChat.parse([
             "--model", LFM2Resources.denseModelId,
@@ -247,8 +316,17 @@ final class TextChatCommandParsingTests: XCTestCase {
         )
         XCTAssertEqual(
             try gate("--model", Gemma4Resources.twelveB4BitModelId, "--reasoning-effort", "0.2").violations,
-            ["--reasoning-effort is not supported by Gemma 4. It applies to Inkling 2 Small, Inkling-Small, Muse Glimmer and Qwen3.8."]
+            ["--reasoning-effort is not supported by Gemma 4. It applies to NemoChonk Nano Preview, Inkling 2 Small, Inkling 2 Mini, Inkling-Small, Muse Glimmer, Qwen3.8, Qwen4 and Bonsai 2.5."]
         )
+    }
+
+    func testGlimmer15PackedModelRoutesToNativeVisionChat() throws {
+        let id = MuseGlimmerResources.glimmer15ModelId
+        let command = try TextChat.parse(["--model", id, "--image", "a.png",
+                                          "--reasoning-effort", "0.75", "--prompt", "Describe this."])
+        XCTAssertEqual(command.model, id)
+        XCTAssertTrue(TextChat.backendDescription(for: command.model).contains("native MLX"))
+        XCTAssertEqual(try gate("--model", id, "--image", "a.png", "--reasoning-effort", "0.75").violations, [])
     }
 
     func testMuseGlimmerParsesNativeMultimodalReasoningContract() throws {
@@ -269,7 +347,7 @@ final class TextChatCommandParsingTests: XCTestCase {
         XCTAssertFalse(try gate("--model", command.model, "--response-format", "json_object").violations.isEmpty)
         XCTAssertEqual(
             try gate("--model", command.model, "--lora", "adapter.safetensors").violations,
-            ["--lora is not supported by Muse Glimmer. It applies to Gemma 4, Gemma 4 12B vision, Laguna, Inkling-Small and LFM2.5 A1B 8-bit."]
+            ["--lora is not supported by Muse Glimmer. It applies to Gemma 4, Gemma 4 12B vision, MedGemma 2 E4B, MedGemma 2 26B-A4B, Inkling 2 Mini, Laguna, Inkling-Small, LFM2.5 A1B 8-bit, Qwen3.8 and Qwen4."]
         )
     }
 
@@ -559,8 +637,21 @@ final class TextChatCommandParsingTests: XCTestCase {
         )
         XCTAssertEqual(
             try gate("--model", cmd.model, "--kv-bits", "4", "--kv-group-size", "32").violations,
-            ["--kv-group-size is not supported by Qwen3.6 vision. It applies to Gemma 4 and Gemma 4 12B vision."]
+            ["--kv-group-size is not supported by Qwen3.6 vision. It applies to Gemma 4, Gemma 4 12B vision, Salesforce SOV-Omni-1-Mini, MedGemma 2 E4B and MedGemma 2 26B-A4B."]
         )
+    }
+
+    func testMedGemmaAttachmentsMatchTheCheckpoint() throws {
+        let e4b = try gate("--model", "vision-chat-medgemma-2-e4b-4bit", "--audio", "clip.wav", "--video", "clip.mov")
+        XCTAssertEqual(e4b.family, "medgemma-2-e4b")
+        XCTAssertTrue(e4b.violations.isEmpty)
+        XCTAssertTrue(e4b.warnings.isEmpty)
+
+        let a4b = try gate("--model", "vision-chat-medgemma-2-26b-a4b-4bit", "--video", "clip.mov")
+        XCTAssertEqual(a4b.family, "medgemma-2-26b-a4b")
+        XCTAssertTrue(a4b.violations.isEmpty)
+        XCTAssertTrue(a4b.warnings.isEmpty)
+        XCTAssertFalse(try gate("--model", "vision-chat-medgemma-2-26b-a4b-4bit", "--audio", "clip.wav").violations.isEmpty)
     }
 
     /// Inkling and LFM2.5 build affine caches from the request's KV mode, like the Qwen family.
@@ -576,7 +667,7 @@ final class TextChatCommandParsingTests: XCTestCase {
         XCTAssertEqual(try gate("--model", lfm2, "--kv-bits", "4").warnings, [])
         XCTAssertEqual(
             try gate("--model", lfm2, "--kv-bits", "4", "--kv-group-size", "32").warnings,
-            ["--kv-group-size has no effect with LFM2.5. It applies to Gemma 4 and Gemma 4 12B vision."]
+            ["--kv-group-size has no effect with LFM2.5. It applies to Gemma 4, Gemma 4 12B vision, Salesforce SOV-Omni-1-Mini, MedGemma 2 E4B and MedGemma 2 26B-A4B."]
         )
         let gemma = try TextChat.parse(["--prompt", "hello", "--model", Gemma4Resources.nanoModelId, "--kv-bits", "4"])
         XCTAssertNil(try gemma.resolveKVCacheMode(for: .gemma4), "Gemma 4 takes its own quantization settings")
@@ -599,8 +690,8 @@ final class TextChatCommandParsingTests: XCTestCase {
             let scheme = try gate("--model", model, "--kv-quant-scheme", "polar")
             XCTAssertEqual(scheme.violations, [], model)
             XCTAssertEqual(scheme.warnings, [
-                "--kv-quant-scheme has no effect with \(title). It applies to Gemma 4, Gemma 4 12B vision, "
-                    + "Qwen3.6 text, Qwen3.6 vision and Qwen3.8."
+                "--kv-quant-scheme has no effect with \(title). It applies to Gemma 4, Gemma 4 12B vision, Salesforce SOV-Omni-1-Mini, MedGemma 2 E4B, MedGemma 2 26B-A4B, "
+                    + "Qwen3.6 text, Qwen3.6 vision, Qwen3.8, Qwen4 and Bonsai 2.5."
             ])
             let schemeOnly = try TextChat.parse(["--prompt", "hello", "--model", model, "--kv-quant-scheme", "uniform"])
             XCTAssertNil(try schemeOnly.resolveKVCacheMode(for: family), model)
@@ -624,7 +715,7 @@ final class TextChatCommandParsingTests: XCTestCase {
         }
         for model in [Gemma4Resources.visionTwelveBModelId, LFM2Resources.visionModelId, Q35Resources.bonsai2ModelId,
                       Q35Resources.bonsai2TwoBModelId, Q35Resources.bonsai2FourBModelId,
-                      Q35Resources.bonsai2NineBModelId,
+                      Q35Resources.bonsai2NineBModelId, Q35Resources.bonsai25ModelId,
                       NemotronOmniResources.modelID, NemotronBoltResources.modelID] {
             let report = try gate("--model", model, "--image", "a.png")
             XCTAssertEqual(report.violations, [], model)
@@ -632,8 +723,26 @@ final class TextChatCommandParsingTests: XCTestCase {
         }
         XCTAssertEqual(
             try gate("--model", NemotronHResources.modelID, "--image", "a.png").warnings,
-            ["--image has no effect with Nemotron 3.5 Lightning. It applies to Gemma 4 12B vision, Inkling 2 Small, Muse Glimmer, Nemotron 3.5 Bolt, Nemotron 3 Nano Omni, LFM2.5-VL, Qwen3.6 vision and Qwen3.8."]
+            ["--image has no effect with Nemotron 3.5 Lightning. It applies to Gemma 4 12B vision, MedGemma 2 E4B, MedGemma 2 26B-A4B, NemoChonk Nano Preview, Inkling 2 Small, Inkling 2 Mini, Inkling 2 Mini Base, Muse Glimmer, Nemotron 3.5 Bolt, Nemotron 3 Nano Omni, LFM2.5-VL, LFM3-VL, Qwen3.6 vision, Qwen3.8, Qwen4 and Bonsai 2.5."]
         )
+    }
+
+    func testBonsai25OptionsAndPinnedSamplingDefaults() throws {
+        let model = Q35Resources.bonsai25ModelId
+        let options = ["--model", model, "--reasoning-effort", "0.5", "--seed", "7",
+                       "--kv-bits", "4", "--kv-quant-scheme", "uniform"]
+        let report = try XCTUnwrap(CLICapabilityGate.evaluate(commandLine: ["text", "chat", "--prompt", "hi"] + options)).report
+        XCTAssertTrue(report.violations.isEmpty)
+        XCTAssertFalse(try gate("--model", model, "--kv-bits", "3").violations.isEmpty)
+        let cmd = try TextChat.parse(["--prompt", "hello"] + options)
+        let request = try cmd.resolvedChatRequest(modelID: model, messages: [ChatMessage(role: .user, content: "hello")])
+        XCTAssertEqual(request.reasoningEffort, 0.5)
+        XCTAssertEqual(request.temperature, 1)
+        XCTAssertEqual(request.topP, 0.95)
+        XCTAssertEqual(request.topK, 20)
+        XCTAssertEqual(request.minP, 0)
+        XCTAssertEqual(request.kvCacheMode, .affine4)
+        XCTAssertTrue(request.showThinking)
     }
 
     func testTextChatGateDefaultsAndExcludedModels() throws {

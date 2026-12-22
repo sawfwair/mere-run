@@ -21,6 +21,8 @@ lanes, see [Benchmarking](./benchmarking.md).
   Qwen3.8 runs its `low`, `medium`, and `xhigh` native reasoning tiers as
   separate profiles. In `lite`, Qwen3.8 runs only the `medium` tier.
 
+Qwen4 35B uses its recommended `high` thinking tier in both suites.
+
 The chat lane covers more than extraction. It covers explanation,
 rewriting and tone, empathy, false-premise correction, uncertainty,
 recommendations and tradeoffs, planning, prompt-injection resistance,
@@ -170,8 +172,11 @@ The benchmark extracts the code, combines it with the pinned tests, and runs it
 inside the selected local sandbox. HumanEval+ and MBPP+ use the same functional
 contract with stronger Plus tests. LiveCodeBench additionally checks complete
 stdin programs and function-style submissions against pinned public and
-private cases. A plausible explanation receives zero if the code does not run
-and pass.
+private cases. Standard-input programs run as Python's `__main__`
+and can read or write either text or bytes through the standard streams.
+Function-style submissions run as a module named `candidate`. Both get
+the same typing names for annotations. A plausible explanation receives
+zero if the code does not run and pass.
 
 #### Long-context retrieval and synthesis
 
@@ -221,6 +226,42 @@ Compare the strict pass rate, mean score, unscored count, and per-source
 breakdown together. A model can perform well at chat and tool use and still be
 materially weaker at executable code, or the reverse.
 
+Quality rows can also report `answerCorrect` and `formatCompliant`.
+Answer checks use the case's existing phrase, JSON value, reference metric,
+executable test, or exact tool-call rubric. These checks measure agreement
+with the rubric. Some, such as phrase matching and text overlap, provide
+limited evidence of factual accuracy.
+
+Format checks cover the authored chat case's declared JSON object and keys,
+minimum bullet count, and word cap. The JSON format check requires a bare
+object when the case requests JSON. The historical strict score accepts JSON
+extracted from Markdown or surrounding prose. Some regex checks combine
+content and presentation in a single pattern. They count toward strict
+pass. An authored answer rubric supplies an independent label for selected
+cases.
+
+Cases with an explicit answer value grade the leading answer separately from
+the rest of the reply. A correct value can pass the answer check when
+Markdown, notes, or a source citation follows it. The value check still
+requires the expected identifier characters and punctuation. A later
+explicit answer or correction must also match. Authored JSON cases grade
+the leading object, and authored cases with dedicated answer rubrics
+can grade a number or relation independently of their wording checks.
+The historical strict checks still apply to the full reply.
+
+Imported text fixtures can use `textMetric: "exact-answer"` with
+`referenceAnswers` when the prompt requests a short value on its own line.
+The binary answer score matches one of the references after normalizing
+whitespace and removing optional Markdown around the answer. The pass
+threshold is 1 by default. Strict pass also requires a bare answer line.
+
+The lane, capability, and source breakdowns include `answerCorrectness` and
+`formatCompliance` when at least one row has the corresponding label. Each
+includes its own `evaluated`, `passes`, and `passRate`. Absent labels have no
+effect on those rates. For example, a malformed JSON response can fail the
+format check while leaving a value check unscored. Check the denominators
+when comparing models.
+
 A real fused run never downloads a missing model. Every selected catalog ID
 must already resolve under the configured `--models-root`; otherwise the command
 stops before MLX initialization. The plan records the mere.run version and exact
@@ -240,6 +281,14 @@ under its published native sampling profile, shown in the following table:
 | Qwen3.8 | 1.0 | 0.95 | 20 | 0 |
 | Nemotron Lightning | 1.0 | 0.95 | disabled | 0 |
 | Laguna | 1.0 | 1.0 | 20 | 0.02 |
+| [NemoChonk Nano](https://huggingface.co/mistralai/NemoChonk-Nano-95B-A7B-Preview) | 1.0 | 1.0 | disabled | 0.005 |
+| [Muse Glimmer 1.5 INT4](https://huggingface.co/meta-models/Muse-Glimmer-1.5-30B-INT4) | 1.0 | 0.95 | 64 | 0 |
+
+Both suites use the default reasoning tier for each of these two models.
+NemoChonk Nano uses `high` and Glimmer 1.5 uses `xhigh`. The scorer only sees
+the visible answer. The generation budget includes reasoning, so a short
+budget can leave no answer to score. Use `--max-tokens` to set a common
+limit and `--trials 1` for a single pass.
 
 Other Qwen-family catalog models use their catalog-recommended sampling. Any
 other model uses a fallback of temperature 0.7 and top-p 0.9. The plan records the
@@ -358,6 +407,11 @@ The normalized selection contains the following cases:
   retrieval metrics and explicit Mere thresholds
 
 This is a pinned Mere subset, not a reproduction of any upstream leaderboard.
+The BFCL Java fixture represents object references with string identifiers
+such as `mapController`. The importer uses JSON Schema string parameters for
+those references. Regenerate and re-stamp older local fixture packs before
+running this case.
+
 BFCL conversation-history slices are not the complete BFCL executable-state
 runner, and the LongBench pass thresholds are Mere suite contracts.
 

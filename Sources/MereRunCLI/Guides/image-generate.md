@@ -8,19 +8,23 @@ Create a PNG from a text prompt, optionally conditioned on an input image and Lo
 
 Use one installed image model:
 
-- `image-zimage-nano`, `image-zimage-base`, `image-zimage-max`
-- `image-klein-max`, `image-klein-base`, `image-klein-nano`, `image-klein-9b`, `image-klein-base-9b`
+- `image-zimage-turbo-4bit`, `image-zimage-base`, `image-zimage-turbo`
+- `image-flux2-klein-4b-bf16`, `image-flux2-klein-base-4b`, `image-flux2-klein-4b-4bit`, `image-flux2-klein-9b-bf16`, `image-flux2-klein-base-9b`
 - `image-bonsai-binary`, `image-bonsai-ternary`
+- `image-nemotron-labs-30b-a3b`
+- `image-nemotron-labs-30b-a3b-q6`
+- `image-nemotron-labs-30b-a3b-q8`
 - `image-minimax-h3`
 - `image-flux3-klein`
 - `image-flux1-dev`
 - `image-flux2-dev`
-- `image-ideogram4-sdnq-uint4`
+- `image-ideogram4-sdnq-uint4`, `image-ideogram4-6-dev`, `image-ideogram4-6-dev-mlx-8bit`
 - `image-hidream-o1`, `image-hidream-o1-dev`
 - `image-sensenova-u1-5-8b-mot`
 - `image-krea2-turbo`, `image-krea2-raw`
 - `image-qwen-21`, `image-qwen-21-turbo`
 - `image-qwen-edit-2511`, `image-qwen-edit-2511-lightning`
+- `image-cosmos3-super-t2i-4step`
 
 Each family's install terms, defaults, and prompting notes are in its model
 handbook: `mere.run guide --model <id>`, for example
@@ -32,12 +36,12 @@ FLUX.2-dev need a Hugging Face token with access to the gated repository and
 
 ```bash
 mere.run model capabilities
-mere.run model pull image-zimage-nano
+mere.run model pull image-zimage-turbo-4bit
 mere.run model pull image-bonsai-binary
 mere.run model pull image-bonsai-ternary
 mere.run model pull image-krea2-turbo --accept-model-license
 mere.run image generate --help
-mere.run guide image generate --model image-zimage-nano
+mere.run guide image generate --model image-zimage-turbo-4bit
 ```
 
 ## Parameters
@@ -98,11 +102,12 @@ both lists without running anything.
 | Qwen-Image-Edit | `--sigmas`, `--lora`, more than 3 `--ref-image` values | `--sigma-shift`, `--strength`, `--max-sequence-length` |
 | Qwen-Image-Edit Lightning | as Qwen-Image-Edit, plus `--steps` other than 4 and `--cfg` other than 1 | as Qwen-Image-Edit |
 | Ideogram 4 | `--input`, `--mask`, `--outpaint`, `--ref-image`, `--sigmas`, `--lora` | `--negative-prompt`, `--sigma-shift`, `--strength`, `--mask-feather`, `--max-sequence-length` above 2048 |
+| Cosmos3-Super 4-Step | `--input`, `--mask`, `--outpaint`, `--ref-image`, `--sigmas`, `--sigma-shift`, `--lora`, `--steps` other than 4, `--cfg` other than 1 | `--negative-prompt`, `--strength`, `--mask-feather`, `--max-sequence-length` |
 
 `--keep-original-aspect` is read only by HiDream-O1, the `--krea-*` options only
 by Krea 2 (`--krea-base-quantization-bits` is refused elsewhere), and
 `--lora-scale` only by the families that load `--lora`; every other family
-warns. `image-klein-shared` holds components the Klein models share and can't
+warns. `image-flux2-klein-shared` holds components the Klein models share and can't
 run `image generate`.
 
 ## Preflight
@@ -112,7 +117,7 @@ or image generation. JSON is written to stdout and diagnostics stay structured:
 
 ```bash
 mere.run image generate \
-  --model image-zimage-nano \
+  --model image-zimage-turbo-4bit \
   --prompt "macro product photo of a matte black ceramic mug" \
   --output ./mug.png \
   --preflight \
@@ -157,7 +162,7 @@ stream.
 
 ```bash
 mere.run image generate \
-  --model image-zimage-nano \
+  --model image-zimage-turbo-4bit \
   --prompt "macro product photo of a matte black ceramic mug, warm window light, clean oak table, 85mm lens" \
   --width 1024 --height 1024 \
   --seed 41 \
@@ -175,7 +180,7 @@ mere.run image generate \
 
 ```bash
 mere.run image generate \
-  --model image-klein-max \
+  --model image-flux2-klein-4b-bf16 \
   --input ./sketch.png \
   --strength 0.45 \
   --prompt "architectural watercolor rendering of the same cabin, pine forest, late afternoon light" \
@@ -185,7 +190,7 @@ mere.run image generate \
 ```bash
 # Replace only the white area of mask.png.
 mere.run image generate \
-  --model image-klein-max \
+  --model image-flux2-klein-4b-bf16 \
   --input ./storefront.png \
   --mask ./sign-mask.png \
   --mask-feather 12 \
@@ -197,7 +202,7 @@ mere.run image generate \
 ```bash
 # Add 128 px on each side while preserving the original center.
 mere.run image generate \
-  --model image-klein-max \
+  --model image-flux2-klein-4b-bf16 \
   --input ./portrait.png \
   --outpaint 0,128,0,128 \
   --prompt "continue the studio backdrop and soft rim lighting naturally" \
@@ -238,7 +243,7 @@ body layout explicitly.
 
 ```bash
 mere.run image generate \
-  --model image-klein-9b \
+  --model image-flux2-klein-9b-bf16 \
   --ref-image ./reference-pose.png \
   --strength 0.55 \
   --prompt "TRIGGER_TOKEN two dancers in a rainy city street, full body pose, natural human anatomy, no extra limbs, clean cinematic film still, crisp faces, reflective pavement" \

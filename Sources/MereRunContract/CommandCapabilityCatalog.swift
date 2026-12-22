@@ -21,14 +21,14 @@ public enum MereRunCapabilityCatalog {
 
     /// Capability ids whose commands print the `--receipt` line.
     public static let receiptCapabilityIDs: [String] = [
-        "image.generate", "video.generate", "music.generate", "sfx.generate",
+        "image.generate", "image.decompose", "video.generate", "music.generate", "sfx.generate",
         "speech.synthesize", "speech.transcribe",
         "vision.ground", "vision.segment", "vision.track", "vision.depth"
     ]
 
     /// Capability ids whose commands stream `--progress-json` events.
     public static let progressJSONCapabilityIDs: [String] = [
-        "image.generate", "video.generate", "music.generate", "sfx.generate", "speech.synthesize"
+        "image.generate", "image.decompose", "video.generate", "music.generate", "sfx.generate", "speech.synthesize"
     ]
 
     public static let document = MereRunCapabilityDocument(
@@ -43,6 +43,8 @@ public enum MereRunCapabilityCatalog {
             textExtract,
             textTrainLoRA,
             imageGenerate,
+            imageUpscale,
+            imageDecompose,
             imageTrainLoRA,
             imageValidate,
             imageDatasetDiscover,
@@ -52,14 +54,17 @@ public enum MereRunCapabilityCatalog {
             imageReconstruct3DTrellis2,
             imageReconstruct3DMultiview,
             visionImageTo3DIdol,
+            visionImageTo3DFLiTo,
             visionEmbed,
             visionInspect,
             visionCaption,
             visionOCR,
+            visionVectorize,
             visionGround,
             visionSegment,
             visionTrack,
             visionTrackLive,
+            visionWatch,
             visionFaceDetect,
             visionFaceEmbed,
             visionFaceCompare,
@@ -74,6 +79,10 @@ public enum MereRunCapabilityCatalog {
             audioEdit,
             audioGenerate,
             musicGenerate,
+            musicAccompany,
+            musicACE,
+            musicACEServe,
+            musicACEExamples,
             musicAnalyze,
             musicTranscribe,
             musicSeparate,
@@ -146,6 +155,10 @@ public enum MereRunCapabilityCatalog {
             speechProfileCreate,
             speechProfileDelete,
             speechListen,
+            speechConverse,
+            speechRealtime,
+            speechDecide,
+            speechRoute,
             sfxGenerate,
             sfxVideoGenerate,
             sfxAEEncode,

@@ -1,7 +1,7 @@
 # Shared video generation operation
 
 `video generate` and `POST /v1/videos/generations` both call
-`MereRunCore.VideoGenerationOperation` with `VideoGenerationOptions`. Use this
+`MereRunVideo.VideoGenerationOperation` with `VideoGenerationOptions`. Use this
 map when you change how either interface prepares or runs a video request.
 
 ## Ownership
@@ -68,10 +68,11 @@ before it releases the request slot. Remote clients can't use this route.
 
 ### Interface defaults
 
-The API keeps its `video-ltx25-distilled-bf16` default and an explicit 768 × 512
-canvas. CLI model and canvas defaults depend on the selected operation.
-Request parity means that equivalent inputs produce the same prepared native
-request; the two interfaces don't need identical defaults.
+The API and CLI share the LTX 2.5 recipe defaults. Both select Distilled
+for a draft and Full for final quality. An omitted or automatic API size
+uses the same canvas as an omitted CLI width and height. The API validates
+its option restrictions before parsing the recipe and keeps typed JSON fields
+separate from CLI arguments.
 
 ## Validate a change
 

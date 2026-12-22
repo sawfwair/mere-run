@@ -10,7 +10,7 @@ executor profile; see [Executor profiles](./workflows.md#executor-profiles).
 1. Create `shots.jsonl` with one item per line. Each item has a unique `key`
    and an `inputs` object for the graph's declared inputs:
 
-   ```json
+   ```jsonl
    {"key":"scene-001","inputs":{"prompt":"A lighthouse in morning fog"}}
    {"key":"scene-002","inputs":{"prompt":"A quiet harbor at dusk"}}
    ```

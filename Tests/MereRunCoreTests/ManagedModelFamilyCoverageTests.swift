@@ -174,7 +174,8 @@ final class ManagedModelFamilyResolutionTests: XCTestCase {
             let exact = ModelFamilyIdentifier.exactSpellingModels[capability.id] ?? []
             for model in routing.families.flatMap(\.models) + routing.excludedModels.map(\.id) where !exact.contains(model) {
                 let spec = try XCTUnwrap(ManagedModelCatalog.spec(for: model))
-                for alias in [spec.upstreamRepoId, model.uppercased()].compactMap({ $0 }) {
+                let otherNames = [spec.upstreamRepoId, model.uppercased()].compactMap { $0 }
+                for alias in otherNames + (spec.modelID?.aliases ?? []) {
                     let canonical = try XCTUnwrap(ManagedModelCatalog.spec(for: alias)).id
                     XCTAssertEqual(resolve(alias, in: capability), resolve(canonical, in: capability), "\(capability.id) \(alias)")
                 }
@@ -200,7 +201,7 @@ final class ManagedModelFamilyResolutionTests: XCTestCase {
         }
     }
 
-    /// For audio and video, `video-ltx-av` runs the LTX 2.3 Full checkpoint installed in the
+    /// For audio and video, `video-ltx2-distilled-bf16` runs the LTX 2.3 Full checkpoint installed in the
     /// store, so it resolves to that family once the store holds one.
     func testAnInstalledCheckpointDecidesAnIdentifiedVideoModelsFamily() throws {
         let capability = MereRunCapabilityCatalog.videoGenerate
@@ -217,8 +218,8 @@ final class ManagedModelFamilyResolutionTests: XCTestCase {
             try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
             try Data().write(to: url)
         }
-        XCTAssertNotEqual(before, .family(id: "ltx23-full", model: "video-ltx-av", source: .identified))
-        XCTAssertEqual(resolve("video-ltx-av", in: capability, flags: audioVideo), .family(id: "ltx23-full", model: "video-ltx-av", source: .identified),
+        XCTAssertNotEqual(before, .family(id: "ltx23-full", model: "video-ltx2-distilled-bf16", source: .identified))
+        XCTAssertEqual(resolve("video-ltx-av", in: capability, flags: audioVideo), .family(id: "ltx23-full", model: "video-ltx2-distilled-bf16", source: .identified),
                        "nothing installed: \(String(describing: before))")
     }
 
@@ -231,7 +232,7 @@ final class ManagedModelFamilyResolutionTests: XCTestCase {
         try Data().write(to: decoder.appendingPathComponent("model.safetensors"))
         try FileManager.default.createDirectory(at: root.appendingPathComponent("vae"), withIntermediateDirectories: true)
         let capability = MereRunCapabilityCatalog.musicGenerate
-        XCTAssertEqual(resolve("music-acestep", in: capability), .family(id: "ace-step-turbo", model: "music-acestep", source: .model))
+        XCTAssertEqual(resolve("music-acestep", in: capability), .family(id: "ace-step-turbo", model: "music-acestep-1.5-turbo", source: .model))
 
         setenv("MERERUN_MUSIC_ACESTEP_ROOT", root.path, 1)
         for model in capability.routing?.identifiedModels ?? [] {

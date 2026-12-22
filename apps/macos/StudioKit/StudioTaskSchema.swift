@@ -122,7 +122,14 @@ package enum StudioTaskSchema {
         var optionSlots: [StudioAttachmentSlot] = []
         for option in scope?.options ?? capability.options where [.file, .directory].contains(option.kind) {
             guard StudioContractGroup(contractGroup: option.group) == .inputs, !excluded.contains(option.flag) else { continue }
-            let types: [UTType] = option.kind == .directory ? [.folder] : acceptedTypes(forFlag: option.flag)
+            let types: [UTType]
+            if option.kind == .directory {
+                types = [.folder]
+            } else if templateID == .speechConverse || templateID == .speechRealtime, option.flag == "--input" {
+                types = template.inputKind.allowedTypes
+            } else {
+                types = acceptedTypes(forFlag: option.flag)
+            }
             optionSlots.append(StudioAttachmentSlot(
                 id: option.flag,
                 label: option.label,
@@ -158,7 +165,7 @@ package enum StudioTaskSchema {
         switch flag {
         case "--input-list": return [.plainText]
         case "--view", "--second", "--image", "--ref-image": return [.image]
-        case "--audio", "--ref-audio", "--source-audio", "--reference-audio", "--driving-audio": return [.audio]
+        case "--audio", "--ref-audio", "--source-audio", "--reference-audio", "--driving-audio", "--input-audio", "--style-audio": return [.audio]
         case "--video", "--driving-video": return [.movie, .video]
         case "--plan", "--dataset", "--manifest", "--cameras", "--input-json", "--chunks-json": return [.json]
         default: return [.data]
@@ -196,6 +203,7 @@ package enum StudioTaskSchema {
     /// (`--materialize`). `StudioCommandChecks` refuses a form that holds both anyway.
     package static func exclusiveFlags(for templateID: CommandTemplateID) -> [String: String] {
         switch templateID {
+        case .imageDecompose: return ["--prompt": "--box", "--box": "--prompt"]
         case .imageRunPlan: return ["--preflight": "--materialize", "--materialize": "--preflight"]
         default: return [:]
         }
@@ -209,7 +217,14 @@ package enum StudioTaskSchema {
     /// launch). `--preflight` and `--dry-run` stay visible: the pages offered them, and a
     /// preflight is how a run plan is checked.
     package static func hiddenFlags(for capability: MereRunCommandCapability) -> Set<String> {
-        outputFlags(for: capability).union(["--json", "--pretty", "--receipt", "--progress-json"])
+        let launcherFlags = ["--json", "--pretty", "--receipt", "--progress-json"]
+        let consoleOnly: [String]
+        switch capability.id {
+        case MereRunCapabilityCatalog.musicAccompany.id: consoleOnly = ["--interactive"]
+        case MereRunCapabilityCatalog.speechRealtime.id: consoleOnly = ["--resident"]
+        default: consoleOnly = []
+        }
+        return outputFlags(for: capability).union(launcherFlags).union(consoleOnly)
     }
 
     /// The composite editors a template's options render as, keyed by flag. `--model` is the
@@ -494,7 +509,7 @@ extension StudioTaskDraft {
                     setArgument(index, newValue)
                 }
             case .flag(let flag):
-                form[flag] = newValue.isEmpty ? .unset : .text(newValue)
+                StudioContractBinding<StudioTaskDraft>.flag(flag).write(&self, newValue.isEmpty ? .unset : .text(newValue))
             case nil:
                 break
             }

@@ -1,4 +1,5 @@
 import ArgumentParser
+import MereRunVision
 import Foundation
 import MereRunCore
 
@@ -77,7 +78,7 @@ struct VisionOCR: AsyncParsableCommand {
         discussion: """
         Performs OCR on one or more images and outputs the extracted text.
 
-        LightOnOCR uses the managed model id `vision-ocr-lighton` by default.
+        LightOnOCR uses the managed model id `vision-ocr-lighton-3-1b` by default.
         You can also pass --model with either a canonical managed id or a local model path.
 
         GLM-OCR support uses the upstream `glmocr` CLI. Install and configure it per:

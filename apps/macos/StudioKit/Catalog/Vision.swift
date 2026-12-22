@@ -47,7 +47,17 @@ extension CommandCatalog {
             systemImage: "doc.text.viewfinder",
             inputKind: .image,
             outputKind: .directory,
-            defaultModel: "vision-ocr-lighton"
+            defaultModel: "vision-ocr-lighton-3-1b"
+        ),
+        CommandTemplate(
+            id: .visionVectorize,
+            category: .vision,
+            title: "Vectorize image",
+            subtitle: "Convert a raster image to editable SVG",
+            systemImage: "point.3.connected.trianglepath.dotted",
+            inputKind: .image,
+            outputKind: .file("svg"),
+            defaultModel: "vision-vectorize-unlimited-svg"
         ),
         CommandTemplate(
             id: .visionGround,
@@ -93,6 +103,15 @@ extension CommandCatalog {
             outputKind: .file("mp4"),
             defaultPrompt: "a person",
             defaultModel: "vision-segment-sam31"
+        ),
+        CommandTemplate(
+            id: .visionWatch,
+            category: .vision,
+            title: "Watch video",
+            subtitle: "Stream replies with MIRAGE",
+            systemImage: "video",
+            promptLabel: "Prompt",
+            inputKind: .video
         ),
         CommandTemplate(
             id: .visionFaceDetect,
@@ -275,6 +294,18 @@ extension CommandArguments {
         return args.arguments
     }
 
+    package static func visionVectorize(_ draft: CommandDraft) -> [String] {
+        typealias F = CommandFlags.VisionVectorize
+        var args = ArgumentBuilder(F.self)
+        if !draft.inputPath.isBlank { args.value(draft.inputPath) }
+        if !draft.model.isBlank { args.option(F.model, draft.model) }
+        if !draft.outputPath.isBlank { args.option(F.output, draft.outputPath) }
+        args.option(F.maxTokens, String(draft.maxTokens))
+        args.option(F.temperature, format(draft.temperature))
+        if draft.quiet { args.flag(F.quiet) }
+        return args.arguments
+    }
+
     package static func visionGround(_ draft: CommandDraft) -> [String] {
         typealias F = CommandFlags.VisionGround
         var args = ArgumentBuilder(F.self)
@@ -358,6 +389,15 @@ extension CommandArguments {
         args.option(F.resolution, String(draft.visionResolution))
         if draft.force { args.flag(F.showBoxes) }
         if draft.visionShowLabels { args.flag(F.showLabels) }
+        return args.arguments
+    }
+
+    package static func visionWatch(_ draft: CommandDraft) -> [String] {
+        typealias F = CommandFlags.VisionWatch
+        var args = ArgumentBuilder(F.self)
+        args.value(draft.inputPath)
+        if !draft.model.isBlank { args.option(F.model, draft.model) }
+        if !draft.prompt.isBlank { args.option(F.prompt, draft.prompt) }
         return args.arguments
     }
 

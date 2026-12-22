@@ -25,6 +25,12 @@ what an obscured indicator means.
 
 ## Controls and variants
 
+Choose `vision-chat-muse-glimmer-1.5-30b-int4` for the official packed INT4
+weights and Meta’s DFlash-2 assistant. After reviewing and accepting the terms,
+pulling the target also installs the matching assistant. Use `--stats` with
+`text chat` to inspect draft acceptance. The original `vision-chat-muse-glimmer-30b`
+uses a different MLX conversion and companion.
+
 Use the local model's supported image and reasoning controls. Keep image
 resolution sufficient for the requested detail. A managed quantization and an
 upstream example might have different resource requirements or output behavior.
@@ -70,7 +76,7 @@ save the prompt or input, model ID, parameters, and output together.
 
 ## Covered models
 
-This guide covers the `vision-chat-muse-glimmer-30b` model.
+This guide covers `vision-chat-muse-glimmer-1.5-30b-int4` and `vision-chat-muse-glimmer-30b`.
 
 ## Sources and validation
 
@@ -84,6 +90,7 @@ results before relying on a recipe.
 
 For model and runtime details, see the following sources:
 
+- [Muse Glimmer 1.5 INT4 model card](https://huggingface.co/meta-models/Muse-Glimmer-1.5-30B-INT4)
 - [Muse Glimmer model card](https://huggingface.co/meta-models/Muse-Glimmer-30B)
 - [Text runtime documentation](https://github.com/sawfwair/mere-run/blob/main/docs/runtime/text.md)
 

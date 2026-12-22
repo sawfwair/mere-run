@@ -39,3 +39,53 @@ extension Gemma4TextCausalLM {
     }
 
 }
+
+extension Gemma4TextCausalLM {
+    /// Media rows replace the corresponding prompt tokens. PLE uses the pad token
+    /// for their token-identity term and the projected media for its context term.
+    package func prefillMedia(
+        tokens: [Int], media: [(tokenID: Int, embeddings: MLXArray)],
+        visionTokenIDs: Set<Int>, cache: [Gemma4AttentionCache]
+    ) throws -> MLXArray {
+        var nextRow: [Int: Int] = [:]
+        var endRow: [Int: Int] = [:]
+        var rowCount = 0
+        for (tokenID, features) in media {
+            nextRow[tokenID] = rowCount
+            rowCount += features.dim(0)
+            endRow[tokenID] = rowCount
+        }
+
+        var ids: [Int32] = []
+        var replacementRows: [Int32] = []
+        for token in tokens {
+            if let row = nextRow[token], let limit = endRow[token], row < limit {
+                replacementRows.append(Int32(row))
+                nextRow[token] = row + 1
+                ids.append(Int32(config.padTokenId ?? 0))
+            } else {
+                replacementRows.append(-1)
+                ids.append(Int32(token))
+            }
+        }
+        guard nextRow == endRow else {
+            throw Gemma4Error.unsupportedConfiguration("The prompt is missing MedGemma media tokens.")
+        }
+        let input = MLXArray(ids, [1, ids.count])
+        let text = languageModel.embeddings(inputIds: input)
+        let rows = MLXArray(replacementRows)
+        let features = concatenated(media.map(\.embeddings), axis: 0).asType(text.dtype)
+        let mediaRows = take(features, maximum(rows, MLXArray(Int32(0))), axis: 0)
+        let mask = (rows .>= MLXArray(Int32(0))).reshaped(1, ids.count, 1)
+        let merged = MLX.where(mask, mediaRows.expandedDimensions(axis: 0), text)
+        let tokenTypes: MLXArray? = if config.useBidirectionalAttention == "vision" {
+            MLXArray(tokens.map { Int32(visionTokenIDs.contains($0) ? 1 : 0) }, [1, ids.count])
+        } else {
+            nil
+        }
+        let hidden = languageModel.forwardDetailed(
+            embeddings: merged, inputIds: input, cache: cache, mmTokenTypeIds: tokenTypes, captureSharedKV: false
+        ).hidden
+        return outputLogits(hidden[0..., (-1)..., 0...])
+    }
+}

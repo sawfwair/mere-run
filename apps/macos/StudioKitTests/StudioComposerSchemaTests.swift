@@ -52,7 +52,7 @@ final class StudioComposerSchemaTests: XCTestCase {
         var image = StudioDraft()
         image.reset(for: .createImage)
         // FLUX.2 Klein edits an input image and takes references.
-        image.model = "image-klein-9b"
+        image.model = "image-flux2-klein-9b-bf16"
         image.prompt = "a mug"
         let slots = StudioMode.createImage.attachmentSlots
         slots[0].attach([URL(fileURLWithPath: "/tmp/in.png")], to: &image)
@@ -139,7 +139,7 @@ final class StudioComposerSchemaTests: XCTestCase {
     func testCanvasDropRoutesToTheFirstEmptySlotThatAcceptsTheFile() {
         var draft = StudioDraft()
         draft.reset(for: .createImage)
-        draft.model = "image-klein-9b"
+        draft.model = "image-flux2-klein-9b-bf16"
         XCTAssertTrue(draft.attach(dropped: [URL(fileURLWithPath: "/tmp/one.png")], for: .createImage, source: .contract))
         XCTAssertEqual(draft.inputPath, "/tmp/one.png")
         XCTAssertTrue(draft.attach(dropped: [URL(fileURLWithPath: "/tmp/two.png")], for: .createImage, source: .contract))
@@ -175,6 +175,8 @@ final class StudioComposerSchemaTests: XCTestCase {
             // Vision families read an image only.
             ("vision-chat-gemma4-12b", ["image"]),
             ("vision-chat-lfm25-3b-8bit", ["image"]),
+            ("vision-chat-medgemma-2-e4b-4bit", ["image", "chatAudio", "chatVideo"]),
+            ("vision-chat-medgemma-2-26b-a4b-4bit", ["image", "chatVideo"]),
             // Nemotron 3 Nano Omni reads all three.
             ("omni-chat-nemotron3-nano-30b-a3b-bf16", ["image", "chatAudio", "chatVideo"]),
         ]
@@ -259,11 +261,13 @@ final class StudioComposerSchemaTests: XCTestCase {
         XCTAssertFalse(square.matches(draft))
 
         for preset in StudioAspectPreset.presets(for: .video) {
-            XCTAssertEqual(preset.width % 32, 0, "\(preset.label) video width is not a multiple of 32")
-            XCTAssertEqual(preset.height % 32, 0, "\(preset.label) video height is not a multiple of 32")
+            XCTAssertEqual(preset.width % 64, 0, "\(preset.label) video width is not a multiple of 64")
+            XCTAssertEqual(preset.height % 64, 0, "\(preset.label) video height is not a multiple of 64")
         }
         var video = StudioDraft()
         video.reset(for: .video)
+        XCTAssertEqual(video.width, 1536)
+        XCTAssertEqual(video.height, 1024)
         XCTAssertTrue(StudioAspectPreset.presets(for: .video).contains { $0.matches(video) })
     }
 
@@ -326,27 +330,37 @@ final class StudioComposerSchemaTests: XCTestCase {
 
     func testModelChoicesAreFilteredToTheModeCategoryWithInstalledFirst() {
         let inventory = [
-            row("image-zimage-nano", category: "image", status: "installed"),
-            row("image-klein-9b", category: "image", status: "missing"),
-            row("text-chat-q36-nano", category: "text-chat", status: "installed"),
+            row("image-zimage-turbo-4bit", category: "image", status: "installed"),
+            row("image-flux2-klein-9b-bf16", category: "image", status: "missing"),
+            row("text-chat-qwen36-35b-a3b-optiq-4bit", category: "text-chat", status: "installed"),
             row("vision-chat-gemma4-12b", category: "vision-chat", status: "installed"),
             row("vision-ground-falcon-perception", category: "vision-ground", status: "missing"),
-            row("speech-tts-qwen3-nano", category: "speech-tts", status: "installed"),
-            row("music-acestep", category: "music", status: "installed"),
+            row("speech-tts-qwen3-1.7b-voicedesign", category: "speech-tts", status: "installed"),
+            row("music-acestep-1.5-turbo", category: "music", status: "installed"),
         ]
 
         XCTAssertEqual(
             StudioMode.createImage.modelChoices(from: inventory, source: .contract).map(\.id),
-            ["image-zimage-nano", "image-klein-9b"]
+            ["image-zimage-turbo-4bit", "image-flux2-klein-9b-bf16"]
         )
         XCTAssertEqual(
             StudioMode.chat.modelChoices(from: inventory, source: .contract).map(\.id),
-            ["text-chat-q36-nano", "vision-chat-gemma4-12b"]
+            ["text-chat-qwen36-35b-a3b-optiq-4bit", "vision-chat-gemma4-12b"]
         )
         XCTAssertEqual(StudioMode.findObjects.modelChoices(from: inventory, source: .contract).map(\.id), ["vision-ground-falcon-perception"])
-        XCTAssertEqual(StudioMode.speak.modelChoices(from: inventory, source: .contract).map(\.id), ["speech-tts-qwen3-nano"])
-        XCTAssertEqual(StudioMode.music.modelChoices(from: inventory, source: .contract).map(\.id), ["music-acestep"])
+        XCTAssertEqual(StudioMode.speak.modelChoices(from: inventory, source: .contract).map(\.id), ["speech-tts-qwen3-1.7b-voicedesign"])
+        XCTAssertEqual(StudioMode.music.modelChoices(from: inventory, source: .contract).map(\.id), ["music-acestep-1.5-turbo"])
         XCTAssertTrue(StudioMode.video.modelChoices(from: inventory, source: .contract).isEmpty)
+    }
+
+    func testSavedAliasSelectsTheInstalledCheckpoint() {
+        let row = StudioModelInventoryRow(
+            id: "image-flux2-klein-4b-bf16", category: "image", status: "installed", size: "8 GB",
+            usageTerms: nil, aliases: ["image-klein-max"]
+        )
+        let scope = StudioModelScope(mode: .createImage, draft: StudioDraft(), source: .contract)
+        XCTAssertEqual(scope.selectingInstalledDefault(model: "image-klein-max", from: [row]), row.id)
+        XCTAssertEqual(scope.selectingInstalledDefault(model: "/tmp/image-klein-max", from: [row]), "/tmp/image-klein-max")
     }
 
     func testEveryModeDefaultModelFallsInsideItsOwnCategories() throws {
@@ -362,9 +376,9 @@ final class StudioComposerSchemaTests: XCTestCase {
     }
 
     func testDisplayModelNameDropsCategoryPrefixes() {
-        XCTAssertEqual(StudioModelNaming.displayName("image-zimage-nano", titles: .none), "Zimage Nano")
+        XCTAssertEqual(StudioModelNaming.displayName("image-zimage-turbo-4bit", titles: .none), "Z-Image Turbo 4-bit")
         XCTAssertEqual(StudioModelNaming.displayName("vision-ground-falcon-perception", titles: .none), "Falcon Perception")
-        XCTAssertEqual(StudioModelNaming.displayName("speech-tts-qwen3-nano", titles: .none), "Qwen3 Nano")
+        XCTAssertEqual(StudioModelNaming.displayName("speech-tts-qwen3-1.7b-voicedesign", titles: .none), "Qwen3 1.7B VoiceDesign")
         XCTAssertEqual(StudioModelNaming.displayName("text-agent-deepseek-v4-flash", titles: .none), "Deepseek V4 Flash")
     }
 
@@ -378,9 +392,9 @@ final class StudioComposerSchemaTests: XCTestCase {
         XCTAssertEqual(StudioModelNaming.displayName("video-ltx2-fast", titles: .none), "LTX-2 Fast")
         XCTAssertEqual(StudioModelNaming.displayName("speech-tts-kokoro-82m", titles: .none), "Kokoro 82M")
         XCTAssertEqual(StudioModelNaming.displayName("text-chat-q38-mtp", titles: .none), "Q38 MTP")
-        XCTAssertEqual(StudioModelNaming.displayName("image-zimage-nano-lora", titles: .none), "Zimage Nano LoRA")
+        XCTAssertEqual(StudioModelNaming.displayName("image-zimage-nano-lora", titles: .none), "Z-Image Nano LoRA")
         // A repository-qualified id keeps only its leaf, and an unknown token still title-cases.
-        XCTAssertEqual(StudioModelNaming.displayName("mere-run/image-zimage-turbo", titles: .none), "Zimage Turbo")
+        XCTAssertEqual(StudioModelNaming.displayName("mere-run/image-zimage-turbo", titles: .none), "Z-Image Turbo")
     }
 
     /// The inventory's title wins wherever it is known, so the Library chip, the picker, and
@@ -389,23 +403,23 @@ final class StudioComposerSchemaTests: XCTestCase {
     /// leak into another test or another window.
     func testDisplayModelNamePrefersTheInventoryTitleWhenKnown() {
         let titled = StudioModelInventoryRow(
-            id: "image-zimage-nano", category: "image", status: "installed", size: "2.1 GB",
-            usageTerms: nil, title: "Z-Image Nano (4-bit)"
+            id: "image-zimage-turbo-4bit", category: "image", status: "installed", size: "2.1 GB",
+            usageTerms: nil, title: "Z-Image Turbo (4-bit)"
         )
         let untitled = StudioModelInventoryRow(
             id: "video-ltx2-fast", category: "video", status: "installed", size: "9 GB", usageTerms: nil
         )
         let titles = StudioModelTitles(rows: [titled, untitled])
-        XCTAssertEqual(StudioModelNaming.displayName("image-zimage-nano", titles: titles), "Z-Image Nano (4-bit)")
-        XCTAssertEqual(StudioModelNaming.displayName(titled), "Z-Image Nano (4-bit)")
+        XCTAssertEqual(StudioModelNaming.displayName("image-zimage-turbo-4bit", titles: titles), "Z-Image Turbo (4-bit)")
+        XCTAssertEqual(StudioModelNaming.displayName(titled), "Z-Image Turbo (4-bit)")
         XCTAssertEqual(StudioModelNaming.displayName("video-ltx2-fast", titles: titles), "LTX-2 Fast")
         XCTAssertEqual(StudioModelNaming.displayName(untitled), "LTX-2 Fast")
-        XCTAssertEqual(StudioModelNaming.displayLabel(for: .createImage, model: "image-zimage-nano", titles: titles), "Z-Image Nano (4-bit)")
+        XCTAssertEqual(StudioModelNaming.displayLabel(for: .createImage, model: "image-zimage-turbo-4bit", titles: titles), "Z-Image Turbo (4-bit)")
         XCTAssertEqual(
-            ModelReadinessState.missingModel("image-zimage-nano").message(titles: titles),
-            "Z-Image Nano (4-bit) isn't on this Mac. Download it once and it stays."
+            ModelReadinessState.missingModel("image-zimage-turbo-4bit").message(titles: titles),
+            "Z-Image Turbo (4-bit) isn't on this Mac. Download it once and it stays."
         )
-        XCTAssertEqual(StudioModelNaming.displayName("image-zimage-nano", titles: .none), "Zimage Nano")
+        XCTAssertEqual(StudioModelNaming.displayName("image-zimage-turbo-4bit", titles: .none), "Z-Image Turbo 4-bit")
         XCTAssertEqual(StudioModelTitles(rows: [untitled]), .none, "rows without titles add nothing")
     }
 

@@ -33,6 +33,31 @@ final class StudioLibraryStoreTests: XCTestCase {
         XCTAssertEqual(reloaded.items.first?.commandPreview, "mere.run image generate")
     }
 
+    func testLayerPlacementPersistsAndResetRemovesTheOverride() throws {
+        let library = try temporaryLibraryURL()
+        let store = StudioLibraryStore(libraryURL: library)
+        let composite = URL(fileURLWithPath: "/tmp/layers/composite.png")
+        let layer = URL(fileURLWithPath: "/tmp/layers/layer-01.png")
+        var item = StudioLibraryItem(
+            id: UUID(), mode: .createImage, prompt: "", inputURL: nil, outputURL: composite,
+            createdAt: Date(), updatedAt: Date(), status: .completed, exitCode: 0,
+            commandPreview: "mere.run image decompose", outputText: nil
+        )
+        item.artifactURLs = [layer]
+        item.artifactRoles = [layer.path: "layer"]
+        store.upsert(item)
+
+        let outside = StudioLayerOffset(x: 920, y: -300)
+        store.setLayerOffset(outside, for: layer, in: item.id)
+        store.setLayerOffset(outside, for: composite, in: item.id)
+        let reloaded = StudioLibraryStore(libraryURL: library)
+        XCTAssertEqual(reloaded.items.first?.layerOffset(for: layer), outside)
+        XCTAssertEqual(reloaded.items.first?.layerOffset(for: composite), .zero)
+
+        reloaded.setLayerOffset(.zero, for: layer, in: item.id)
+        XCTAssertNil(StudioLibraryStore(libraryURL: library).items.first?.layerOffsets)
+    }
+
     func testLibraryCompletionUpdatesRunningItem() throws {
         let url = try temporaryLibraryURL()
         let store = StudioLibraryStore(libraryURL: url)

@@ -320,11 +320,15 @@ def first_jsonl(data):
     return json.loads(data.decode("utf-8").splitlines()[0])
 
 
-def tool_definition(item):
+def tool_definition(item, *, java_references=False):
     properties = {}
     for name, definition in item["parameters"]["properties"].items():
+        property_type = definition.get("type", "string")
+        if java_references and property_type == "any":
+            # BFCL's Java case represents object references as identifier strings.
+            property_type = "string"
         properties[name] = {
-            "type": definition.get("type", "string"),
+            "type": property_type,
             "description": definition.get("description", ""),
         }
     return {
@@ -427,7 +431,10 @@ def import_bfcl(lock, cache, offline):
                 row["question"][0][0],
             ],
         )
-        fixture["tools"] = [tool_definition(item) for item in row["function"]]
+        fixture["tools"] = [
+            tool_definition(item, java_references=filename == "BFCL_v3_java.json")
+            for item in row["function"]
+        ]
         if has_answer:
             answer = first_jsonl(
                 bfcl_resource(source, "possible_answer/" + filename, cache, offline)

@@ -1,4 +1,5 @@
 import Foundation
+import MereRun3D
 import MereRunCore
 #if os(Linux)
 import Glibc
@@ -36,6 +37,7 @@ enum CLIInferenceAdmissionClassifier {
         let subcommand = commandTokens.dropFirst().first
         let nestedSubcommand = commandTokens.dropFirst(2).first
         let label = [topLevel, subcommand].compactMap { $0 }.joined(separator: " ")
+        if topLevel == "music", subcommand == "ace-examples" { return nil }
         if topLevel == "music", subcommand == "yue2",
            ["inspect", "validate", "instrumentalize", "export"].contains(nestedSubcommand)
             || (nestedSubcommand == "batch" && tokens.contains("--validate-only")) {
@@ -52,7 +54,7 @@ enum CLIInferenceAdmissionClassifier {
         // their --model argument here would make the parent hold permits while
         // waiting for the child to acquire the same permits.
         if ["api", "open-webui", "run", "graph", "executor", "gate", "setup", "agent", "plugin"]
-            .contains(topLevel) {
+            .contains(topLevel) || label == "speech route" {
             return nil
         }
 
@@ -63,6 +65,13 @@ enum CLIInferenceAdmissionClassifier {
             return MachineInferenceRequest(label: label, resourceClass: .large)
         }
         let selectedModelIdentifiers = modelIdentifiers(in: tokens)
+        if label == "text extract", let model = selectedModelIdentifiers.first, TextExtract.isClairicModel(model) {
+            if tokens.contains("--preflight") { return nil }
+            let modelID = ManagedModelCatalog.spec(for: model)?.id
+                ?? (try? ClairicCatalog.checkpointModelID(at: URL(fileURLWithPath: model)))
+                ?? ClairicCatalog.modelID
+            return MachineInferenceRequest(label: label, resourceClass: managedModelClass(modelID))
+        }
         if selectedModelIdentifiers.contains(where: isLargeModel) {
             return MachineInferenceRequest(label: label, resourceClass: .large)
         }
@@ -75,10 +84,17 @@ enum CLIInferenceAdmissionClassifier {
                 || Drama3Resources.isDrama3(root: URL(fileURLWithPath: $0))
         }):
             return MachineInferenceRequest(label: label, resourceClass: .standard)
+        case "speech" where subcommand == "realtime":
+            let model = selectedModelIdentifiers.first ?? ManagedModelID.fishRealtimeATD.rawValue
+            let atd = ManagedModelCatalog.spec(for: model)?.validationKind == .fishRealtimeATD
+            return MachineInferenceRequest(label: label, resourceClass: atd ? .standard : .large)
+        case "speech" where subcommand == "converse":
+            return MachineInferenceRequest(label: label, resourceClass: managedModelClass(HaruResources.modelID))
         case "speech", "audio":
             return MachineInferenceRequest(label: label, resourceClass: .small)
         case "image":
             let large = [
+                "decompose",
                 "reconstruct-3d",
                 "reconstruct-3d-multiview",
                 "reconstruct-3d-trellis2",
@@ -123,6 +139,7 @@ enum CLIInferenceAdmissionClassifier {
                 "geometry-multiview",
                 "image-to-3d",
                 "image-to-3d-trellis2",
+                "image-to-3d-flito",
                 "depth-video",
             ].contains(subcommand)
             return MachineInferenceRequest(label: label, resourceClass: large ? .large : .standard)
@@ -130,7 +147,7 @@ enum CLIInferenceAdmissionClassifier {
             let large = ["train-adapter"].contains(subcommand)
             let resourceClass = large
                 ? MachineInferenceClass.large
-                : musicResourceClass(modelIdentifiers: selectedModelIdentifiers)
+                : musicResourceClass(modelIdentifiers: selectedModelIdentifiers, subcommand: subcommand)
             return MachineInferenceRequest(label: label, resourceClass: resourceClass)
         case "sfx":
             let large = ["train-adapter"].contains(subcommand)
@@ -199,9 +216,9 @@ enum CLIInferenceAdmissionClassifier {
         return ManagedModelCapabilityCatalog.descriptor(for: spec.id)?.minimumUnifiedMemoryGB
     }
 
-    private static func musicResourceClass(modelIdentifiers: [String]) -> MachineInferenceClass {
+    private static func musicResourceClass(modelIdentifiers: [String], subcommand: String?) -> MachineInferenceClass {
         let identifiers = modelIdentifiers.isEmpty
-            ? [ModelResolver.ModelID.aceStep.rawValue]
+            ? [(subcommand == "accompany" ? ModelResolver.ModelID.magentaRT3Base : .aceStep).rawValue]
             : modelIdentifiers
         return identifiers.allSatisfy(isSmallModel) ? .small : .standard
     }

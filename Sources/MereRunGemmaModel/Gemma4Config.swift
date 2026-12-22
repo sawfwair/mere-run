@@ -34,6 +34,7 @@ public struct Gemma4TextConfig: Decodable, Sendable, Hashable {
     public let attentionBias: Bool
     public let attentionDropout: Float
     public let attentionKEqV: Bool
+    public let useBidirectionalAttention: String?
     public let finalLogitSoftcapping: Float?
     public let useDoubleWideMLP: Bool
     public let enableMoEBlock: Bool
@@ -65,6 +66,7 @@ public struct Gemma4TextConfig: Decodable, Sendable, Hashable {
         case attentionBias = "attention_bias"
         case attentionDropout = "attention_dropout"
         case attentionKEqV = "attention_k_eq_v"
+        case useBidirectionalAttention = "use_bidirectional_attention"
         case finalLogitSoftcapping = "final_logit_softcapping"
         case useDoubleWideMLP = "use_double_wide_mlp"
         case enableMoEBlock = "enable_moe_block"
@@ -102,6 +104,7 @@ public struct Gemma4TextConfig: Decodable, Sendable, Hashable {
         self.attentionBias = try container.decodeIfPresent(Bool.self, forKey: .attentionBias) ?? false
         self.attentionDropout = try container.decodeIfPresent(Float.self, forKey: .attentionDropout) ?? 0
         self.attentionKEqV = try container.decodeIfPresent(Bool.self, forKey: .attentionKEqV) ?? false
+        self.useBidirectionalAttention = try container.decodeIfPresent(String.self, forKey: .useBidirectionalAttention)
         self.finalLogitSoftcapping = try container.decodeIfPresent(Float.self, forKey: .finalLogitSoftcapping)
         self.useDoubleWideMLP = try container.decodeIfPresent(Bool.self, forKey: .useDoubleWideMLP) ?? false
         self.enableMoEBlock = try container.decodeIfPresent(Bool.self, forKey: .enableMoEBlock) ?? false
@@ -181,6 +184,7 @@ public struct Gemma4Config: Decodable, Sendable, Hashable {
     public let eosTokenIds: [Int]
     public let textConfig: Gemma4TextConfig
     public let visionConfig: Gemma4UnifiedVisionConfig?
+    package let unifiedAudioConfig: Gemma4UnifiedAudioConfig?
     public let imageTokenId: Int?
     public let audioTokenId: Int?
     public let videoTokenId: Int?
@@ -196,6 +200,7 @@ public struct Gemma4Config: Decodable, Sendable, Hashable {
         case eosTokenId = "eos_token_id"
         case textConfig = "text_config"
         case visionConfig = "vision_config"
+        case audioConfig = "audio_config"
         case imageTokenId = "image_token_id"
         case audioTokenId = "audio_token_id"
         case videoTokenId = "video_token_id"
@@ -213,6 +218,9 @@ public struct Gemma4Config: Decodable, Sendable, Hashable {
         self.tieWordEmbeddings = try container.decodeIfPresent(Bool.self, forKey: .tieWordEmbeddings) ?? true
         self.textConfig = try container.decode(Gemma4TextConfig.self, forKey: .textConfig)
         self.visionConfig = try container.decodeIfPresent(Gemma4UnifiedVisionConfig.self, forKey: .visionConfig)
+        self.unifiedAudioConfig = modelType == "gemma4_unified"
+            ? try container.decodeIfPresent(Gemma4UnifiedAudioConfig.self, forKey: .audioConfig)
+            : nil
         self.imageTokenId = try container.decodeIfPresent(Int.self, forKey: .imageTokenId)
         self.audioTokenId = try container.decodeIfPresent(Int.self, forKey: .audioTokenId)
         self.videoTokenId = try container.decodeIfPresent(Int.self, forKey: .videoTokenId)

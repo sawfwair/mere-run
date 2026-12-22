@@ -112,6 +112,8 @@ public final class PyTorchStateDictArchive: @unchecked Sendable {
     private let storageEntryByKey: [String: StoredZIPEntry]
     private let tensorByName: [String: PyTorchTensorDescriptor]
     public let tensors: [PyTorchTensorDescriptor]
+    public let formatVersion: Int?
+    public let configMetadata: PyTorchCheckpointMetadata?
 
     /// Reserved name for the single tensor of an archive written by
     /// `torch.save(tensor)`, which stores a bare tensor instead of a mapping.
@@ -120,7 +122,13 @@ public final class PyTorchStateDictArchive: @unchecked Sendable {
     /// `verifyEntryChecksums` must remain enabled for arbitrary input. It may
     /// be disabled only when the caller has just verified a trusted whole-file
     /// digest, which supersedes the much slower per-entry CRC32 pass.
-    public init(url: URL, verifyEntryChecksums: Bool = true) throws {
+    public convenience init(url: URL, verifyEntryChecksums: Bool = true) throws {
+        try self.init(url: url, verifyEntryChecksums: verifyEntryChecksums, lightning: false)
+    }
+
+    /// Opt in only for pinned Lightning releases. Keep the ordinary state-dict
+    /// reader's smaller opcode and root-type whitelist unchanged.
+    package init(url: URL, verifyEntryChecksums: Bool, lightning: Bool) throws {
         let zip = try MappedStoredZIP(
             url: url,
             verifyEntryChecksums: verifyEntryChecksums
@@ -144,12 +152,12 @@ public final class PyTorchStateDictArchive: @unchecked Sendable {
         guard pickle.count <= 64 * 1_024 * 1_024 else {
             throw PyTorchStateDictError.pickleTooLarge(pickle.count)
         }
-        var parser = RestrictedStateDictPickle(data: pickle)
-        let parsed = try parser.parse()
+        var parser = RestrictedStateDictPickle(data: pickle, lightning: lightning)
+        let parsedArchive = try parser.parse()
         var descriptors: [PyTorchTensorDescriptor] = []
         var lookup: [String: PyTorchTensorDescriptor] = [:]
         var storages: [String: ParsedStorage] = [:]
-        for item in parsed {
+        for item in parsedArchive.tensors {
             guard lookup[item.name] == nil else { throw PyTorchStateDictError.duplicateTensorName(item.name) }
             let descriptor = try Self.validate(item)
             if let previous = storages[item.storage.key], previous != item.storage {
@@ -234,6 +242,14 @@ public final class PyTorchStateDictArchive: @unchecked Sendable {
         self.storageEntryByKey = entryByKey
         self.tensorByName = lookup
         self.tensors = descriptors
+        self.formatVersion = parsedArchive.formatVersion
+        self.configMetadata = parsedArchive.config
+    }
+
+    public func decodeConfig<T: Decodable>(_ type: T.Type) throws -> T? {
+        guard let configMetadata else { return nil }
+        let encoded = try JSONEncoder().encode(configMetadata)
+        return try JSONDecoder().decode(type, from: encoded)
     }
 
     public func descriptor(named name: String) -> PyTorchTensorDescriptor? {

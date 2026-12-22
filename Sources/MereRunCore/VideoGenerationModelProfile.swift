@@ -18,10 +18,16 @@ public enum VideoGenerationModelProfile: String, Sendable {
     public var isLTX25: Bool { self == .ltx25Full || self == .ltx25Distilled }
     public var quality: LTXVideoQuality? {
         switch self {
-        case .ltx23Full, .ltx23AudioToVideo, .ltx25Full, .ltx25Distilled: .final
-        case .ltxMerged, .ltx23Distilled: .draft
+        case .ltx23Full, .ltx23AudioToVideo, .ltx25Full: .final
+        case .ltxMerged, .ltx23Distilled, .ltx25Distilled: .draft
         case .unknown, .wan, .h3FL2VA, .h3Ref2VA: nil
         }
+    }
+
+    /// Explicit 2.5 Distilled selections previously accepted final quality.
+    /// Preserve that spelling for existing commands and saved Studio drafts.
+    public func resolvedQuality(_ requested: LTXVideoQuality?) -> LTXVideoQuality? {
+        self == .ltx25Distilled && requested == .final ? .final : quality
     }
 
     public static func observe(root: URL, fileManager: FileManager = .default) -> Self {
@@ -44,8 +50,9 @@ public enum VideoGenerationModelProfile: String, Sendable {
     /// The profile of a managed model id before resolution: the checkpoint layout of the
     /// contract's `video generate` family that lists it, so the CLI gate and this check agree by
     /// construction. An id the contract leaves to the identifier keeps its own layout, except
-    /// `video-ltx-av`, which stays unchecked because resolution can pick another folder for it.
+    /// `video-ltx2-distilled-bf16`, which stays unchecked because resolution can pick another folder for it.
     public static func managed(_ selector: String) -> Self {
+        let selector = ManagedModelID.canonicalID(selector)
         if let family = MereRunCapabilityCatalog.videoGenerate.routing?.families.first(where: { $0.models.contains(selector) }) {
             return Self(videoGenerateFamily: family.id)
         }
@@ -53,7 +60,7 @@ public enum VideoGenerationModelProfile: String, Sendable {
     }
 
     /// The managed ids whose checkpoint depends on what is installed (the contract's
-    /// `identified_models`), each with the layout it names: `video-ltx-av` can run a suggested
+    /// `identified_models`), each with the layout it names: `video-ltx2-distilled-bf16` can run a suggested
     /// LTX 2.3 folder, the LTX 2.3 Full and A2Vid ids fall back to each other's installs, and an
     /// installed LTX 2.5 Distilled folder can hold the diffusion decoder.
     public static let installDependentLayouts: [String: Self] = [

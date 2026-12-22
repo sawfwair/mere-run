@@ -7,7 +7,7 @@
 
 > **Follow-up (v0.67.1, 2026-10-29):** This report records the state of the
 > native port on 2026-04-12. Disparities A and B have since been addressed in
-> `Sources/MereRunCore/FalconPerception/FalconPerceptionModel.swift`:
+> `Sources/MereRunVision/FalconPerception/FalconPerceptionModel.swift`:
 > `FalconPerceptionAttention` declares a `sinks` parameter, prefill calls
 > `MLXFast.scaledDotProductAttention` with `sinks:`, and single-token cached
 > decode uses a sink-aware manual path. This follow-up doesn't re-measure the
@@ -65,9 +65,9 @@ Status:
 
 Swift paths:
 
-- `Sources/MereRunCore/FalconPerception/FalconPerceptionGrounder.swift`
-- `Sources/MereRunCore/FalconPerception/FalconPerceptionTokenizer.swift`
-- `Sources/MereRunCore/FalconPerception/FalconPerceptionConfig.swift`
+- `Sources/MereRunVision/FalconPerception/FalconPerceptionGrounder.swift`
+- `Sources/MereRunVision/FalconPerception/FalconPerceptionTokenizer.swift`
+- `Sources/MereRunVision/FalconPerception/FalconPerceptionConfig.swift`
 
 The recorded run used this model root:
 
@@ -121,7 +121,7 @@ Reference path:
 
 Swift path:
 
-- `Sources/MereRunCore/FalconPerception/FalconPerceptionProcessor.swift`
+- `Sources/MereRunVision/FalconPerception/FalconPerceptionProcessor.swift`
 
 The reference implementation:
 
@@ -158,8 +158,8 @@ Reference paths:
 
 Swift paths:
 
-- `Sources/MereRunCore/FalconPerception/FalconPerceptionGrounder.swift`
-- `Sources/MereRunCore/FalconPerception/FalconPerceptionModel.swift`
+- `Sources/MereRunVision/FalconPerception/FalconPerceptionGrounder.swift`
+- `Sources/MereRunVision/FalconPerception/FalconPerceptionModel.swift`
 
 The reference implementation:
 
@@ -202,7 +202,7 @@ Status:
 
 Swift path:
 
-- `Sources/MereRunCore/FalconPerception/FalconPerceptionGrounder.swift`
+- `Sources/MereRunVision/FalconPerception/FalconPerceptionGrounder.swift`
 
 Checkpoint inspected directly from the `model.safetensors` header.
 
@@ -246,7 +246,7 @@ Reference paths:
 
 Swift path:
 
-- `Sources/MereRunCore/FalconPerception/FalconPerceptionModel.swift`
+- `Sources/MereRunVision/FalconPerception/FalconPerceptionModel.swift`
 
 The reference implementation:
 
@@ -296,7 +296,7 @@ Reference path:
 
 Swift path:
 
-- `Sources/MereRunCore/FalconPerception/FalconPerceptionGrounder.swift`
+- `Sources/MereRunVision/FalconPerception/FalconPerceptionGrounder.swift`
 
 Both implementations:
 
@@ -317,8 +317,8 @@ Finding:
 
 Swift paths:
 
-- `Sources/MereRunCore/FalconPerception/FalconPerceptionAnyUp.swift`
-- `Sources/MereRunCore/FalconPerception/FalconPerceptionGrounder.swift`
+- `Sources/MereRunVision/FalconPerception/FalconPerceptionAnyUp.swift`
+- `Sources/MereRunVision/FalconPerception/FalconPerceptionGrounder.swift`
 
 Status:
 

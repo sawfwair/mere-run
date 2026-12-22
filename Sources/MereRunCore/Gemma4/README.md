@@ -1,6 +1,6 @@
 # Gemma4
 
-Gemma 4 text and vision-language runtime, tokenizer, and LoRA training support.
+Gemma 4 text, vision, and audio runtime, tokenizer, and LoRA training support.
 
 Model configuration, layers, caches, and assistant computation live in
 [`MereRunGemmaModel`](../../MereRunGemmaModel/README.md). Core retains loading,
@@ -16,6 +16,13 @@ templates, generation, and LoRA orchestration.
 - `Gemma4AssistantDraftModel+Loading.swift`: assistant checkpoint loading.
 - `Gemma4UnifiedImageProcessor.swift`: image preprocessing and visual-token
   metadata for unified inference and training.
+- `MedGemma2Checkpoint.swift` loads the MedGemma 2 affine checkpoints and
+  expands image and audio placeholders. Its full towers and the EmbeddingGemma 2
+  media preprocessors share the same Gemma 4 image and audio code.
+- `Gemma4ChatAudio.swift`: local audio input and prompt token placement shared
+  by SOV-Omni and Gemma 4 Unified.
+- `Gemma4UnifiedAudio.swift`: clip preparation and lazy audio projection loading
+  for the compact Gemma 4 Unified checkpoint.
 - `Gemma4UnifiedModelLoader.swift`: unified-model loading shared by inference
   and VLM training.
 - `Gemma4VLMSFTTokenizer.swift`: image-conditioned SFT prompt expansion and
@@ -47,3 +54,7 @@ requests cannot overwrite a retained prefix. Token-limited replies report
 Canonical templates are applied only when the package template has the exact
 known-stale SHA-256 and the decoded model profile matches a released Gemma 4
 shape. Current or custom package templates remain authoritative.
+
+Messages constrained output uses the shared schema grammar on switchable-thinking
+adapters. It retains final-target sampling and bypasses speculative and batched
+decoding. Schema instructions enter shared preparation and exact token counting.

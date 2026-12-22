@@ -14,7 +14,11 @@ public final class Q35VisionTower: Module {
     public let spatialMergeSize: Int
     public private(set) var isLoaded: Bool = false
 
-    public init(config: Q35Config, checkpointDType: DType? = nil) {
+    public convenience init(config: Q35Config, checkpointDType: DType? = nil) {
+        self.init(config: config, checkpointDType: checkpointDType, singleFramePatches: false)
+    }
+
+    init(config: Q35Config, checkpointDType: DType? = nil, singleFramePatches: Bool) {
         guard let vision = config.visionConfig else {
             preconditionFailure("Q35VisionTower requires a Q35 vision config.")
         }
@@ -30,7 +34,7 @@ public final class Q35VisionTower: Module {
         let spatialMerge = max(1, vision.spatialMergeSize ?? 2)
         let useLearnedPosEmbed = (vision.numPositionEmbeddings ?? 0) > 0
         let inferredPatchEmbedBias = config.modelType.hasPrefix("qwen3_5")
-            || config.modelType == "prism_hadamard_qwen35" || config.textConfig.isQwen4Exp
+            || config.modelType == "prism_hadamard_qwen35" || config.textConfig.usesQwen4Architecture
         let qwenVisionConfig = QwenVisionConfiguration(
             depth: vision.depth,
             embedDim: vision.hiddenSize,
@@ -39,7 +43,7 @@ public final class Q35VisionTower: Module {
             numHeads: vision.numHeads,
             eps: 1e-6,
             patchSize: vision.patchSize,
-            temporalPatchSize: vision.temporalPatchSize,
+            temporalPatchSize: singleFramePatches ? 1 : vision.temporalPatchSize,
             spatialMergeSize: spatialMerge,
             inChannels: vision.inChannels,
             outHiddenDim: vision.outHiddenSize,
@@ -54,12 +58,25 @@ public final class Q35VisionTower: Module {
         self.patchSize = qwenVisionConfig.patchSize
         self.temporalPatchSize = qwenVisionConfig.temporalPatchSize
         self.spatialMergeSize = qwenVisionConfig.spatialMergeSize
-        let tower = QwenVisionTower(configuration: qwenVisionConfig)
+        let rotaryArithmetic: QwenVisionTower.RotaryFrequencyArithmetic
+        if config.usesReleasedQwen4 {
+            rotaryArithmetic = .releasedQwen4
+        } else if config.modelType == "prism_hadamard_qwen35" {
+            rotaryArithmetic = .checkpointReciprocal
+        } else {
+            rotaryArithmetic = .host
+        }
+        let tower = QwenVisionTower(
+            configuration: qwenVisionConfig,
+            rotaryFrequencyArithmetic: rotaryArithmetic
+        )
+        if config.usesReleasedQwen4 {
+            tower.useFusedPatchProjectionBias()
+        }
         if config.modelType == "prism_hadamard_qwen35" {
             // Preserve rounding in the published FP16 vision operations.
             tower.positionEmbeddingArithmetic = .embeddingDType
             tower.useCheckpointPatchProjection()
-            tower.useCheckpointRotaryFrequencies()
         }
         self._visionTower.wrappedValue = tower
 
@@ -73,11 +90,22 @@ public final class Q35VisionTower: Module {
         super.init()
     }
 
-    package func installMappedWeights(_ mapped: [String: MLXArray]) throws {
+    package func installMappedWeights(_ mapped: [String: MLXArray], strict: Bool = false) throws {
+        var mapped = mapped
+        let patchWeight = "visionTower.patch_embed.proj.weight"
+        let channels = visionTower.configuration.inChannels
+        let patchVolume = channels * temporalPatchSize * patchSize * patchSize
+        if let flat = mapped[patchWeight], flat.ndim == 2, flat.dim(1) == patchVolume {
+            // MLX-LM flattens the patch kernel in channels-first order.
+            mapped[patchWeight] = flat
+                .reshaped(flat.dim(0), channels, temporalPatchSize, patchSize, patchSize)
+                .transposed(0, 2, 3, 4, 1)
+        }
         if HFSafetensorsWeightsLoader.isQuantized(mapped) {
             try HFSafetensorsWeightsLoader.applyQuantizedWeightsFromArrays(mapped, to: self)
         } else {
-            try update(parameters: ModuleParameters.unflattened(mapped), verify: [.shapeMismatch])
+            let verification: Module.VerifyUpdate = strict ? .all : [.shapeMismatch]
+            try update(parameters: ModuleParameters.unflattened(mapped), verify: verification)
         }
 
         // A managed model may be backed by an external-volume snapshot. Page

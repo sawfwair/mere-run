@@ -219,6 +219,7 @@ fi
 "$mere_run_bin" speech profile --help >/dev/null
 "$mere_run_bin" vision inspect --help >/dev/null
 "$mere_run_bin" vision ocr --help >/dev/null
+"$mere_run_bin" vision vectorize --help >/dev/null
 "$mere_run_bin" music analyze --help >/dev/null
 "$mere_run_bin" music generate --help >/dev/null
 "$mere_run_bin" video generate --help >/dev/null
@@ -235,7 +236,7 @@ fi
 
 model_list_output="$("$mere_run_bin" model list)"
 rg -q '^ID +Category +Status +Referenced$' <<<"$model_list_output"
-rg -q '^image-klein-max +image +' <<<"$model_list_output"
+rg -q '^image-flux2-klein-4b-bf16 +image +' <<<"$model_list_output"
 
 status_output="$("$mere_run_bin" status --timeout-seconds 0.1)"
 rg -q '^mere\.run status$' <<<"$status_output"

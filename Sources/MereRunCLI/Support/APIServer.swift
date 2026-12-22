@@ -1,4 +1,6 @@
 import Foundation
+import MereRunTextUtilities
+import MereRun3D
 #if canImport(FoundationNetworking)
 import FoundationNetworking
 #endif
@@ -12,6 +14,7 @@ import AudioTTS
 import MediaIO
 import MereRunContract
 import MereRunCore
+import MereRunVideo
 
 extension APIServerContract {
     static let videoGenerationRouterPath = RouterPath(videoGenerationRoutePath)
@@ -178,6 +181,7 @@ actor CodeGenServer {
         defaultModelID: String,
         modelPath: String?,
         fallbackLoraPath: String?,
+        acousticProjectorPath: String? = nil,
         apiKey: String?,
         rateLimitPerMinute: Int,
         maxActiveRequests: Int = 1,
@@ -198,9 +202,15 @@ actor CodeGenServer {
         self.defaultModelID = defaultModelID
         self.requestLimiter = APIRateLimiter(limitPerMinute: rateLimitPerMinute)
         self.artifactCleanupScheduler = artifactCleanupScheduler
+        let acousticProjector = try acousticProjectorPath.map { path -> APIAcousticProjectorRuntime in
+            try MLXBundleSupport.ensureAvailable(quiet: true)
+            return try APIAcousticProjectorRuntime(weightsPath: path)
+        }
         self.services = RuntimeServingServices(
             defaultModelID: defaultModelID, modelPath: modelPath, engine: engine.runtimeServingEngine,
-            maxActiveRequests: maxActiveRequests, gemma4KVCacheQuantization: gemma4KVCacheQuantization,
+            maxActiveRequests: maxActiveRequests, fallbackLoraPath: fallbackLoraPath,
+            acousticProjector: acousticProjector,
+            gemma4KVCacheQuantization: gemma4KVCacheQuantization,
             memoryPressurePolicy: memoryPressurePolicy
         )
         try await services.prepare(warmupDefaultModel: warmupDefaultModel)
@@ -231,6 +241,7 @@ actor CodeGenServer {
         print("Starting server at http://\(host):\(port)")
         print("OpenAI-compatible base URL: http://\(host):\(port)/v1")
         print("Chat endpoint: http://\(host):\(port)/v1/chat/completions")
+        print("Completions endpoint: http://\(host):\(port)/v1/completions")
         print("Decisions endpoint: http://\(host):\(port)/v1/text/decisions")
         print("Classification endpoint: http://\(host):\(port)/v1/text/classifications")
         print("Extraction endpoint: http://\(host):\(port)/v1/text/extractions")
@@ -306,6 +317,9 @@ actor CodeGenServer {
         // Chat completions
         router.post("/v1/chat/completions") { [self] request, _ in
             return try await self.handleChatCompletions(request)
+        }
+        router.post("/v1/completions") { [self] request, _ in
+            try await handleCompletions(request)
         }
 
         // Typed decisions and embeddings
@@ -499,6 +513,7 @@ actor CodeGenServer {
             try APIAuthentication.validate(expected: apiKey, headers: request.headers)
             let response = try await pool.modelsResponse(installedModelIDs: ModelInventory.snapshot(mode: .fast).installedModelIDs,
                                                         serverContextSize: contextSize)
+            let id = ManagedModelID.canonicalID(id)
             guard let model = response.data.first(where: { $0.id == id }) else {
                 throw MessagesFailure(status: 404, type: "not_found_error", message: "Model '\(id)' is not installed or served.")
             }
@@ -570,6 +585,135 @@ actor CodeGenServer {
             await session.finish(cancelled: Task.isCancelled || error is CancellationError)
             return makeErrorResponse(status: .internalServerError, message: "Request failed.", type: "server_error")
         }
+    }
+
+    /// Raw text completions for base checkpoints, with sibling continuations and per-token streaming.
+    private func handleCompletions(_ incomingRequest: Request) async throws -> Response {
+        var request = incomingRequest
+        if let unauthorized = unauthorizedResponseIfNeeded(for: request) {
+            return unauthorized
+        }
+        guard APIServerContract.acceptsJSONContentType(request.headers[.contentType]) else {
+            return makeErrorResponse(
+                status: .unsupportedMediaType, message: "Content-Type must be application/json.", type: "invalid_request_error"
+            )
+        }
+        guard await requestLimiter.allowRequest() else {
+            return makeErrorResponse(status: .tooManyRequests, message: "Rate limit exceeded.", type: "rate_limit_error")
+        }
+        let body: ByteBuffer
+        do {
+            body = try await request.collectBody(upTo: 10 * 1024 * 1024)
+        } catch {
+            return makeErrorResponse(status: .badRequest, message: "Invalid request body.", type: "invalid_request_error")
+        }
+        let completion: OpenAICompletionRequest
+        let chatRequest: OpenAIChatRequest
+        do {
+            completion = try JSONDecoder().decode(OpenAICompletionRequest.self, from: Data(body.readableBytesView))
+            chatRequest = try APIServerContract.chatRequest(fromCompletion: completion)
+        } catch let error as APIRequestValidationError {
+            return makeErrorResponse(status: .badRequest, message: error.localizedDescription, type: "invalid_request_error")
+        } catch {
+            return makeErrorResponse(status: .badRequest, message: "Invalid request payload.", type: "invalid_request_error")
+        }
+        let session: RuntimeChatSession
+        do {
+            session = try await services.startChat(chatRequest, fallbackLoraPath: fallbackLoraPath, contextSize: contextSize)
+        } catch {
+            return runtimeErrorResponse(error)
+        }
+        let logprobs = completion.logprobs != nil
+        if completion.stream == true {
+            return streamingCompletions(session, logprobs: logprobs).addingWarnings(of: session.scope)
+        }
+        do {
+            let result = try await session.chat()
+            await session.finish()
+            let response = APIServerContract.completionResponse(result, modelID: session.modelID, logprobs: logprobs)
+            return try jsonResponse(response).addingWarnings(of: session.scope)
+        } catch let error as APIRequestValidationError {
+            await session.finish(cancelled: Task.isCancelled)
+            return makeErrorResponse(status: .badRequest, message: error.localizedDescription, type: "invalid_request_error")
+        } catch let issue as ChatRequestIssue {
+            await session.finish(cancelled: Task.isCancelled)
+            return makeErrorResponse(status: .badRequest, message: issue.localizedDescription, type: "invalid_request_error")
+        } catch {
+            await session.finish(cancelled: Task.isCancelled || error is CancellationError)
+            return makeErrorResponse(status: .internalServerError, message: "Request failed.", type: "server_error")
+        }
+    }
+
+    /// One SSE chunk per decoded token, then a chunk per continuation with its finish reason.
+    private func streamingCompletions(_ session: RuntimeChatSession, logprobs: Bool) -> Response {
+        let modelID = session.modelID
+        let includeUsage = session.includeUsage
+        let id = "cmpl-\(UUID().uuidString.prefix(8))"
+        let encoder = JSONEncoder()
+        let (stream, continuation) = AsyncStream<ByteBuffer>.makeStream()
+        let heartbeatTask = Self.startStreamingKeepalive(continuation: continuation)
+        let offsets = CompletionTextOffsets()
+        @Sendable func send(_ chunk: OpenAICompletionResponse) {
+            if let data = try? encoder.encode(chunk), let json = String(data: data, encoding: .utf8) {
+                continuation.yield(ByteBuffer(string: "data: \(json)\n\n"))
+            }
+        }
+        let generationTask = Task {
+            defer { heartbeatTask.cancel() }
+            do {
+                let result = try await session.chat { progress in
+                    guard let token = progress.rawCompletionToken else { return }
+                    let offset = offsets.advance(choice: token.choice, by: token.text.count)
+                    let details = logprobs || token.passes != nil
+                    send(OpenAICompletionResponse(
+                        id: id, created: Int(Date().timeIntervalSince1970), model: modelID,
+                        choices: [OpenAICompletionChoice(
+                            index: token.choice, text: token.text,
+                            logprobs: details ? OpenAICompletionLogprobs([token], offset: offset) : nil)]))
+                }
+                for choice in result.rawCompletionChoices ?? [] {
+                    send(OpenAICompletionResponse(
+                        id: id, created: Int(Date().timeIntervalSince1970), model: modelID,
+                        choices: [OpenAICompletionChoice(
+                            index: choice.index, text: "",
+                            finish_reason: APIServerContract.completionFinishReason(choice.finishReason))]))
+                }
+                if includeUsage {
+                    let prompt = result.promptTokens ?? 0
+                    send(OpenAICompletionResponse(
+                        id: id, created: Int(Date().timeIntervalSince1970), model: modelID, choices: [],
+                        usage: OpenAIUsage(prompt_tokens: prompt, completion_tokens: result.tokensGenerated,
+                                           total_tokens: prompt + result.tokensGenerated)))
+                }
+                continuation.yield(ByteBuffer(string: "data: [DONE]\n\n"))
+                await session.finish()
+                continuation.finish()
+            } catch {
+                if !Task.isCancelled {
+                    let message = (error as? ChatRequestIssue)?.localizedDescription
+                        ?? (error as? APIRequestValidationError)?.localizedDescription ?? "Request failed."
+                    let type = message == "Request failed." ? "server_error" : "invalid_request_error"
+                    if let data = try? encoder.encode(OpenAIErrorResponse(error: OpenAIError(message: message, type: type))),
+                       let json = String(data: data, encoding: .utf8) {
+                        continuation.yield(ByteBuffer(string: "data: \(json)\n\n"))
+                    }
+                }
+                await session.finish(cancelled: Task.isCancelled || error is CancellationError)
+                continuation.finish()
+            }
+        }
+        continuation.onTermination = { termination in
+            heartbeatTask.cancel()
+            if case .cancelled = termination {
+                session.observeClientDisconnect()
+                generationTask.cancel()
+            }
+        }
+        return Response(
+            status: .ok,
+            headers: [.contentType: "text/event-stream", .init("Cache-Control")!: "no-cache", .connection: "keep-alive"],
+            body: .init(asyncSequence: stream)
+        )
     }
 
     private func handleEmbeddings(_ request: Request) async throws -> Response {
@@ -1780,6 +1924,9 @@ actor CodeGenServer {
         "x-mere-prefill-tokens-per-second",
         "x-mere-decode-tokens-per-second",
         "x-mere-kv-cache",
+        "x-mere-speculative-rounds",
+        "x-mere-drafted-tokens",
+        "x-mere-accepted-draft-tokens",
         "x-mere-runtime-status",
     ]
 
@@ -1893,7 +2040,7 @@ actor CodeGenServer {
             throw APIRequestValidationError.invalidField("model", "use a mere.run image model id or a local model path")
         }
         let root = try selection.resolveRoot()
-        let manifest = try MereRunModelManifest.loadRequired(from: root)
+        let manifest = try selection.loadManifest(at: root)
         if case .managed(let id) = selection { return (id.rawValue, root, manifest) }
         return (manifest.id, root, manifest)
     }
@@ -2151,6 +2298,7 @@ actor CodeGenServer {
             defer { heartbeatTask.cancel() }
             do {
                 let streamedContent = StreamingContentTracker()
+                let useChannels = Self.usesOpenAIChannels(engine: session.engine, modelID: modelID)
                 let shouldBufferForToolCalls = request.tools?.isEmpty == false
                 let result = try await session.chat { progress in
                     guard !shouldBufferForToolCalls else { return }
@@ -2176,10 +2324,7 @@ actor CodeGenServer {
                         }
                         return
                     }
-                    if progress.stage == .generating,
-                       let token = progress.message,
-                       !token.isEmpty,
-                       !APIServerContract.isStreamingStatusMessage(token) {
+                    if let delta = Self.openAIProgressDelta(progress, useChannels: useChannels, showThinking: request.showThinking) {
                         streamedContent.markStreamed()
                         let chunk = OpenAIChatResponse(
                             id: id,
@@ -2189,7 +2334,7 @@ actor CodeGenServer {
                             choices: [
                                 OpenAIChatChoice(
                                     index: 0,
-                                    delta: OpenAIChatDelta(content: token),
+                                    delta: delta,
                                     finish_reason: nil
                                 )
                             ]
@@ -2224,7 +2369,7 @@ actor CodeGenServer {
                        let json = String(data: data, encoding: .utf8) {
                         continuation.yield(ByteBuffer(string: "data: \(json)\n\n"))
                     }
-                } else if !streamedContent.didStream, !result.response.isEmpty {
+                } else if !streamedContent.didStream, !result.response.isEmpty || result.reasoningContent?.isEmpty == false {
                     let chunk = OpenAIChatResponse(
                         id: id,
                         object: "chat.completion.chunk",
@@ -2387,7 +2532,35 @@ actor CodeGenServer {
     ) -> String {
         guard !hasToolCalls else { return "" }
         guard result.reasoningContent != nil else { return result.response }
+        if let events = result.generationEvents, events.contains(where: { if case .reasoning = $0 { true } else { false } }) {
+            return events.compactMap { event in
+                if case .text(let text) = event { return text }
+                return nil
+            }.joined().trimmingCharacters(in: .whitespacesAndNewlines)
+        }
         return ChatReasoningMarkup.splitThinkBlocks(in: result.response).visibleContent
+    }
+
+    nonisolated static func usesOpenAIChannels(engine: RuntimeServingEngine, modelID: String) -> Bool {
+        engine == .textChatMuseGlimmer || engine == .textChatLFM3 || Q35Resources.isQ38ModelId(modelID)
+            || modelID == Q35Resources.qwen4ThirtyFiveB4BitModelId
+            || modelID == NemoChonkResources.modelID
+    }
+
+    nonisolated static func openAIProgressDelta(
+        _ progress: ChatProgress, useChannels: Bool, showThinking: Bool
+    ) -> OpenAIChatDelta? {
+        guard progress.stage == .generating else { return nil }
+        if useChannels {
+            switch progress.event {
+            case .text(let text) where !text.isEmpty: return OpenAIChatDelta(content: text)
+            case .reasoning(let text) where showThinking && !text.isEmpty: return OpenAIChatDelta(reasoning_content: text)
+            default: return nil
+            }
+        }
+        guard let token = progress.message, !token.isEmpty,
+              !APIServerContract.isStreamingStatusMessage(token) else { return nil }
+        return OpenAIChatDelta(content: token)
     }
 
     nonisolated static func openAIBufferedDelta(
@@ -2447,6 +2620,12 @@ actor CodeGenServer {
         }
         if let kvCache = timing.decodeKVCache {
             headers["x-mere-kv-cache"] = kvCache
+        }
+        if let acceleration = result.acceleration, let rounds = acceleration.rounds,
+           let drafted = acceleration.draftedTokens, let accepted = acceleration.acceptedDraftTokens {
+            headers["x-mere-speculative-rounds"] = String(rounds)
+            headers["x-mere-drafted-tokens"] = String(drafted)
+            headers["x-mere-accepted-draft-tokens"] = String(accepted)
         }
         if let diffusion = result.diffusion {
             headers["x-mere-diffusion-seed"] = String(diffusion.seed)
@@ -2670,5 +2849,20 @@ final class StreamingContentTracker: @unchecked Sendable {
         lock.lock()
         streamed = true
         lock.unlock()
+    }
+}
+
+/// Character offsets of each streamed continuation, for the legacy `text_offset` array.
+private final class CompletionTextOffsets: @unchecked Sendable {
+    private let lock = NSLock()
+    private var offsets: [Int: Int] = [:]
+
+    /// The offset before `count` more characters of `choice`, which then advances past them.
+    func advance(choice: Int, by count: Int) -> Int {
+        lock.withLock {
+            let offset = offsets[choice, default: 0]
+            offsets[choice] = offset + count
+            return offset
+        }
     }
 }

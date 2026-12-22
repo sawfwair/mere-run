@@ -262,6 +262,17 @@ package final class StudioLibraryStore: ObservableObject {
         save()
     }
 
+    package func setLayerOffset(_ offset: StudioLayerOffset, for url: URL, in id: UUID) {
+        guard let index = items.firstIndex(where: { $0.id == id }),
+              items[index].allArtifactURLs.contains(url),
+              items[index].artifactRole(for: url) == "layer",
+              items[index].layerOffset(for: url) != offset else { return }
+        var offsets = items[index].layerOffsets ?? [:]
+        offsets[url.lastPathComponent] = offset == .zero ? nil : offset
+        items[index].layerOffsets = offsets.isEmpty ? nil : offsets
+        save()
+    }
+
     package func complete(
         id: UUID,
         exitCode: Int32,

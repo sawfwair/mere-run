@@ -10,6 +10,52 @@ import XCTest
 /// run through the task runner.
 @MainActor
 final class StudioAudioVoiceTests: XCTestCase {
+    func testFishRealtimeScopesRecordingAndMicrophoneControls() throws {
+        var draft = try XCTUnwrap(StudioTaskDraft(task: .audioRealtime))
+        XCTAssertEqual(draft.templateID, .speechRealtime)
+        XCTAssertEqual(draft.model, "speech-fish-realtime1-mini-atd")
+        let capability = MereRunCapabilityCatalog.speechRealtime
+        XCTAssertNotNil(StudioCommandChecks.message(for: capability, draft: draft.form))
+        draft.form["--live"] = .flag(true)
+        XCTAssertNil(StudioCommandChecks.message(for: capability, draft: draft.form))
+        XCTAssertTrue(draft.arguments(source: .contract).contains("--live"))
+        draft.form["--input"] = .text("/tmp/conversation.wav")
+        XCTAssertNotNil(StudioCommandChecks.message(for: capability, draft: draft.form))
+        draft.model = "speech-fish-realtime1-mini-thinker"
+        draft.form["--system"] = .text("Keep answers short.")
+        draft.form["--live"] = .flag(false)
+        draft.form["--paced"] = .flag(true)
+        XCTAssertNotNil(StudioCommandChecks.message(for: capability, draft: draft.form))
+        draft.form["--atd-model"] = .text("speech-fish-realtime1-mini-atd")
+        XCTAssertNil(StudioCommandChecks.message(for: capability, draft: draft.form))
+        XCTAssertTrue(StudioTaskSchema.hiddenFlags(for: capability).contains("--resident"))
+        let args = draft.arguments(source: .contract)
+        XCTAssertTrue(args.contains("--paced"))
+        XCTAssertFalse(args.contains("--live"))
+        XCTAssertTrue(args.contains("Keep answers short."))
+        XCTAssertTrue(args.contains("/tmp/conversation.wav"))
+        XCTAssertEqual(draft.primaryInputPath, "/tmp/conversation.wav")
+        draft.form["--input"] = .unset
+        draft.form["--live"] = .flag(true)
+        XCTAssertNotNil(StudioCommandChecks.message(for: capability, draft: draft.form))
+        draft.form["--paced"] = .flag(false)
+        XCTAssertNil(StudioCommandChecks.message(for: capability, draft: draft.form))
+        XCTAssertTrue(draft.arguments(source: .contract).contains("--live"))
+    }
+
+    func testRecordedVoiceRouteKeepsTheManifestPathAsOneArgument() throws {
+        let template = try XCTUnwrap(CommandCatalog.template(id: .speechRoute))
+        var draft = StudioTaskDraft(templateID: .speechRoute)
+        draft.setArgument(0, "/tmp/voice examples/conversation.json")
+        XCTAssertEqual(draft.arguments(source: .contract), ["speech", "route", "/tmp/voice examples/conversation.json"])
+        XCTAssertEqual(draft.primaryInputPath, "/tmp/voice examples/conversation.json")
+        XCTAssertTrue(StudioTask.audioTranscribe.commandTemplates.contains { $0.id == template.id })
+        let analyze = try XCTUnwrap(StudioTask.audioTranscribe.analyzeArchetype)
+        XCTAssertEqual(analyze.inputKind(for: template.id), .file)
+        XCTAssertEqual(analyze.views(for: template.id), [.json])
+        XCTAssertTrue(analyze.nextActions(for: template.id).isEmpty)
+    }
+
     // MARK: - Argv parity with the retired pages
 
     private func fixedOutput(_ path: String, in draft: inout StudioTaskDraft, flag: String) {
@@ -67,7 +113,7 @@ final class StudioAudioVoiceTests: XCTestCase {
         var draft = template.defaultDraft()
         draft.inputPath = "/tmp/standup.wav"
         draft.speechDiarizationLatency = "1.04"
-        for model in ["speech-diarization-sortformer", ""] {
+        for model in ["speech-diarization-sortformer-4spk-v2.1", ""] {
             draft.model = model
             XCTAssertNil(template.validationMessage(for: draft, source: .contract), model)
             XCTAssertFalse(template.arguments(from: draft, source: .contract).contains("--latency"), model)
@@ -243,6 +289,17 @@ final class StudioAudioVoiceTests: XCTestCase {
         XCTAssertTrue(document.speechSegments.isEmpty)
     }
 
+    func testDeFormerStemTitlesExpandAbbreviatedSlotNames() {
+        let stems = [
+            "drums", "bass", "vocals", "piano", "ac_guitar", "e_guitar",
+            "wind", "pitched_perc", "keys", "sitar", "sfx", "strings",
+        ].map { StudioSeparationManifest.Stem(name: $0, path: "/tmp/\($0).wav") }
+        XCTAssertEqual(stems.map(\.title), [
+            "Drums", "Bass", "Vocals", "Piano", "Acoustic Guitar", "Electric Guitar",
+            "Wind", "Pitched Percussion", "Keys", "Sitar", "SFX", "Strings",
+        ])
+    }
+
     // MARK: - Live listen
 
     func testLiveListenLaunchTurnsOnTheStreamingSwitchesWithoutParkingThem() throws {
@@ -361,6 +418,95 @@ final class StudioAudioVoiceTests: XCTestCase {
             root: root, processRunner: processRunner, controller: controller, library: library,
             runner: StudioTaskRunner(controller: controller, library: library)
         )
+    }
+
+    func testHaruConversationLaunchesLiveUnlessAnAudioFileWasChosen() throws {
+        let task = StudioTask.chatConversation
+        XCTAssertEqual(task.archetype, .session)
+        XCTAssertEqual(task.variantTemplates.map(\.id), [.speechConverse])
+        var draft = try XCTUnwrap(StudioTaskDraft(task: task))
+        XCTAssertTrue(StudioTaskRunner.launching(draft, source: .contract).arguments(source: .contract).contains("--live"))
+        draft.form["--input"] = .text("/tmp/clip.wav")
+        let fileArguments = StudioTaskRunner.launching(draft, source: .contract).arguments(source: .contract)
+        XCTAssertTrue(fileArguments.contains("/tmp/clip.wav"))
+        XCTAssertFalse(fileArguments.contains("--live"))
+
+        let fixture = try makeFixture()
+        defer { fixture.tearDown() }
+        fixture.controller.readinessByTask[task] = .ready
+        _ = try fixture.runner.run(draft, task: task)
+        let process = try XCTUnwrap(fixture.processRunner.processes.last)
+        fixture.runner.stop(task: task)
+        XCTAssertEqual(process.interruptCallCount, 0)
+        XCTAssertEqual(process.terminateCallCount, 1)
+    }
+
+    func testHaruConversationStreamsAndSavesItsCompleteResultAfterInterrupt() async throws {
+        let fixture = try makeFixture()
+        defer { fixture.tearDown() }
+        let task = StudioTask.chatConversation
+        fixture.controller.readinessByTask[task] = .ready
+        var draft = try XCTUnwrap(StudioTaskDraft(task: task))
+        draft.form["--system-prompt-file"] = .text("/tmp/character.txt")
+        draft.form["--reference-audio"] = .text("/tmp/voice.wav")
+        draft.form["--speak-first"] = .flag(true)
+        let request = try fixture.runner.run(draft, task: task)
+        let job = try XCTUnwrap(fixture.runner.currentJob(for: task))
+        let start = try XCTUnwrap(fixture.processRunner.starts.last)
+        XCTAssertEqual(job.request.configuration.environment[HaruConversationEvent.environmentKey], "1")
+        XCTAssertEqual(job.request.configuration.environment[HaruConversationEvent.inputTranscriptionEnvironmentKey], "1")
+        let arguments = job.request.configuration.arguments
+        for value in ["--live", "--system-prompt-file", "/tmp/character.txt", "--reference-audio", "/tmp/voice.wav", "--speak-first"] {
+            XCTAssertTrue(arguments.contains(value), "Missing \(value)")
+        }
+        XCTAssertThrowsError(try fixture.runner.run(draft, task: task))
+
+        start.stdout(#"{"haruEvent":"capturing","spea"#)
+        start.stdout(#"king":false,"text":""}"# + "\n" + #"{"haruEvent":"frame","speaking":true,"text":"Hello 🌊","startMs":1000}"# + "\n")
+        try await Task.sleep(for: .milliseconds(50))
+        XCTAssertEqual(job.haruLiveOutput?.isCapturing, true)
+        XCTAssertEqual(job.haruLiveOutput?.isSpeaking, true)
+        XCTAssertEqual(job.haruLiveOutput?.transcript, "Hello 🌊")
+        XCTAssertTrue(job.liveText.isEmpty)
+        start.stdout(#"{"haruEvent":"inputPartial","speaking":false,"text":"Hi","startMs":400}"# + "\n")
+        try await Task.sleep(for: .milliseconds(50))
+        XCTAssertEqual(job.haruLiveOutput?.partialInput?.text, "Hi")
+        start.stdout(#"{"haruEvent":"inputPartial","speaking":false,"text":"Hi there","startMs":400}"# + "\n")
+        start.stdout(#"{"haruEvent":"frame","speaking":false,"text":" again.","startMs":1300}"# + "\n")
+        start.stdout(#"{"haruEvent":"inputCommit","speaking":false,"text":"Hi there.","startMs":400}"# + "\n")
+        try await Task.sleep(for: .milliseconds(50))
+        XCTAssertEqual(job.haruLiveOutput?.isSpeaking, false)
+        XCTAssertEqual(job.haruLiveOutput?.transcript, "Hello 🌊 again.")
+        XCTAssertNil(job.haruLiveOutput?.partialInput)
+        let segments = [
+            HaruTranscriptSegment(speaker: .user, startMs: 400, text: "Hi there."),
+            HaruTranscriptSegment(speaker: .haru, startMs: 1000, text: "Hello 🌊 again."),
+        ]
+        XCTAssertEqual(job.haruLiveOutput?.segments, segments)
+
+        fixture.runner.stop(task: task)
+        let process = try XCTUnwrap(fixture.processRunner.processes.last)
+        XCTAssertEqual(process.interruptCallCount, 1)
+        XCTAssertEqual(process.terminateCallCount, 0)
+
+        let output = try XCTUnwrap(job.expectedOutput)
+        try Data([1, 2, 3]).write(to: output)
+        let transcript = String(repeating: "Long transcript. ", count: 2_500)
+        let summary = HaruConversationSummary(
+            output: output.path, frames: 700, sampleRate: 24_000, transcript: transcript, segments: segments
+        )
+        let encoded = try JSONEncoder().encode(summary)
+        start.stdout(String(decoding: encoded, as: UTF8.self) + "\n")
+        start.termination(0)
+        let result = await fixture.controller.jobs.result(for: job.id)
+        XCTAssertEqual(result?.outputURL, output)
+        let row = try XCTUnwrap(fixture.library.items.first { $0.id == request.id })
+        XCTAssertEqual(row.status, .completed)
+        XCTAssertEqual(row.outputURL, output)
+        let recorded = try XCTUnwrap(row.outputText)
+        let saved = try JSONDecoder().decode(HaruConversationSummary.self, from: Data(recorded.utf8))
+        XCTAssertEqual(saved.transcript, transcript)
+        XCTAssertEqual(saved.segments, segments)
     }
 
     func testLiveListenSessionStopsWithInterruptThenCancel() async throws {

@@ -72,7 +72,8 @@ package final class LTXUnifiedAVTransformer: Module, LTXUnifiedAVTransformerRunt
         videoCrossRope: (cos: MLXArray, sin: MLXArray),
         audioCrossRope: (cos: MLXArray, sin: MLXArray),
         audioSigma _: MLXArray,
-        perturbation _: LTXAudioToVideoPerturbation
+        perturbation _: LTXAudioToVideoPerturbation,
+        guidanceStep _: LTXGuidanceStep? = nil
     ) -> (videoVelocity: MLXArray, audioVelocity: MLXArray) {
         let videoSteps = videoTimesteps ?? MLX.zeros([videoLatent.dim(0), videoLatent.dim(1)], dtype: videoLatent.dtype)
         let audioSteps = audioTimesteps ?? MLX.zeros([audioLatent.dim(0), audioLatent.dim(1)], dtype: audioLatent.dtype)

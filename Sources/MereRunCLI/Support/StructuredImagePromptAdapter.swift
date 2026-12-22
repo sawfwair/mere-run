@@ -24,7 +24,7 @@ enum StructuredImagePromptAdapter {
     static let recommendedImagePromptTokens = 2_048
 
     static func backendDescription(for modelID: String, includeDefaultDevice: Bool = true) -> String {
-        let normalizedModelID = modelID.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+        let normalizedModelID = ManagedModelID.canonicalID(modelID.trimmingCharacters(in: .whitespacesAndNewlines).lowercased())
         if normalizedModelID == "text-agent-deepseek-v4-flash" {
             return "external DeepSeek V4 Flash bridge"
         }
@@ -600,7 +600,7 @@ enum StructuredImagePromptAdapter {
     }
 
     private static func makeChatSession(modelID: String, modelRoot: String?) throws -> ChatSession {
-        let normalizedModelID = modelID.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+        let normalizedModelID = ManagedModelID.canonicalID(modelID.trimmingCharacters(in: .whitespacesAndNewlines).lowercased())
         let normalizedRoot = try modelRoot.flatMap { rawRoot -> String in
             let root = URL(fileURLWithPath: rawRoot).standardizedFileURL
             guard FileManager.default.fileExists(atPath: root.path) else {

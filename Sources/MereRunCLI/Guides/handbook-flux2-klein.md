@@ -61,7 +61,7 @@ file-preparation checklists. Reading a guide doesn't start inference.
 To read this guide in a terminal, run the following command:
 
 ```bash
-mere.run guide --model image-klein-nano
+mere.run guide --model image-flux2-klein-4b-4bit
 ```
 
 To inspect the available command options, run the following command:
@@ -77,11 +77,11 @@ save the prompt or input, model ID, parameters, and output together.
 
 This guide covers the following managed model IDs:
 
-- `image-klein-nano`
-- `image-klein-max`
-- `image-klein-9b`
-- `image-klein-base`
-- `image-klein-base-9b`
+- `image-flux2-klein-4b-4bit`
+- `image-flux2-klein-4b-bf16`
+- `image-flux2-klein-9b-bf16`
+- `image-flux2-klein-base-4b`
+- `image-flux2-klein-base-9b`
 
 ## Sources and validation
 

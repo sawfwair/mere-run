@@ -26,9 +26,22 @@ package enum StudioIdentityState: Equatable, Sendable {
 /// controller's own `catalog resolve` store, and every surface, validation, and argv builder is
 /// handed the source it reads. Tests and offscreen renders substitute either part.
 package struct StudioScopeSource: Sendable {
-    package var identities: any StudioModelIdentifying
+    // Keep the draft and resolution out of the inline storage of every source.
+    final class Prepared: Sendable {
+        let mode: StudioMode
+        let draft: StudioDraft
+        let scope: StudioOptionScope?
+
+        init(mode: StudioMode, draft: StudioDraft, scope: StudioOptionScope?) {
+            self.mode = mode
+            self.draft = draft
+            self.scope = scope
+        }
+    }
+    var prepared: Prepared?
+    package let identities: any StudioModelIdentifying
     /// The capability for a capability id.
-    package var capability: @Sendable (_ id: String) -> MereRunCommandCapability?
+    package let capability: @Sendable (_ id: String) -> MereRunCommandCapability?
 
     package init(
         identities: any StudioModelIdentifying,

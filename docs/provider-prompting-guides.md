@@ -4,56 +4,32 @@ This tracker is for contributors who maintain model-specific examples. Use it to
 find provider sources, update the offline handbook, and record recipe validation.
 For instructions on reading guides, see [Cookbooks](./cookbooks.md).
 
-Inventory snapshot: September 4, 2026, repository commit
-`b4a692ec144f2e5f3c61504e657dbbb1989c6c09`. The table accounts for all 140 managed model IDs in the [canonical catalog](./model-sources.md#canonical-managed-model-ids),
-grouped into 59 rows. Each exact ID appears once. This inventory excludes aliases, separately managed
-adapters, and hidden companion artifacts. Families added to the catalog after
-the snapshot are listed in
-[Families added after the snapshot](#families-added-after-the-snapshot).
+The tables map each primary [catalog ID](./model-sources.md#canonical-managed-model-ids)
+to its bundled model guide. Use the [alias table](./runtime/model-management.md#model-id-aliases)
+for older names. [Companion checkpoints](./model-sources.md#companion-checkpoints)
+use their parent model's recipe.
+
+For the catalog installed on your Mac, use `mere.run guide --list-models --json`.
+To open a guide in Studio, choose **Help > mere.run Guide**, then **Models**.
 
 ## Status and coverage
 
-Source discovery and local recipe validation have separate statuses. Table 1
-defines the source statuses and records their coverage.
+A provider source can explain an input format without establishing whether
+an example works on a particular checkpoint. The **Checked** column records
+source review. Read the **Local recipe** column and the linked guide for
+validation evidence and limits. For example, the [YuE2 qualification](./runtime/yue2-qualification.md)
+covers specific generations and stage replay.
 
-<table>
-  <caption>Table 1. Source status definitions and coverage</caption>
-  <thead>
-    <tr>
-      <th scope="col">Source status</th>
-      <th scope="col">Meaning</th>
-      <th scope="col">Managed IDs</th>
-    </tr>
-  </thead>
-  <tbody>
-    <tr>
-      <td>Guide</td>
-      <td>A provider-authored prompting guide, cookbook, or prompt-preparation resource was retrieved. Applicability can still be family-level.</td>
-      <td>38</td>
-    </tr>
-    <tr>
-      <td>Reference</td>
-      <td>A provider model card, repository, format reference, or examples entry point was retrieved. A dedicated guide and detailed recipe extraction remain open.</td>
-      <td>57</td>
-    </tr>
-    <tr>
-      <td>Research pending</td>
-      <td>Provider guidance has not been verified in this pass. This doesn&#x27;t mean no guide exists.</td>
-      <td>12</td>
-    </tr>
-    <tr>
-      <td>No free-text task</td>
-      <td>The managed entry is a component or task-specific input pipeline. Track input preparation and conditioning instead of a generative prompt recipe.</td>
-      <td>32</td>
-    </tr>
-  </tbody>
-</table>
+| Source status | What it establishes |
+| --- | --- |
+| Guide | The provider published prompting or preparation instructions. Check which variants they cover. |
+| Reference | A model card, repository, format specification, or example is available. Detailed guidance still needs review. |
+| Research pending | The tracker has no verified provider guidance for this entry. |
+| No free-text task | Review input preparation or conditioning for this component or task. |
 
-All 59 local recipes have Drafted status and are bundled for offline reading.
-To read a recipe in macOS Studio, in **Help**, select **mere.run Guide**.
-Each recipe includes original examples and distinguishes retrieved provider
-material from local workflow advice. The handbook has no recorded inference
-validation. Source research gaps remain separate from recipe validation.
+The first inventory dates from September 4, 2026. Tables 2 through 7
+include later reviews with dates. [Table 8](#families-added-after-the-snapshot)
+lists models that still need an entry in those tables.
 
 Provider documentation can describe controls that the local runtime doesn't
 expose. Before applying provider advice, check the exact checkpoint, chat
@@ -85,7 +61,7 @@ Table 2 lists provider sources and local recipes for image models.
   <tbody>
     <tr>
       <td>FLUX.2 Klein (Black Forest Labs)</td>
-      <td><code>image-klein-nano</code>, <code>image-klein-max</code>, <code>image-klein-9b</code>, <code>image-klein-base</code>, <code>image-klein-base-9b</code></td>
+      <td><code>image-flux2-klein-4b-4bit</code>, <code>image-flux2-klein-4b-bf16</code>, <code>image-flux2-klein-9b-bf16</code>, <code>image-flux2-klein-base-4b</code>, <code>image-flux2-klein-base-9b</code></td>
       <td>Guide. <a href="https://docs.bfl.ai/guides/prompting_summary">FLUX prompting guide</a></td>
       <td>Family guidance; map base versus distilled settings and local reference-image controls.</td>
       <td><a href="https://github.com/sawfwair/mere-run/blob/main/Sources/MereRunCLI/Guides/handbook-flux2-klein.md">FLUX.2 Klein (Black Forest Labs) guide (draft)</a></td>
@@ -109,7 +85,7 @@ Table 2 lists provider sources and local recipes for image models.
     </tr>
     <tr>
       <td>Klein shared components</td>
-      <td><code>image-klein-shared</code></td>
+      <td><code>image-flux2-klein-shared</code></td>
       <td>No free-text task</td>
       <td>Component bundle; track prompting with the consuming Klein model.</td>
       <td><a href="https://github.com/sawfwair/mere-run/blob/main/Sources/MereRunCLI/Guides/handbook-klein-components.md">Klein shared components guide (draft)</a></td>
@@ -125,7 +101,7 @@ Table 2 lists provider sources and local recipes for image models.
     </tr>
     <tr>
       <td>Z-Image (Tongyi-MAI)</td>
-      <td><code>image-zimage-nano</code>, <code>image-zimage-max</code>, <code>image-zimage-base</code></td>
+      <td><code>image-zimage-turbo-4bit</code>, <code>image-zimage-turbo</code>, <code>image-zimage-base</code></td>
       <td>Reference. <a href="https://github.com/Tongyi-MAI/Z-Image">Z-Image repository</a></td>
       <td>Generation examples; extract separate base and Turbo recommendations.</td>
       <td><a href="https://github.com/sawfwair/mere-run/blob/main/Sources/MereRunCLI/Guides/handbook-z-image.md">Z-Image (Tongyi-MAI) guide (draft)</a></td>
@@ -142,7 +118,7 @@ Table 2 lists provider sources and local recipes for image models.
     <tr>
       <td>SenseNova U1.5 (SenseNova)</td>
       <td><code>image-sensenova-u1-5-8b-mot</code></td>
-      <td>Guide. <a href="https://github.com/OpenSenseNova/SenseNova-U1/blob/refs/heads/feat/u1.5/docs/u1.5_best_practices.md">SenseNova U1.5 cookbook</a></td>
+      <td>Guide. <a href="https://github.com/OpenSenseNova/SenseNova-U1/blob/main/docs/u1.5_best_practices.md">SenseNova U1.5 cookbook</a></td>
       <td>Exact family cookbook; map generation, editing, and optional prompt enhancement.</td>
       <td><a href="https://github.com/sawfwair/mere-run/blob/main/Sources/MereRunCLI/Guides/handbook-sensenova-u15.md">SenseNova U1.5 (SenseNova) guide (draft)</a></td>
       <td>2026-09-04</td>
@@ -192,17 +168,17 @@ Table 3 lists provider sources and local recipes for text and multimodal models.
   </thead>
   <tbody>
     <tr>
-      <td>MeBot and Psi</td>
-      <td><code>text-chat-mebot</code>, <code>text-chat-psi-agent</code></td>
+      <td>MeBot and GLM-4.7-Flash</td>
+      <td><code>text-chat-mebot</code>, <code>text-chat-glm-4.7-flash</code></td>
       <td>Research pending</td>
       <td>Catalog entries have no managed Hub source; identify checkpoint provenance before assigning provider guidance.</td>
-      <td><a href="https://github.com/sawfwair/mere-run/blob/main/Sources/MereRunCLI/Guides/handbook-mebot-psi.md">MeBot and Psi guide (draft)</a></td>
+      <td><a href="https://github.com/sawfwair/mere-run/blob/main/Sources/MereRunCLI/Guides/handbook-mebot-psi.md">MeBot and GLM-4.7-Flash guide (draft)</a></td>
       <td>Not verified</td>
     </tr>
     <tr>
       <td>Gemma 4 (Google)</td>
-      <td><code>text-chat-gemma4</code>, <code>text-chat-gemma4-turbo</code>, <code>text-chat-gemma4-12b</code>, <code>text-chat-gemma4-12b-4bit</code>, <code>vision-chat-gemma4-12b</code>, <code>text-chat-gemma4-nano</code>, <code>text-chat-gemma4-max</code></td>
-      <td>Reference. <a href="https://ai.google.dev/gemma/docs/core/prompt-formatting-gemma4">Gemma 4 prompt formatting</a></td>
+      <td><code>text-chat-gemma4</code>, <code>text-chat-gemma4-26b-a4b-nvfp4</code>, <code>text-chat-gemma4-12b</code>, <code>text-chat-gemma4-12b-4bit</code>, <code>vision-chat-gemma4-12b</code>, <code>text-chat-gemma4-e4b-bf16</code>, <code>text-chat-gemma4-31b-bf16</code></td>
+      <td>Reference. <a href="https://gemma.ai/get-started/prompt-formatting/">Gemma 4 prompt formatting</a></td>
       <td>Official roles, control tokens, and multimodal format; verify each checkpoint&#x27;s generation settings.</td>
       <td><a href="https://github.com/sawfwair/mere-run/blob/main/Sources/MereRunCLI/Guides/handbook-gemma4.md">Gemma 4 (Google) guide (draft)</a></td>
       <td>2026-09-04</td>
@@ -240,6 +216,14 @@ Table 3 lists provider sources and local recipes for text and multimodal models.
       <td>2026-09-04</td>
     </tr>
     <tr>
+      <td>Muse Glimmer 1.5 INT4 (Meta)</td>
+      <td><code>vision-chat-muse-glimmer-1.5-30b-int4</code></td>
+      <td>Reference. <a href="https://huggingface.co/meta-models/Muse-Glimmer-1.5-30B-INT4">Model card</a> and <a href="https://huggingface.co/meta-models/Muse-Glimmer-1.5-30B-INT4/blob/a40eef960bfbb0afd41ced4ba1fc168f46d968bf/chat_template.jinja">chat template</a></td>
+      <td>Runtime tests check the four reasoning levels. Review the control panel example against a labeled image.</td>
+      <td><a href="https://github.com/sawfwair/mere-run/blob/main/Sources/MereRunCLI/Guides/handbook-muse-glimmer.md">Muse Glimmer guide (draft)</a></td>
+      <td>2026-12-19</td>
+    </tr>
+    <tr>
       <td>Nemotron 3.5 Lightning (NVIDIA)</td>
       <td><code>text-chat-nemotron-35-lightning</code></td>
       <td>Reference. <a href="https://huggingface.co/nvidia/NVIDIA-Nemotron-3.5-Lightning-30B-A3B-NVFP4">Lightning model card</a></td>
@@ -256,11 +240,11 @@ Table 3 lists provider sources and local recipes for text and multimodal models.
       <td>2026-09-04</td>
     </tr>
     <tr>
-      <td>Qwen 3.5, 3.6, and 3.8 (Qwen)</td>
-      <td><code>text-chat-q36-nano</code>, <code>vision-chat-q38-27b</code>, <code>vision-chat-q38-27b-4bit</code>, <code>vision-chat-q38-flash-next-mixed</code>, <code>vision-chat-q38-flash-next-3bit</code>, <code>vision-chat-q38-flash-next-3bit-native-ple</code>, <code>vision-chat-q38-flash-next-4bit</code>, <code>text-agent-qwen35-9b</code>, <code>text-chat-q36-nano-gguf</code></td>
+      <td>Qwen 3.5, 3.6, 3.8, and 4 (Qwen)</td>
+      <td><code>text-chat-qwen36-35b-a3b-optiq-4bit</code>, <code>vision-chat-q38-27b</code>, <code>vision-chat-q38-27b-4bit</code>, <code>vision-chat-qwen4-35b-4bit</code>, <code>vision-chat-q38-flash-next-mixed</code>, <code>vision-chat-q38-flash-next-3bit</code>, <code>vision-chat-q38-flash-next-3bit-native-ple</code>, <code>vision-chat-q38-flash-next-4bit</code>, <code>text-agent-qwen35-9b</code>, <code>text-chat-qwen36-35b-a3b-ud-q4-k-m-gguf</code></td>
       <td>Reference. <a href="https://github.com/QwenLM/Qwen3.8">Official series repository</a>; <a href="https://github.com/QwenLM/Qwen-Cookbook">Qwen cookbook</a></td>
       <td>Series entry point; follow each exact model card. Track 3.8 Flash-Next separately from 27B when writing recipes.</td>
-      <td><a href="https://github.com/sawfwair/mere-run/blob/main/Sources/MereRunCLI/Guides/handbook-qwen-chat.md">Qwen 3.5, 3.6, and 3.8 (Qwen) guide (draft)</a></td>
+      <td><a href="https://github.com/sawfwair/mere-run/blob/main/Sources/MereRunCLI/Guides/handbook-qwen-chat.md">Qwen 3.5, 3.6, 3.8, and 4 (Qwen) guide (draft)</a></td>
       <td>2026-09-04</td>
     </tr>
     <tr>
@@ -321,7 +305,7 @@ Table 3 lists provider sources and local recipes for text and multimodal models.
     </tr>
     <tr>
       <td>Qwen3 code (Qwen)</td>
-      <td><code>text-code-qwen3</code></td>
+      <td><code>text-code-qwen3-coder-next-q4-k-m</code></td>
       <td>Reference. <a href="https://github.com/QwenLM/Qwen3-Coder">Qwen3-Coder repository</a></td>
       <td>Family examples; confirm exact checkpoint before adopting tool formatting or sampling defaults.</td>
       <td><a href="https://github.com/sawfwair/mere-run/blob/main/Sources/MereRunCLI/Guides/handbook-qwen3-code.md">Qwen3 code (Qwen) guide (draft)</a></td>
@@ -373,7 +357,7 @@ Table 4 lists provider sources and local recipes for speech models.
   <tbody>
     <tr>
       <td>Qwen3 TTS (Qwen)</td>
-      <td><code>speech-tts-qwen3-nano</code>, <code>speech-tts-qwen3-customvoice</code></td>
+      <td><code>speech-tts-qwen3-1.7b-voicedesign</code>, <code>speech-tts-qwen3-1.7b-customvoice</code></td>
       <td>Reference. <a href="https://github.com/QwenLM/Qwen3-TTS">Qwen3-TTS usage</a></td>
       <td>Separate VoiceDesign descriptions from CustomVoice delivery instructions and spoken text.</td>
       <td><a href="https://github.com/sawfwair/mere-run/blob/main/Sources/MereRunCLI/Guides/handbook-qwen3-tts.md">Qwen3 TTS (Qwen) guide (draft)</a></td>
@@ -381,7 +365,7 @@ Table 4 lists provider sources and local recipes for speech models.
     </tr>
     <tr>
       <td>Qwen3 ASR (Qwen)</td>
-      <td><code>speech-asr-qwen3</code></td>
+      <td><code>speech-asr-qwen3-1.7b-8bit</code></td>
       <td>Reference. <a href="https://github.com/QwenLM/Qwen3-ASR">Qwen3-ASR usage</a></td>
       <td>Review context and language conditioning; distinguish transcription context from generative instructions.</td>
       <td><a href="https://github.com/sawfwair/mere-run/blob/main/Sources/MereRunCLI/Guides/handbook-qwen3-asr.md">Qwen3 ASR (Qwen) guide (draft)</a></td>
@@ -389,7 +373,7 @@ Table 4 lists provider sources and local recipes for speech models.
     </tr>
     <tr>
       <td>Parakeet and Sortformer (NVIDIA)</td>
-      <td><code>speech-asr-parakeet</code>, <code>speech-diarization-sortformer</code></td>
+      <td><code>speech-asr-parakeet-tdt-0.6b-v3</code>, <code>speech-diarization-sortformer-4spk-v2.1</code></td>
       <td>No free-text task</td>
       <td>Transcription and speaker diarization; track audio requirements and task controls.</td>
       <td><a href="https://github.com/sawfwair/mere-run/blob/main/Sources/MereRunCLI/Guides/handbook-parakeet-sortformer.md">Parakeet and Sortformer (NVIDIA) guide (draft)</a></td>
@@ -425,7 +409,7 @@ Table 5 lists provider sources and local recipes for vision and reconstruction m
     </tr>
     <tr>
       <td>LightOnOCR 3 (LightOn)</td>
-      <td><code>vision-ocr-lighton</code>, <code>vision-ocr-lighton-3-0.8b</code>, <code>vision-ocr-lighton-3-4b</code></td>
+      <td><code>vision-ocr-lighton-3-1b</code>, <code>vision-ocr-lighton-3-0.8b</code>, <code>vision-ocr-lighton-3-4b</code></td>
       <td>Reference. <a href="https://huggingface.co/lightonai/LightOnOCR-3-1B">LightOnOCR model card</a></td>
       <td>Review fixed document-recognition input and template conventions before suggesting user-written prompts.</td>
       <td><a href="https://github.com/sawfwair/mere-run/blob/main/Sources/MereRunCLI/Guides/handbook-lighton-ocr.md">LightOnOCR 3 (LightOn) guide (draft)</a></td>
@@ -509,8 +493,8 @@ Table 6 lists provider sources and local recipes for music and audio models.
   <tbody>
     <tr>
       <td>ACE-Step 1.5 (ACE-Step)</td>
-      <td><code>music-acestep</code>, <code>music-acestep-xl-base</code>, <code>music-acestep-xl-sft</code>, <code>music-acestep-xl-turbo</code>, <code>music-acestep-xl-turbo-lm4b</code>, <code>music-acestep-lm-1.7b</code>, <code>music-acestep-lm-4b</code></td>
-      <td>Guide. <a href="https://github.com/ace-step/ACE-Step-1.5/blob/main/docs/en/Tutorial.md">Provider tutorial</a></td>
+      <td><code>music-acestep-1.5-turbo</code>, <code>music-acestep-xl-base</code>, <code>music-acestep-xl-sft</code>, <code>music-acestep-xl-turbo</code>, <code>music-acestep-xl-turbo-lm4b</code>, <code>music-acestep-lm-1.7b</code>, <code>music-acestep-lm-4b</code></td>
+      <td>Guide. <a href="https://github.com/ACE-Music/ACE-Step-1.5/blob/main/docs/en/Tutorial.md">Provider tutorial</a></td>
       <td>Separate captions, lyrics, and metadata. Check XL base, fine-tuned, and turbo variants and auxiliary language model settings.</td>
       <td><a href="https://github.com/sawfwair/mere-run/blob/main/Sources/MereRunCLI/Guides/handbook-ace-step.md">ACE-Step 1.5 (ACE-Step) guide (draft)</a></td>
       <td>2026-09-04</td>
@@ -609,7 +593,7 @@ Table 7 lists provider sources and local recipes for video models.
   <tbody>
     <tr>
       <td>LTX 2, 2.3, and 2.5 (Lightricks)</td>
-      <td><code>video-ltx-av</code>, <code>video-ltx23-av-mlx</code>, <code>video-ltx23-full-mlx</code>, <code>video-ltx23-a2vid-mlx</code>, <code>video-ltx25-distilled-bf16</code>, <code>video-ltx25-full-bf16</code></td>
+      <td><code>video-ltx2-distilled-bf16</code>, <code>video-ltx23-av-mlx</code>, <code>video-ltx23-full-mlx</code>, <code>video-ltx23-a2vid-mlx</code>, <code>video-ltx25-distilled-bf16</code>, <code>video-ltx25-full-bf16</code></td>
       <td>Guide. <a href="https://docs.ltx.io/api-documentation/implementation-guides/prompting-guide">LTX prompting guide</a></td>
       <td>Shot, action, camera, and audio guidance; record version and hosted-only features before local adaptation.</td>
       <td><a href="https://github.com/sawfwair/mere-run/blob/main/Sources/MereRunCLI/Guides/handbook-ltx.md">LTX 2, 2.3, and 2.5 (Lightricks) guide (draft)</a></td>
@@ -668,14 +652,12 @@ Table 7 lists provider sources and local recipes for video models.
 
 ## Families added after the snapshot
 
-The following managed families joined the catalog after the September 4, 2026
-snapshot. Each has a bundled local recipe, but this tracker hasn't recorded
-their provider sources yet. When you inventory a family, move it into the
-matching table with a source status and a Checked date. Table 8 lists these
-families.
+These models have offline recipes. Check their provider sources and record
+the date when moving a row into the task tables above. Some variants use
+an existing family's guide.
 
 <table>
-  <caption>Table 8. Managed families not yet inventoried</caption>
+  <caption>Table 8. Models awaiting provider review in this tracker</caption>
   <thead>
     <tr>
       <th scope="col">Domain</th>
@@ -696,6 +678,18 @@ families.
       <td>Qwen Image 2.1 (Qwen)</td>
       <td><code>image-qwen-21</code>, <code>image-qwen-21-turbo</code></td>
       <td><a href="https://github.com/sawfwair/mere-run/blob/main/Sources/MereRunCLI/Guides/handbook-qwen-image-21.md">Qwen Image 2.1 (Qwen) guide (draft)</a></td>
+    </tr>
+    <tr>
+      <td>Text</td>
+      <td>LFM3-1.7B with DFlash2 (Liquid AI)</td>
+      <td><code>text-chat-lfm3-1.7b-qad-4bit</code></td>
+      <td><a href="https://github.com/sawfwair/mere-run/blob/main/Sources/MereRunCLI/Guides/handbook-lfm3-text.md">LFM3 text guide</a></td>
+    </tr>
+    <tr>
+      <td>Vision</td>
+      <td>LFM3-VL-2B with DFlash2 (Liquid AI)</td>
+      <td><code>vision-chat-lfm3-2b-qad-4bit</code></td>
+      <td><a href="https://github.com/sawfwair/mere-run/blob/main/Sources/MereRunCLI/Guides/handbook-lfm3-vision.md">LFM3 vision guide</a></td>
     </tr>
     <tr>
       <td>Text</td>
@@ -793,16 +787,164 @@ families.
       <td><code>audio-auk-base</code>, <code>audio-auk-flash</code>, <code>audio-auk-thinker</code></td>
       <td><a href="https://github.com/sawfwair/mere-run/blob/main/Sources/MereRunCLI/Guides/handbook-auk.md">AuK (Tencent Hunyuan) guide (draft)</a></td>
     </tr>
+    <tr>
+      <td>Image</td>
+      <td>Cosmos3 Super 4-Step (NVIDIA)</td>
+      <td><code>image-cosmos3-super-t2i-4step</code></td>
+      <td><a href="https://github.com/sawfwair/mere-run/blob/main/Sources/MereRunCLI/Guides/handbook-cosmos3-super.md">Cosmos3 Super 4-Step (NVIDIA) guide</a></td>
+    </tr>
+    <tr>
+      <td>Image</td>
+      <td>Ideogram 4.6 Dev (Ideogram)</td>
+      <td><code>image-ideogram4-6-dev</code>, <code>image-ideogram4-6-dev-mlx-8bit</code></td>
+      <td><a href="https://github.com/sawfwair/mere-run/blob/main/Sources/MereRunCLI/Guides/handbook-ideogram46.md">Ideogram 4.6 Dev (Ideogram) guide</a></td>
+    </tr>
+    <tr>
+      <td>Image</td>
+      <td>Kandinsky ImageSR 2.0 (Kandinsky Lab)</td>
+      <td><code>image-kandinsky-imagesr-2</code></td>
+      <td><a href="https://github.com/sawfwair/mere-run/blob/main/Sources/MereRunCLI/Guides/handbook-kandinsky-imagesr.md">Kandinsky ImageSR 2.0 (Kandinsky Lab) guide</a></td>
+    </tr>
+    <tr>
+      <td>Image</td>
+      <td>Ming Image 0.2 Design Layer (inclusionAI)</td>
+      <td><code>image-ming-design-layer</code></td>
+      <td><a href="https://github.com/sawfwair/mere-run/blob/main/Sources/MereRunCLI/Guides/handbook-ming-design-layer.md">Ming Image 0.2 Design Layer (inclusionAI) guide</a></td>
+    </tr>
+    <tr>
+      <td>Image</td>
+      <td>MiniMax-H3-Image (MiniMax)</td>
+      <td><code>image-minimax-h3</code></td>
+      <td><a href="https://github.com/sawfwair/mere-run/blob/main/Sources/MereRunCLI/Guides/handbook-minimax-h3-image.md">MiniMax-H3-Image (MiniMax) guide</a></td>
+    </tr>
+    <tr>
+      <td>Image</td>
+      <td>Nemotron Labs Image 30B-A3B (NVIDIA)</td>
+      <td><code>image-nemotron-labs-30b-a3b-q6</code>, <code>image-nemotron-labs-30b-a3b-q8</code>, <code>image-nemotron-labs-30b-a3b</code></td>
+      <td><a href="https://github.com/sawfwair/mere-run/blob/main/Sources/MereRunCLI/Guides/handbook-nemotron-image.md">Nemotron Labs Image 30B-A3B (NVIDIA) guide</a></td>
+    </tr>
+    <tr>
+      <td>Music and audio</td>
+      <td>DeFormer 12-stem separation</td>
+      <td><code>music-separate-deformer-s</code>, <code>music-separate-deformer-m</code>, <code>music-separate-deformer-paper</code>, <code>music-separate-deformer-paper-adv</code></td>
+      <td><a href="https://github.com/sawfwair/mere-run/blob/main/Sources/MereRunCLI/Guides/handbook-deformer.md">DeFormer 12-stem separation guide</a></td>
+    </tr>
+    <tr>
+      <td>Music and audio</td>
+      <td>Magenta RealTime 3 (Google)</td>
+      <td><code>music-magenta-rt3-base</code></td>
+      <td><a href="https://github.com/sawfwair/mere-run/blob/main/Sources/MereRunCLI/Guides/handbook-magenta-rt3.md">Magenta RealTime 3 (Google) guide</a></td>
+    </tr>
+    <tr>
+      <td>Music and audio</td>
+      <td>YuE2</td>
+      <td><code>music-yue2-vae-legacy</code>, <code>music-sheetsage2</code></td>
+      <td><a href="https://github.com/sawfwair/mere-run/blob/main/Sources/MereRunCLI/Guides/handbook-yue2.md">YuE2 guide</a></td>
+    </tr>
+    <tr>
+      <td>Speech</td>
+      <td>Cohere Transcribe 2 and Nano</td>
+      <td><code>speech-asr-cohere-transcribe-2</code>, <code>speech-asr-cohere-transcribe-2-nano</code></td>
+      <td><a href="https://github.com/sawfwair/mere-run/blob/main/Sources/MereRunCLI/Guides/handbook-cohere-transcribe-2.md">Cohere Transcribe 2 and Nano guide</a></td>
+    </tr>
+    <tr>
+      <td>Speech</td>
+      <td>Dialog-DCN-1 1.7B (Core ML)</td>
+      <td><code>speech-dialog-dcn-1-7b-coreml</code>, <code>speech-dialog-dcn-1-7b-coreml-small</code></td>
+      <td><a href="https://github.com/sawfwair/mere-run/blob/main/Sources/MereRunCLI/Guides/handbook-dialog-dcn.md">Dialog-DCN-1 1.7B (Core ML) guide</a></td>
+    </tr>
+    <tr>
+      <td>Speech</td>
+      <td>Fish Realtime1-Mini</td>
+      <td><code>speech-fish-realtime1-mini-atd</code>, <code>speech-fish-realtime1-mini-thinker</code></td>
+      <td><a href="https://github.com/sawfwair/mere-run/blob/main/Sources/MereRunCLI/Guides/handbook-fish-realtime.md">Fish Realtime1-Mini guide</a></td>
+    </tr>
+    <tr>
+      <td>Speech</td>
+      <td>Haru-4B</td>
+      <td><code>speech-haru-4b</code></td>
+      <td><a href="https://github.com/sawfwair/mere-run/blob/main/Sources/MereRunCLI/Guides/handbook-haru-4b.md">Haru-4B guide</a></td>
+    </tr>
+    <tr>
+      <td>Speech</td>
+      <td>SOV-Transcribe-1 (Salesforce)</td>
+      <td><code>speech-asr-sov-transcribe-1</code></td>
+      <td><a href="https://github.com/sawfwair/mere-run/blob/main/Sources/MereRunCLI/Guides/handbook-sov-transcribe.md">SOV-Transcribe-1 (Salesforce) guide</a></td>
+    </tr>
+    <tr>
+      <td>Text</td>
+      <td>Clairic document extraction (Cloudflare)</td>
+      <td><code>text-extract-clairic-flash-bf16</code>, <code>text-extract-clairic-bf16</code></td>
+      <td><a href="https://github.com/sawfwair/mere-run/blob/main/Sources/MereRunCLI/Guides/handbook-clairic.md">Clairic document extraction (Cloudflare) guide</a></td>
+    </tr>
+    <tr>
+      <td>Text</td>
+      <td>Clef structured decisions (Cloudflare)</td>
+      <td><code>text-decide-clef-2</code>, <code>text-decide-clef-2-4bit</code></td>
+      <td><a href="https://github.com/sawfwair/mere-run/blob/main/Sources/MereRunCLI/Guides/handbook-clef.md">Clef structured decisions (Cloudflare) guide</a></td>
+    </tr>
+    <tr>
+      <td>Text</td>
+      <td>NVIDIA Nemotron 3.5 Decision 8B</td>
+      <td><code>text-decide-nemotron-3.5-8b-nvfp4</code></td>
+      <td><a href="https://github.com/sawfwair/mere-run/blob/main/Sources/MereRunCLI/Guides/handbook-nemotron-decision.md">NVIDIA Nemotron 3.5 Decision 8B guide</a></td>
+    </tr>
+    <tr>
+      <td>Text and multimodal</td>
+      <td>Bonsai text (PrismML)</td>
+      <td><code>text-chat-bonsai-2-5-27b-2bit</code></td>
+      <td><a href="https://github.com/sawfwair/mere-run/blob/main/Sources/MereRunCLI/Guides/handbook-bonsai-text.md">Bonsai text (PrismML) guide</a></td>
+    </tr>
+    <tr>
+      <td>Text and multimodal</td>
+      <td>Gemma 4 (Google)</td>
+      <td><code>text-chat-gemma4-26b-a4b-bf16</code>, <code>vision-chat-medgemma-2-e4b-4bit</code>, <code>vision-chat-medgemma-2-26b-a4b-4bit</code></td>
+      <td><a href="https://github.com/sawfwair/mere-run/blob/main/Sources/MereRunCLI/Guides/handbook-gemma4.md">Gemma 4 (Google) guide</a></td>
+    </tr>
+    <tr>
+      <td>Text and multimodal</td>
+      <td>SOV-Omni-1-Mini (Salesforce)</td>
+      <td><code>omni-chat-sov-omni-1-mini</code>, <code>omni-chat-sov-omni-1-mini-mixed</code></td>
+      <td><a href="https://github.com/sawfwair/mere-run/blob/main/Sources/MereRunCLI/Guides/handbook-sov-omni.md">SOV-Omni-1-Mini (Salesforce) guide</a></td>
+    </tr>
+    <tr>
+      <td>Vision and reconstruction</td>
+      <td>Native FLiTo Image to 3D</td>
+      <td><code>image-3d-flito-1step</code>, <code>image-3d-flito-4step-mfinit</code>, <code>image-3d-flito-4step-dmdinit</code></td>
+      <td><a href="https://github.com/sawfwair/mere-run/blob/main/Sources/MereRunCLI/Guides/vision-image-to-3d-flito.md">Native FLiTo Image to 3D guide</a></td>
+    </tr>
+    <tr>
+      <td>Vision and reconstruction</td>
+      <td>Unlimited-OCR-2 (Baidu)</td>
+      <td><code>vision-ocr-unlimited-2</code></td>
+      <td><a href="https://github.com/sawfwair/mere-run/blob/main/Sources/MereRunCLI/Guides/handbook-unlimited-ocr-2.md">Unlimited-OCR-2 (Baidu) guide</a></td>
+    </tr>
+    <tr>
+      <td>Vision and reconstruction</td>
+      <td>Unlimited-SVG (Baidu)</td>
+      <td><code>vision-vectorize-unlimited-svg</code></td>
+      <td><a href="https://github.com/sawfwair/mere-run/blob/main/Sources/MereRunCLI/Guides/handbook-unlimited-svg.md">Unlimited-SVG (Baidu) guide</a></td>
+    </tr>
+    <tr>
+      <td>Vision chat</td>
+      <td>Inkling 2 Mini and Small</td>
+      <td><code>vision-chat-inkling-2-mini</code>, <code>vision-chat-inkling-2-mini-base</code>, <code>vision-chat-inkling-2-mini-official</code>, <code>vision-chat-inkling-2-mini-q8-head</code>, <code>vision-chat-inkling-2-small</code></td>
+      <td><a href="https://github.com/sawfwair/mere-run/blob/main/Sources/MereRunCLI/Guides/handbook-inkling2.md">Inkling 2 Mini and Small guide</a></td>
+    </tr>
+    <tr>
+      <td>Vision chat</td>
+      <td>Mistral NemoChonk Nano 95B-A7B Preview</td>
+      <td><code>vision-chat-nemochonk-nano-95b-a7b</code></td>
+      <td><a href="https://github.com/sawfwair/mere-run/blob/main/Sources/MereRunCLI/Guides/handbook-nemochonk.md">Mistral NemoChonk Nano 95B-A7B Preview guide</a></td>
+    </tr>
   </tbody>
 </table>
 
-Later draft-model and companion IDs, such as `text-agent-ornith-35b-mtp` and
-`text-encoder-ltx-gemma3-12b-4bit`, follow the consuming model's recipe and
-don't need their own rows.
-
 ## Maintain the tracker
 
-When a managed model or source changes, update the tracker in this order:
+When a managed model or source changes, update the tracker in this order.
+`DocumentationContractTests` checks that each primary ID appears in one
+table row and links to the same guide as the CLI.
 
 1. Reconcile the exact IDs with the `ManagedModelCatalog.allSpecs` property and
    the canonical catalog.

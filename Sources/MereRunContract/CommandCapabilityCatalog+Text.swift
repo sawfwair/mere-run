@@ -10,24 +10,33 @@ extension MereRunCapabilityCatalog {
             .init(
                 flag: "--audio", label: "Audio", kind: .file, group: Group.inputs, tier: .expert,
                 blankReadsAsOmitted: true
-            ).scoped(Chat.only(.nemotronOmni, ignoredBy: Chat.allCases.filter { ![.nemotronOmni, .diffusionGemma].contains($0) })),
+            ).scoped(Chat.only(
+                .nemotronOmni, .sovOmni, .medGemma2E4B,
+                ignoredBy: Chat.allCases.filter {
+                    ![.nemotronOmni, .sovOmni, .medGemma2E4B, .medGemma2A4B, .diffusionGemma, .inkling2MiniBase, .nemoChonk].contains($0)
+                }
+            )),
             .init(
                 flag: "--video", label: "Video", kind: .file, group: Group.inputs, tier: .expert,
                 blankReadsAsOmitted: true
-            ).scoped(Chat.only(.nemotronOmni, ignoredBy: Chat.allCases.filter { ![.nemotronOmni, .diffusionGemma].contains($0) })),
+            ).scoped(Chat.only(.nemotronOmni, .medGemma2E4B, .medGemma2A4B, ignoredBy: Chat.allCases.filter {
+                ![.nemotronOmni, .medGemma2E4B, .medGemma2A4B, .diffusionGemma, .inkling2MiniBase, .nemoChonk].contains($0)
+            })),
             .init(
                 flag: "--seed", label: "Seed", kind: .integer, group: Group.sampling, tier: .expert
-            ).scoped(Chat.only(.inkling2, .flint, .kolibri, .diffusionGemma, .q35, .q35VL, .q38)),
+            ).scoped(Chat.only(.inkling2, .inkling2Mini, .inkling2MiniBase, .nemoChonk, .flint, .kolibri, .diffusionGemma, .lfm3, .lfm3VL, .q35, .q35VL, .q38, .qwen4, .bonsai25)),
             .init(
                 flag: "--show-unmasking", label: "Show canvas drafts", kind: .boolean, group: Group.run, tier: .expert
             ).scoped(Chat.only(.diffusionGemma)),
             .init(flag: "--prompt", aliases: ["-p"], label: "Prompt", kind: .string, required: true, group: Group.prompt, tier: .essential),
             .init(flag: "--image", label: "Image", kind: .file, group: Group.inputs, tier: .standard, blankReadsAsOmitted: true)
                 .scoped(Chat.only(
-                    .inkling2, .gemma4Unified, .museGlimmer, .nemotronBolt, .nemotronOmni, .lfm2VL, .q35VL, .q38,
+                    .inkling2, .inkling2Mini, .inkling2MiniBase, .nemoChonk, .gemma4Unified, .medGemma2E4B, .medGemma2A4B, .museGlimmer, .nemotronBolt, .nemotronOmni,
+                    .lfm2VL, .lfm3VL, .q35VL, .q38, .qwen4, .bonsai25,
                     ignoredBy: [.laguna, .nemotronH, .gguf, .psi]
                 )),
-            .init(flag: "--system", aliases: ["-s"], label: "System prompt", kind: .string, group: Group.prompt, tier: .standard),
+            .init(flag: "--system", aliases: ["-s"], label: "System prompt", kind: .string, group: Group.prompt, tier: .standard)
+                .scoped(Chat.except(.inkling2MiniBase)),
             .init(
                 flag: "--max-tokens", label: "Max tokens", kind: .integer,
                 defaultValue: "2048", group: Group.sampling, tier: .standard,
@@ -38,7 +47,10 @@ extension MereRunCapabilityCatalog {
                 flag: "--context-size", label: "Context size", kind: .integer,
                 group: Group.sampling, tier: .expert, range: .init(min: 512, max: 1_048_576, step: 1)
             ).scoped(
-                Chat.rule(.lfm2A2B, range: .init(min: 1, max: 131_072, step: 1), severity: .warning),
+                Chat.rule(.inkling2MiniBase, range: .init(min: 512, max: 524_288, step: 1)),
+                .rule(.lfm3, range: .init(min: 512, max: 262_144, step: 1)),
+                .rule(.lfm3VL, range: .init(min: 512, max: 128_000, step: 1)),
+                .rule(.lfm2A2B, range: .init(min: 1, max: 131_072, step: 1), severity: .warning),
                 .rule(.lfm2, range: .init(min: 1, max: 32_768, step: 1), severity: .warning),
                 .rule(.lfm2A1B, range: .init(min: 1, max: 32_768, step: 1), severity: .warning),
                 .rule(.lfm2VL, range: .init(min: 1, max: 32_768, step: 1), severity: .warning)
@@ -54,7 +66,7 @@ extension MereRunCapabilityCatalog {
             .init(
                 flag: "--top-k", label: "Top-k", kind: .integer,
                 group: Group.sampling, tier: .expert, range: .init(min: 0, max: 1_000, step: 1)
-            ).scoped(Chat.except(ignoredBy: [.gemma4, .gemma4Unified, .diffusionGemma, .gguf, .psi])),
+            ).scoped(Chat.except(ignoredBy: [.gemma4, .gemma4Unified, .medGemma2E4B, .medGemma2A4B, .diffusionGemma, .gguf, .psi])),
             .init(
                 flag: "--min-p", label: "Min-p", kind: .number,
                 group: Group.sampling, tier: .expert, range: .init(min: 0, max: 1, step: 0.01)
@@ -65,15 +77,16 @@ extension MereRunCapabilityCatalog {
                 flag: "--kv-bits", label: "KV bits", kind: .number,
                 group: Group.run, tier: .expert, range: .init(min: 2, max: 8, step: 0.5)
             ).scoped(
-                Chat.only(.gemma4, .gemma4Unified, .inkling, .lfm2, .lfm2A2B, .lfm2A1B, .lfm2VL, .q35, .q35VL, .q38, ignoredBy: kvCacheIgnoring),
+                Chat.only(.gemma4, .gemma4Unified, .sovOmni, .medGemma2E4B, .medGemma2A4B, .inkling, .lfm2, .lfm2A2B, .lfm2A1B, .lfm2VL, .q35, .q35VL, .q38, .qwen4, .bonsai25, ignoredBy: kvCacheIgnoring),
                 .rule(.inkling, values: ["4", "8"], severity: .warning),
                 .rule(.lfm2, values: ["4", "8"], severity: .warning),
                 .rule(.lfm2A2B, values: ["4", "8"], severity: .warning),
                 .rule(.lfm2A1B, values: ["4", "8"], severity: .warning),
                 .rule(.lfm2VL, values: ["4", "8"], severity: .warning),
-                .rule(.q35, values: ["4", "8"]), .rule(.q35VL, values: ["4", "8"]), .rule(.q38, values: ["4", "8"])
+                .rule(.q35, values: ["4", "8"]), .rule(.q35VL, values: ["4", "8"]),
+                .rule(.q38, values: ["4", "8"]), .rule(.qwen4, values: ["4", "8"]), .rule(.bonsai25, values: ["4", "8"])
             ),
-            // Gemma 4 Turbo quantizes its KV cache by default, so the scheme, group size, and start
+            // Gemma 4 26B-A4B NVFP4 quantizes its KV cache by default, so the scheme, group size, and start
             // apply there without --kv-bits. Inkling and LFM2.5 only ever use the affine scheme.
             .init(
                 flag: "--kv-quant-scheme",
@@ -82,19 +95,20 @@ extension MereRunCapabilityCatalog {
                 choices: ["uniform", "polar", "turboquant"],
                 group: Group.run, tier: .expert, choiceSpellings: .caseInsensitive
             ).scoped(
-                Chat.only(.gemma4, .gemma4Unified, .q35, .q35VL, .q38, ignoredBy: kvCacheIgnoring + [.inkling, .lfm2, .lfm2A2B, .lfm2A1B, .lfm2VL]),
-                .rule(.q35, values: ["uniform"]), .rule(.q35VL, values: ["uniform"]), .rule(.q38, values: ["uniform"])
+                Chat.only(.gemma4, .gemma4Unified, .sovOmni, .medGemma2E4B, .medGemma2A4B, .q35, .q35VL, .q38, .qwen4, .bonsai25, ignoredBy: kvCacheIgnoring + [.inkling, .lfm2, .lfm2A2B, .lfm2A1B, .lfm2VL]),
+                .rule(.q35, values: ["uniform"]), .rule(.q35VL, values: ["uniform"]),
+                .rule(.q38, values: ["uniform"]), .rule(.qwen4, values: ["uniform"]), .rule(.bonsai25, values: ["uniform"])
             ),
             // The affine runtimes choose their own group size and start; Inkling and LFM2.5 never
             // read them, and the Qwen family refuses them.
             .init(
                 flag: "--kv-group-size", label: "KV group size", kind: .integer,
                 group: Group.run, tier: .expert
-            ).scoped(Chat.only(.gemma4, .gemma4Unified, ignoredBy: kvCacheIgnoring + [.inkling, .lfm2, .lfm2A2B, .lfm2A1B, .lfm2VL])),
+            ).scoped(Chat.only(.gemma4, .gemma4Unified, .sovOmni, .medGemma2E4B, .medGemma2A4B, ignoredBy: kvCacheIgnoring + [.inkling, .lfm2, .lfm2A2B, .lfm2A1B, .lfm2VL])),
             .init(
                 flag: "--quantized-kv-start", label: "Quantized KV start", kind: .integer,
                 group: Group.run, tier: .expert, range: .init(min: 0, step: 1)
-            ).scoped(Chat.only(.gemma4, .gemma4Unified, ignoredBy: kvCacheIgnoring + [.inkling, .lfm2, .lfm2A2B, .lfm2A1B, .lfm2VL])),
+            ).scoped(Chat.only(.gemma4, .gemma4Unified, .sovOmni, .medGemma2E4B, .medGemma2A4B, ignoredBy: kvCacheIgnoring + [.inkling, .lfm2, .lfm2A2B, .lfm2A1B, .lfm2VL])),
             .init(flag: "--model-root", aliases: ["-m"], label: "Model root", kind: .directory, group: Group.modelAndAdapters, tier: .expert),
             .init(flag: "--model", label: "Model", kind: .string, group: Group.modelAndAdapters, tier: .essential),
             // Constrained JSON decoding runs on Gemma 4 and the Qwen-family runtimes only.
@@ -105,10 +119,12 @@ extension MereRunCapabilityCatalog {
                 choices: TextResponseFormat.allCases.map(\.rawValue),
                 defaultValue: TextResponseFormat.text.rawValue, group: Group.output, tier: .standard
             ).scoped(
-                Chat.rule(.inkling2, values: ["text"]), Chat.rule(.flint, values: ["text"]), .rule(.kolibri, values: ["text"]), Chat.rule(.diffusionGemma, values: ["text"]), .rule(.laguna, values: ["text"]),
+                Chat.rule(.inkling2, values: ["text"]), .rule(.inkling2Mini, values: ["text"]), .rule(.inkling2MiniBase, values: ["text"]),
+                .rule(.nemoChonk, values: ["text"]), .rule(.flint, values: ["text"]), .rule(.kolibri, values: ["text"]), Chat.rule(.diffusionGemma, values: ["text"]), .rule(.laguna, values: ["text"]),
                 .rule(.inkling, values: ["text"]), .rule(.museGlimmer, values: ["text"]),
                 .rule(.nemotronBolt, values: ["text"]), .rule(.nemotronH, values: ["text"]), .rule(.nemotronOmni, values: ["text"]),
                 .rule(.lfm2, values: ["text"]), .rule(.lfm2A2B, values: ["text"]), .rule(.lfm2A1B, values: ["text"]), .rule(.lfm2VL, values: ["text"]),
+                .rule(.lfm3, values: ["text"]), .rule(.lfm3VL, values: ["text"]),
                 .rule(.gguf, values: ["text"]), .rule(.psi, values: ["text"])
             ),
             .init(
@@ -117,8 +133,8 @@ extension MereRunCapabilityCatalog {
             ).scoped(Chat.only(
                     // LFM2.5 loads a text adapter only on the 8-bit A1B runtime and fails after
                     // loading any other checkpoint.
-                    .gemma4, .gemma4Unified, .laguna, .inkling, .lfm2A1B,
-                    ignoredBy: [.q35, .q35VL, .q38, .gguf, .psi]
+                    .gemma4, .gemma4Unified, .medGemma2E4B, .medGemma2A4B, .laguna, .inkling, .inkling2Mini, .lfm2A1B, .q38, .qwen4,
+                    ignoredBy: [.q35, .q35VL, .bonsai25, .gguf, .psi]
                 )),
             // Without --lora the scale does nothing anywhere, so it never fails on its own.
             .init(
@@ -126,18 +142,21 @@ extension MereRunCapabilityCatalog {
                 defaultValue: "1.0", group: Group.modelAndAdapters, tier: .standard,
                 range: .init(min: 0, max: 2, step: 0.05), dependsOn: "--lora"
             ).scoped(Chat.only(
-                .gemma4, .gemma4Unified, .laguna, .inkling, .lfm2A1B,
+                .gemma4, .gemma4Unified, .medGemma2E4B, .medGemma2A4B, .laguna, .inkling, .inkling2Mini, .lfm2A1B, .q38, .qwen4,
                 ignoredBy: [
-                    .diffusionGemma, .museGlimmer, .nemotronH, .nemotronBolt, .nemotronOmni, .lfm2, .lfm2A2B, .lfm2VL, .q35, .q35VL, .q38, .gguf, .psi
+                    .diffusionGemma, .museGlimmer, .nemotronH, .nemotronBolt, .nemotronOmni, .lfm2, .lfm2A2B, .lfm2VL, .lfm3, .lfm3VL, .q35, .q35VL, .bonsai25, .gguf, .psi
                 ]
             )),
-            .init(flag: "--thinking", aliases: ["--show-thinking"], label: "Show thinking", kind: .boolean, group: Group.sampling, tier: .standard),
-            .init(flag: "--no-thinking", aliases: ["--no-show-thinking"], label: "Disable thinking", kind: .boolean, group: Group.sampling, tier: .standard),
+            .init(flag: "--thinking", aliases: ["--show-thinking"], label: "Show thinking", kind: .boolean, group: Group.sampling, tier: .standard)
+                .scoped(Chat.except(.inkling2MiniBase)),
+            .init(flag: "--no-thinking", aliases: ["--no-show-thinking"], label: "Disable thinking", kind: .boolean, group: Group.sampling, tier: .standard)
+                .scoped(Chat.except(.inkling2MiniBase)),
             .init(
                 flag: "--reasoning-effort", label: "Reasoning effort", kind: .number,
                 group: Group.sampling, tier: .expert, range: .init(min: 0, max: 1, step: 0.01)
             ).scoped(
-                Chat.only(.inkling2, .inkling, .museGlimmer, .q38),
+                Chat.only(.nemoChonk, .inkling2, .inkling2Mini, .inkling, .museGlimmer, .q38, .qwen4, .bonsai25),
+                .rule(.inkling2Mini, range: .init(min: 0, max: 0.99, step: 0.01)),
                 .rule(.inkling2, range: .init(min: 0, max: 0.99, step: 0.01)),
                 .rule(.inkling, range: .init(min: 0, max: 0.99, step: 0.01)),
                 .rule(.museGlimmer, range: .init(min: 0, max: 1, step: 0.01)),
@@ -155,27 +174,27 @@ extension MereRunCapabilityCatalog {
                 tier: .standard,
                 dependsOn: "--stream"
             ),
-            // The GGUF and Psi runtimes never see tool definitions, so no tool call comes back.
+            // The GGUF and GLM-4.7-Flash runtimes never see tool definitions, so no tool call comes back.
             .init(flag: "--tools", label: "Tools", kind: .string, group: Group.run, tier: .expert)
-                .scoped(Chat.except(ignoredBy: [.gguf, .psi])),
+                .scoped(Chat.except(.inkling2MiniBase, ignoredBy: [.gguf, .psi])),
             .init(flag: "--tool-loop", label: "Tool loop", kind: .boolean, group: Group.run, tier: .expert, dependsOn: "--tools")
-                .scoped(Chat.except(ignoredBy: [.gguf, .psi])),
+                .scoped(Chat.except(.inkling2MiniBase, ignoredBy: [.gguf, .psi])),
             .init(
                 flag: "--sandbox-dir", label: "Sandbox directory", kind: .directory,
                 group: Group.run, tier: .expert, dependsOn: "--tools"
-            ).scoped(Chat.except(ignoredBy: [.gguf, .psi])),
+            ).scoped(Chat.except(.inkling2MiniBase, ignoredBy: [.gguf, .psi])),
             .init(
                 flag: "--allow-shell-exec", label: "Allow shell", kind: .boolean,
                 group: Group.run, tier: .expert, dependsOn: "--tools"
-            ).scoped(Chat.except(ignoredBy: [.gguf, .psi])),
+            ).scoped(Chat.except(.inkling2MiniBase, ignoredBy: [.gguf, .psi])),
             .init(
                 flag: "--allow-absolute-tool-paths", label: "Allow absolute paths", kind: .boolean,
                 group: Group.run, tier: .expert, dependsOn: "--tools"
-            ).scoped(Chat.except(ignoredBy: [.gguf, .psi])),
+            ).scoped(Chat.except(.inkling2MiniBase, ignoredBy: [.gguf, .psi])),
             .init(
                 flag: "--auto-approve-tools", label: "Auto-approve tools", kind: .boolean,
                 group: Group.run, tier: .expert, dependsOn: "--tools"
-            ).scoped(Chat.except(ignoredBy: [.gguf, .psi])),
+            ).scoped(Chat.except(.inkling2MiniBase, ignoredBy: [.gguf, .psi])),
             .init(flag: "--quiet", aliases: ["-q"], label: "Quiet", kind: .boolean, group: Group.run, tier: .expert),
             .init(flag: "--preflight", label: "Preflight", kind: .boolean, group: Group.run, tier: .expert),
             .init(flag: "--json", label: "JSON preflight", kind: .boolean, group: Group.run, tier: .expert, dependsOn: "--preflight"),
@@ -190,7 +209,7 @@ extension MereRunCapabilityCatalog {
 
     /// Families whose runtime keeps its own KV cache whatever the KV options say.
     private static let kvCacheIgnoring: [Chat] = [
-        .inkling2, .flint, .kolibri, .diffusionGemma, .laguna, .museGlimmer, .nemotronH, .nemotronBolt, .nemotronOmni, .gguf, .psi
+        .inkling2, .inkling2Mini, .inkling2MiniBase, .nemoChonk, .flint, .kolibri, .diffusionGemma, .laguna, .museGlimmer, .nemotronH, .nemotronBolt, .nemotronOmni, .gguf, .psi
     ]
 
     public static let textCode = MereRunCommandCapability(
@@ -295,7 +314,7 @@ extension MereRunCapabilityCatalog {
 
     public static let textDecide = MereRunCommandCapability(
         id: "text.decide", command: ["text", "decide"], title: "Decisions",
-        summary: "Evaluate choice, score, and boolean questions with native Laya, Clef, or D1.",
+        summary: "Evaluate choice, score, and boolean questions with native Laya, Clef, D1, or Nemotron Decision.",
         options: [
             .init(flag: "--input", aliases: ["-i"], label: "JSON request", kind: .file),
             .init(flag: "--model", aliases: ["-m"], label: "Model", kind: .string, defaultValue: "text-decide-laya"),
@@ -326,7 +345,7 @@ extension MereRunCapabilityCatalog {
 
     public static let textExtract = MereRunCommandCapability(
         id: "text.extract", command: ["text", "extract"], title: "Extract",
-        summary: "Extract entities, relations, and structures with native GLiNER2.5 Decide.",
+        summary: "Run native GLiNER2.5 Decide or Clairic extraction.",
         options: [
             .init(flag: "--input", aliases: ["-i"], label: "JSON request", kind: .file),
             .init(flag: "--model", aliases: ["-m"], label: "Model", kind: .string,
@@ -334,11 +353,12 @@ extension MereRunCapabilityCatalog {
             .init(flag: "--output", aliases: ["-o"], label: "JSON output", kind: .file),
             .init(flag: "--pretty", label: "Pretty JSON", kind: .boolean),
             .init(flag: "--preflight", label: "Inspect token usage", kind: .boolean),
-            .init(flag: "--long", label: "Process long documents", kind: .boolean),
+            .init(flag: "--long", label: "Process long documents", kind: .boolean)
+                .scoped(TextExtractionFamily.only(.gliner25Decide)),
             .init(flag: "--batch", label: "Process a request array", kind: .boolean)
         ],
         output: .init(kind: .text, fileExtension: "json", flag: "--output", optional: true),
-        routing: textGLiNERRouting
+        routing: textExtractionRouting
     )
 
     public static let textTrainLoRA = MereRunCommandCapability(
@@ -370,13 +390,14 @@ extension MereRunCapabilityCatalog {
             .init(
                 flag: "--reasoning-effort", label: "Inkling reasoning effort", kind: .number,
                 range: .init(min: 0, max: 0.99, step: 0.01)
-            ).scoped(Training.only(.inkling, ignoredBy: [.gemma4, .gemma4VLM, .lagunaXS, .lfm2A1B])),
+            ).scoped(Training.only(.inkling, .inkling2Mini, ignoredBy: [.gemma4, .gemma4VLM, .lagunaXS, .lfm2A1B])),
             .init(flag: "--seed", label: "Seed", kind: .integer),
             .init(flag: "--target-modules", label: "Target modules", kind: .string)
                 .scoped(
                     Training.rule(.gemma4, defaultValue: attentionTargets),
                     .rule(.gemma4VLM, defaultValue: attentionTargets),
                     .rule(.lagunaXS, defaultValue: attentionTargets),
+                    .rule(.inkling2Mini, values: ["unembed"]),
                     .rule(.inkling, defaultValue: "q_proj,k_proj,v_proj,o_proj,gate_proj,up_proj,down_proj,lm_head"),
                     .rule(.lfm2A1B, defaultValue: "q_proj,k_proj,v_proj,out_proj")
                 ),

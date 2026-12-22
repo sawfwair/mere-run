@@ -1,18 +1,22 @@
 # Local API server
 
-For native Messages endpoints and Claude Code setup, see the
-[local Messages API](./messages-api.md).
+Run `mere.run api serve` to use a model from an editor, a script, or
+Open WebUI. For a client on the same Mac, use the address for its API.
 
-Use the local API server to expose supported `mere.run` models through an
-OpenAI-compatible endpoint. Point an existing client, your editor, or Open
-WebUI at the loopback endpoint to keep model weights and prompts on the serving
-machine.
+| Client | Base URL |
+| --- | --- |
+| OpenAI-compatible client | `http://127.0.0.1:8080/v1` |
+| [Messages client or Claude Code](./messages-api.md) | `http://127.0.0.1:8080` |
+
+A local server handles requests sent to that address. Check your client’s
+other network connections separately.
 
 ## Commands
 
 | Command | What it does |
 | --- | --- |
-| `mere.run api serve` | Start an OpenAI-compatible API server for supported local text, image, vision, and audio models. |
+| `mere.run api serve` | Start the local server for chat, text, embeddings, image, video, vision, and audio requests. |
+| `mere.run api connect claude-code` | [Preview or write Claude Code settings](./messages-api.md#connect-claude-code) for a running Messages server. |
 | `mere.run model runtime get` | Print typed API runtime settings for a managed model. |
 | `mere.run model runtime set` | Update typed API runtime settings for a managed model. |
 | `mere.run status` | Show local server, loaded model, and installed model status. |
@@ -64,29 +68,23 @@ to work with saved runs. The API does not expose an HTTP history endpoint.
 
 ## macOS Server domain
 
-MereRun Studio exposes this control plane as the **Server** domain in its
-sidebar (Go ▸ Server, `Option-Command-4`). It is an operational client of the
-public CLI and HTTP contracts, not a second runtime. The API task provides:
+In Studio, choose **Go > Server** or press **Option-Command-4**. Open
+**API** to check your settings before you start a server. You can also
+connect to a server you started in Terminal.
 
-- API preflight, app-owned start, stop, restart, and reconnection to a server
-  started outside Studio
-- Explicit loopback and local area network (LAN) authentication safety; Studio blocks a non-loopback
-  app-owned launch until an API key is configured
-- Live text, image, speech, transcription, and embedding sidecar pools,
-  readiness, activity, queues, pinning, TTLs, aliases, model settings, and
-  text-model load/unload controls
-- Unified-memory guard pressure, process CPU, Metal allocation and
-  recommended working set, and macOS thermal/power state where available
-- Observed request totals, failures, tokens, latency, throughput, prefix reuse,
-  decode batching, and MTP counters
-- Typed Pi readiness, install, configure, and start flows, plus copyable OpenAI software development kit (SDK),
-  curl, BYOA, and Open WebUI connection setup
-- A sanitized lifecycle and activity feed that excludes prompts, messages, media,
-  and generated content
+- Start, stop, or restart a server from Studio. To listen outside the Mac,
+  configure an API key first. Studio passes it through `MERERUN_API_KEY`.
+- Check which models are ready, see queued requests, and set aliases and
+  idle timeouts. You can load and unload text models here.
+- Inspect unified memory, CPU use, Metal allocations, and available thermal
+  and power readings. Compare request counts, failures, tokens, latency,
+  throughput, prefix reuse, decode batching, and multi-token prediction
+  (MTP) counters.
+- Install and configure Pi, use guided setup for Codex or Claude (BYOA),
+  or copy the connection settings for the OpenAI SDK, curl, or Open WebUI.
 
-Server launches and agent setup sessions use the normal Studio Library
-lifecycle. API keys still cross the process boundary only through
-`MERERUN_API_KEY`.
+The activity feed omits prompts, messages, media, and generated content.
+Studio records server launches and agent setup sessions in the Library.
 
 ## HTTP routes
 
@@ -97,8 +95,13 @@ lifecycle. API keys still cross the process boundary only through
 | Method and path | Purpose |
 | --- | --- |
 | `GET /health` | Health check |
-| `GET /v1/models` | Installed API-servable models, aliases, and sidecars |
+| `GET /v1/models` | Discover served models, aliases, sidecars, and limits. |
+| `GET /v1/models/:id` | Look up one served model by ID. |
+| `HEAD /api/hello` | Probe the client connection with the configured authentication. |
+| `POST /v1/messages` | Generate a buffered or streamed [Messages response](./messages-api.md#endpoints). |
+| `POST /v1/messages/count_tokens` | Count prepared input tokens without generating a reply. |
 | `POST /v1/chat/completions` | Chat completions, with streaming |
+| `POST /v1/completions` | Raw text completions for Inkling 2 Mini Base, with sibling continuations |
 | `POST /v1/embeddings` | Qwen3 text embeddings |
 | `POST /v1/images/generations` | Image generation |
 | `POST /v1/images/edits` | Image editing |
@@ -116,8 +119,11 @@ lifecycle. API keys still cross the process boundary only through
 | `POST /v1/text/extractions` | GLiNER2.5 Decide schema extraction |
 | `POST /v1/text/decisions` | Laya typed decisions |
 
-The `/runtime/*` routes are described in
-[Runtime control endpoints](#runtime-control-endpoints).
+Use [runtime control endpoints](#runtime-control-endpoints) to check server
+state, load or unload models, and manage model settings. The local Messages
+API rejects hosted file, batch, organization, and MCP server management
+requests. See [adapter capabilities](./messages-api.md#adapter-capabilities)
+before using a client that depends on those services.
 
 Laguna chat requests enable reasoning by default. Chat responses return reasoning
 in `reasoning_content`, including buffered streaming tool-call replies. Clients
@@ -160,19 +166,69 @@ Chat leaves models that `text chat` can't run, such as
 own engines. The other routes (embeddings, decisions, and the vision geometry,
 3D, and depth routes) run one model family with no options to scope.
 
+## Generate the yellow coupe
+
+Try the [same prompt in Studio, Terminal, and the local API](https://mere.run/#interfaces).
+The car in this exercise comes from a short prompt. The [object detection tutorial](../showcase.md)
+uses a different photograph with a cactus and a doorway.
+
+Follow the [FLUX 3 Klein setup](./image.md#flux-3-klein) to check memory,
+review the model license, and install the weights. If you only want the image,
+run this command in a new folder.
+
+```bash
+mere.run image generate \
+  --model image-flux3-klein \
+  --prompt 'A yellow coupe against a pink concrete wall' \
+  --width 1280 --height 720 \
+  --seed 2632 --output coupe.png
+```
+
+To try the API, use a local server that's already running on port 8080 or
+start one with an installed chat model. The server loads that model at
+startup. The image request selects FLUX 3 Klein separately, so allow memory
+for both. We used [Flint INT4](./flint.md) on a Mac with 128 GB of unified
+memory. Substitute the engine and model you have installed.
+
+```bash
+mere.run api serve --engine text-chat-flint --model text-chat-flint-4bit
+```
+
+Send the request from another terminal on the same Mac. If the server
+requires a key, add `-H "Authorization: Bearer $MERERUN_API_KEY"` and set
+that variable to the server's key in the client terminal.
+
+```bash
+curl http://127.0.0.1:8080/v1/images/generations \
+  -H 'Content-Type: application/json' \
+  -d '{
+    "model": "image-flux3-klein",
+    "prompt": "A yellow coupe against a pink concrete wall",
+    "size": "1280x720", "seed": 2632,
+    "response_format": "url"
+  }'
+```
+
+Open the local `file://` URL in `data[0].url`. Save a copy if you want to keep it.
+In our run, the response file and `coupe.png` were byte-for-byte identical.
+[Open the 1280 × 720 result](https://mere.run/coupe.png).
+A different model revision, runtime build, or device can change the pixels.
+If you started the server for this exercise, press Control-C in its terminal
+when you finish.
+
 ## Generate a video
 
 Send video requests from the serving machine. This route is loopback-only
 because its response contains a server-local MP4 URL. The server retains the
 artifact for one hour and includes its byte count and SHA-256.
 
-With `video-ltx23-av-mlx` installed, send a bounded video-only request:
+With `video-ltx25-distilled-bf16` installed, send a bounded video-only request:
 
 ```bash
 curl http://127.0.0.1:8080/v1/videos/generations \
   -H "Content-Type: application/json" \
   --data '{
-    "model": "video-ltx23-av-mlx",
+    "model": "video-ltx25-distilled-bf16",
     "prompt": "A small wooden boat floats on calm water.",
     "size": "512x320",
     "num_frames": 9,
@@ -182,8 +238,10 @@ curl http://127.0.0.1:8080/v1/videos/generations \
   }'
 ```
 
-If you omit `model`, the API selects `video-ltx25-distilled-bf16`. The default
-canvas is 768 × 512 at 24 fps. Use either `seconds` or `num_frames` to specify
+If you omit `model`, the API selects LTX 2.5 Distilled for drafts and Full
+for final quality, HQ, DFR and keyframe interpolation. Omit `size` or use
+`"auto"` for the recipe canvas, normally 1536 × 1024 or 1920 × 1088 for HQ.
+The default is 24 fps. Use either `seconds` or `num_frames` to specify
 length. The selected model normalizes frame counts to its native cadence.
 
 The optional `options` array accepts additional `video generate` arguments,
@@ -294,8 +352,32 @@ denoising steps, work tokens, work tokens per second, and first-draft latency.
 }
 ```
 
-For Muse Glimmer multimodal agent chat (explicit 21.38 GB Q4 target plus the
-5.54 GB DFlash2 assistant):
+For [Muse Glimmer 1.5 INT4](./text.md#glimmer-1-5-int4), install the official
+target and matching DFlash-2 assistant, then start the native server.
+
+```bash
+mere.run api serve --engine text-chat-muse-glimmer \
+  --model vision-chat-muse-glimmer-1.5-30b-int4 --context-size 131072
+```
+
+The OpenAI chat endpoint accepts images, tools and `reasoning_effort`.
+Glimmer 1.5 keeps multiple `image_url` and `text` parts in the order you
+send them within a user message.
+Read `reasoning_content` and `content` separately in the response or in
+streaming deltas. The output budget includes both. If you omit the output
+limit, Glimmer 1.5 allows up to 16,384 new tokens within the remaining
+context. Set `max_tokens` to use a smaller budget. When the request includes
+tools, the server buffers the response until it can validate the calls.
+
+For non-streaming chat, a client that reads HTTP trailers can inspect
+`Server-Timing` and `x-mere-kv-cache`. When speculative decoding reports
+counts, `x-mere-speculative-rounds` gives the number of verification rounds,
+`x-mere-drafted-tokens` gives the number of proposals and
+`x-mere-accepted-draft-tokens` gives the number the target accepted.
+The default 1.5 block verifies one anchor and up to seven proposals.
+
+The original Muse Glimmer 30B uses a separate 21.38 GB Q4 target and
+5.54 GB DFlash2 assistant.
 
 ```bash
 swift run mere.run model pull vision-chat-muse-glimmer-30b --accept-model-license
@@ -332,6 +414,23 @@ The native engine serves text, tools, and stop sequences. Requests with at
 least 16 output tokens probe DSpark at NVIDIA's recommended three-token width;
 low draft acceptance automatically routes the rest of that request through the
 serial target.
+
+Serve an [installed LFM3 model](./text.md#lfm3-with-dflash2) with DFlash2.
+The default for this engine is the text model. Select the vision model for
+still image inputs. A user message can interleave text and multiple
+`image_url` parts. Supply a local path or base64 data URL for each image.
+
+```bash
+mere.run api serve --engine text-chat-lfm3 --model vision-chat-lfm3-2b-qad-4bit
+```
+
+Both models accept function tools, stop sequences, a seed, top-k, top-p,
+min-p and repetition, presence and frequency penalties. Thinking defaults
+to on. Use `"reasoning_effort": "none"` or
+`"chat_template_kwargs": {"enable_thinking": false}` to disable it.
+A thinking response streams reasoning and answer text in separate channels.
+Each request has its own decode state. The runtime serializes generation
+for a resident pair.
 
 For the compact LiquidAI LFM2.5 2.6B MLX 4-bit model:
 
@@ -394,17 +493,17 @@ curl http://127.0.0.1:8080/v1/embeddings \
 Image generation and editing return base64 PNG JSON by default:
 
 ```bash
-swift run mere.run model pull image-zimage-nano
+swift run mere.run model pull image-zimage-turbo-4bit
 curl http://127.0.0.1:8080/v1/images/generations \
   -H "Content-Type: application/json" \
   --data '{
-    "model": "image-zimage-nano",
+    "model": "image-zimage-turbo-4bit",
     "prompt": "a compact local AI workstation in morning light",
     "size": "1024x1024"
   }'
 
 curl http://127.0.0.1:8080/v1/images/edits \
-  -F model=image-zimage-nano \
+  -F model=image-zimage-turbo-4bit \
   -F prompt="make the workstation dusk-lit while preserving the layout" \
   -F image=@input.png
 ```
@@ -412,21 +511,21 @@ curl http://127.0.0.1:8080/v1/images/edits \
 Audio endpoints use the same base URL:
 
 ```bash
-swift run mere.run model pull speech-tts-qwen3-nano
-swift run mere.run model pull speech-asr-parakeet
+swift run mere.run model pull speech-tts-qwen3-1.7b-voicedesign
+swift run mere.run model pull speech-asr-parakeet-tdt-0.6b-v3
 
 curl http://127.0.0.1:8080/v1/audio/speech \
   -H "Content-Type: application/json" \
   --output speech.wav \
   --data '{
-    "model": "speech-tts-qwen3-nano",
+    "model": "speech-tts-qwen3-1.7b-voicedesign",
     "input": "mere.run is serving native audio.",
     "voice": "nova",
     "response_format": "wav"
   }'
 
 curl http://127.0.0.1:8080/v1/audio/transcriptions \
-  -F model=speech-asr-parakeet \
+  -F model=speech-asr-parakeet-tdt-0.6b-v3 \
   -F response_format=json \
   -F file=@speech.wav
 ```
@@ -445,18 +544,23 @@ swift run mere.run model runtime set text-chat-gemma4 \
   --min-p 0.05
 ```
 
-For a network-exposed server, configure an API key and a rate limit:
+To serve other machines, choose the network interface deliberately.
+`--host 0.0.0.0` listens on all IPv4 interfaces. Set `MERERUN_API_KEY` to
+a private value in the server environment. For an interactive Mac terminal,
+run `read -rs MERERUN_API_KEY`, enter the key, press Return, and then run
+`export MERERUN_API_KEY`. Use the same value on the client.
 
 ```bash
-export MERERUN_API_KEY=example-api-key
-swift run mere.run api serve \
+mere.run api serve \
   --engine text-chat-gemma4 \
   --host 0.0.0.0 \
   --port 11434 \
-  --api-key "$MERERUN_API_KEY" \
   --rate-limit-per-minute 120 \
   --max-active-requests 1
 ```
+
+If only applications on this Mac need access, omit `--host` to keep the
+default loopback listener.
 
 ## Design notes
 
@@ -540,6 +644,30 @@ swift run mere.run api serve \
   the stable conversation prefix before the final message, without cloning
   every intermediate prefill chunk. Both attention KV and short-convolution
   state are forked at those retained checkpoints.
+- Native NemoChonk Metal reuses matching prefixes of the last text prompt
+  for requests of at least 4,096 tokens. Keep the document in an unchanged
+  message for follow-up questions. Set `MERERUN_NEMOCHONK_PREFIX_KV_CACHE=0`
+  to disable reuse. Image prompts bypass the cache.
+- Inkling 2 chat uses prefix KV reuse by default in `api serve`; set
+  `MERERUN_INKLING2_PREFIX_KV_CACHE=0` for a baseline. It retains exact prompts
+  and the stable conversation prefix before the final message. A checkpoint
+  holds the attention KV and short-convolution state of each looped layer pass,
+  plus the DSpark draft state when DSpark prefilled the prompt; a request
+  reuses only a checkpoint made the same way. A checkpoint can extend past
+  images and matches only a prompt with the same image pixels. The server also
+  keeps the vision features of the 16 most recent images, so an agent's
+  screenshots are encoded once. Prefill after a reused prefix keeps the chunk
+  boundaries of a cold prefill. `/runtime/status` reports entries, hits, and reused tokens.
+- Inkling 2 chat accepts several images in one message and reads each image
+  after the first as its own message. `reasoning_effort: "none"` selects
+  effort level 0.
+- `text-chat-gemma4-12b-4bit` accepts short audio through `/v1/chat/completions`
+  when served with `--engine text-chat-gemma4`. Send at most one `input_audio`
+  part per message with base64 WAV or MP3 data. Each clip can be up to 30
+  seconds and must fit within the request's context limit. Include earlier
+  clips and replies in chronological order to continue a conversation. The
+  server returns HTTP 400 for clips over 30 seconds or with unreadable
+  audio metadata.
 - Managed Gemma4 12B text and vision installs include the
   `text-chat-gemma4-12b-mtp` assistant companion. The API server uses it only
   for greedy serial decode-tail speculation after prefill; sampled requests,
@@ -565,7 +693,7 @@ swift run mere.run api serve \
   benchmarks prove the end-to-end model path.
 - Gemma4, Qwen-family, and LFM2 runtime settings can set `kvCacheMode` to
   explicit `affine8` as a memory control relative to full-precision KV.
-  Qwen-family and LFM2 dequantize the generic cache for attention. Gemma Turbo
+  Qwen-family and LFM2 dequantize the generic cache for attention. Gemma 4 26B-A4B NVFP4
   already defaults to a smaller 4-bit TurboQuant cache, so forcing affine 8-bit
   can increase its KV residency. `default` restores the engine/model/server
   default, not necessarily full precision. Gemma additionally accepts `polar2`
@@ -595,8 +723,7 @@ swift run mere.run api serve \
   `custom`). Elevated pressure pauses extra concurrent admissions and evicts the
   least-recently-used idle unpinned model; critical pressure evicts every idle
   unpinned model. Active requests are never evicted.
-- `mere.run status` is the preferred quick check before you connect an editor or
-  agent to a local server.
+- Run `mere.run status` before you connect an editor or agent to a local server.
 - The server is local-first and has no relay or hosted-infrastructure layer.
 - Non-loopback binds require an API key, and the OpenAI-compatible routes
   support basic rate limiting.
@@ -700,6 +827,10 @@ profile for its selected serving engine.
 
 ## OpenAI chat compatibility
 
+[Inspect a local chat request and reply](https://mere.run/workflow/#api).
+In the Night Jazz example, a workflow removes a fictional customer’s contact
+details before Gemma writes a one-line hold slip.
+
 `POST /v1/chat/completions` accepts the common Chat Completions request shape:
 
 - `system`, `developer`, `user`, `assistant`, and `tool` messages
@@ -771,7 +902,7 @@ Engine compatibility:
 - `vision-chat-gemma4-12b`: uses the Gemma4 serving engine and accepts one
   OpenAI image content part per message. The native runtime accepts local file
   paths, `file://` URLs, or base64 data URLs; it does not fetch remote images.
-- `text-chat-q36-nano`: uses the Qwen-family serving engine with Qwen3.6
+- `text-chat-qwen36-35b-a3b-optiq-4bit`: uses the Qwen-family serving engine with Qwen3.6
   35B-A3B OptiQ chat weights, accepts function tools, and accepts one image
   content part per message. It also accepts
   `response_format: {"type":"json_object"}` and reports structured-output
@@ -832,7 +963,7 @@ Engine compatibility:
 - `text-chat-klein`: supports `response_format: {"type":"json_object"}` with
   local JSON retry behavior.
 - `text-code`: accepts plain text chat requests and OpenAI `stop` sequences;
-  use it for GGUF code models such as `text-code-qwen3`,
+  use it for GGUF code models such as `text-code-qwen3-coder-next-q4-k-m`,
   `text-code-north-mini`, and `text-agent-ornith-35b`. It rejects tools,
   images, reasoning controls, logprobs, seed, and structured outputs with
   explicit errors.
@@ -846,6 +977,56 @@ Streaming responses only emit assistant content tokens. Local progress labels
 stay in logs/stderr, and `stream_options.include_usage` adds the final usage
 chunk before `[DONE]`.
 
+## Raw text completions
+
+[Explore an Inkling continuation](https://mere.run/showcase/#next-word) and compare the probabilities of the alternatives.
+
+`POST /v1/completions` continues a raw prompt with
+`vision-chat-inkling-2-mini-base`. It accepts the legacy OpenAI completion
+fields `model`, `prompt` (one string), `max_tokens`, `temperature`, `top_p`,
+`top_k`, `min_p`, `n`, `stop`, `seed`, the penalties, `logprobs`, `stream`,
+and `stream_options.include_usage`. It rejects `echo`, `suffix`, and a
+`best_of` that differs from `n`. Chat checkpoints answer with an
+`invalid_request_error`.
+
+`n` from 1 through 8 decodes sibling continuations of one prompt together:
+the prompt is prefilled once and each step runs one batched forward. On an
+M5 Max, four 48-token continuations take about 1.5 times as long as one.
+`logprobs` from 0 through 20 reports alternatives ranked by the model's own
+distribution, so a greedy request still lists the words the model almost
+chose. Streaming works with `logprobs`: each SSE chunk carries one token of
+one choice, and a chunk per choice carries its `finish_reason`.
+
+Each choice's `logprobs` holds the legacy `tokens`, `token_logprobs`,
+`top_logprobs`, and `text_offset` arrays, plus `mere_tokens`: the text each
+token completes, its log probability, its entropy in nats, its alternatives
+with token IDs, and its `passes` when requested.
+
+These fields add branching controls:
+
+| Field | Values | Effect |
+| --- | --- | --- |
+| `mere_stop_mode` | `exact` (default), `natural`, `fork` | `natural` stops at a sentence or line end once half of `max_tokens` is written, and may run up to 48 tokens past the budget to reach one. `fork` stops before a token whose sampling entropy exceeds `mere_fork_entropy`, after a quarter of the budget. |
+| `mere_fork_entropy` | nats, default 2.5 | The `fork` threshold. |
+| `mere_loop_passes` | 1, 2, or 3 | Passes through the looped core for generated tokens. The prompt always uses the trained three. Fewer passes are experimental. |
+| `mere_pass_logprobs` | 0 through 20 | Reports the chosen token's log probability, the entropy, and the top alternatives after each earlier loop pass. |
+
+Requests that set `mere_loop_passes` or `mere_pass_logprobs` run the prompt's
+last token in a forward of its own, so they never store a prefix computed
+with fewer passes. Raw completions turn on prefix reuse for the served
+generator: a later prompt that extends an earlier one reuses its cache, and a
+prefix eight tokens short of the end covers continuations whose first token
+merges with the prompt's last one.
+
+```bash
+curl http://127.0.0.1:8080/v1/completions -H 'Content-Type: application/json' -d '{
+  "model": "vision-chat-inkling-2-mini-base",
+  "prompt": "The lighthouse keeper climbed the stairs",
+  "max_tokens": 48, "n": 4, "logprobs": 5, "stream": true,
+  "mere_stop_mode": "natural"
+}'
+```
+
 ## OpenAI embeddings compatibility
 
 `POST /v1/embeddings` accepts the common Embeddings request shape:
@@ -855,7 +1036,7 @@ chunk before `[DONE]`.
 - `encoding_format`: omitted or `float`
 - `user`: accepted as request context
 
-One request may contain at most 256 texts and 2 MiB of UTF-8 input. The native
+Limit each request to 256 texts and 2 MiB of UTF-8 input. The native
 runtime caps each row at 8,192 tokens, length-packs rows into sequential batches
 with at most 8,192 padded tokens, and restores response order after evaluation.
 
@@ -864,12 +1045,13 @@ The route returns `object: "list"`, one `embedding` object per input, and
 embedding encoding are rejected with `invalid_request_error` because the native
 Qwen3 embedding model has a fixed vector size and returns float vectors.
 
+<a name="openai-image-audio-compatibility"></a>
 ## OpenAI image/audio compatibility
 
 `POST /v1/images/generations` accepts:
 
 - `model`: a mere.run image model ID, local image model path, or an OpenAI image
-  model name such as `dall-e-3` mapped to `image-zimage-nano`
+  model name such as `dall-e-3` mapped to `image-zimage-turbo-4bit`
 - `prompt`: required text prompt
 - `size`: `WIDTHxHEIGHT`; defaults to `1024x1024`; each dimension must be a
   multiple of 16 from 16 through 4,096 pixels, with total area limited to
@@ -886,7 +1068,7 @@ Qwen3 embedding model has a fixed vector size and returns float vectors.
 - `mask`: optional mask file part
 - `model`: a mere.run image model ID, local image model path, `qwen-image-edit`,
   or an OpenAI image model name such as `gpt-image-1` mapped to
-  `image-zimage-nano`
+  `image-zimage-turbo-4bit`
 - `prompt`: required edit instruction
 - `size`: `WIDTHxHEIGHT`; defaults to `1024x1024`; each dimension must be a
   multiple of 16 from 16 through 4,096 pixels, with total area limited to
@@ -904,12 +1086,12 @@ the Klein manifest defaults and promotes its input image to a reference. Set
 across the two entry points. Legacy Qwen edit installations without manifest
 defaults use 20 steps and guidance 4.
 
-Masks are accepted for client compatibility. Native edit models use
-whole-image conditioning rather than strict masked inpainting.
+The API accepts masks for compatibility with clients. Native edit models
+use the whole image as a reference and can change areas outside the mask.
 
 `POST /v1/audio/speech` accepts:
 
-- `model`: `speech-tts-qwen3-nano` (default), `speech-tts-qwen3-customvoice`,
+- `model`: `speech-tts-qwen3-1.7b-voicedesign` (default), `speech-tts-qwen3-1.7b-customvoice`,
   `speech-tts-breeze-2`, `speech-tts-phonon-31m`, a local supported TTS model
   path, or the OpenAI names `tts-1`, `tts-1-hd`, and `gpt-4o-mini-tts`, which
   map to the default. `speech-tts-drama-3` is available only through
@@ -924,8 +1106,8 @@ whole-image conditioning rather than strict masked inpainting.
 - `response_format`: `wav`, `mp3`, `opus`, `aac`, or `flac`; non-WAV formats
   require `ffmpeg`
 
-The normalized input and voice instructions may total at most 32 KiB of UTF-8
-text.
+Keep the normalized input and voice instructions within a combined limit
+of 32 KiB of UTF-8 text.
 
 `temperature` defaults to 0.6 and must be finite and between 0 and 2. `speed`
 defaults to 1 and accepts finite values from 0.25 through 4 for compatibility.
@@ -940,17 +1122,20 @@ response body, including partial transcoding output on failure.
 `POST /v1/audio/transcriptions` accepts multipart form fields:
 
 - `file`: required audio file part
-- `model`: `speech-asr-parakeet` (default), `speech-asr-qwen3`,
+- `model`: `speech-asr-parakeet-tdt-0.6b-v3` (default), `speech-asr-qwen3-1.7b-8bit`,
   `speech-asr-whistle`, `speech-asr-nemotron-35-transcribe`, its
   `speech-asr-nemotron-35-transcribe-bf16` variant, or a local ASR model path.
   The OpenAI names `whisper-1`, `gpt-4o-transcribe`, and
-  `gpt-4o-mini-transcribe` map to `speech-asr-parakeet`.
+  `gpt-4o-mini-transcribe` map to `speech-asr-parakeet-tdt-0.6b-v3`.
 - `language`
 - `task`: `transcribe` or `translate`. Qwen3-ASR and Nemotron Transcribe
   translate to English; a Parakeet translation request selects Qwen3-ASR.
   Whistle rejects translation. `language` does not change the target.
 - `response_format`: `json`, `text`, `verbose_json`, `srt`, or `vtt`
 - `max_tokens`: 1 through 4,096; defaults to 448
+- `release_after_transcription`: set to `true` to unload Parakeet before
+  returning a successful transcription when its runtime is unpinned and
+  has no queued requests.
 
 Nemotron Transcribe returns no timestamps. Whistle retains its transcription-only
 and supported-language limits on this endpoint.
@@ -961,7 +1146,7 @@ instead of being ignored.
 `POST /v1/audio/diarizations` accepts multipart form fields:
 
 - `file`: one required audio file part
-- `model`: `speech-diarization-nemotron3` (default) or `speech-diarization-sortformer`
+- `model`: `speech-diarization-nemotron3` (default) or `speech-diarization-sortformer-4spk-v2.1`
 - `response_format`: `json` (default) or `rttm`
 - `threshold`: speaker activity threshold from 0 through 1; defaults to 0.5
 - `min_duration`, `merge_gap`: nonnegative seconds; both default to 0.25
@@ -1059,108 +1244,175 @@ routes and 512 MiB for the multi-view and depth-video routes.
 
 ## Open WebUI companion
 
-Open WebUI can use mere.run as an OpenAI-compatible provider without being
-vendored into this repo. Start mere.run, run the official Open WebUI Docker or
-pip install, then configure Open WebUI with the mere.run `/v1` base URL.
+Choose **one** setup. Use the Docker quickstart for a local trial, the
+manual bridge or Compose steps for a container you manage, or pip or uv
+for a same-host client. Open WebUI is installed separately from mere.run.
 
-One-command Docker quickstart:
+### Preview the Docker quickstart
 
-```bash
-mere.run open-webui quickstart --pull --accept-model-license
-```
-
-That starts `api serve`, runs the official Open WebUI container, configures the
-OpenAI provider, filters the chat picker to the configured text and vision chat
-models, points RAG at `/v1/embeddings`, and keeps image editing disabled for the
-live-smoke path. Preview the exact commands with:
+The quickstart starts the API on `127.0.0.1:8080` and publishes Open WebUI
+on `127.0.0.1:3000`. Preview the steps without starting services. The plan
+shows environment variable names. It omits the API key and password.
 
 ```bash
 mere.run open-webui quickstart --dry-run
 ```
 
-The macOS Studio passes `MERERUN_API_KEY` and
-`MERERUN_OPEN_WEBUI_ADMIN_PASSWORD` in the child environment so neither secret
-appears in the process argument list. CLI users may use the same variables;
-explicit `--api-key` and `--admin-password` values still take precedence.
+### Start the Docker quickstart
 
-Repeatable smoke harness:
+Start Docker and install the models you want to serve. Set a new, private
+admin password. In a Mac terminal, run the first line, enter your password
+at the hidden prompt, and press Return. Then run the remaining lines.
 
 ```bash
-export MERERUN_API_KEY=change-me
-mere.run api serve \
-  --engine text-chat-gemma4 \
-  --model text-chat-gemma4-12b \
-  --host 0.0.0.0 \
-  --port 8080 \
-  --api-key "$MERERUN_API_KEY"
-
-MERERUN_OPENWEBUI_TEXT_MODEL=text-chat-gemma4-12b \
-MERERUN_OPENWEBUI_RESET=1 scripts/smoke-open-webui.sh docker-run
-MERERUN_OPENWEBUI_TEXT_MODEL=text-chat-gemma4-12b \
-scripts/smoke-open-webui.sh live-smoke
+IFS= read -rs MERERUN_OPEN_WEBUI_ADMIN_PASSWORD
+export MERERUN_OPEN_WEBUI_ADMIN_PASSWORD
+mere.run open-webui quickstart
 ```
 
-`live-smoke` waits for Open WebUI, signs in to the disposable no-auth smoke
-admin user, filters the OpenAI chat connection to the configured text and vision
+Open `http://127.0.0.1:3000` and sign in as `admin@example.com` with that
+password. Use `--admin-email` to choose another address at first startup.
+The container enables authentication and disables signups. Keep your
+password in a password manager. Docker administrators can inspect container
+environment variables, including the key and the initial password. Only
+use a trusted Docker daemon and image.
+
+For a new loopback pair the CLI generates a fresh API key unless you set
+`MERERUN_API_KEY`. To share the key with other clients, set your own before
+launch. Supply it when using `--skip-server`, `--skip-docker` or a
+non-loopback API bind. Use a single-line key without semicolons. Prefer
+environment variables over `--api-key` and `--admin-password` to keep
+values out of process arguments and shell history.
+
+The WebUI must stay on loopback. If you need remote access, use a protected
+HTTPS endpoint. A non-loopback `--host` exposes the API on that interface.
+On a Mac the Docker client uses `http://host.docker.internal:8080/v1`.
+The command configures chat, vision and embeddings and leaves image editing
+off.
+
+See the [configured models](../cli.md#mere-run-open-webui-quickstart).
+Use `--pull` to install missing models. Check their
+[terms](../model-sources.md#restricted-model-downloads) first and add
+`--accept-model-license` only if you accept them.
+
+Open WebUI documents [admin account creation on a fresh installation](https://docs.openwebui.com/reference/env-configuration/#webui_admin_email).
+The CLI uses [Docker environment variables](https://docs.docker.com/reference/cli/docker/container/run/#env)
+to pass credentials to the container.
+
+### Upgrade an existing installation
+
+The default Docker volume is now `open-webui-mere-run-auth`. It keeps
+the old `open-webui-mere-run` volume separate. Back up earlier data before
+changing containers. If the old container name is in use, stop that
+container and choose a different `--container-name`. Use a fresh volume
+for an installation that previously had authentication disabled.
+Changing a bootstrap password doesn't change an existing account.
+
+If you let quickstart generate an API key, it stays with that server and
+container. To start a new pair after stopping the API, stop and remove only
+the quickstart container in Docker. Keep the named volume. Run quickstart
+again with the existing admin password to keep your account and chats
+and generate a new key.
+
+To reuse an authenticated container, set its current admin password and the
+server's API key. Pass `--skip-docker` and, if the API is running,
+`--skip-server`. Supply `--admin-email` if the account differs. The CLI
+checks whether authentication is enabled before sending login details.
+
+`--skip-configure` skips the admin API calls. A new Docker launch still
+needs the password to create the account. `--reset` deletes the selected
+container and volume. Use it only if you intend to discard their data.
+
+### Run the smoke tests
+
+For a disposable test environment, use the [manual Docker setup](#docker-bridge)
+below. In the container terminal, keep `MERERUN_API_KEY` and
+`MERERUN_OPEN_WEBUI_ADMIN_PASSWORD` set. Run the test from the repository
+root. It sends inference requests. `scripts/smoke-open-webui.sh print-env`
+prints a template with variable references and no secret values.
+
+```bash
+MERERUN_OPENWEBUI_TEXT_MODEL=text-chat-gemma4-12b \
+  scripts/smoke-open-webui.sh live-smoke
+```
+
+`live-smoke` waits for Open WebUI, signs in as the admin, filters the OpenAI chat connection to the configured text and vision
 chat IDs, imports per-model metadata wrappers, sends text and vision chat
 through Open WebUI's own proxy, then exercises the direct mere.run API surface
 and the Open WebUI model list. Use `configure`, `proxy-smoke`, `api-smoke`, and
 `ui-smoke` separately when debugging one stage.
 
-Docker bridge path:
+### Docker bridge
+
+For this manual setup, set `MERERUN_API_KEY` to a private value in
+both terminals. Start the API on your Mac. The
+[Docker Desktop host name](https://docs.docker.com/desktop/features/networking/networking-how-tos/)
+lets the container contact the host.
 
 ```bash
-export MERERUN_API_KEY=change-me
 mere.run api serve \
   --engine text-chat-gemma4 \
   --model text-chat-gemma4-12b \
-  --host 0.0.0.0 \
-  --port 8080 \
-  --api-key "$MERERUN_API_KEY"
+  --host 127.0.0.1 \
+  --port 8080
+```
 
+Leave the API running. In the other terminal, export
+`MERERUN_OPEN_WEBUI_ADMIN_PASSWORD` too. This example uses a fresh volume
+and [publishes the UI on loopback](https://docs.docker.com/engine/network/port-publishing/).
+Sign in as `admin@example.com`.
+
+```bash
 DEFAULT_MODEL_METADATA='{"capabilities":{"file_context":true,"vision":false,"file_upload":true,"web_search":false,"image_generation":true,"code_interpreter":false,"terminal":false,"citations":true,"status_updates":true,"builtin_tools":true}}'
+(
+export OPENAI_API_KEY="${MERERUN_API_KEY:?}"
+export OPENAI_API_KEYS="$OPENAI_API_KEY" RAG_OPENAI_API_KEY="$OPENAI_API_KEY"
+export IMAGES_OPENAI_API_KEY="$OPENAI_API_KEY" IMAGES_EDIT_OPENAI_API_KEY="$OPENAI_API_KEY"
+export AUDIO_TTS_OPENAI_API_KEY="$OPENAI_API_KEY" AUDIO_STT_OPENAI_API_KEY="$OPENAI_API_KEY"
+export WEBUI_ADMIN_PASSWORD="${MERERUN_OPEN_WEBUI_ADMIN_PASSWORD:?}"
 docker run -d \
   --name open-webui \
   --restart unless-stopped \
-  -p 3000:8080 \
-  --add-host=host.docker.internal:host-gateway \
+  -p 127.0.0.1:3000:8080 \
   -e OPENAI_API_BASE_URL=http://host.docker.internal:8080/v1 \
   -e OPENAI_API_BASE_URLS=http://host.docker.internal:8080/v1 \
-  -e OPENAI_API_KEY="$MERERUN_API_KEY" \
-  -e OPENAI_API_KEYS="$MERERUN_API_KEY" \
+  -e OPENAI_API_KEY \
+  -e OPENAI_API_KEYS \
   -e DEFAULT_MODELS=text-chat-gemma4-12b \
   -e DEFAULT_MODEL_PARAMS='{"function_calling":"native"}' \
   -e DEFAULT_MODEL_METADATA="$DEFAULT_MODEL_METADATA" \
   -e RAG_EMBEDDING_ENGINE=openai \
   -e RAG_OPENAI_API_BASE_URL=http://host.docker.internal:8080/v1 \
-  -e RAG_OPENAI_API_KEY="$MERERUN_API_KEY" \
+  -e RAG_OPENAI_API_KEY \
   -e RAG_EMBEDDING_MODEL=text-embed-qwen3-0.6b \
   -e ENABLE_IMAGE_GENERATION=True \
   -e ENABLE_IMAGE_EDIT=False \
   -e IMAGE_GENERATION_ENGINE=openai \
-  -e IMAGE_GENERATION_MODEL=image-zimage-nano \
+  -e IMAGE_GENERATION_MODEL=image-zimage-turbo-4bit \
   -e IMAGE_SIZE=1024x1024 \
   -e IMAGE_EDIT_ENGINE=openai \
   -e IMAGE_EDIT_MODEL=qwen-image-edit \
   -e IMAGE_EDIT_SIZE=1024x1024 \
   -e IMAGES_OPENAI_API_BASE_URL=http://host.docker.internal:8080/v1 \
-  -e IMAGES_OPENAI_API_KEY="$MERERUN_API_KEY" \
+  -e IMAGES_OPENAI_API_KEY \
   -e IMAGES_EDIT_OPENAI_API_BASE_URL=http://host.docker.internal:8080/v1 \
-  -e IMAGES_EDIT_OPENAI_API_KEY="$MERERUN_API_KEY" \
+  -e IMAGES_EDIT_OPENAI_API_KEY \
   -e AUDIO_TTS_ENGINE=openai \
-  -e AUDIO_TTS_MODEL=speech-tts-qwen3-nano \
+  -e AUDIO_TTS_MODEL=speech-tts-qwen3-1.7b-voicedesign \
   -e AUDIO_TTS_VOICE=nova \
   -e AUDIO_TTS_OPENAI_API_BASE_URL=http://host.docker.internal:8080/v1 \
-  -e AUDIO_TTS_OPENAI_API_KEY="$MERERUN_API_KEY" \
+  -e AUDIO_TTS_OPENAI_API_KEY \
   -e AUDIO_TTS_OPENAI_PARAMS='{"response_format":"wav"}' \
   -e AUDIO_STT_ENGINE=openai \
-  -e AUDIO_STT_MODEL=speech-asr-parakeet \
+  -e AUDIO_STT_MODEL=speech-asr-parakeet-tdt-0.6b-v3 \
   -e AUDIO_STT_OPENAI_API_BASE_URL=http://host.docker.internal:8080/v1 \
-  -e AUDIO_STT_OPENAI_API_KEY="$MERERUN_API_KEY" \
+  -e AUDIO_STT_OPENAI_API_KEY \
   -e ENABLE_PERSISTENT_CONFIG=False \
-  -e WEBUI_AUTH=False \
-  -v open-webui:/app/backend/data \
+  -e WEBUI_AUTH=True -e ENABLE_SIGNUP=False \
+  -e WEBUI_ADMIN_EMAIL=admin@example.com -e WEBUI_ADMIN_PASSWORD \
+  -v open-webui-auth:/app/backend/data \
   ghcr.io/open-webui/open-webui:main
+)
 ```
 
 The environment variables in the Docker command preconfigure Open WebUI on a
@@ -1176,38 +1428,36 @@ the same values in the admin UI:
 - Chat model: an installed `text-chat-*` model from `/v1/models`
 - Vision model: `vision-chat-gemma4-12b`
 - RAG embedding model: `text-embed-qwen3-0.6b`
-- Image generation engine/model: `openai` / `image-zimage-nano`
+- Image generation engine/model: `openai` / `image-zimage-turbo-4bit`
 - Image editing: disabled for the live smoke path with `ENABLE_IMAGE_EDIT=False`
 - Image edit engine/model when enabled: `openai` / `qwen-image-edit`
-- TTS engine/model: `openai` / `speech-tts-qwen3-nano`
-- STT engine/model: `openai` / `speech-asr-parakeet`
+- TTS engine/model: `openai` / `speech-tts-qwen3-1.7b-voicedesign`
+- STT engine/model: `openai` / `speech-asr-parakeet-tdt-0.6b-v3`
 - Function calling: native mode with `{"function_calling":"native"}`
 
 ### Docker Compose host path
 
-Keep mere.run on the host and run only Open WebUI in Docker. Use this path for
-Linux or LAN workstations because the mere.run
-process owns the local model store and runtime/GPU setup while Open WebUI keeps
-its persistent app data in a Docker volume.
+Keep mere.run on your Mac and run Open WebUI in Docker. Set a private
+`MERERUN_API_KEY` for the host process before you start it.
 
 ```bash
-export MERERUN_API_KEY=change-me
 mere.run api serve \
   --engine text-chat-gemma4 \
   --model text-chat-gemma4-12b \
-  --host 0.0.0.0 \
-  --port 8080 \
-  --api-key "$MERERUN_API_KEY"
+  --host 127.0.0.1 \
+  --port 8080
 ```
 
-Create `open-webui-mere-run/.env`:
+Keep the API running. In a second terminal, export the same `MERERUN_API_KEY`
+and `MERERUN_OPEN_WEBUI_ADMIN_PASSWORD`. Set a separate, stable `WEBUI_SECRET_KEY`. [Compose reads these values
+from your shell](https://docs.docker.com/compose/how-tos/environment-variables/variable-interpolation/).
+Keep them out of version control. Create `open-webui-mere-run/.env` with
+the remaining settings.
 
 ```dotenv
-MERERUN_API_KEY=change-me
-WEBUI_SECRET_KEY=replace-with-openssl-rand-hex-32
 OPEN_WEBUI_IMAGE=ghcr.io/open-webui/open-webui:main
-OPEN_WEBUI_BIND=0.0.0.0
-OPEN_WEBUI_URL=http://host.example.com:3000
+OPEN_WEBUI_BIND=127.0.0.1
+OPEN_WEBUI_URL=http://127.0.0.1:3000
 MERERUN_OPENWEBUI_API_URL=http://host.docker.internal:8080/v1
 MERERUN_OPENWEBUI_TEXT_MODEL=text-chat-gemma4-12b
 ```
@@ -1221,47 +1471,48 @@ services:
     container_name: open-webui
     restart: unless-stopped
     ports:
-      - "${OPEN_WEBUI_BIND:-0.0.0.0}:3000:8080"
-    extra_hosts:
-      - "host.docker.internal:host-gateway"
+      - "${OPEN_WEBUI_BIND:-127.0.0.1}:3000:8080"
     environment:
       WEBUI_URL: ${OPEN_WEBUI_URL:-http://localhost:3000}
       WEBUI_AUTH: "True"
-      WEBUI_SECRET_KEY: ${WEBUI_SECRET_KEY}
+      ENABLE_SIGNUP: "False"
+      WEBUI_ADMIN_EMAIL: admin@example.com
+      WEBUI_ADMIN_PASSWORD: ${MERERUN_OPEN_WEBUI_ADMIN_PASSWORD:?Set MERERUN_OPEN_WEBUI_ADMIN_PASSWORD}
+      WEBUI_SECRET_KEY: ${WEBUI_SECRET_KEY:?Set WEBUI_SECRET_KEY}
       ENABLE_PERSISTENT_CONFIG: "True"
       OPENAI_API_BASE_URL: ${MERERUN_OPENWEBUI_API_URL:-http://host.docker.internal:8080/v1}
       OPENAI_API_BASE_URLS: ${MERERUN_OPENWEBUI_API_URL:-http://host.docker.internal:8080/v1}
-      OPENAI_API_KEY: ${MERERUN_API_KEY}
+      OPENAI_API_KEY: ${MERERUN_API_KEY:?Set MERERUN_API_KEY}
       OPENAI_API_KEYS: ${MERERUN_API_KEY}
       DEFAULT_MODELS: ${MERERUN_OPENWEBUI_TEXT_MODEL:-text-chat-gemma4-12b}
       DEFAULT_MODEL_PARAMS: '{"function_calling":"native"}'
       DEFAULT_MODEL_METADATA: '{"capabilities":{"file_context":true,"vision":false,"file_upload":true,"web_search":false,"image_generation":true,"code_interpreter":false,"terminal":false,"citations":true,"status_updates":true,"builtin_tools":true}}'
       RAG_EMBEDDING_ENGINE: openai
       RAG_OPENAI_API_BASE_URL: ${MERERUN_OPENWEBUI_API_URL:-http://host.docker.internal:8080/v1}
-      RAG_OPENAI_API_KEY: ${MERERUN_API_KEY}
+      RAG_OPENAI_API_KEY: ${MERERUN_API_KEY:?Set MERERUN_API_KEY}
       RAG_EMBEDDING_MODEL: text-embed-qwen3-0.6b
       ENABLE_IMAGE_GENERATION: "True"
       ENABLE_IMAGE_EDIT: "False"
       IMAGE_GENERATION_ENGINE: openai
-      IMAGE_GENERATION_MODEL: image-zimage-nano
+      IMAGE_GENERATION_MODEL: image-zimage-turbo-4bit
       IMAGE_SIZE: 1024x1024
       IMAGES_OPENAI_API_BASE_URL: ${MERERUN_OPENWEBUI_API_URL:-http://host.docker.internal:8080/v1}
-      IMAGES_OPENAI_API_KEY: ${MERERUN_API_KEY}
+      IMAGES_OPENAI_API_KEY: ${MERERUN_API_KEY:?Set MERERUN_API_KEY}
       AUDIO_TTS_ENGINE: openai
-      AUDIO_TTS_MODEL: speech-tts-qwen3-nano
+      AUDIO_TTS_MODEL: speech-tts-qwen3-1.7b-voicedesign
       AUDIO_TTS_VOICE: nova
       AUDIO_TTS_OPENAI_API_BASE_URL: ${MERERUN_OPENWEBUI_API_URL:-http://host.docker.internal:8080/v1}
-      AUDIO_TTS_OPENAI_API_KEY: ${MERERUN_API_KEY}
+      AUDIO_TTS_OPENAI_API_KEY: ${MERERUN_API_KEY:?Set MERERUN_API_KEY}
       AUDIO_TTS_OPENAI_PARAMS: '{"response_format":"wav"}'
       AUDIO_STT_ENGINE: openai
-      AUDIO_STT_MODEL: speech-asr-parakeet
+      AUDIO_STT_MODEL: speech-asr-parakeet-tdt-0.6b-v3
       AUDIO_STT_OPENAI_API_BASE_URL: ${MERERUN_OPENWEBUI_API_URL:-http://host.docker.internal:8080/v1}
-      AUDIO_STT_OPENAI_API_KEY: ${MERERUN_API_KEY}
+      AUDIO_STT_OPENAI_API_KEY: ${MERERUN_API_KEY:?Set MERERUN_API_KEY}
     volumes:
-      - open-webui:/app/backend/data
+      - open-webui-auth:/app/backend/data
 
 volumes:
-  open-webui:
+  open-webui-auth:
 ```
 
 Then run:
@@ -1271,52 +1522,61 @@ cd open-webui-mere-run
 docker compose up -d
 ```
 
-For Open WebUI on a different machine, set `MERERUN_OPENWEBUI_API_URL` to the
-mere.run host's LAN URL, for example `http://192.0.2.50:8080/v1`. Keep
+Sign in as `admin@example.com`. To connect across machines, use an HTTPS
+endpoint for `MERERUN_OPENWEBUI_API_URL`, such as `https://inference.example.com/v1`.
+Keep
 `WEBUI_AUTH=True`, keep a stable `WEBUI_SECRET_KEY`, and pin
 `OPEN_WEBUI_IMAGE` to a tested release tag before treating the instance as
 shared or production-like.
 
-Pip path:
+### Same-host pip setup
+
+Start `mere.run api serve` on loopback in one terminal. Use another
+terminal for Open WebUI and export the same `MERERUN_API_KEY` in both.
+Set `MERERUN_OPEN_WEBUI_ADMIN_PASSWORD` in the second terminal and use a
+fresh data directory. Sign in as `admin@example.com`.
 
 ```bash
 python3.11 -m pip install --upgrade open-webui
+export DATA_DIR="$HOME/.open-webui-mere-run-auth"
 DEFAULT_MODEL_METADATA='{"capabilities":{"file_context":true,"vision":false,"file_upload":true,"web_search":false,"image_generation":true,"code_interpreter":false,"terminal":false,"citations":true,"status_updates":true,"builtin_tools":true}}'
 OPENAI_API_BASE_URL=http://127.0.0.1:8080/v1 \
 OPENAI_API_BASE_URLS=http://127.0.0.1:8080/v1 \
-OPENAI_API_KEY="$MERERUN_API_KEY" \
+OPENAI_API_KEY="${MERERUN_API_KEY:?}" \
 OPENAI_API_KEYS="$MERERUN_API_KEY" \
 DEFAULT_MODELS=text-chat-gemma4-12b \
 DEFAULT_MODEL_PARAMS='{"function_calling":"native"}' \
 DEFAULT_MODEL_METADATA="$DEFAULT_MODEL_METADATA" \
 RAG_EMBEDDING_ENGINE=openai \
 RAG_OPENAI_API_BASE_URL=http://127.0.0.1:8080/v1 \
-RAG_OPENAI_API_KEY="$MERERUN_API_KEY" \
+RAG_OPENAI_API_KEY="${MERERUN_API_KEY:?}" \
 RAG_EMBEDDING_MODEL=text-embed-qwen3-0.6b \
 ENABLE_IMAGE_GENERATION=True \
 ENABLE_IMAGE_EDIT=False \
 IMAGE_GENERATION_ENGINE=openai \
-IMAGE_GENERATION_MODEL=image-zimage-nano \
+IMAGE_GENERATION_MODEL=image-zimage-turbo-4bit \
 IMAGE_SIZE=1024x1024 \
 IMAGE_EDIT_ENGINE=openai \
 IMAGE_EDIT_MODEL=qwen-image-edit \
 IMAGE_EDIT_SIZE=1024x1024 \
 IMAGES_OPENAI_API_BASE_URL=http://127.0.0.1:8080/v1 \
-IMAGES_OPENAI_API_KEY="$MERERUN_API_KEY" \
+IMAGES_OPENAI_API_KEY="${MERERUN_API_KEY:?}" \
 IMAGES_EDIT_OPENAI_API_BASE_URL=http://127.0.0.1:8080/v1 \
-IMAGES_EDIT_OPENAI_API_KEY="$MERERUN_API_KEY" \
+IMAGES_EDIT_OPENAI_API_KEY="${MERERUN_API_KEY:?}" \
 AUDIO_TTS_ENGINE=openai \
-AUDIO_TTS_MODEL=speech-tts-qwen3-nano \
+AUDIO_TTS_MODEL=speech-tts-qwen3-1.7b-voicedesign \
 AUDIO_TTS_VOICE=nova \
 AUDIO_TTS_OPENAI_API_BASE_URL=http://127.0.0.1:8080/v1 \
-AUDIO_TTS_OPENAI_API_KEY="$MERERUN_API_KEY" \
+AUDIO_TTS_OPENAI_API_KEY="${MERERUN_API_KEY:?}" \
 AUDIO_TTS_OPENAI_PARAMS='{"response_format":"wav"}' \
 AUDIO_STT_ENGINE=openai \
-AUDIO_STT_MODEL=speech-asr-parakeet \
+AUDIO_STT_MODEL=speech-asr-parakeet-tdt-0.6b-v3 \
 AUDIO_STT_OPENAI_API_BASE_URL=http://127.0.0.1:8080/v1 \
-AUDIO_STT_OPENAI_API_KEY="$MERERUN_API_KEY" \
+AUDIO_STT_OPENAI_API_KEY="${MERERUN_API_KEY:?}" \
 ENABLE_PERSISTENT_CONFIG=False \
-WEBUI_AUTH=False \
+WEBUI_AUTH=True ENABLE_SIGNUP=False \
+WEBUI_ADMIN_EMAIL=admin@example.com \
+WEBUI_ADMIN_PASSWORD="${MERERUN_OPEN_WEBUI_ADMIN_PASSWORD:?}" \
 open-webui serve --host 127.0.0.1 --port 3000
 ```
 
@@ -1335,44 +1595,48 @@ for smoke, or start with a fresh data directory. Set the
 upload smoke if you use the conservative global model metadata from this
 example.
 
-uv path:
+### Same-host uv setup
+
+With uv installed, start `mere.run api serve` in one terminal. Use the
+same API key in the second terminal, set `MERERUN_OPEN_WEBUI_ADMIN_PASSWORD`,
+and sign in as `admin@example.com`.
 
 ```bash
-curl -LsSf https://astral.sh/uv/install.sh | sh
-export DATA_DIR="$HOME/.open-webui-mere-run"
-export MERERUN_API_KEY=change-me
+export DATA_DIR="$HOME/.open-webui-mere-run-auth"
 
 DEFAULT_MODEL_METADATA='{"capabilities":{"file_context":true,"vision":false,"file_upload":true,"web_search":false,"image_generation":true,"code_interpreter":false,"terminal":false,"citations":true,"status_updates":true,"builtin_tools":true}}'
-DATA_DIR="$HOME/.open-webui-mere-run" \
+DATA_DIR="$HOME/.open-webui-mere-run-auth" \
 OPENAI_API_BASE_URL=http://127.0.0.1:8080/v1 \
 OPENAI_API_BASE_URLS=http://127.0.0.1:8080/v1 \
-OPENAI_API_KEY="$MERERUN_API_KEY" \
+OPENAI_API_KEY="${MERERUN_API_KEY:?}" \
 OPENAI_API_KEYS="$MERERUN_API_KEY" \
 DEFAULT_MODELS=text-chat-gemma4-12b \
 DEFAULT_MODEL_PARAMS='{"function_calling":"native"}' \
 DEFAULT_MODEL_METADATA="$DEFAULT_MODEL_METADATA" \
 RAG_EMBEDDING_ENGINE=openai \
 RAG_OPENAI_API_BASE_URL=http://127.0.0.1:8080/v1 \
-RAG_OPENAI_API_KEY="$MERERUN_API_KEY" \
+RAG_OPENAI_API_KEY="${MERERUN_API_KEY:?}" \
 RAG_EMBEDDING_MODEL=text-embed-qwen3-0.6b \
 ENABLE_IMAGE_GENERATION=True \
 ENABLE_IMAGE_EDIT=False \
 IMAGE_GENERATION_ENGINE=openai \
-IMAGE_GENERATION_MODEL=image-zimage-nano \
+IMAGE_GENERATION_MODEL=image-zimage-turbo-4bit \
 IMAGES_OPENAI_API_BASE_URL=http://127.0.0.1:8080/v1 \
-IMAGES_OPENAI_API_KEY="$MERERUN_API_KEY" \
+IMAGES_OPENAI_API_KEY="${MERERUN_API_KEY:?}" \
 AUDIO_TTS_ENGINE=openai \
-AUDIO_TTS_MODEL=speech-tts-qwen3-nano \
+AUDIO_TTS_MODEL=speech-tts-qwen3-1.7b-voicedesign \
 AUDIO_TTS_VOICE=nova \
 AUDIO_TTS_OPENAI_API_BASE_URL=http://127.0.0.1:8080/v1 \
-AUDIO_TTS_OPENAI_API_KEY="$MERERUN_API_KEY" \
+AUDIO_TTS_OPENAI_API_KEY="${MERERUN_API_KEY:?}" \
 AUDIO_TTS_OPENAI_PARAMS='{"response_format":"wav"}' \
 AUDIO_STT_ENGINE=openai \
-AUDIO_STT_MODEL=speech-asr-parakeet \
+AUDIO_STT_MODEL=speech-asr-parakeet-tdt-0.6b-v3 \
 AUDIO_STT_OPENAI_API_BASE_URL=http://127.0.0.1:8080/v1 \
-AUDIO_STT_OPENAI_API_KEY="$MERERUN_API_KEY" \
+AUDIO_STT_OPENAI_API_KEY="${MERERUN_API_KEY:?}" \
 ENABLE_PERSISTENT_CONFIG=False \
-WEBUI_AUTH=False \
+WEBUI_AUTH=True ENABLE_SIGNUP=False \
+WEBUI_ADMIN_EMAIL=admin@example.com \
+WEBUI_ADMIN_PASSWORD="${MERERUN_OPEN_WEBUI_ADMIN_PASSWORD:?}" \
 uvx --python 3.11 open-webui serve --host 127.0.0.1 --port 3000
 ```
 

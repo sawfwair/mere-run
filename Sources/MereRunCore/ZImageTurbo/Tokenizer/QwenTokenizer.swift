@@ -25,6 +25,7 @@ public final class QwenTokenizer {
   private let prefixTokens: [Int]
   private let suffixTokens: [Int]
   private let tokenizer: Tokenizer
+  private(set) var supportsByteLevelProgress = false
 
   public let padTokenId: Int
   public let maxLength: Int
@@ -107,6 +108,15 @@ public final class QwenTokenizer {
     maxLengthOverride: Int? = nil,
     hubApi: HubApi = .shared
   ) throws -> QwenTokenizer {
+    try load(from: directory, maxLengthOverride: maxLengthOverride, hubApi: hubApi, chatTemplateTransform: { $0 })
+  }
+
+  static func load(
+    from directory: URL,
+    maxLengthOverride: Int?,
+    hubApi: HubApi = .shared,
+    chatTemplateTransform: (String) -> String
+  ) throws -> QwenTokenizer {
     let tokenizerDirectory = resolveTokenizerDirectory(directory)
     let tokenizerConfigURL = tokenizerDirectory.appending(path: "tokenizer_config.json")
     let tokenizerDataURL = tokenizerDirectory.appending(path: "tokenizer.json")
@@ -122,7 +132,8 @@ public final class QwenTokenizer {
     let tokenizerConfig = try normalizedTokenizerConfig(
       data: tokenizerConfigData,
       url: tokenizerConfigURL,
-      overrideTokenizerClass: "Qwen2Tokenizer"
+      overrideTokenizerClass: "Qwen2Tokenizer",
+      chatTemplateTransform: chatTemplateTransform
     )
     let addedTokensURL = tokenizerDirectory.appending(path: "added_tokens.json")
     var addedTokens: [String: Int] = [:]
@@ -138,8 +149,11 @@ public final class QwenTokenizer {
     }
 
     let tokenizer: Tokenizer
+    var byteLevelProgress = false
     if FileManager.default.fileExists(atPath: tokenizerDataURL.path) {
       let tokenizerData = try hubApi.configuration(fileURL: tokenizerDataURL)
+      byteLevelProgress = tokenizerData.decoder.type.string() == "ByteLevel"
+        && !tokenizerConfig.cleanUpTokenizationSpaces.boolean(or: true)
       tokenizer = try AutoTokenizer.from(tokenizerConfig: tokenizerConfig, tokenizerData: tokenizerData)
     } else {
 
@@ -170,7 +184,7 @@ public final class QwenTokenizer {
 
     let prefixTokens = tokenizer.encode(text: promptPrefix)
     let suffixTokens = tokenizer.encode(text: promptSuffix)
-    return QwenTokenizer(
+    let result = QwenTokenizer(
       padTokenId: padId,
       maxLength: resolvedMaxLength,
       prefixTokens: prefixTokens,
@@ -183,12 +197,15 @@ public final class QwenTokenizer {
     ) { text in
       tokenizer.encode(text: text)
     }
+    result.supportsByteLevelProgress = byteLevelProgress
+    return result
   }
 
   static func normalizedTokenizerConfig(
     data: Data,
     url: URL,
-    overrideTokenizerClass: String
+    overrideTokenizerClass: String,
+    chatTemplateTransform: (String) -> String = { $0 }
   ) throws -> Config {
     let parsed = try JSONSerialization.jsonObject(with: data, options: [])
     guard var dict = parsed as? [String: Any] else {
@@ -200,10 +217,13 @@ public final class QwenTokenizer {
       dict["tokenizer_class"] = overrideTokenizerClass
     }
 
-    if dict["chat_template"] == nil {
+    if let template = dict["chat_template"] as? String {
+      dict["chat_template"] = chatTemplateTransform(template)
+    } else if dict["chat_template"] == nil {
       let chatTemplateURL = url.deletingLastPathComponent().appending(path: "chat_template.jinja")
       if FileManager.default.fileExists(atPath: chatTemplateURL.path) {
-        dict["chat_template"] = try String(contentsOf: chatTemplateURL, encoding: .utf8)
+        let template = try String(contentsOf: chatTemplateURL, encoding: .utf8)
+        dict["chat_template"] = chatTemplateTransform(template)
       }
     }
 
@@ -401,6 +421,14 @@ public final class QwenTokenizer {
 
   public func decode(tokens: [Int]) -> String {
     tokenizer.decode(tokens: tokens)
+  }
+
+  func decode(tokens: [Int], skipSpecialTokens: Bool) -> String {
+    tokenizer.decode(tokens: tokens, skipSpecialTokens: skipSpecialTokens)
+  }
+
+  func tokenID(for text: String) -> Int? {
+    tokenizer.convertTokenToId(text)
   }
 
   public var eosTokenId: Int? {

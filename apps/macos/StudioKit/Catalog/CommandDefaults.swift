@@ -72,6 +72,7 @@ package enum CommandDefaults {
             .value(\.maxTokens, 2_097_152)
         ]),
         (.imageReconstruct3DMultiview, [.value(\.reconstructionResolution, 256)]),
+        (.visionImageTo3DFLiTo, [.contract(\.seed, CommandFlags.VisionImageTo3DFLiTo.seed)]),
         (.visionImageTo3DIdol, [
             .contract(\.seed, CommandFlags.VisionImageTo3DIdol.seed),
             .contract(\.steps, CommandFlags.VisionImageTo3DIdol.steps)
@@ -115,6 +116,10 @@ package enum CommandDefaults {
             .contract(\.maxTokens, CommandFlags.VisionOCR.maxTokens),
             .contract(\.temperature, CommandFlags.VisionOCR.temperature),
             .contract(\.backend, CommandFlags.VisionOCR.backend)
+        ]),
+        (.visionVectorize, [
+            .contract(\.maxTokens, CommandFlags.VisionVectorize.maxTokens),
+            .contract(\.temperature, CommandFlags.VisionVectorize.temperature)
         ]),
         (.visionDepth, [.value(\.dryRun, true)]),
         (.visionDepthVideo, [.value(\.dryRun, true)]),
@@ -175,8 +180,8 @@ package enum CommandDefaults {
 
     private static let video: [(CommandTemplateID, [DraftDefault])] = [
         (.videoGenerate, [
-            .value(\.width, 768),
-            .value(\.height, 512),
+            .value(\.width, 1536),
+            .value(\.height, 1024),
             .value(\.steps, 40),
             .contract(\.cfgScale, CommandFlags.VideoGenerate.guidanceScale),
             .value(\.videoQuality, .final),
@@ -232,7 +237,6 @@ package enum CommandDefaults {
             .value(\.port, 8080),
             .value(\.contextSize, 32_768)
         ]),
-        (.openWebui, [.value(\.host, "0.0.0.0"), .value(\.port, 8080)]),
         (.evaluationPackValidate, [.value(\.json, true)]),
         (.evaluationRun, [.value(\.json, true), .value(\.dryRun, true)]),
         (.evaluationPromote, [.value(\.json, true)]),

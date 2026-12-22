@@ -95,7 +95,7 @@ package struct Q35DFlash2Config: Decodable, Sendable {
               dflash.targetLayerIDs.allSatisfy({ (0..<numTargetLayers).contains($0) }),
               hiddenSize == text.hiddenSize, vocabSize == text.vocabSize,
               numTargetLayers == text.numHiddenLayers,
-              !text.usesMoE, !text.isQwen4Exp else {
+              !text.usesMoE, !text.usesQwen4Architecture else {
             throw Q35Error.generationFailed("DFlash 2 configuration is unsupported or does not match the Qwen target.")
         }
     }

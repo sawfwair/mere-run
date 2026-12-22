@@ -39,7 +39,7 @@ final class SpeechSynthesizeCommandParsingTests: XCTestCase {
             model: "tts-1", input: "hello", voice: "onyx", instructions: "Use a friendly pace.", temperature: 0.7
         ))
         XCTAssertEqual(try explicit.synthesisPlan(outputURL: output), try apiExplicit.synthesisPlan(outputURL: output))
-        XCTAssertEqual(try apiExplicit.modelSelection().modelID, "speech-tts-qwen3-nano")
+        XCTAssertEqual(try apiExplicit.modelSelection().modelID, "speech-tts-qwen3-1.7b-voicedesign")
     }
 
     func testAPIInputTrimmingAndCLITextPreservationRemainExplicit() throws {
@@ -153,7 +153,9 @@ final class SpeechSynthesizeCommandParsingTests: XCTestCase {
         XCTAssertNil(cmd.refText)
         XCTAssertNil(cmd.saveProfile)
         XCTAssertFalse(cmd.stream)
-        XCTAssertEqual(cmd.streamChunkTokens, 25)
+        let stream = try SpeechSynthesize.parse(["Hello", "--output", "/tmp/out.wav", "--stream"])
+        let plan = try stream.synthesisPlan(outputURL: URL(fileURLWithPath: stream.output))
+        XCTAssertEqual(plan.streamingOptions?.chunkTokenInterval, 25)
     }
 
     func testSpeechSynthesizeParsesCloneModeOptions() throws {

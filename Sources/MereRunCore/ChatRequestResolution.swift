@@ -14,16 +14,18 @@ public struct ChatSamplingOptions: Sendable, Hashable {
     public var topK: Int?
     public var minP: Double?
     public var thinking: Bool?
+    public var repetitionPenalty: Double?
 
     public init(
         temperature: Double? = nil, topP: Double? = nil, topK: Int? = nil,
-        minP: Double? = nil, thinking: Bool? = nil
+        minP: Double? = nil, thinking: Bool? = nil, repetitionPenalty: Double? = nil
     ) {
         self.temperature = temperature
         self.topP = topP
         self.topK = topK
         self.minP = minP
         self.thinking = thinking
+        self.repetitionPenalty = repetitionPenalty
     }
 }
 
@@ -45,8 +47,9 @@ public enum ChatRequestResolver {
         _ request: ChatRequest, modelID: String, sampling: ChatSamplingOptions,
         policy: ChatDefaultPolicy, apiProfile: ManagedModelAPIProfile? = nil
     ) throws -> ChatRequest {
-        let flint = FlintResources.handles(modelSpec: modelID.trimmingCharacters(in: .whitespacesAndNewlines))
-        let modelID = modelID.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+        let modelSpec = modelID.trimmingCharacters(in: .whitespacesAndNewlines)
+        let flint = FlintResources.handles(modelSpec: modelSpec)
+        let modelID = modelSpec.lowercased()
         let recommended = Q35Resources.recommendedSampling(forModelId: modelID)
         var temperature = recommended?.temperature ?? (policy == .command ? 0.7 : 1.0)
         var topP = recommended?.topP ?? (policy == .command ? 0.9 : 0.95)
@@ -54,6 +57,27 @@ public enum ChatRequestResolver {
         var minP = 0.0
         var thinking = Q35Resources.thinkingDefault(forModelId: modelID)
 
+        if SOVOmniResources.handles(modelSpec: modelID) || SOVOmniResources.localModelRoot(for: modelSpec) != nil {
+            temperature = 1.0
+            topP = 0.95
+            topK = 64
+        }
+        let inkling = Inkling2Resources.family(for: modelSpec)
+        if inkling == .inkling2Mini || inkling == .inkling2MiniBase {
+            temperature = 1.0
+            topP = 1.0
+        }
+        if inkling == .inkling2MiniBase {
+            _ = try Inkling2Format.basePrompt(request)
+            thinking = false
+        }
+        if NemoChonkResources.handles(modelSpec: modelSpec) {
+            temperature = NemoChonkResources.recommendedTemperature
+            topP = NemoChonkResources.recommendedTopP
+            topK = nil
+            minP = NemoChonkResources.recommendedMinP
+            thinking = false
+        }
         if flint {
             temperature = 1.0
             topP = 0.95
@@ -65,7 +89,8 @@ public enum ChatRequestResolver {
             topK = LagunaResources.recommendedTopK
             minP = LagunaResources.recommendedMinP
         }
-        if modelID == LFM2Resources.a2b24BBF16ModelId
+        let lfm3 = LFM3Resources.matching(modelSpec) != nil
+        if lfm3 || modelID == LFM2Resources.a2b24BBF16ModelId
             || modelID == LFM2Resources.a2b24BUpstreamRepoId.lowercased() {
             temperature = 0.1
             topP = 1
@@ -93,11 +118,26 @@ public enum ChatRequestResolver {
             }
         case .openAI:
             let profile = apiProfile ?? ManagedModelCatalog.apiProfile(for: modelID)
+            // Glimmer 1.5 has a dedicated reasoning channel at every effort.
+            // Stream it separately, as for a completed OpenAI response.
             thinking = thinking || profile?.thinkingLevels == [.high]
+                || modelID == MuseGlimmerResources.glimmer15ModelId
+        }
+        if case .local(let path, _) = request.lora, ManagedAdapterCatalog.isQwen38PiAdapter(path: path) {
+            temperature = 0.8
+            topP = 1
+            topK = nil
+            minP = 0
+            thinking = request.reasoningEffort != nil
         }
 
         var effective = request
         effective.temperature = sampling.temperature ?? temperature
+        if let penalty = sampling.repetitionPenalty {
+            effective.repetitionPenalty = penalty
+        } else if lfm3, request.repetitionPenalty == 1, effective.temperature > 0 {
+            effective.repetitionPenalty = 1.1
+        }
         effective.topP = sampling.topP ?? topP
         effective.topK = sampling.topK ?? topK
         effective.minP = sampling.minP ?? minP

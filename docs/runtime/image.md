@@ -1,15 +1,15 @@
 # Image runtime
 
-The image runtime generates pictures from text, edits existing pictures with
-input images, references, or masks, and trains low-rank adaptation (LoRA)
-adapters on your own image-caption sets. It can also replay a saved generation
-plan and reconstruct a textured three-dimensional (3D) mesh from object
-photos. Every model runs locally in native Swift and MLX on Apple Silicon.
+Start with a prompt or edit a photo. You can use a mask to change one
+region, combine reference images, or train a low-rank adaptation (LoRA)
+adapter on captioned examples. The runtime also supports replaying a saved
+plan and reconstructing a textured 3D mesh from photos.
 
-To generate your first image with the default model, run:
+The models run locally with Swift and MLX on Apple Silicon. To try the
+default image model, run these commands.
 
 ```bash
-mere.run model pull image-zimage-nano
+mere.run model pull image-zimage-turbo-4bit
 mere.run image generate --prompt "A ceramic mug in soft morning light" \
   --output ./mug.png
 ```
@@ -17,11 +17,103 @@ mere.run image generate --prompt "A ceramic mug in soft morning light" \
 The command prints the output path to stdout. Progress and diagnostics go to
 stderr.
 
+## Decompose an image into layers
+
+[Take the Night Jazz poster apart](https://mere.run/showcase/#layers). The example includes the flat poster, the four PNGs, and an editable Photoshop file.
+
+Ming Image 0.2 Design Layer runs locally on Apple Silicon through Swift and
+MLX. The managed 4-bit checkpoint uses about 20.5 GB of disk space. Start with
+the 512 resolution bucket for previews and use 1024 for finer detail.
+
+In macOS Studio, open **Image > Layers**. Attach an image and install the model
+from the workspace if prompted. Leave the plan empty for automatic separation,
+describe layers in front-to-back order, or use **Draw boxes** to isolate
+specific objects. A character-rigging plan can list hair, face, limbs, and
+garments in the order they overlap.
+
+Open a finished result to compare the source with the model composite and view
+the generated stack over a transparency grid. Drag a visible part of any layer
+to reposition it. Layers can extend past the dashed canvas edge, and their
+positions are saved with the run. Select a layer to edit its X and Y offsets,
+or use its solo button to inspect it on its own. Drag a thumbnail into Finder
+or another app to copy its transparent PNG. **Show files** opens the full bundle.
+Choose **Export > PNG** to flatten the visible stack at its original canvas
+size with transparency. Choose **Export > Photoshop (PSD)** to keep each
+layer editable, including hidden layers and pixels beyond the canvas edge.
+Both formats use the edited positions. Solo only affects the preview.
+
+From the CLI, install the model and decompose the source image.
+
+```bash
+mere.run model pull image-ming-design-layer
+mere.run image decompose poster.png --num-layers 4 --output-dir poster-layers
+```
+
+Use `--prompt` for a written plan or pass a UTF-8 `.txt` plan. Repeat
+`--box x1,y1,x2,y2,label` for box-guided separation, with top-left origin and
+coordinates from 0 through 999. The model gets one layer per box and a final
+layer for the remaining background. This example extracts a logo and an illustration.
+
+```bash
+mere.run image decompose poster.png \
+  --box 120,160,460,560,logo \
+  --box 310,300,910,870,illustration \
+  --resolution 1024 --output-dir selected-layers
+```
+
+Each bundle includes `composite.png`, front-to-back `layer-01.png` onward,
+and `layers.json`. The PNGs preserve the source aspect ratio and carry a
+straight alpha channel. Pass `--receipt` for the complete artifact list or
+`--progress-json` for progress events on stderr.
+
+## Nemotron Labs Image 30B-A3B
+
+The native raster generator samples visual tokens with the Nemotron-H model and
+decodes them into a PNG with the L24SQ decoder. The recommended checkpoint uses
+6-bit routed experts and 8-bit dense projections, including the shared experts and
+output head. It downloads 30.75 GB. Review NVIDIA’s non-commercial research and
+evaluation terms before installing it. [NVIDIA model card](https://huggingface.co/nvidia/Nemotron-Labs-Image-30B-A3B)
+
+```bash
+mere.run model pull image-nemotron-labs-30b-a3b-q6 --accept-model-license
+mere.run image generate --model image-nemotron-labs-30b-a3b-q6 \
+  --prompt "A lighthouse reflected in still water" --seed 42 --output ./lighthouse.png
+```
+
+Six matched 1024 × 1024 attempts on a 128 GiB M5 Max peaked at 26.90 GiB for Q6
+and 35.82 GiB for Q8. The Q6 result leaves an estimated 9.10 GiB on a 36 GiB Mac.
+Both checkpoints completed four renders. A blind reviewer preferred each checkpoint
+once and split its vote on the other two pairs when their positions were reversed.
+
+To use Q8, specify `image-nemotron-labs-30b-a3b-q8` when pulling and generating.
+Q8 downloads 40.32 GB and keeps dense projections in BF16. The original FP32
+download (`image-nemotron-labs-30b-a3b`, about 133 GB) runs in BF16.
+The managed quantized downloads read the publisher’s packed tensors directly.
+[Pinned Q6 checkpoint](https://huggingface.co/VisualInference/Nemotron-Labs-Image-30B-A3B-MLX-6bit/tree/42b90afa978f4a4564b72b203e7e7669dcf3f36c)
+
+To export a local mixed checkpoint from the original weights:
+
+```bash
+mere.run model optimize image-nemotron-labs-30b-a3b --output ./nemotron-image-q6
+```
+
+On original weights, `--bits 6` is the default. Use `--bits 8` or `--bits 4`
+to quantize only the routed experts. When importing a supported packed download,
+the exporter preserves its source precision.
+
+Use a text prompt and dimensions divisible by 16. The model samples at
+temperature 0.9 with a budget of 4,352 tokens, including row markers and the
+size header. The recommended sizes are 1024×1024, 1184×880, 1248×832, and
+880×1184. A malformed or incomplete grid produces a generation error.
+
 ## Commands
+
+In macOS Studio, choose **Upscale image** in the Command Console.
 
 | Command | What it does |
 | --- | --- |
 | `mere.run image generate` | Generate or edit an image with a local image model. |
+| `mere.run image upscale` | Enhance or upscale an existing image with [Kandinsky ImageSR 2.0](../cli.md#mere-run-image-upscale). |
 | `mere.run image train-lora` | Train a local image LoRA adapter. |
 | `mere.run image visualize-run` | Open a loopback viewer for a LoRA training run. |
 | `mere.run image dataset discover` | Find image-caption dataset candidates under a root folder. |
@@ -33,7 +125,7 @@ stderr.
 
 ## Choose a model
 
-`image generate` uses `image-zimage-nano` when you omit `--model`. The
+`image generate` uses `image-zimage-turbo-4bit` when you omit `--model`. The
 following table lists every managed generation model with its defaults, its
 download size, and the unified memory the capability catalog requires and
 recommends. Pass `--steps` or `--cfg` to override a default.
@@ -45,16 +137,19 @@ models. Choose **Use model default** to clear it. For example, Qwen Image Edit
 
 | Model ID | Use it for | Default steps, CFG | Download | Memory (min / rec) |
 | --- | --- | --- | --- | --- |
-| `image-zimage-nano` | Fast general and photorealistic text-to-image (4-bit Z-Image Turbo) | 4, 1 | 20.5 GB | 12 / 16 GB |
-| `image-zimage-max` | Higher-fidelity Z-Image Turbo | 4, 1 | 32.8 GB | 48 / 64 GB |
+| `image-zimage-turbo-4bit` | Fast general and photorealistic text-to-image (4-bit Z-Image Turbo) | 4, 1 | 20.5 GB | 12 / 16 GB |
+| `image-zimage-turbo` | Higher-fidelity Z-Image Turbo | 4, 1 | 32.8 GB | 48 / 64 GB |
 | `image-zimage-base` | Z-Image base layout for advanced workflows | 4, 1 | 5.9 GB | 48 / 64 GB |
-| `image-klein-nano` | Fast FLUX.2 Klein 4B drafts (4-bit) | 4, 1 | 4.6 GB | 8 / 16 GB |
-| `image-klein-max` | Higher-fidelity FLUX.2 Klein 4B | 4, 1 | 16.0 GB | 24 / 32 GB |
-| `image-klein-9b` | Gated FLUX.2 Klein 9B generation, references, and Klein LoRAs | 4, 1 | 34.7 GB | 48 / 64 GB |
-| `image-klein-base` | FLUX.2 Klein 4B base for training and compatibility | 50, 1 | 16.0 GB | 24 / 32 GB |
-| `image-klein-base-9b` | Undistilled FLUX.2 Klein 9B base for LoRA training | 50, 1 | 51.5 GB | 64 / 96 GB |
+| `image-flux2-klein-4b-4bit` | Fast FLUX.2 Klein 4B drafts (4-bit) | 4, 1 | 4.6 GB | 8 / 16 GB |
+| `image-flux2-klein-4b-bf16` | Higher-fidelity FLUX.2 Klein 4B | 4, 1 | 16.0 GB | 24 / 32 GB |
+| `image-flux2-klein-9b-bf16` | Gated FLUX.2 Klein 9B generation, references, and Klein LoRAs | 4, 1 | 34.7 GB | 48 / 64 GB |
+| `image-flux2-klein-base-4b` | FLUX.2 Klein 4B base for training and compatibility | 50, 1 | 16.0 GB | 24 / 32 GB |
+| `image-flux2-klein-base-9b` | Undistilled FLUX.2 Klein 9B base for LoRA training | 50, 1 | 51.5 GB | 64 / 96 GB |
 | `image-bonsai-binary` | Smallest Klein deployment (1-bit) | 4, 1 | 3.4 GB | 16 / 24 GB |
 | `image-bonsai-ternary` | Compact Klein deployment (2-bit) | 4, 1 | 3.9 GB | 12 / 16 GB |
+| `image-nemotron-labs-30b-a3b-q6` | Recommended Nemotron Image | 6-bit experts, 8-bit dense | 30.75 GB | 36 GB (estimated) |
+| `image-nemotron-labs-30b-a3b-q8` | Nemotron Image Q8 | 8-bit experts, BF16 dense | 40.32 GB | 48 / 64 GB (estimates) |
+| `image-nemotron-labs-30b-a3b` | Autoregressive text-to-image with L24SQ decoding | Visual token sampling | 133 GB | 80 / 96 GB (estimates) |
 | `image-minimax-h3` | Six-step MiniMax-H3-Image generation and up to 16 references; 2K and 4K text-to-image qualified | 6, 1 | About 135 GB | 96 / 128 GB (estimates) |
 | `image-flux3-klein` | Experimental FLUX 3 Klein generation and up to 10 references | 16, 1 | 20.3 GB | 32 / 48 GB |
 | `image-flux1-dev` | Gated FLUX.1-dev with FLUX.1 LoRAs | 28, 3.5 | 34.0 GB | 48 / 64 GB |
@@ -69,6 +164,9 @@ models. Choose **Use model default** to clear it. For example, Qwen Image Edit
 | `image-krea2-turbo` | Krea 2 eight-step text-to-image and Raw-trained LoRAs | 8, 0 | 38.7 GB | 96 / 128 GB |
 | `image-krea2-raw` | Krea 2 base checkpoint for LoRA training | 52, 3.5 | 38.7 GB | 96 / 128 GB |
 | `image-ideogram4-sdnq-uint4` | Ideogram 4 typography-focused text-to-image (SDNQ uint4) | 20, 7.0 | 17.2 GB | 48 / 64 GB |
+| `image-ideogram4-6-dev` | Experimental Ideogram 4.6 Dev generation and multi-reference editing (BF16) | 12, 1 | 35.0 GB | 64 / 128 GB (estimates) |
+| `image-ideogram4-6-dev-mlx-8bit` | Ideogram 4.6 Dev with an affine 8-bit transformer (MLX) | 12, 1 | 26.9 GB | 48 / 64 GB (estimates) |
+| `image-cosmos3-super-t2i-4step` | Distilled Cosmos3-Super four-step text-to-image (MLX 4-bit) | 4, 1 | 37.0 GB | 64 / 128 GB (estimates) |
 
 The 3D reconstruction models are listed in
 [Reconstruct a 3D mesh](#reconstruct-a-3d-mesh). Several models have
@@ -133,7 +231,7 @@ you pass `--width` and `--height`. Pass `--seed` to make a run repeatable.
 
 ```bash
 mere.run image generate \
-  --model image-zimage-nano \
+  --model image-zimage-turbo-4bit \
   --prompt "A ceramic mug in soft morning light" \
   --width 1024 --height 768 --seed 42 \
   --output ./mug.png
@@ -151,7 +249,7 @@ doesn't prepare an edit canvas, load weights, or download models.
 
 ```bash
 mere.run image generate \
-  --model image-zimage-nano \
+  --model image-zimage-turbo-4bit \
   --prompt "A ceramic mug in soft morning light" \
   --output ./mug.png \
   --preflight --json
@@ -213,7 +311,7 @@ apply depends on the model.
 | `--ref-image` | Ordered reference images. Repeat for more. | Klein, FLUX 3 Klein, Qwen Image 2.1, Qwen Edit, HiDream O1, SenseNova U1.5 |
 | `--mask`, `--outpaint` | Restrict changes to a region of `--input`, or extend its canvas. | Any model that accepts `--input` |
 
-Krea 2 and Ideogram 4 are text-to-image only.
+Krea 2, Ideogram 4, and Cosmos3-Super are text-to-image only.
 
 ### Transform an input image
 
@@ -257,7 +355,7 @@ To keep the settings, inputs, and result of an image operation, pass a new
 `--run-dir` path:
 
 ```bash
-mere.run image generate --model image-zimage-nano \
+mere.run image generate --model image-zimage-turbo-4bit \
   --prompt "A brass camera on a wooden desk" \
   --output ./camera.png --run-dir ./runs/camera
 mere.run run inspect ./runs/camera --json
@@ -305,6 +403,9 @@ follow cover what differs: install steps, defaults, accepted inputs, and
 known limits.
 
 ### FLUX 3 Klein
+
+Generate the [Vermilion cover photograph](https://mere.run/showcase/#still) from a prompt, or
+[combine two references](https://mere.run/showcase/#references) to set a teapot on a sunlit table.
 
 `image-flux3-klein` runs the distilled FLUX 3 Image Klein model and loads the
 original BF16 transformer, Qwen3-VL-4B text encoder, and autoencoder directly.
@@ -392,6 +493,8 @@ supported memory size.
 ### Qwen Image Edit 2511
 
 Both 2511 models support text-to-image without an input or reference image.
+For the original design and reference behavior, see the
+[Qwen Image Edit 2511 research notes](../qwen-image-edit-2511-native-research-2026-08-29.md).
 For editing, supply up to three ordered pictures: `--input` is Picture 1,
 and each `--ref-image` appends the next picture. Every picture keeps its own
 aspect ratio and conditioning grid; `--width` and `--height` set the output
@@ -519,8 +622,8 @@ BFL Acceptable Use Policy.
 ### FLUX.2 Klein
 
 Klein models run through the native Swift FLUX.2 Klein runtime. The distilled
-models (`image-klein-nano`, `image-klein-max`, `image-klein-9b`) default to four
-steps. The base models (`image-klein-base`, `image-klein-base-9b`) default to
+models (`image-flux2-klein-4b-4bit`, `image-flux2-klein-4b-bf16`, `image-flux2-klein-9b-bf16`) default to four
+steps. The base models (`image-flux2-klein-base-4b`, `image-flux2-klein-base-9b`) default to
 50 steps and are the targets for [LoRA training](#train-a-lora).
 
 For Klein, `--input` is a single reference and uses the same pipeline as
@@ -529,7 +632,7 @@ reference conditioning; `--strength` defaults to 0.0 for Klein references.
 
 ```bash
 mere.run image generate \
-  --model image-klein-base \
+  --model image-flux2-klein-base-4b \
   --prompt "A vertical trading card with the same sticker anatomy" \
   --ref-image ./card-reference.png \
   --output ./card.png
@@ -543,7 +646,7 @@ and action, visible anatomy, and style:
 
 ```bash
 mere.run image generate \
-  --model image-klein-9b \
+  --model image-flux2-klein-9b-bf16 \
   --ref-image ./reference-pose.png \
   --strength 0.55 \
   --prompt "TRIGGER_TOKEN two dancers in a rainy city street, full body pose, natural human anatomy, no extra limbs, clean cinematic film still, crisp faces, reflective pavement" \
@@ -652,6 +755,55 @@ guidance 0, and weight 1.0. To train your own, see
 `--krea-base-quantization-bits` (4 or 8), which quantizes the frozen
 transformer and loads generation phases sequentially.
 
+### Ideogram 4.6 Dev
+
+To install the smaller MLX variant, pull the 8-bit transformer and its BF16 text
+encoder, VAE, and tokenizer together. The MLX download is public. Review the
+model terms before passing `--accept-model-license`.
+
+```bash
+mere.run model pull image-ideogram4-6-dev-mlx-8bit --accept-model-license
+mere.run image generate --model image-ideogram4-6-dev-mlx-8bit \
+  --prompt 'A blue steam locomotive on a coastal viaduct' --output atlantic.png
+```
+
+If you downloaded the TAR bundle from Hugging Face, extract it and pass the
+extracted model directory to `--model`. The smaller transformer reduces the
+weight footprint. On the M5 Max, it averaged 71.7 s versus 68.0 s for BF16 in
+two paired warm 1024×1024 trials. [Model card](https://huggingface.co/Sawfwair/Ideogram-4.6-dev-MLX-8bit)
+
+Accept the [publisher's model agreement](https://huggingface.co/ideogram-ai/Ideogram-4.6-dev)
+in Hugging Face and configure your token before pulling the BF16 checkpoint.
+
+```bash
+mere.run model pull image-ideogram4-6-dev --accept-model-license
+
+mere.run image generate --model image-ideogram4-6-dev \
+  --prompt "Design a travel poster with the title ATLANTIC" \
+  --width 1024 --height 1024 --seed 42 --output ./poster.png
+
+mere.run image generate --model image-ideogram4-6-dev \
+  --input ./poster.png --ref-image ./palette.png \
+  --prompt "Keep the lettering and layout from image 1. Recolor it using image 2." \
+  --width 1024 --height 1024 --seed 42 --output ./edited-poster.png
+```
+
+The experimental Swift runtime uses the distilled 12-step sampler with CFG 1.
+It accepts plain or structured prompts. The runtime projects text and
+reference tokens once per request, then reuses their projections and rotary
+embeddings for each denoising step. The reference order starts with `--input`,
+when supplied, followed by each `--ref-image`. Reference images share a
+20,480-token budget. Output dimensions use the CLI's normal width and height
+settings and must be multiples of 16, from 256 to 8192 pixels per side, with
+at most 16,777,216 total pixels and a maximum aspect ratio of 6:1.
+
+The upstream Magic Prompt LoRA and post-decode Snapback compositor are pending.
+Checkpoint-level parity and Apple Silicon latency and memory measurements are
+also pending. Add `--progress-json` to record text encoding, reference
+encoding, denoising, and decoding stages for the two fixed-seed examples.
+On macOS, prefix the generation command with `/usr/bin/time -lp` to record
+elapsed time and peak resident memory.
+
 ### Ideogram 4 SDNQ
 
 `image-ideogram4-sdnq-uint4` maps to `WaveCut/ideogram-4-sdnq-uint4`. The pull
@@ -679,11 +831,37 @@ seconds (1.65x slower), with the same roughly 2.94 GiB warm incremental MLX
 peak. The two paths were internally deterministic and visually close but not
 bit-exact, so the portable graph remains the default.
 
+### Cosmos3-Super 4-Step
+
+`image-cosmos3-super-t2i-4step` is the MLX 4-bit export of NVIDIA
+Cosmos3-Super-Text2Image-4Step. `image generate` runs it on the native Cosmos3
+runtime, the same one `video cosmos3 --mode text-to-image` uses:
+
+```bash
+mere.run model pull image-cosmos3-super-t2i-4step
+mere.run image generate \
+  --model image-cosmos3-super-t2i-4step \
+  --prompt "A red cube on a clean neutral background" \
+  --width 768 --height 768 --seed 7 --output cosmos3-super.png
+```
+
+The checkpoint supplies its four-step schedule and runs at CFG 1, so `--steps`
+must be 4 and `--cfg` must be 1. A negative prompt has no effect. Only
+text-to-image is supported; `--input`, `--ref-image`, `--sigma-shift`, and LoRA
+adapters are rejected. Width and height must be multiples of 16, and the output
+must be a PNG. 768 x 768 is the published qualification size; larger sizes need
+separate memory and quality checks.
+
+A folder registered with `mere.run model location bind` runs without a
+`mererun_model.json`: the runtime reads the publisher's own configuration
+files. Machine admission classes this model as large, so a run waits until no
+other mere.run inference is active.
+
 ### Z-Image
 
-`image-zimage-nano` is the default model. `image-zimage-base` can reuse the
-tokenizer, text encoder, and VAE from an installed `image-zimage-nano` or
-`image-zimage-max`.
+`image-zimage-turbo-4bit` is the default model. `image-zimage-base` can reuse the
+tokenizer, text encoder, and VAE from an installed `image-zimage-turbo-4bit` or
+`image-zimage-turbo`.
 
 Z-Image automatically uses dynamic sparse attention for sequences of at least
 12,000 tokens. The first two transformer layers, the leading 20% of denoising,
@@ -703,7 +881,7 @@ available:
 
 | Trainer | Train on | Run the adapter on | Recipes |
 | --- | --- | --- | --- |
-| FLUX.2 Klein | `image-klein-base-9b` or another Klein base | Distilled Klein models such as `image-klein-9b` | `klein-fast-style` |
+| FLUX.2 Klein | `image-flux2-klein-base-9b` or another Klein base | Distilled Klein models such as `image-flux2-klein-9b-bf16` | `klein-fast-style` |
 | Krea 2 | `image-krea2-raw` (the default `--model`) | `image-krea2-turbo` | `krea-fast-style`, `krea-cinematic-style` |
 
 Without a recipe, training uses 1,000 steps, learning rate `1e-4`, rank 16,
@@ -736,7 +914,11 @@ Use one of the returned candidate paths as `--data`. Add
 
 ### Train a Klein adapter
 
-`--recipe klein-fast-style` trains `image-klein-base-9b` for 1,000 steps at
+Train an adapter for 180 steps on [eight captioned prints](https://mere.run/showcase/#train).
+Compare [the same lamp at three checkpoints](https://mere.run/showcase/#adapter), then
+[compare three adapters on the same teapot](https://mere.run/showcase/#klein-lora-img2img).
+
+`--recipe klein-fast-style` trains `image-flux2-klein-base-9b` for 1,000 steps at
 learning rate `0.00005` and max side 512, with disk-backed latent caching
 (`--low-ram`), `--no-compile`, 250-step checkpoints, and the `fal-klein-fast`
 target preset at rank 16. To train every transformer `Linear` and
@@ -744,8 +926,8 @@ target preset at rank 16. To train every transformer `Linear` and
 `--lora-target-mode transformer-linear-walk`.
 
 ```bash
-mere.run model pull image-klein-base-9b --accept-model-license
-mere.run model pull image-klein-9b --accept-model-license
+mere.run model pull image-flux2-klein-base-9b --accept-model-license
+mere.run model pull image-flux2-klein-9b-bf16 --accept-model-license
 mere.run image train-lora \
   --data ./style-dataset \
   --output ./style-klein.safetensors \
@@ -753,7 +935,7 @@ mere.run image train-lora \
   --visualize \
   --quiet
 mere.run image generate \
-  --model image-klein-9b \
+  --model image-flux2-klein-9b-bf16 \
   --prompt "TRIGGER_TOKEN a ceramic mug in the trained style" \
   --lora ./style-klein.safetensors \
   --lora-scale 2.0 \
@@ -763,7 +945,7 @@ mere.run image generate \
 The loader accepts mflux-format Klein transformer shards. To continue a Klein
 run, pass a saved checkpoint to `--resume-from`; the trainer restores it before
 the next optimizer step. Klein can also render preview samples during training
-with `--sample-interval` (the default preview model is `image-klein-9b`).
+with `--sample-interval` (the default preview model is `image-flux2-klein-9b-bf16`).
 
 ### Train a Krea 2 adapter
 
@@ -879,33 +1061,34 @@ aliases and TRELLIS.2 output artifacts.
 
 ## Use macOS Studio
 
-**Image ▸ Generate** covers text-to-image, image-to-image, multi-reference
-editing, and a mask editor for masks and outpaint padding. Its settings include
-negative prompts, size and sampling, edit strength, HiDream aspect
-preservation, structured-prompt expansion, LoRA catalog IDs or local
-safetensors, and Krea conditioning and quantization controls. The two to four
-most important settings sit as chips under the prompt; the rest are in the
-inspector (⌥⌘I), rendered from the capability contract.
+In Studio, choose **Image** in the sidebar. Press **Option-Command-I** to
+open the inspector. The settings you use most often also appear under the
+prompt.
 
-**Image ▸ Train** is the trainer: image-caption previews, Krea 2 and FLUX.2
-Klein recipes, memory and schedule controls, preflight, launch and resume, live
-loss charts, samples, checkpoints, history, and run comparison.
+- In **Generate**, start with a prompt, edit a photo, or combine references.
+  Use the mask editor to mark an area or extend the canvas. Set the size,
+  sampling, edit strength, and negative prompt. You can expand a structured
+  prompt or load a LoRA adapter by catalog ID or from a local safetensors file.
+  HiDream can preserve the aspect ratio. Krea has separate conditioning and
+  quantization controls.
+- In **Layers**, [separate an image into layers](#decompose-an-image-into-layers)
+  and reposition individual parts of the design.
+- In **Datasets**, review the datasets Studio found, validate the images and
+  captions, and check a saved plan before writing the files to disk.
+- In **Train**, preview the images with their captions. Choose a Krea 2 or
+  FLUX.2 Klein recipe, set a memory budget and schedule, and run the preflight
+  check. During training, compare the loss chart with the samples. You can
+  resume from a checkpoint or compare runs in your history.
 
-**Image ▸ Datasets** covers deterministic validation, dataset-discovery
-candidate cards, and saved-plan preflight and materialization with durable
-paths.
+For reconstruction, choose **3D**. TripoSR and TRELLIS.2 take one image.
+InstantMesh takes four or six views. Arrange the views in order and check the
+settings before you run the model. Each run has a separate output folder.
+Open the **Library** to check progress, review the manifest, or find meshes,
+textures, and voxels. You can rotate GLB, OBJ, and PLY previews.
 
-Reconstruction lives in the **3D** domain: single-image TripoSR and TRELLIS.2
-flows, ordered and reorderable four- and six-view InstantMesh inputs, every
-engine-specific control, preflight, immutable output directories, manifest
-statistics, and orbitable GLB, OBJ, and PLY previews. Progress and every mesh,
-texture, voxel, and manifest artifact stay in the Library.
-
-The **Command view** (⌥⌘C) shows the exact command your settings build, and
-the **Command Console** window runs any image command the contract declares,
-including ones without a designed surface. The app runs the public CLI for all
-work. `mere.run catalog --json` and the shared contract tests keep every form
-field aligned with the CLI help.
+Press **Option-Command-C** to see the CLI command for your settings.
+Choose **Window > Command Console** to run any image command listed in
+`mere.run catalog --json`.
 
 ## Tune memory and throughput
 
@@ -972,9 +1155,10 @@ runs, and the decoder writes the image. The internals differ by family:
 | HiDream O1 | `Sources/MereRunCore/HiDreamO1/` |
 | SenseNova U1.5 | `Sources/MereRunCore/SenseNovaU15/` |
 | Krea 2 | `Sources/MereRunCore/Krea2/` |
-| Ideogram 4 | `Sources/MereRunCore/Ideogram4/` |
+| Ideogram 4 and 4.6 Dev | `Sources/MereRunImageModels/Ideogram/`, `Sources/MereRunCore/Ideogram4/` |
+| Cosmos3-Super | `Sources/MereRunVideo/Cosmos3/` |
 | LoRA training options | `Sources/MereRunCore/LoRA/` |
-| 3D reconstruction | `Sources/MereRunCore/TripoSR/`, `Trellis2/`, `InstantMesh/` |
+| 3D reconstruction | `Sources/MereRun3D/TripoSR/`, `Trellis2/`, `InstantMesh/` |
 
 For the shared operation, see
 [Image generation operation](../internals/image-generation-operation.md).

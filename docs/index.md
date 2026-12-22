@@ -2,72 +2,100 @@
 layout: home
 
 hero:
-  name: mere.run
-  text: Your machine can make anything.
-  tagline: One native CLI for images, text, video, music, speech, vision, 3D, and persistent worlds. Your weights. Your files. Nothing leaves unless you tell it to.
+  text: Run AI models on your Mac.
+  tagline: Start with a short speech recording in Studio or Terminal. Phonon 31m takes about 103 MB to download.
   actions:
     - theme: brand
-      text: Install and run
+      text: Get started
       link: /getting-started
     - theme: alt
-      text: Explore capabilities
-      link: /runtime/image
+      text: Find two doors in a photo
+      link: /showcase
 
 features:
-  - icon: 01 / CREATE
-    title: Make
-    details: Generate images, synchronized video and audio, music, speech, sound effects, 3D assets, and persistent worlds from one executable.
-    link: /runtime/image
-  - icon: 02 / UNDERSTAND
-    title: Understand
-    details: Caption, ground, segment, track, transcribe, diarize, inspect, and embed media without uploading the source.
-    link: /runtime/vision
-  - icon: 03 / AUTOMATE
-    title: Automate
-    details: Build typed workflow graphs with resumable runs, immutable inputs, events, artifacts, and SHA-256 receipts.
-    link: /workflows
-  - icon: 04 / SERVE
-    title: Serve
-    details: Expose local chat, embeddings, images, speech, and transcription through OpenAI-compatible endpoints.
+  - title: Generate an image
+    details: Turn a prompt into a PNG and choose where to save it.
+    link: /runtime/image#generate-an-image
+  - title: Read a document
+    details: Extract the text from a scanned page or a photo of a poster.
+    link: /runtime/vision#extract-text-with-ocr
+  - title: Chat about a photo
+    details: Ask a question about an image and follow up in the same conversation.
+    link: /runtime/text#image-input
+  - title: Train an image adapter
+    details: Teach a model a style with a folder of pictures and captions.
+    link: /runtime/image#train-a-klein-adapter
+  - title: Run a workflow
+    details: Check a saved graph before you send it to another machine.
+    link: /workflows#validate-and-preflight
+  - title: Connect an app
+    details: Start the local API server for your editor or Open WebUI.
     link: /runtime/api-server
 ---
 
-## Try six commands
+## Inside the Creative Annual
 
-Install a signed build from [mere.run releases](https://mere.run/releases), or
-build from a clone with `swift build`. Before you download anything, check
-which models this machine can run:
+Download the inputs for any of the [28 studies](https://mere.run/showcase/)
+and run the commands on your Mac. [Mix a radio spot](https://mere.run/showcase/#on-the-air),
+[move the records on a poster](https://mere.run/showcase/#layers), or
+[follow a ticket request](https://mere.run/workflow/) from an RTF file to a hold slip.
+
+<div class="annual-studies">
+  <a href="https://mere.run/showcase/#ltx25-unified-av"><img src="/annual/vermillion.webp" width="1280" height="720" loading="lazy" alt="A red dress catches the wind on a limestone terrace."><span>Animate a photograph →</span></a>
+  <a href="https://mere.run/showcase/#image-to-3d"><img src="/annual/robot.webp" width="1024" height="1024" loading="lazy" alt="Painted tin robot on a gray background."><span>Build a 3D model →</span></a>
+  <a href="https://mere.run/showcase/#earth-observation-proof"><img src="/annual/fields.png" width="320" height="320" loading="lazy" alt="Circular fields in western Kansas as seen by Sentinel-2."><span>Map a patch of farmland →</span></a>
+</div>
+
+<small>Satellite image contains modified Copernicus Sentinel data (2026) from [Earth Search](https://earth-search.aws.element84.com/v1/collections/sentinel-2-l2a/items/S2C_14SKG_20260827_0_L2A).</small>
+
+<style scoped>
+.annual-studies {display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: clamp(18px, 3vw, 36px); margin: 24px 0 12px;}
+.annual-studies img {width: 100%; height: auto; aspect-ratio: 4 / 3; object-fit: cover; margin-bottom: 10px;}
+.annual-studies a:nth-child(2) img {object-fit: contain; background: #e4dfdb;}
+.annual-studies a {text-decoration: none; font-size: 15px; line-height: 1.45;}
+.annual-studies a:hover {text-decoration: underline;}
+@media(max-width: 640px){.annual-studies {grid-template-columns: 1fr;}}
+</style>
+
+<a id="try-six-commands"></a>
+
+## Try a small model
+
+[Install Studio](/getting-started) on an Apple Silicon Mac with macOS 15 or
+later. To stay in the app, [make a speech clip in Studio](/getting-started#make-a-speech-clip-in-studio).
+
+If you installed the command-line interface (CLI), open Terminal. Check which
+models fit your Mac and how much space the English speech model needs. These
+commands don't download any weights.
 
 ```bash
 mere.run model capabilities --recommended
+mere.run model pull speech-tts-phonon-31m --preflight --json
 ```
 
-Each of the following commands writes one file or directory with the command's
-default model. Some commands download their default model on first use; for
-the others, run `mere.run model pull MODEL_ID` first. Each command's `--help`
-names its default.
+If the check passes, download Phonon 31m. Then generate `hello.wav` in the
+current folder and play it.
 
 ```bash
-mere.run image generate --prompt "a ceramic mug centered on a plain black background" --output mug.png
-mere.run music generate "arena rock anthem, stacked vocals" --output anthem.wav
-mere.run speech synthesize "Hello from mere.run" --output hello.wav
-mere.run sfx generate "a ceramic mug shattering on tile" --output smash.wav
-mere.run video generate "a drone flight over snowy peaks" --output flight.mp4
-mere.run vision image-to-3d-trellis2 ./mug.png --already-framed --output ./mug-3d
+mere.run model pull speech-tts-phonon-31m
+mere.run speech synthesize "Hello from my Mac." --model speech-tts-phonon-31m --output ./hello.wav
+afplay ./hello.wav
 ```
 
-TRELLIS.2 expects an object image with a transparent background. The
-`--already-framed` option accepts an opaque image instead, if it shows one
-centered object on a black background, which is why the image prompt asks for
-one.
+You can [transcribe the clip](/getting-started#speech-transcription) to
+compare what the model heard with what you typed.
 
-Every command uses the same binary and argument style. None of them needs an
-inference API key.
+These docs follow the source tree. A [packaged release](https://mere.run/releases)
+can have different model IDs and options. Check `mere.run model list` and the
+command's `--help` on your machine. The [model ID table](/runtime/model-management#model-id-aliases)
+maps earlier spellings to the names in this guide.
 
-## The full command surface
+<a id="the-full-command-surface"></a>
 
-The following table is generated from the CLI, and each row links to the page
-that documents the command.
+## CLI commands
+
+Each top-level command links to its guide. For subcommands and options,
+see the [CLI reference](/cli#overview).
 
 <!-- BEGIN GENERATED: CLI TOP LEVEL -->
 | Command | Purpose |
@@ -76,11 +104,11 @@ that documents the command.
 | [`mere.run catalog`](/cli) | Inspect the machine-readable command capability contract. |
 | [`mere.run image`](/runtime/image) | Generate and validate image models. |
 | [`mere.run text`](/runtime/text) | Run local chat, code, embedding, anonymization, classification, and decision workflows. |
-| [`mere.run speech`](/runtime/speech) | Synthesize, transcribe, diarize, and manage voice profiles. |
-| [`mere.run vision`](/runtime/vision) | Embed, caption, inspect, face-analyze, segment, track, pose, depth, geometry, optical flow, and OCR visual media. |
+| [`mere.run speech`](/runtime/speech) | Synthesize, transcribe, diarize, converse, and manage voice profiles. |
+| [`mere.run vision`](/runtime/vision) | Analyze visual media, extract text, and convert raster images to SVG. |
 | [`mere.run geo`](/runtime/geo) | Run native geospatial inference models on local Earth-observation data. |
 | [`mere.run audio`](/runtime/audio) | Generate, edit, and enhance audio locally. |
-| [`mere.run music`](/runtime/music) | Generate, analyze, transcribe, and separate music locally. |
+| [`mere.run music`](/runtime/music) | Generate, accompany, analyze, transcribe, and separate music locally. |
 | [`mere.run sfx`](/runtime/sfx) | Generate sound effects locally. |
 | [`mere.run video`](/runtime/video) | Generate and understand video with native Swift/MLX pipelines. |
 | [`mere.run world`](/runtime/world) | Run persistent local conditioned-video world sessions. |
@@ -105,44 +133,38 @@ that documents the command.
 
 ### Get it running
 
-Install the CLI, pull a first model, and generate a first result.
+Choose a guide for your installation.
 
 - [Getting started](/getting-started)
+- [Troubleshoot on Mac](/troubleshooting)
+- [Manage models and storage](/runtime/model-management)
 - [Linux quickstart](/linux-quickstart)
 - [CLI reference](/cli)
-- [Offline cookbooks](/cookbooks): `mere.run guide` works without a network
+- [Read the built-in command guides offline](/cookbooks)
 - [Configuration](/configuration)
 - [Model sources](/model-sources)
-- [macOS deep links](/macos-deep-links): preview or import local artifacts from
-  launchers, automations, agents, and other apps
+- [Preview or import files with macOS deep links](/macos-deep-links)
 
 ### Make and analyze
 
-Each runtime page lists what the family produces, which model to pull, and the
-options that change the output.
+The runtime guides list supported models, inputs, and output files.
 
-- [Image generation](/runtime/image): text-to-image, editing, and local LoRA
-  training
-- [Text](/runtime/text): chat, code, embeddings, tool use, PII redaction,
-  classification, extraction, and typed decisions
-- [Speech](/runtime/speech): synthesis, voice cloning, transcription, and
-  speaker diarization
-- [Vision and 3D](/runtime/vision): captioning, segmentation, tracking, depth,
-  meshes, and OCR
-- [Audio enhancement](/runtime/audio): speech bandwidth extension and audio
-  super-resolution
-- [Music](/runtime/music): generation, covers, stem separation, realtime MIDI,
-  and transcription
-- [Sound effects](/runtime/sfx): Foley from text or from a silent video
-- [Video](/runtime/video): clips with synchronized audio, and subject animation
-- [Persistent worlds](/runtime/world): persistent conditioned-video world
-  sessions
-- [Geospatial inference](/runtime/geo): flood and fire scores and
-  Earth-observation embeddings
+- [Generate images](/runtime/image) or [separate a design into layers](/runtime/image#decompose-an-image-into-layers).
+- [Chat with a local model](/getting-started#text-chat) or [write code with a model](/runtime/text#code-generation).
+- [Transcribe speech](/runtime/speech), label speakers, or [detect when someone has finished speaking](/runtime/speech#classify-a-spoken-turn-with-dialog-dcn).
+- [Find objects in a photo](/runtime/vision) or [trace a drawing as an editable SVG](/runtime/unlimited-svg).
+- [Edit speech or restore a recording](/runtime/audio).
+- [Write a song](/runtime/music) or [arrange a cover](/runtime/music#reuse-a-yue2-stage).
+- [Add sound effects to a silent film](/runtime/sfx).
+- [Generate a film with sound](/runtime/video#generate-synchronized-audio-and-video) or [make a video from a recording](/runtime/video#generate-video-from-source-audio).
+- [Move through a generated scene](/runtime/world).
+- [Analyze satellite observations](/runtime/geo).
 
-These model families also have their own pages:
+For model-specific settings and examples, see the individual guides.
+
 [Recursive Flint](/runtime/flint), [Nemotron 3.5 Bolt](/runtime/nemotron-bolt),
 [Nemotron 3.5 Transcribe](/runtime/nemotron-transcribe),
+[SOV-Omni-1-Mini](/runtime/sov-omni),
 [Whistle](/runtime/whistle), [Kolibri-1](/runtime/kolibri),
 [GLiNER2.5 Decide](/runtime/gliner25-decide), [Laya](/runtime/laya),
 [Clef](/runtime/clef), [D1](/runtime/d1),
@@ -151,19 +173,18 @@ These model families also have their own pages:
 
 ### Put it to work
 
-- [Business use cases](/business/): start with a support ticket or a shared
-  archive
+- [Process a support ticket or search a shared archive](/business/)
 - [Portable workflows, executors, and run artifacts](/workflows)
 - [Model and adapter management](/runtime/model-management)
 - [Local API server and Open WebUI](/runtime/api-server)
 - [Official companion plugins](/plugins)
-- [Raycast example integration](/raycast): a launcher client for the macOS
-  deep-link routes
-- [Quality gate](/gate): end-to-end checks against installed models
+- [Open mere.run from Raycast](/raycast)
+- [Test installed models with the quality gate](/gate)
 - [Benchmarking](/benchmarking)
 
 ### Work on the code
 
+- [Use the Swift package in a Mac project](/repository-tour#use-the-swift-package-in-a-mac-project)
 - [Repository tour](/repository-tour)
 - [Development workflow](/development-workflow)
 - [Testing guide](/testing)

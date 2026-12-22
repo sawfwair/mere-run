@@ -8,7 +8,7 @@ struct ModelInfo: ParsableCommand {
         abstract: "Print a model's manifest, validation status, and resolved component paths."
     )
 
-    @Argument(help: "Canonical model id (for example: text-chat-gemma4 or image-zimage-nano) or local model root path.")
+    @Argument(help: "Canonical model id (for example: text-chat-gemma4 or image-zimage-turbo-4bit) or local model root path.")
     var target: String
 
     @Flag(
@@ -278,6 +278,11 @@ struct ModelInfo: ParsableCommand {
     private func printGenericComponents(rootURL: URL, manifest: MereRunModelManifest?) {
         let resolver = ModelComponentResolver(modelRootURL: rootURL, manifest: manifest)
         for component in ModelComponentResolver.Component.allCases {
+            if component == .scheduler,
+               manifest?.id == Wan2DreamXCausalResources.modelID || manifest?.id == Wan2Resources.modelID {
+                print("  scheduler: built in")
+                continue
+            }
             let fallback = component.manifestKey
             do {
                 let resolved = try resolver.resolveDirectory(for: component, fallbackLocalPath: fallback)

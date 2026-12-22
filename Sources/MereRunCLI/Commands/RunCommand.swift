@@ -3,6 +3,7 @@ import AudioCore
 import AudioSTT
 import MereRunRelayKit
 import MereRunCore
+import MereRunVideo
 import Foundation
 #if canImport(Darwin)
 import Darwin

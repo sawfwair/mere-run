@@ -27,21 +27,21 @@ extension StudioTask {
     /// The shell this task renders in. Exhaustive so a new task must say what it is.
     package var archetype: StudioSurfaceArchetype {
         switch self {
-        case .imageGenerate, .videoGenerate, .videoEdit, .videoCosmos, .musicCompose, .soundGenerate,
+        case .imageGenerate, .imageDecompose, .videoGenerate, .videoEdit, .videoCosmos, .musicCompose, .musicAccompany, .soundGenerate,
              .voiceSpeak, .voiceEdit, .soundFoley, .threeDFromImage:
             return .generate
         case .chatChat, .chatCode:
             return .converse
         case .visionRead, .visionFind, .visionSegment, .visionTrack, .visionDocument, .visionDepth, .visionPose,
-             .visionFaces, .visionFlow, .visionGeometry, .audioTranscribe, .audioWhoSpoke, .audioEnhance,
+             .visionFaces, .visionFlow, .visionGeometry, .audioTranscribe, .audioWhoSpoke, .audioRealtime, .audioEnhance,
              .musicAnalyze, .musicTranscribe, .musicSeparate, .soundScore, .soundLatents,
              .textEmbeddings, .textAnonymize, .textDecide, .textClassify, .textExtract,
              .earthFlood, .earthFire, .earthTessera,
              .earthOlmoEarth, .imageDatasets:
             return .analyze
-        case .musicRealtime, .audioLive, .visionLive, .serverServing, .serverMusic, .serverVision, .serverWorld:
+        case .musicRealtime, .chatConversation, .chatVoiceRouter, .audioLive, .visionLive, .serverServing, .serverMusic, .serverVision, .serverWorld:
             return .session
-        case .imageTrain, .chatTrain, .musicTrain, .videoSubjects:
+        case .imageTrain, .chatTrain, .musicTrain, .videoSubjects, .writeDraft:
             return .project
         case .voiceVoices, .modelsInstalled, .modelsLocations, .modelsHealth, .modelsBenchmarks,
              .modelsAdapters, .runsRuns, .pluginsCatalog:
@@ -55,13 +55,13 @@ extension StudioTask {
     package static let taskDraftTasks: Set<StudioTask> = [
         .videoEdit, .videoCosmos, .voiceEdit,
         .soundFoley, .soundScore, .soundLatents,
-        .musicAnalyze, .musicTranscribe,
+        .musicAccompany, .musicAnalyze, .musicTranscribe,
         .visionDocument, .visionDepth, .visionPose, .visionFaces, .visionFlow, .visionGeometry, .visionLive,
-        .audioWhoSpoke, .audioEnhance, .musicSeparate, .audioLive, .voiceVoices,
-        .textEmbeddings, .textAnonymize, .imageDatasets,
+        .audioWhoSpoke, .audioRealtime, .audioEnhance, .musicSeparate, .audioLive, .voiceVoices,
+        .textEmbeddings, .textAnonymize, .imageDatasets, .imageDecompose,
         .threeDFromImage,
         .earthFlood, .earthFire, .earthTessera, .earthOlmoEarth,
-        .imageTrain, .chatTrain, .musicTrain,
+        .imageTrain, .chatTrain, .musicTrain, .chatConversation,
     ]
 
     /// Whether this task's draft is a `StudioTaskDraft` (a contract form for its template)
@@ -207,12 +207,31 @@ extension StudioTask {
     package var presentation: StudioTaskPresentation {
         if let mode { return StudioTaskPresentation(mode: mode) }
         switch self {
+        case .imageDecompose:
+            return StudioTaskPresentation(
+                title: title, systemImage: "square.3.layers.3d",
+                emptyTitle: "Separate an image into layers",
+                emptyMessage: "Choose a flat design or character illustration. Run automatic decomposition, write a front-to-back layer plan, or draw boxes around specific objects.",
+                promptPlaceholder: "Optional layer plan, front to back",
+                examplePrompts: [
+                    "Layer 1: Headline and captions\nLayer 2: Logo\nLayer 3: Main illustration\nLayer 4: Background",
+                    "Layer 1: Front hair\nLayer 2: Face and head\nLayer 3: Arms and clothing\nLayer 4: Back hair\nLayer 5: Background"
+                ],
+                requiresAttachment: true,
+                attachLabel: "Choose image…"
+            )
         case .imageDatasets:
             return StudioTaskPresentation(
                 title: title, systemImage: "folder.badge.questionmark",
                 emptyTitle: "Find training data in a folder",
                 emptyMessage: "Point at a folder of images and captions to discover datasets, check a run plan, or validate an image model.",
                 requiresAttachment: true
+            )
+        case .writeDraft:
+            return StudioTaskPresentation(
+                title: title, systemImage: StudioDomain.write.systemImage,
+                emptyTitle: "Write with a base model",
+                emptyMessage: "Start a draft, generate several continuations at once, and branch from any word the model wrote."
             )
         case .imageTrain:
             return StudioTaskPresentation(
@@ -243,6 +262,13 @@ extension StudioTask {
                 title: title, systemImage: "person.and.background.dotted",
                 emptyTitle: "Animate a subject",
                 emptyMessage: "Choose a subject image and a driving clip, prepare masks, then animate."
+            )
+        case .musicAccompany:
+            return StudioTaskPresentation(
+                title: title, systemImage: "waveform.badge.plus",
+                emptyTitle: "Add a part to your music",
+                emptyMessage: "Attach a track or enable Live input. Choose the part Magenta plays and optionally describe its style.",
+                promptPlaceholder: "Describe the accompaniment style"
             )
         case .musicRealtime:
             return StudioTaskPresentation(
@@ -380,6 +406,12 @@ extension StudioTask {
                 promptPlaceholder: "What should mere.run track?",
                 examplePrompts: ["the person", "the red mug"]
             )
+        case .audioRealtime:
+            return StudioTaskPresentation(
+                title: title, systemImage: "waveform.and.bubble.left",
+                emptyTitle: "Detect turns or answer spoken questions",
+                emptyMessage: "Attach a recording and select ATD for turn events or Thinker for text replies. ATD also accepts live microphone input."
+            )
         case .audioWhoSpoke:
             return StudioTaskPresentation(
                 title: title, systemImage: "person.2.wave.2",
@@ -393,6 +425,18 @@ extension StudioTask {
                 emptyTitle: "Extend a recording's bandwidth",
                 emptyMessage: "Attach narrow-band audio to extend it to 48 kHz.",
                 requiresAttachment: true
+            )
+        case .chatConversation:
+            return StudioTaskPresentation(
+                title: title, systemImage: "waveform.and.mic",
+                emptyTitle: "Talk with Haru",
+                emptyMessage: "Haru can listen and respond at the same time. Use headphones for live conversations."
+            )
+        case .chatVoiceRouter:
+            return StudioTaskPresentation(
+                title: title, systemImage: "arrow.triangle.branch",
+                emptyTitle: "Compact-first voice router",
+                emptyMessage: "Speak or attach audio to route through Parakeet, Gemma 4, SoundAnalysis, and optional SOV Mixed."
             )
         case .audioLive:
             return StudioTaskPresentation(

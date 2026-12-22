@@ -656,3 +656,31 @@ struct StudioFileDragSource: ViewModifier {
         return provider
     }
 }
+
+@MainActor
+enum StudioFileDrop {
+    static func receive(_ providers: [NSItemProvider], attach: @escaping @MainActor ([URL]) -> Void) -> Bool {
+        let fileProviders = providers.filter { $0.hasItemConformingToTypeIdentifier(UTType.fileURL.identifier) }
+        guard !fileProviders.isEmpty else { return false }
+
+        // Start loading inside the drop callback, while the drag's representations are accessible.
+        let transfers = fileProviders.map { provider in
+            AsyncStream<URL> { continuation in
+                _ = provider.loadDataRepresentation(for: .fileURL) { data, _ in
+                    if let data, let url = URL(dataRepresentation: data, relativeTo: nil), url.isFileURL {
+                        continuation.yield(url)
+                    }
+                    continuation.finish()
+                }
+            }
+        }
+        Task {
+            var urls: [URL] = []
+            for transfer in transfers {
+                for await url in transfer { urls.append(url) }
+            }
+            attach(urls)
+        }
+        return true
+    }
+}

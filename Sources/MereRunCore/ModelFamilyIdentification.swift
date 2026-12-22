@@ -30,6 +30,13 @@ public enum ModelFamilyIdentifier {
         speechProbes,
         textProbes,
         videoProbes,
+        [
+            "vision.watch": { model, _ in
+                let root = URL(fileURLWithPath: model, isDirectory: true)
+                guard (try? MirageSession.loadConfiguration(from: root)) != nil else { return nil }
+                return .family(MereRunCapabilityCatalog.MirageFamily.qwen35.rawValue)
+            }
+        ],
     ]
 
     public static func identify(
@@ -39,6 +46,13 @@ public enum ModelFamilyIdentifier {
     ) -> MereRunModelIdentification? {
         if let spec = ManagedModelCatalog.spec(for: model), spec.id != model,
            exactSpellingModels[capabilityID]?.contains(spec.id) != true {
+            // Some commands also run checkpoints outside their declared model list.
+            // Give an old ID the same runtime probe as its canonical spelling.
+            if ManagedModelID.legacyAliases[model.lowercased()] != nil,
+               let routing = MereRunCapabilityCatalog.command(id: capabilityID)?.routing,
+               !routing.declaresModel(spec.id) {
+                return probes[capabilityID]?(spec.id, invocation)
+            }
             return .managedModel(spec.id)
         }
         return probes[capabilityID]?(model, invocation)

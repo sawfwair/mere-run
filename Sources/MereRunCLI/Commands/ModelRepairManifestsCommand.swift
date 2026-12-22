@@ -73,7 +73,7 @@ struct ModelRepairManifests: ParsableCommand {
         for modelID in modelIDs {
             var foundAnyModel = false
             for modelsDir in modelDirs {
-                let modelRoot = modelsDir.appendingPathComponent(modelID.rawValue, isDirectory: true)
+                let modelRoot = MereRunModelPaths.modelDir(modelID.rawValue, in: modelsDir, fileManager: fileManager)
                 var isDirectory: ObjCBool = false
                 guard fileManager.fileExists(atPath: modelRoot.path, isDirectory: &isDirectory),
                       isDirectory.boolValue else {

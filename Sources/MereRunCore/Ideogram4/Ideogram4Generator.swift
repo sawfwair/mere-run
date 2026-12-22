@@ -21,6 +21,7 @@ public enum Ideogram4GeneratorError: LocalizedError, Sendable {
 }
 
 public final class Ideogram4Generator: ImageGenerator {
+    private var distilledPipeline: Ideogram46Pipeline?
     private var loadedModelPath: String?
     private var conditionalTransformer: Ideogram4Transformer?
     private var unconditionalTransformer: Ideogram4Transformer?
@@ -36,6 +37,7 @@ public final class Ideogram4Generator: ImageGenerator {
 
     public func unload() {
         loadedModelPath = nil
+        distilledPipeline = nil
         conditionalTransformer = nil
         unconditionalTransformer = nil
         textEncoder = nil
@@ -52,6 +54,21 @@ public final class Ideogram4Generator: ImageGenerator {
             clearGPUMemory()
         }
 
+        let rootURL = try resolveModelRoot(request)
+        let manifest = try MereRunModelManifest.loadIfPresent(from: rootURL)
+            ?? Ideogram46Resources.bundledManifest(at: rootURL)
+        if let manifest, manifest.usesIdeogram46 {
+            let resources = Ideogram46Resources(root: rootURL, mlx8Bit: manifest.usesIdeogram46MLX8Bit)
+            let inputs = try Ideogram46Inputs(request: request)
+            if loadedModelPath != rootURL.path || distilledPipeline == nil {
+                unload()
+                distilledPipeline = try Ideogram46Pipeline(resources: resources, progress: progressHandler)
+                loadedModelPath = rootURL.path
+            }
+            guard let distilledPipeline else { throw Ideogram4GeneratorError.modelsNotLoaded }
+            return try distilledPipeline.generate(request, inputs: inputs, progress: progressHandler)
+        }
+
         guard request.referenceImages.isEmpty else {
             throw Ideogram4GeneratorError.unsupportedMode("reference images")
         }
@@ -62,7 +79,6 @@ public final class Ideogram4Generator: ImageGenerator {
             throw Ideogram4GeneratorError.unsupportedMode("LoRA")
         }
 
-        let rootURL = try resolveModelRoot(request)
         let resources = Ideogram4Resources(rootURL: rootURL)
         let missing = resources.validate()
         guard missing.isEmpty else {
@@ -247,6 +263,15 @@ public final class Ideogram4Generator: ImageGenerator {
             if FileManager.default.fileExists(atPath: url.path) {
                 return url
             }
+        }
+        if let model = request.model.flatMap(ModelResolver.ModelID.init(rawValue:)),
+           model == .ideogram46Dev || model == .ideogram46DevMLX8Bit {
+            if let resolved = ManagedModelResolver.resolveInstalledModel(id: model.rawValue) { return resolved }
+            throw ModelResolver.ResolverError.modelNotFound(
+                model,
+                searched: [MereRunModelPaths.modelDir(model.rawValue)],
+                upstreamRepoId: ManagedModelCatalog.spec(for: model.rawValue)?.upstreamRepoId
+            )
         }
         if let resolved = ManagedModelResolver.resolveInstalledModel(id: ModelResolver.ModelID.ideogram4SDNQUInt4.rawValue) {
             return resolved

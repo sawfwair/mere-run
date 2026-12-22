@@ -3,24 +3,72 @@
   "variants": ["darwin", "linux-source", "linux-cuda-prebuilt"],
   "existingImplementationProducts": ["AudioParakeetModel", "AudioQwen3ASRModel", "AudioQwen3TTSModel", "AudioSortformer", "MereRunAdmission", "MereRunAudioModels", "MereRunDecode", "MereRunExecution", "MereRunGemmaModel", "MereRunH3Model", "MereRunImageModels", "MereRunKVCache", "MereRunLTXModel", "MereRunLagunaModel", "MereRunQwenModel", "MereRunResidency", "MereRunTensor", "MereRunTextEncoder"],
   "targets": [
-    {"name": "SOVTranscribeRuntimeTests", "variants": ["darwin", "linux-source", "linux-cuda-prebuilt"], "role": "test-target", "manifestType": "test", "owner": "testing", "purpose": "Independent SOV audio and DFlash numerical fixtures and target-verification cache parity", "allowedDirect": ["AudioSOVTranscribeModel", "MereRunGemmaModel", "MereRunMLXTestSupport", "product:mlx-swift/MLX", "product:mlx-swift/MLXNN"], "allowedTransitive": ["AudioSOVTranscribeModel", "MereRunDecode", "MereRunGemmaModel", "MereRunMLXTestSupport", "MereRunModelKit", "MereRunTensor", "product:mlx-swift/MLX", "product:mlx-swift/MLXFast", "product:mlx-swift/MLXNN", "product:mlx-swift/MLXRandom", "product:swift-crypto/Crypto"]},
-    {"name": "AudioSOVTranscribeModel", "variants": ["darwin", "linux-source", "linux-cuda-prebuilt"], "role": "model-runtime", "manifestType": "regular", "owner": "AudioSOVTranscribeModel", "purpose": "Native SOV-Transcribe Whisper audio projection and Gemma-conditioned DFlash verification", "allowedDirect": ["MereRunGemmaModel", "product:mlx-swift/MLX", "product:mlx-swift/MLXFast", "product:mlx-swift/MLXNN"], "allowedTransitive": ["MereRunDecode", "MereRunGemmaModel", "MereRunModelKit", "MereRunTensor", "product:mlx-swift/MLX", "product:mlx-swift/MLXFast", "product:mlx-swift/MLXNN", "product:mlx-swift/MLXRandom", "product:swift-crypto/Crypto"]},
-    {"name": "MereRunInkling2Model", "variants": ["darwin", "linux-source", "linux-cuda-prebuilt"], "role": "model-runtime", "manifestType": "regular", "owner": "MereRunInkling2Model", "purpose": "Native Inkling 2 text and vision computation with disk streamed NVFP4 and MXFP8 experts", "allowedDirect": ["product:mlx-swift/MLX"], "allowedTransitive": ["product:mlx-swift/MLX"]},
-    {"name": "Inkling2RuntimeTests", "variants": ["darwin", "linux-source", "linux-cuda-prebuilt"], "role": "test-target", "manifestType": "test", "owner": "testing", "purpose": "Independent Inkling 2 arithmetic and cache parity fixtures", "allowedDirect": ["MereRunInkling2Model", "MereRunMLXTestSupport", "product:mlx-swift/MLX"], "allowedTransitive": ["MereRunInkling2Model", "MereRunMLXTestSupport", "product:mlx-swift/MLX"]},
+    {
+      "name": "MereRunMingModel",
+      "variants": ["darwin"],
+      "role": "model-runtime",
+      "manifestType": "regular",
+      "owner": "MereRunMingModel",
+      "purpose": "Native Ming image layer decomposition and RGBA decoding for the desktop CLI",
+      "allowedDirect": ["MereRunQwenModel", "MereRunTextEncoder", "product:mlx-swift/MLX", "product:mlx-swift/MLXFast", "product:mlx-swift/MLXNN", "product:mlx-swift/MLXRandom", "product:swift-transformers/Hub", "product:swift-transformers/Tokenizers"],
+      "allowedTransitive": ["MereRunEnvironment", "MereRunKVCache", "MereRunModelIDs", "MereRunModelKit", "MereRunQwenModel", "MereRunTensor", "MereRunTextEncoder", "product:mlx-swift/MLX", "product:mlx-swift/MLXFast", "product:mlx-swift/MLXNN", "product:mlx-swift/MLXRandom", "product:swift-crypto/Crypto", "product:swift-transformers/Hub", "product:swift-transformers/Tokenizers"]
+    },
+    {"name": "MereRunLFM3Model", "variants": ["darwin", "linux-source", "linux-cuda-prebuilt"], "role": "model-runtime", "manifestType": "regular", "owner": "MereRunLFM3Model", "purpose": "Liquid LFM3 QAD language and vision models with DFlash2 tree verification", "allowedDirect": ["MereRunDecode", "MereRunTensor", "product:mlx-swift/MLX"], "allowedTransitive": ["MereRunDecode", "MereRunEnvironment", "MereRunModelIDs", "MereRunModelKit", "MereRunTensor", "product:mlx-swift/MLX", "product:mlx-swift/MLXFast", "product:mlx-swift/MLXNN", "product:mlx-swift/MLXRandom", "product:swift-crypto/Crypto"]},
+    {"name": "LFM3RuntimeTests", "variants": ["darwin", "linux-source", "linux-cuda-prebuilt"], "role": "test-target", "manifestType": "test", "owner": "testing", "purpose": "LFM3 projection, tree verification, cache commit and sampling tests", "allowedDirect": ["MereRunDecode", "MereRunLFM3Model", "MereRunMLXTestSupport", "MereRunTensor", "product:mlx-swift/MLX", "product:swift-crypto/Crypto"], "allowedTransitive": ["MereRunDecode", "MereRunEnvironment", "MereRunLFM3Model", "MereRunMLXTestSupport", "MereRunModelIDs", "MereRunModelKit", "MereRunTensor", "product:mlx-swift/MLX", "product:mlx-swift/MLXFast", "product:mlx-swift/MLXNN", "product:mlx-swift/MLXRandom", "product:swift-crypto/Crypto"]},
+    {"name": "MereRunGeo", "variants": ["darwin", "linux-source", "linux-cuda-prebuilt"], "role": "model-runtime", "manifestType": "regular", "owner": "MereRunGeo", "purpose": "Earth-observation and satellite imagery model runtimes (OlmoEarth, TESSERA, TerraMind)", "allowedDirect": ["MereRunCore", "product:mlx-swift/MLX", "product:mlx-swift/MLXFast", "product:mlx-swift/MLXNN"], "allowedTransitive": ["AudioCodecs", "AudioDrama3Model", "AudioHaruModel", "AudioSOVTranscribeModel", "CMereRunJPEG", "MediaIO", "MereRunAudioModels", "MereRunContract", "MereRunCore", "MereRunD1Model", "MereRunDecode", "MereRunEnvironment", "MereRunExecution", "MereRunFlintModel", "MereRunModelIDs", "MereRunNemoChonkModel", "MereRunGLiNERModel", "MereRunGemmaModel", "MereRunH3Model", "MereRunImageModels", "MereRunInkling2Model", "MereRunLFM3Model", "MereRunKVCache", "MereRunKolibriModel", "MereRunLTXModel", "MereRunLagunaModel", "MereRunLayaModel", "MereRunModelKit", "MereRunNemotronBoltModel", "MereRunQwenModel", "MereRunTensor", "MereRunTextEncoder", "llama", "product:mlx-swift/MLX", "product:mlx-swift/MLXFFT", "product:mlx-swift/MLXFast", "product:mlx-swift/MLXNN", "product:mlx-swift/MLXOptimizers", "product:mlx-swift/MLXRandom", "product:swift-crypto/Crypto", "product:swift-transformers/Transformers"]},
+    {"name": "MereRunVision", "variants": ["darwin", "linux-source", "linux-cuda-prebuilt"], "role": "model-runtime", "manifestType": "regular", "owner": "MereRunVision", "purpose": "Vision specialist runtimes (SAM3, FalconPerception, OCR, Clairic, FaceAnalysis, Pose, OpticalFlow)", "allowedDirect": ["COnnxRuntimeCoreML", "MediaIO", "MereRunCore", "MereRunDecode", "MereRunEnvironment", "MereRunQwenModel", "MereRunUnlimitedOCRModel", "MereRunUnlimitedSVGModel", "product:mlx-swift/MLX", "product:mlx-swift/MLXFast", "product:mlx-swift/MLXNN", "product:mlx-swift/MLXRandom", "product:swift-crypto/Crypto", "product:swift-onnxruntime/CONNXRuntime", "product:swift-transformers/Transformers"], "allowedTransitive": ["AudioCodecs", "AudioDrama3Model", "AudioHaruModel", "AudioSOVTranscribeModel", "CMereRunJPEG", "COnnxRuntimeCoreML", "MediaIO", "MereRunAudioModels", "MereRunContract", "MereRunCore", "MereRunD1Model", "MereRunDecode", "MereRunEnvironment", "MereRunExecution", "MereRunFlintModel", "MereRunModelIDs", "MereRunNemoChonkModel", "MereRunGLiNERModel", "MereRunGemmaModel", "MereRunH3Model", "MereRunImageModels", "MereRunInkling2Model", "MereRunLFM3Model", "MereRunKVCache", "MereRunKolibriModel", "MereRunLTXModel", "MereRunLagunaModel", "MereRunLayaModel", "MereRunModelKit", "MereRunNemotronBoltModel", "MereRunQwenModel", "MereRunTensor", "MereRunTextEncoder", "MereRunUnlimitedOCRModel", "MereRunUnlimitedSVGModel", "llama", "product:mlx-swift/MLX", "product:mlx-swift/MLXFFT", "product:mlx-swift/MLXFast", "product:mlx-swift/MLXNN", "product:mlx-swift/MLXOptimizers", "product:mlx-swift/MLXRandom", "product:swift-crypto/Crypto", "product:swift-onnxruntime/CONNXRuntime", "product:swift-transformers/Transformers"]},
+    {"name": "MereRunTextUtilities", "variants": ["darwin", "linux-source", "linux-cuda-prebuilt"], "role": "model-runtime", "manifestType": "regular", "owner": "MereRunTextUtilities", "purpose": "Text-utility and embedding runtimes (Embeddings, PrivacyFilter, Clef, GLiNER, D1, Laya)", "allowedDirect": ["AudioCodecs", "AudioQwen3ASRModel", "MediaIO", "MereRunCore", "MereRunCoreMLModel", "MereRunD1Model", "MereRunGLiNERModel", "MereRunLayaModel", "MereRunQwenModel", "MereRunTensor", "product:mlx-swift/MLX", "product:mlx-swift/MLXFast", "product:mlx-swift/MLXNN", "product:mlx-swift/MLXRandom", "product:swift-transformers/Transformers"], "allowedTransitive": ["AudioCodecs", "AudioDrama3Model", "AudioHaruModel", "AudioSOVTranscribeModel", "AudioQwen3ASRModel", "CMereRunJPEG", "MediaIO", "MereRunAudioModels", "MereRunContract", "MereRunCore", "MereRunCoreMLModel", "MereRunD1Model", "MereRunDecode", "MereRunEnvironment", "MereRunExecution", "MereRunFlintModel", "MereRunModelIDs", "MereRunNemoChonkModel", "MereRunGLiNERModel", "MereRunGemmaModel", "MereRunH3Model", "MereRunImageModels", "MereRunInkling2Model", "MereRunLFM3Model", "MereRunKVCache", "MereRunKolibriModel", "MereRunLTXModel", "MereRunLagunaModel", "MereRunLayaModel", "MereRunModelKit", "MereRunNemotronBoltModel", "MereRunQwenModel", "MereRunTensor", "MereRunTextEncoder", "llama", "product:mlx-swift/MLX", "product:mlx-swift/MLXFFT", "product:mlx-swift/MLXFast", "product:mlx-swift/MLXNN", "product:mlx-swift/MLXOptimizers", "product:mlx-swift/MLXRandom", "product:swift-crypto/Crypto", "product:swift-transformers/Transformers"]},
+    {"name": "MereRunVideo", "variants": ["darwin", "linux-source", "linux-cuda-prebuilt"], "role": "model-runtime", "manifestType": "regular", "owner": "MereRunVideo", "purpose": "Video and world generation runtimes (LTX, Wan2, MiniMaxH3, Cosmos3, SCAIL2) and video generation operations", "allowedDirect": ["AudioCodecs", "MediaIO", "MereRunContract", "MereRunCore", "MereRunEnvironment", "MereRunVision", "product:mlx-swift/MLX", "product:mlx-swift/MLXFast", "product:mlx-swift/MLXNN", "product:mlx-swift/MLXRandom", "product:swift-transformers/Transformers"], "allowedTransitive": ["AudioCodecs", "AudioDrama3Model", "AudioHaruModel", "AudioSOVTranscribeModel", "CMereRunJPEG", "COnnxRuntimeCoreML", "MediaIO", "MereRunAudioModels", "MereRunContract", "MereRunCore", "MereRunD1Model", "MereRunDecode", "MereRunEnvironment", "MereRunExecution", "MereRunFlintModel", "MereRunModelIDs", "MereRunNemoChonkModel", "MereRunGLiNERModel", "MereRunGemmaModel", "MereRunH3Model", "MereRunImageModels", "MereRunInkling2Model", "MereRunLFM3Model", "MereRunKVCache", "MereRunKolibriModel", "MereRunLTXModel", "MereRunLagunaModel", "MereRunLayaModel", "MereRunModelKit", "MereRunNemotronBoltModel", "MereRunQwenModel", "MereRunTensor", "MereRunTextEncoder", "MereRunUnlimitedOCRModel", "MereRunUnlimitedSVGModel", "MereRunVision", "llama", "product:mlx-swift/MLX", "product:mlx-swift/MLXFFT", "product:mlx-swift/MLXFast", "product:mlx-swift/MLXNN", "product:mlx-swift/MLXOptimizers", "product:mlx-swift/MLXRandom", "product:swift-crypto/Crypto", "product:swift-onnxruntime/CONNXRuntime", "product:swift-transformers/Transformers"]},
+    {"name": "MereRun3D", "variants": ["darwin", "linux-source", "linux-cuda-prebuilt"], "role": "model-runtime", "manifestType": "regular", "owner": "MereRun3D", "purpose": "3D reconstruction, geometry estimation, depth estimation, and mesh/point-cloud export runtimes", "allowedDirect": ["MediaIO", "MereRunCore", "product:mlx-swift/MLX", "product:mlx-swift/MLXFast", "product:mlx-swift/MLXNN", "product:mlx-swift/MLXRandom", "product:swift-crypto/Crypto"], "allowedTransitive": ["AudioCodecs", "AudioDrama3Model", "AudioHaruModel", "AudioSOVTranscribeModel", "CMereRunJPEG", "MediaIO", "MereRunAudioModels", "MereRunContract", "MereRunCore", "MereRunD1Model", "MereRunDecode", "MereRunEnvironment", "MereRunExecution", "MereRunFlintModel", "MereRunModelIDs", "MereRunNemoChonkModel", "MereRunGLiNERModel", "MereRunGemmaModel", "MereRunH3Model", "MereRunImageModels", "MereRunInkling2Model", "MereRunLFM3Model", "MereRunKVCache", "MereRunKolibriModel", "MereRunLTXModel", "MereRunLagunaModel", "MereRunLayaModel", "MereRunModelKit", "MereRunNemotronBoltModel", "MereRunQwenModel", "MereRunTensor", "MereRunTextEncoder", "llama", "product:mlx-swift/MLX", "product:mlx-swift/MLXFFT", "product:mlx-swift/MLXFast", "product:mlx-swift/MLXNN", "product:mlx-swift/MLXOptimizers", "product:mlx-swift/MLXRandom", "product:swift-crypto/Crypto", "product:swift-transformers/Transformers"]},
+    {"name": "MereRunMusic", "variants": ["darwin", "linux-source", "linux-cuda-prebuilt"], "role": "model-runtime", "manifestType": "regular", "owner": "MereRunMusic", "purpose": "Music generation, SFX synthesis, stem separation, music transcription, and audio restoration runtimes", "allowedDirect": ["AudioCodecs", "AudioCore", "MediaIO", "MereRunAudioModels", "MereRunCore", "MereRunExecution", "MereRunSheetSageModel", "CMereRunMagenta", "product:mlx-swift/MLX", "product:mlx-swift/MLXFFT", "product:mlx-swift/MLXFast", "product:mlx-swift/MLXNN", "product:mlx-swift/MLXOptimizers", "product:mlx-swift/MLXRandom", "product:swift-crypto/Crypto", "product:swift-transformers/Transformers"], "allowedTransitive": ["AudioCodecs", "AudioCore", "AudioDrama3Model", "AudioHaruModel", "AudioSOVTranscribeModel", "CMereRunJPEG", "MediaIO", "MereRunAudioModels", "MereRunContract", "MereRunCore", "MereRunD1Model", "MereRunDecode", "MereRunEnvironment", "MereRunExecution", "MereRunFlintModel", "MereRunModelIDs", "MereRunNemoChonkModel", "MereRunGLiNERModel", "MereRunGemmaModel", "MereRunH3Model", "MereRunImageModels", "MereRunInkling2Model", "MereRunLFM3Model", "MereRunKVCache", "MereRunKolibriModel", "MereRunLTXModel", "MereRunLagunaModel", "MereRunLayaModel", "MereRunModelKit", "MereRunNemotronBoltModel", "MereRunQwenModel", "MereRunSheetSageModel", "MereRunTensor", "MereRunTextEncoder", "llama", "CMereRunMagenta", "product:mlx-swift/MLX", "product:mlx-swift/MLXFFT", "product:mlx-swift/MLXFast", "product:mlx-swift/MLXNN", "product:mlx-swift/MLXOptimizers", "product:mlx-swift/MLXRandom", "product:swift-crypto/Crypto", "product:swift-transformers/Transformers"]},
+    {"name": "SOVTranscribeRuntimeTests", "variants": ["darwin", "linux-source", "linux-cuda-prebuilt"], "role": "test-target", "manifestType": "test", "owner": "testing", "purpose": "Independent SOV audio and DFlash numerical fixtures and target-verification cache parity", "allowedDirect": ["AudioSOVTranscribeModel", "MereRunGemmaModel", "MereRunMLXTestSupport", "product:mlx-swift/MLX", "product:mlx-swift/MLXNN"], "allowedTransitive": ["MereRunEnvironment", "AudioSOVTranscribeModel", "MereRunDecode", "MereRunGemmaModel", "MereRunMLXTestSupport", "MereRunModelIDs", "MereRunModelKit", "MereRunTensor", "product:mlx-swift/MLX", "product:mlx-swift/MLXFast", "product:mlx-swift/MLXNN", "product:mlx-swift/MLXRandom", "product:swift-crypto/Crypto"]},
+    {"name": "AudioSOVTranscribeModel", "variants": ["darwin", "linux-source", "linux-cuda-prebuilt"], "role": "model-runtime", "manifestType": "regular", "owner": "AudioSOVTranscribeModel", "purpose": "Native SOV-Transcribe Whisper audio projection and Gemma-conditioned DFlash verification", "allowedDirect": ["MereRunGemmaModel", "product:mlx-swift/MLX", "product:mlx-swift/MLXFast", "product:mlx-swift/MLXNN"], "allowedTransitive": ["MereRunEnvironment", "MereRunDecode", "MereRunGemmaModel", "MereRunModelIDs", "MereRunModelKit", "MereRunTensor", "product:mlx-swift/MLX", "product:mlx-swift/MLXFast", "product:mlx-swift/MLXNN", "product:mlx-swift/MLXRandom", "product:swift-crypto/Crypto"]},
+    {"name": "MereRunInkling2Model", "variants": ["darwin", "linux-source", "linux-cuda-prebuilt"], "role": "model-runtime", "manifestType": "regular", "owner": "MereRunInkling2Model", "purpose": "Native Inkling 2 text and vision computation with disk streamed NVFP4 and MXFP8 experts", "allowedDirect": ["MereRunEnvironment", "product:mlx-swift/MLX"], "allowedTransitive": ["MereRunEnvironment", "product:mlx-swift/MLX"]},
+    {"name": "Inkling2RuntimeTests", "variants": ["darwin", "linux-source", "linux-cuda-prebuilt"], "role": "test-target", "manifestType": "test", "owner": "testing", "purpose": "Independent Inkling 2 arithmetic and cache parity fixtures", "allowedDirect": ["MereRunInkling2Model", "MereRunMLXTestSupport", "product:mlx-swift/MLX"], "allowedTransitive": ["MereRunEnvironment", "MereRunInkling2Model", "MereRunMLXTestSupport", "product:mlx-swift/MLX"]},
 
     {"name": "MereRunSheetSageModel", "variants": ["darwin", "linux-source", "linux-cuda-prebuilt"], "role": "model-runtime", "manifestType": "regular", "owner": "MereRunSheetSageModel", "purpose": "Native SheetSage2 adapter, MERT2 encoder, BART decoder and structured transcription vocabulary", "allowedDirect": ["product:mlx-swift/MLX", "product:mlx-swift/MLXFast", "product:mlx-swift/MLXNN"], "allowedTransitive": ["product:mlx-swift/MLX", "product:mlx-swift/MLXFast", "product:mlx-swift/MLXNN", "product:mlx-swift/MLXRandom"]},
     {"name": "SheetSage2RuntimeTests", "variants": ["darwin", "linux-source", "linux-cuda-prebuilt"], "role": "test-target", "manifestType": "test", "owner": "testing", "purpose": "Independent upstream CPU fixtures for SheetSage2 frontend, encoder, adapter merging, cached decoder and event grammar", "allowedDirect": ["MereRunSheetSageModel", "MereRunMLXTestSupport", "product:mlx-swift/MLX"], "allowedTransitive": ["MereRunSheetSageModel", "MereRunMLXTestSupport", "product:mlx-swift/MLX", "product:mlx-swift/MLXFast", "product:mlx-swift/MLXNN", "product:mlx-swift/MLXRandom"]},
     {"name": "CMereRunJPEG", "variants": ["darwin", "linux-source", "linux-cuda-prebuilt"], "role": "internal-operation", "manifestType": "regular", "owner": "media", "purpose": "Private static libjpeg-turbo decoder for Pillow-compatible JPEG preprocessing", "allowedDirect": [], "allowedTransitive": [], "requiresSwiftSources": ["Sources/MediaIO"]},
     {"name": "MereRunUnlimitedOCRModel", "variants": ["darwin", "linux-source", "linux-cuda-prebuilt"], "role": "model-runtime", "manifestType": "regular", "owner": "MereRunUnlimitedOCRModel", "purpose": "Native Unlimited-OCR-2 SAM/CLIP vision, DeepSeek MoE decoding, and DASH page-aware attention", "allowedDirect": ["product:mlx-swift/MLX", "product:mlx-swift/MLXFast", "product:mlx-swift/MLXNN"], "allowedTransitive": ["product:mlx-swift/MLX", "product:mlx-swift/MLXFast", "product:mlx-swift/MLXNN", "product:mlx-swift/MLXRandom"]},
+    {"name": "MereRunUnlimitedSVGModel", "variants": ["darwin", "linux-source", "linux-cuda-prebuilt"], "role": "model-runtime", "manifestType": "regular", "owner": "MereRunUnlimitedSVGModel", "purpose": "Native Unlimited-SVG global vision and causal DeepSeek MoE inference", "allowedDirect": ["MereRunKVCache", "MereRunUnlimitedOCRModel", "product:mlx-swift/MLX", "product:mlx-swift/MLXFast"], "allowedTransitive": ["MereRunKVCache", "MereRunUnlimitedOCRModel", "product:mlx-swift/MLX", "product:mlx-swift/MLXFast", "product:mlx-swift/MLXNN", "product:mlx-swift/MLXRandom"]},
     {"name": "UnlimitedOCRRuntimeTests", "variants": ["darwin", "linux-source", "linux-cuda-prebuilt"], "role": "test-target", "manifestType": "test", "owner": "testing", "purpose": "Independent scalar and BF16 precision fixtures, checkpoint contracts, and opt-in upstream tensor diagnostics", "allowedDirect": ["MereRunUnlimitedOCRModel", "MereRunMLXTestSupport", "product:mlx-swift/MLX", "product:mlx-swift/MLXFast"], "allowedTransitive": ["MereRunUnlimitedOCRModel", "MereRunMLXTestSupport", "product:mlx-swift/MLX", "product:mlx-swift/MLXFast", "product:mlx-swift/MLXNN", "product:mlx-swift/MLXRandom"]},
-    {"name": "NemotronTranscribeRuntimeTests", "variants": ["darwin", "linux-source", "linux-cuda-prebuilt"], "role": "test-target", "manifestType": "test", "owner": "testing", "purpose": "Independent scalar encoder and hybrid decoder parity, checkpoint contracts, and chunking", "allowedDirect": ["AudioNemotronTranscribeModel", "MereRunMLXTestSupport", "product:mlx-swift/MLX", "product:mlx-swift/MLXNN"], "allowedTransitive": ["AudioNemotronTranscribeModel", "MereRunMLXTestSupport", "product:mlx-swift/MLXRandom", "AudioSortformer", "MereRunModelKit", "product:swift-crypto/Crypto", "product:mlx-swift/MLX", "product:mlx-swift/MLXFast", "product:mlx-swift/MLXNN"]},
-    {"name": "AudioNemotronTranscribeModel", "variants": ["darwin", "linux-source", "linux-cuda-prebuilt"], "role": "model-runtime", "manifestType": "regular", "owner": "AudioNemotronTranscribeModel", "purpose": "Native BF16 Nemotron 3.5 Transcribe perception, speaker fusion, and hybrid language decoding", "allowedDirect": ["AudioSortformer", "product:mlx-swift/MLX", "product:mlx-swift/MLXFast", "product:mlx-swift/MLXNN"], "allowedTransitive": ["AudioSortformer", "MereRunModelKit", "product:swift-crypto/Crypto", "product:mlx-swift/MLX", "product:mlx-swift/MLXFast", "product:mlx-swift/MLXNN"]},
-    {"name": "FlintRuntimeTests", "variants": ["darwin", "linux-source", "linux-cuda-prebuilt"], "role": "test-target", "manifestType": "test", "owner": "testing", "purpose": "Independent Flint arithmetic, cache, and packed projection parity", "allowedDirect": ["MereRunFlintModel", "MereRunMLXTestSupport", "product:mlx-swift/MLX", "product:mlx-swift/MLXNN"], "allowedTransitive": ["MereRunFlintModel", "MereRunMLXTestSupport", "MereRunModelKit", "MereRunTensor", "product:mlx-swift/MLX", "product:mlx-swift/MLXFast", "product:mlx-swift/MLXNN", "product:mlx-swift/MLXRandom", "product:swift-crypto/Crypto"]},
-    {"name": "MereRunFlintModel", "variants": ["darwin", "linux-source", "linux-cuda-prebuilt"], "role": "model-runtime", "manifestType": "regular", "owner": "MereRunFlintModel", "purpose": "Flint attention, sigmoid routing, expert projections, and native reference computation", "allowedDirect": ["MereRunTensor", "product:mlx-swift/MLX", "product:mlx-swift/MLXFast", "product:mlx-swift/MLXNN"], "allowedTransitive": ["MereRunModelKit", "MereRunTensor", "product:mlx-swift/MLX", "product:mlx-swift/MLXFast", "product:mlx-swift/MLXNN", "product:swift-crypto/Crypto"]},
+    {"name": "NemotronTranscribeRuntimeTests", "variants": ["darwin", "linux-source", "linux-cuda-prebuilt"], "role": "test-target", "manifestType": "test", "owner": "testing", "purpose": "Independent scalar encoder and hybrid decoder parity, checkpoint contracts, and chunking", "allowedDirect": ["AudioNemotronTranscribeModel", "MereRunMLXTestSupport", "product:mlx-swift/MLX", "product:mlx-swift/MLXNN"], "allowedTransitive": ["AudioNemotronTranscribeModel", "MereRunMLXTestSupport", "MereRunModelIDs", "product:mlx-swift/MLXRandom", "AudioSortformer", "MereRunModelKit", "product:swift-crypto/Crypto", "product:mlx-swift/MLX", "product:mlx-swift/MLXFast", "product:mlx-swift/MLXNN"]},
+    {"name": "AudioNemotronTranscribeModel", "variants": ["darwin", "linux-source", "linux-cuda-prebuilt"], "role": "model-runtime", "manifestType": "regular", "owner": "AudioNemotronTranscribeModel", "purpose": "Native BF16 Nemotron 3.5 Transcribe perception, speaker fusion, and hybrid language decoding", "allowedDirect": ["AudioSortformer", "product:mlx-swift/MLX", "product:mlx-swift/MLXFast", "product:mlx-swift/MLXNN"], "allowedTransitive": ["AudioSortformer", "MereRunModelIDs", "MereRunModelKit", "product:swift-crypto/Crypto", "product:mlx-swift/MLX", "product:mlx-swift/MLXFast", "product:mlx-swift/MLXNN"]},
+    {"name": "NemoChonkRuntimeTests", "variants": ["darwin", "linux-source", "linux-cuda-prebuilt"], "role": "test-target", "manifestType": "test", "owner": "testing", "purpose": "Independent NemoChonk arithmetic, cache, and packed projection parity", "allowedDirect": ["MereRunNemoChonkModel", "MereRunMLXTestSupport", "product:mlx-swift/MLX", "product:mlx-swift/MLXNN"], "allowedTransitive": ["MereRunEnvironment", "MereRunModelIDs", "MereRunNemoChonkModel", "MereRunMLXTestSupport", "MereRunModelKit", "MereRunTensor", "product:mlx-swift/MLX", "product:mlx-swift/MLXFast", "product:mlx-swift/MLXNN", "product:mlx-swift/MLXRandom", "product:swift-crypto/Crypto"]},
+    {"name": "FlintRuntimeTests", "variants": ["darwin", "linux-source", "linux-cuda-prebuilt"], "role": "test-target", "manifestType": "test", "owner": "testing", "purpose": "Independent Flint arithmetic, cache, and packed projection parity", "allowedDirect": ["MereRunFlintModel", "MereRunMLXTestSupport", "product:mlx-swift/MLX", "product:mlx-swift/MLXNN"], "allowedTransitive": ["MereRunEnvironment", "MereRunFlintModel", "MereRunMLXTestSupport", "MereRunModelIDs", "MereRunModelKit", "MereRunTensor", "product:mlx-swift/MLX", "product:mlx-swift/MLXFast", "product:mlx-swift/MLXNN", "product:mlx-swift/MLXRandom", "product:swift-crypto/Crypto"]},
+    {"name": "MereRunNemoChonkModel", "variants": ["darwin", "linux-source", "linux-cuda-prebuilt"], "role": "model-runtime", "manifestType": "regular", "owner": "MereRunNemoChonkModel", "purpose": "NemoChonk recurrent and sparse attention, packed experts and vision encoder", "allowedDirect": ["MereRunTensor", "product:mlx-swift/MLX", "product:mlx-swift/MLXFast", "product:mlx-swift/MLXNN"], "allowedTransitive": [
+        "MereRunEnvironment",
+        "MereRunModelIDs",
+        "MereRunModelKit",
+        "MereRunTensor",
+        "product:mlx-swift/MLX",
+        "product:mlx-swift/MLXFast",
+        "product:mlx-swift/MLXNN",
+        "product:swift-crypto/Crypto"
+      ]},
+    {"name": "MereRunFlintModel", "variants": ["darwin", "linux-source", "linux-cuda-prebuilt"], "role": "model-runtime", "manifestType": "regular", "owner": "MereRunFlintModel", "purpose": "Flint attention, sigmoid routing, expert projections, and native reference computation", "allowedDirect": ["MereRunTensor", "product:mlx-swift/MLX", "product:mlx-swift/MLXFast", "product:mlx-swift/MLXNN"], "allowedTransitive": [
+        "MereRunEnvironment",
+        "MereRunModelIDs",
+        "MereRunModelKit",
+        "MereRunTensor",
+        "product:mlx-swift/MLX",
+        "product:mlx-swift/MLXFast",
+        "product:mlx-swift/MLXNN",
+        "product:swift-crypto/Crypto"
+      ]},
     {"name": "AudioPhononModel", "variants": ["darwin", "linux-source", "linux-cuda-prebuilt"], "role": "model-runtime", "manifestType": "regular", "owner": "AudioPhononModel", "purpose": "Native Phonon flow sampling and streaming Mimi synthesis", "allowedDirect": ["product:mlx-swift/MLX", "product:mlx-swift/MLXFast", "product:mlx-swift/MLXNN", "product:mlx-swift/MLXRandom"], "allowedTransitive": ["product:mlx-swift/MLX", "product:mlx-swift/MLXFast", "product:mlx-swift/MLXNN", "product:mlx-swift/MLXRandom"]},
     {"name": "AudioPhononModelTests", "variants": ["darwin", "linux-source", "linux-cuda-prebuilt"], "role": "test-target", "manifestType": "test", "owner": "testing", "purpose": "Phonon numerical and tokenizer contract tests", "allowedDirect": ["AudioPhononModel", "MereRunMLXTestSupport"], "allowedTransitive": ["AudioPhononModel", "MereRunMLXTestSupport", "product:mlx-swift/MLX", "product:mlx-swift/MLXFast", "product:mlx-swift/MLXNN", "product:mlx-swift/MLXRandom"]},
-    {"name": "MereRunNemotronBoltModel", "variants": ["darwin", "linux-source", "linux-cuda-prebuilt"], "role": "model-runtime", "manifestType": "regular", "owner": "MereRunNemotronBoltModel", "purpose": "Bolt packed IQ2, Q8, NVFP4, heterogeneous hybrid blocks, and C-RADIO computation", "allowedDirect": ["MereRunTensor", "product:mlx-swift/MLX", "product:mlx-swift/MLXFast", "product:mlx-swift/MLXNN"], "allowedTransitive": ["MereRunModelKit", "MereRunTensor", "product:mlx-swift/MLX", "product:mlx-swift/MLXFast", "product:mlx-swift/MLXNN", "product:swift-crypto/Crypto"]},
-    {"name": "NemotronBoltRuntimeTests", "variants": ["darwin", "linux-source", "linux-cuda-prebuilt"], "role": "test-target", "manifestType": "test", "owner": "testing", "purpose": "Bolt packed arithmetic, heterogeneous configuration, routing, and checkpoint boundaries", "allowedDirect": ["product:mlx-swift/MLXRandom", "MereRunNemotronBoltModel", "MereRunMLXTestSupport", "product:mlx-swift/MLX", "product:mlx-swift/MLXNN"], "allowedTransitive": ["MereRunNemotronBoltModel", "MereRunMLXTestSupport", "MereRunModelKit", "MereRunTensor", "product:mlx-swift/MLX", "product:mlx-swift/MLXFast", "product:mlx-swift/MLXNN", "product:mlx-swift/MLXRandom", "product:swift-crypto/Crypto"]},
+    {"name": "MereRunNemotronBoltModel", "variants": ["darwin", "linux-source", "linux-cuda-prebuilt"], "role": "model-runtime", "manifestType": "regular", "owner": "MereRunNemotronBoltModel", "purpose": "Bolt packed IQ2, Q8, NVFP4, heterogeneous hybrid blocks, and C-RADIO computation", "allowedDirect": ["MereRunTensor", "product:mlx-swift/MLX", "product:mlx-swift/MLXFast", "product:mlx-swift/MLXNN"], "allowedTransitive": [
+        "MereRunEnvironment",
+        "MereRunModelIDs",
+        "MereRunModelKit",
+        "MereRunTensor",
+        "product:mlx-swift/MLX",
+        "product:mlx-swift/MLXFast",
+        "product:mlx-swift/MLXNN",
+        "product:swift-crypto/Crypto"
+      ]},
+    {"name": "NemotronBoltRuntimeTests", "variants": ["darwin", "linux-source", "linux-cuda-prebuilt"], "role": "test-target", "manifestType": "test", "owner": "testing", "purpose": "Bolt packed arithmetic, heterogeneous configuration, routing, and checkpoint boundaries", "allowedDirect": ["product:mlx-swift/MLXRandom", "MereRunNemotronBoltModel", "MereRunMLXTestSupport", "product:mlx-swift/MLX", "product:mlx-swift/MLXNN"], "allowedTransitive": ["MereRunEnvironment", "MereRunModelIDs", "MereRunNemotronBoltModel", "MereRunMLXTestSupport", "MereRunModelKit", "MereRunTensor", "product:mlx-swift/MLX", "product:mlx-swift/MLXFast", "product:mlx-swift/MLXNN", "product:mlx-swift/MLXRandom", "product:swift-crypto/Crypto"]},
     {"name": "MereRunCoreMLModel", "variants": ["darwin", "linux-source", "linux-cuda-prebuilt"], "role": "model-runtime", "manifestType": "regular", "owner": "MereRunCoreMLModel", "purpose": "Core ML embedding graphs and exact native tokenizer and media preprocessing", "allowedDirect": [], "allowedTransitive": []},
     {
       "name": "AudioWhistleModel",
@@ -60,6 +108,8 @@
         "product:mlx-swift/MLXNN"
       ],
       "allowedTransitive": [
+        "MereRunEnvironment",
+        "MereRunModelIDs",
         "MereRunModelKit",
         "MereRunTensor",
         "product:mlx-swift/MLX",
@@ -87,8 +137,10 @@
         "product:mlx-swift/MLXNN"
       ],
       "allowedTransitive": [
+        "MereRunEnvironment",
         "MereRunKolibriModel",
         "MereRunMLXTestSupport",
+        "MereRunModelIDs",
         "MereRunModelKit",
         "MereRunTensor",
         "product:mlx-swift/MLX",
@@ -105,8 +157,8 @@
       "manifestType": "regular",
       "owner": "audio",
       "purpose": "Audio codecs and spectral features",
-      "allowedDirect": ["MediaIO", "product:mlx-swift/MLX"],
-      "allowedTransitive": ["MediaIO", "product:mlx-swift/MLX", "CMereRunJPEG"]
+      "allowedDirect": ["MereRunEnvironment", "MediaIO", "product:mlx-swift/MLX"],
+      "allowedTransitive": ["MereRunEnvironment", "MediaIO", "product:mlx-swift/MLX", "CMereRunJPEG"]
     },
     {
       "name": "AudioCore",
@@ -145,8 +197,8 @@
       "manifestType": "regular",
       "owner": "AudioQwen3ASRModel",
       "purpose": "Qwen speech recognition computation",
-      "allowedDirect": ["MereRunKVCache", "product:mlx-swift/MLX", "product:mlx-swift/MLXFast", "product:mlx-swift/MLXNN"],
-      "allowedTransitive": ["MereRunKVCache", "product:mlx-swift/MLX", "product:mlx-swift/MLXFast", "product:mlx-swift/MLXNN"]
+      "allowedDirect": ["MereRunEnvironment", "MereRunKVCache", "product:mlx-swift/MLX", "product:mlx-swift/MLXFast", "product:mlx-swift/MLXNN"],
+      "allowedTransitive": ["MereRunEnvironment", "MereRunKVCache", "product:mlx-swift/MLX", "product:mlx-swift/MLXFast", "product:mlx-swift/MLXNN"]
     },
     {
       "name": "AudioBreezeTTSModel",
@@ -156,7 +208,7 @@
       "owner": "AudioBreezeTTSModel",
       "purpose": "Breeze native speech synthesis computation",
       "allowedDirect": ["AudioQwen3TTSModel", "MereRunDecode", "MereRunKVCache", "MereRunTensor", "product:mlx-swift/MLX", "product:mlx-swift/MLXFast", "product:mlx-swift/MLXNN", "product:swift-transformers/Tokenizers"],
-      "allowedTransitive": ["AudioQwen3TTSModel", "MereRunDecode", "MereRunKVCache", "MereRunModelKit", "MereRunTensor", "product:mlx-swift/MLX", "product:mlx-swift/MLXFast", "product:mlx-swift/MLXNN", "product:mlx-swift/MLXRandom", "product:swift-crypto/Crypto", "product:swift-transformers/Tokenizers"]
+      "allowedTransitive": ["MereRunEnvironment", "AudioQwen3TTSModel", "MereRunDecode", "MereRunKVCache", "MereRunModelIDs", "MereRunModelKit", "MereRunTensor", "product:mlx-swift/MLX", "product:mlx-swift/MLXFast", "product:mlx-swift/MLXNN", "product:mlx-swift/MLXRandom", "product:swift-crypto/Crypto", "product:swift-transformers/Tokenizers"]
     },
     {
       "name": "AudioQwen3TTSModel",
@@ -168,16 +220,8 @@
       "allowedDirect": ["MereRunKVCache", "product:mlx-swift/MLX", "product:mlx-swift/MLXFast", "product:mlx-swift/MLXNN"],
       "allowedTransitive": ["MereRunKVCache", "product:mlx-swift/MLX", "product:mlx-swift/MLXFast", "product:mlx-swift/MLXNN"]
     },
-    {
-      "name": "AudioSTT",
-      "variants": ["darwin", "linux-source", "linux-cuda-prebuilt"],
-      "role": "public-library",
-      "manifestType": "regular",
-      "owner": "speech",
-      "purpose": "Speech recognition orchestration and compatibility facade",
-      "allowedDirect": ["AudioWhistleModel", "AudioCodecs", "AudioCore", "AudioParakeetModel", "AudioQwen3ASRModel", "AudioSortformer", "MereRunCore", "MereRunExecution", "product:mlx-swift/MLX", "product:mlx-swift/MLXFast", "product:mlx-swift/MLXNN", "product:mlx-swift/MLXRandom", "product:swift-transformers/Transformers", "AudioNemotronTranscribeModel", "MediaIO", "AudioSOVTranscribeModel", "product:swift-crypto/Crypto"],
-      "allowedTransitive": ["MereRunSheetSageModel", "AudioWhistleModel", "MereRunKolibriModel", "AudioCodecs", "AudioCore", "AudioParakeetModel", "AudioQwen3ASRModel", "AudioSortformer", "COnnxRuntimeCoreML", "MediaIO", "MereRunAudioModels", "MereRunContract", "MereRunCore", "MereRunDecode", "MereRunExecution", "MereRunGemmaModel", "MereRunH3Model", "MereRunImageModels", "MereRunKVCache", "MereRunLTXModel", "MereRunLagunaModel", "MereRunGLiNERModel", "MereRunLayaModel", "MereRunD1Model", "MereRunModelKit", "MereRunQwenModel", "MereRunTensor", "MereRunTextEncoder", "llama", "magentart", "product:mlx-swift/MLX", "product:mlx-swift/MLXFFT", "product:mlx-swift/MLXFast", "product:mlx-swift/MLXNN", "product:mlx-swift/MLXOptimizers", "product:mlx-swift/MLXRandom", "product:swift-crypto/Crypto", "product:swift-onnxruntime/CONNXRuntime", "product:swift-transformers/Transformers", "AudioDrama3Model", "MereRunCoreMLModel", "MereRunNemotronBoltModel", "MereRunFlintModel", "AudioNemotronTranscribeModel", "MereRunUnlimitedOCRModel", "CMereRunJPEG", "MereRunInkling2Model", "AudioSOVTranscribeModel"]
-    },
+    {"name": "AudioCohereASRModel", "variants": ["darwin", "linux-source", "linux-cuda-prebuilt"], "role": "model-runtime", "manifestType": "regular", "owner": "AudioCohereASRModel", "purpose": "Cohere Transcribe 2 FastConformer, decoder, and alignment heads", "allowedDirect": ["MereRunKVCache", "product:mlx-swift/MLX", "product:mlx-swift/MLXNN"], "allowedTransitive": ["MereRunKVCache", "product:mlx-swift/MLX", "product:mlx-swift/MLXFast", "product:mlx-swift/MLXNN"]},
+    {"name": "AudioSTT", "variants": ["darwin", "linux-source", "linux-cuda-prebuilt"], "role": "public-library", "manifestType": "regular", "owner": "speech", "purpose": "Speech recognition orchestration and compatibility facade", "allowedDirect": ["AudioCohereASRModel", "MereRunEnvironment", "AudioWhistleModel", "AudioCodecs", "AudioCore", "AudioParakeetModel", "AudioQwen3ASRModel", "AudioSortformer", "MereRunCore", "MereRunExecution", "product:mlx-swift/MLX", "product:mlx-swift/MLXFast", "product:mlx-swift/MLXNN", "product:mlx-swift/MLXRandom", "product:swift-transformers/Transformers", "AudioNemotronTranscribeModel", "MediaIO", "AudioSOVTranscribeModel", "product:swift-crypto/Crypto"], "allowedTransitive": ["AudioCohereASRModel", "AudioCodecs", "AudioCore", "AudioDrama3Model", "AudioHaruModel", "AudioNemotronTranscribeModel", "AudioParakeetModel", "AudioQwen3ASRModel", "AudioSOVTranscribeModel", "AudioSortformer", "AudioWhistleModel", "CMereRunJPEG", "MediaIO", "MereRunAudioModels", "MereRunContract", "MereRunCore", "MereRunD1Model", "MereRunDecode", "MereRunEnvironment", "MereRunExecution", "MereRunFlintModel", "MereRunModelIDs", "MereRunNemoChonkModel", "MereRunGLiNERModel", "MereRunGemmaModel", "MereRunH3Model", "MereRunImageModels", "MereRunInkling2Model", "MereRunLFM3Model", "MereRunKVCache", "MereRunKolibriModel", "MereRunLTXModel", "MereRunLagunaModel", "MereRunLayaModel", "MereRunModelKit", "MereRunNemotronBoltModel", "MereRunQwenModel", "MereRunTensor", "MereRunTextEncoder", "llama", "product:mlx-swift/MLX", "product:mlx-swift/MLXFFT", "product:mlx-swift/MLXFast", "product:mlx-swift/MLXNN", "product:mlx-swift/MLXOptimizers", "product:mlx-swift/MLXRandom", "product:swift-crypto/Crypto", "product:swift-transformers/Transformers"]},
     {
       "name": "AudioSortformer",
       "variants": ["darwin", "linux-source", "linux-cuda-prebuilt"],
@@ -186,28 +230,10 @@
       "owner": "AudioSortformer",
       "purpose": "Speaker diarization model computation",
       "allowedDirect": ["MereRunModelKit", "product:mlx-swift/MLX", "product:mlx-swift/MLXNN"],
-      "allowedTransitive": ["MereRunModelKit", "product:mlx-swift/MLX", "product:mlx-swift/MLXNN", "product:swift-crypto/Crypto"]
+      "allowedTransitive": ["MereRunModelIDs", "MereRunModelKit", "product:mlx-swift/MLX", "product:mlx-swift/MLXNN", "product:swift-crypto/Crypto"]
     },
-    {
-      "name": "AudioTTS",
-      "variants": ["darwin", "linux-source", "linux-cuda-prebuilt"],
-      "role": "public-library",
-      "manifestType": "regular",
-      "owner": "speech",
-      "purpose": "Speech synthesis orchestration and compatibility facade",
-      "allowedDirect": ["AudioBreezeTTSModel", "AudioCodecs", "AudioCore", "AudioQwen3TTSModel", "MereRunCore", "MereRunExecution", "product:mlx-swift/MLX", "product:mlx-swift/MLXFast", "product:mlx-swift/MLXNN", "product:mlx-swift/MLXRandom", "product:swift-transformers/Transformers", "AudioDrama3Model", "AudioPhononModel"],
-      "allowedTransitive": ["MereRunSheetSageModel", "MereRunKolibriModel", "AudioBreezeTTSModel", "AudioCodecs", "AudioCore", "AudioQwen3ASRModel", "AudioQwen3TTSModel", "COnnxRuntimeCoreML", "MediaIO", "MereRunAudioModels", "MereRunContract", "MereRunCore", "MereRunDecode", "MereRunExecution", "MereRunGLiNERModel", "MereRunGemmaModel", "MereRunH3Model", "MereRunImageModels", "MereRunKVCache", "MereRunLTXModel", "MereRunLagunaModel", "MereRunLayaModel", "MereRunD1Model", "MereRunModelKit", "MereRunQwenModel", "MereRunTensor", "MereRunTextEncoder", "llama", "magentart", "product:mlx-swift/MLX", "product:mlx-swift/MLXFFT", "product:mlx-swift/MLXFast", "product:mlx-swift/MLXNN", "product:mlx-swift/MLXOptimizers", "product:mlx-swift/MLXRandom", "product:swift-crypto/Crypto", "product:swift-onnxruntime/CONNXRuntime", "product:swift-transformers/Tokenizers", "product:swift-transformers/Transformers", "AudioDrama3Model", "AudioPhononModel", "MereRunCoreMLModel", "MereRunNemotronBoltModel", "MereRunFlintModel", "MereRunUnlimitedOCRModel", "CMereRunJPEG", "MereRunInkling2Model"]
-    },
-    {
-      "name": "AudioTTSTests",
-      "variants": ["darwin", "linux-source", "linux-cuda-prebuilt"],
-      "role": "test-target",
-      "manifestType": "test",
-      "owner": "testing",
-      "purpose": "Regression coverage for AudioTTS, MereRunMLXTestSupport",
-      "allowedDirect": ["MereRunAdmission", "AudioTTS", "MereRunMLXTestSupport"],
-      "allowedTransitive": ["MereRunSheetSageModel", "MereRunAdmission", "MereRunKolibriModel", "AudioBreezeTTSModel", "AudioCodecs", "AudioCore", "AudioQwen3ASRModel", "AudioQwen3TTSModel", "AudioTTS", "COnnxRuntimeCoreML", "MediaIO", "MereRunAudioModels", "MereRunContract", "MereRunCore", "MereRunDecode", "MereRunExecution", "MereRunGLiNERModel", "MereRunGemmaModel", "MereRunH3Model", "MereRunImageModels", "MereRunKVCache", "MereRunLTXModel", "MereRunLagunaModel", "MereRunLayaModel", "MereRunD1Model", "MereRunMLXTestSupport", "MereRunModelKit", "MereRunQwenModel", "MereRunTensor", "MereRunTextEncoder", "llama", "magentart", "product:mlx-swift/MLX", "product:mlx-swift/MLXFFT", "product:mlx-swift/MLXFast", "product:mlx-swift/MLXNN", "product:mlx-swift/MLXOptimizers", "product:mlx-swift/MLXRandom", "product:swift-crypto/Crypto", "product:swift-onnxruntime/CONNXRuntime", "product:swift-transformers/Tokenizers", "product:swift-transformers/Transformers", "AudioDrama3Model", "AudioPhononModel", "MereRunCoreMLModel", "MereRunNemotronBoltModel", "MereRunFlintModel", "MereRunUnlimitedOCRModel", "CMereRunJPEG", "MereRunInkling2Model"]
-    },
+    {"name": "AudioTTS", "variants": ["darwin", "linux-source", "linux-cuda-prebuilt"], "role": "public-library", "manifestType": "regular", "owner": "speech", "purpose": "Speech synthesis orchestration and compatibility facade", "allowedDirect": ["MereRunEnvironment", "AudioBreezeTTSModel", "AudioCodecs", "AudioCore", "AudioQwen3TTSModel", "MereRunCore", "MereRunExecution", "product:mlx-swift/MLX", "product:mlx-swift/MLXFast", "product:mlx-swift/MLXNN", "product:mlx-swift/MLXRandom", "product:swift-transformers/Transformers", "AudioDrama3Model", "AudioPhononModel"], "allowedTransitive": ["AudioBreezeTTSModel", "AudioCodecs", "AudioCore", "AudioDrama3Model", "AudioHaruModel", "AudioSOVTranscribeModel", "AudioPhononModel", "AudioQwen3TTSModel", "CMereRunJPEG", "MediaIO", "MereRunAudioModels", "MereRunContract", "MereRunCore", "MereRunD1Model", "MereRunDecode", "MereRunEnvironment", "MereRunExecution", "MereRunFlintModel", "MereRunModelIDs", "MereRunNemoChonkModel", "MereRunGLiNERModel", "MereRunGemmaModel", "MereRunH3Model", "MereRunImageModels", "MereRunInkling2Model", "MereRunLFM3Model", "MereRunKVCache", "MereRunKolibriModel", "MereRunLTXModel", "MereRunLagunaModel", "MereRunLayaModel", "MereRunModelKit", "MereRunNemotronBoltModel", "MereRunQwenModel", "MereRunTensor", "MereRunTextEncoder", "llama", "product:mlx-swift/MLX", "product:mlx-swift/MLXFFT", "product:mlx-swift/MLXFast", "product:mlx-swift/MLXNN", "product:mlx-swift/MLXOptimizers", "product:mlx-swift/MLXRandom", "product:swift-crypto/Crypto", "product:swift-transformers/Tokenizers", "product:swift-transformers/Transformers"]},
+    {"name": "AudioTTSTests", "variants": ["darwin", "linux-source", "linux-cuda-prebuilt"], "role": "test-target", "manifestType": "test", "owner": "testing", "purpose": "Regression coverage for AudioTTS, MereRunMLXTestSupport", "allowedDirect": ["MereRunAdmission", "AudioTTS", "MereRunMLXTestSupport"], "allowedTransitive": ["AudioBreezeTTSModel", "AudioCodecs", "AudioCore", "AudioDrama3Model", "AudioHaruModel", "AudioSOVTranscribeModel", "AudioPhononModel", "AudioQwen3TTSModel", "AudioTTS", "CMereRunJPEG", "MediaIO", "MereRunAdmission", "MereRunAudioModels", "MereRunContract", "MereRunCore", "MereRunD1Model", "MereRunDecode", "MereRunEnvironment", "MereRunExecution", "MereRunFlintModel", "MereRunModelIDs", "MereRunNemoChonkModel", "MereRunGLiNERModel", "MereRunGemmaModel", "MereRunH3Model", "MereRunImageModels", "MereRunInkling2Model", "MereRunLFM3Model", "MereRunKVCache", "MereRunKolibriModel", "MereRunLTXModel", "MereRunLagunaModel", "MereRunLayaModel", "MereRunMLXTestSupport", "MereRunModelKit", "MereRunNemotronBoltModel", "MereRunQwenModel", "MereRunTensor", "MereRunTextEncoder", "llama", "product:mlx-swift/MLX", "product:mlx-swift/MLXFFT", "product:mlx-swift/MLXFast", "product:mlx-swift/MLXNN", "product:mlx-swift/MLXOptimizers", "product:mlx-swift/MLXRandom", "product:swift-crypto/Crypto", "product:swift-transformers/Tokenizers", "product:swift-transformers/Transformers"]},
     {
       "name": "COnnxRuntimeCoreML",
       "variants": ["darwin"],
@@ -236,7 +262,7 @@
       "owner": "testing",
       "purpose": "Regression coverage for MereRunDecode, MereRunGemmaModel, MereRunMLXTestSupport, MereRunTensor, product:mlx-swift/MLX, product:mlx-swift/MLXFast, product:mlx-swift/MLXNN, product:mlx-swift/MLXRandom",
       "allowedDirect": ["MereRunDecode", "MereRunGemmaModel", "MereRunMLXTestSupport", "MereRunTensor", "product:mlx-swift/MLX", "product:mlx-swift/MLXFast", "product:mlx-swift/MLXNN", "product:mlx-swift/MLXRandom"],
-      "allowedTransitive": ["MereRunDecode", "MereRunGemmaModel", "MereRunMLXTestSupport", "MereRunModelKit", "MereRunTensor", "product:mlx-swift/MLX", "product:mlx-swift/MLXFast", "product:mlx-swift/MLXNN", "product:mlx-swift/MLXRandom", "product:swift-crypto/Crypto"]
+      "allowedTransitive": ["MereRunEnvironment", "MereRunDecode", "MereRunGemmaModel", "MereRunMLXTestSupport", "MereRunModelIDs", "MereRunModelKit", "MereRunTensor", "product:mlx-swift/MLX", "product:mlx-swift/MLXFast", "product:mlx-swift/MLXNN", "product:mlx-swift/MLXRandom", "product:swift-crypto/Crypto"]
     },
     {
       "name": "H3RuntimeTests",
@@ -246,7 +272,7 @@
       "owner": "testing",
       "purpose": "Regression coverage for MereRunAudioModels, MereRunH3Model, MereRunMLXTestSupport, MereRunTensor, product:mlx-swift/MLX, product:mlx-swift/MLXFast, product:mlx-swift/MLXNN, product:mlx-swift/MLXRandom",
       "allowedDirect": ["MereRunAudioModels", "MereRunH3Model", "MereRunMLXTestSupport", "MereRunTensor", "product:mlx-swift/MLX", "product:mlx-swift/MLXFast", "product:mlx-swift/MLXNN", "product:mlx-swift/MLXRandom"],
-      "allowedTransitive": ["MereRunAudioModels", "MereRunH3Model", "MereRunMLXTestSupport", "MereRunModelKit", "MereRunTensor", "product:mlx-swift/MLX", "product:mlx-swift/MLXFast", "product:mlx-swift/MLXNN", "product:mlx-swift/MLXRandom", "product:swift-crypto/Crypto"]
+      "allowedTransitive": ["MereRunEnvironment", "MereRunAudioModels", "MereRunH3Model", "MereRunMLXTestSupport", "MereRunModelIDs", "MereRunModelKit", "MereRunTensor", "product:mlx-swift/MLX", "product:mlx-swift/MLXFast", "product:mlx-swift/MLXNN", "product:mlx-swift/MLXRandom", "product:swift-crypto/Crypto"]
     },
     {
       "name": "ImageRuntimeTests",
@@ -256,7 +282,7 @@
       "owner": "testing",
       "purpose": "Regression coverage for MereRunImageModels, MereRunMLXTestSupport, MereRunTensor, MereRunTextEncoder, product:mlx-swift/MLXRandom",
       "allowedDirect": ["MereRunImageModels", "MereRunMLXTestSupport", "MereRunTensor", "MereRunTextEncoder", "product:mlx-swift/MLXRandom"],
-      "allowedTransitive": ["MereRunImageModels", "MereRunKVCache", "MereRunMLXTestSupport", "MereRunModelKit", "MereRunTensor", "MereRunTextEncoder", "product:mlx-swift/MLX", "product:mlx-swift/MLXFast", "product:mlx-swift/MLXNN", "product:mlx-swift/MLXRandom", "product:swift-crypto/Crypto"]
+      "allowedTransitive": ["MereRunEnvironment", "MereRunImageModels", "MereRunKVCache", "MereRunMLXTestSupport", "MereRunModelIDs", "MereRunModelKit", "MereRunTensor", "MereRunTextEncoder", "product:mlx-swift/MLX", "product:mlx-swift/MLXFast", "product:mlx-swift/MLXNN", "product:mlx-swift/MLXRandom", "product:swift-crypto/Crypto"]
     },
     {
       "name": "LTXRuntimeTests",
@@ -276,7 +302,7 @@
       "owner": "testing",
       "purpose": "Regression coverage for MereRunDecode, MereRunGemmaModel, MereRunLagunaModel, MereRunMLXTestSupport, MereRunTensor, product:mlx-swift/MLX, product:mlx-swift/MLXFast, product:mlx-swift/MLXNN, product:mlx-swift/MLXRandom",
       "allowedDirect": ["MereRunDecode", "MereRunGemmaModel", "MereRunLagunaModel", "MereRunMLXTestSupport", "MereRunTensor", "product:mlx-swift/MLX", "product:mlx-swift/MLXFast", "product:mlx-swift/MLXNN", "product:mlx-swift/MLXRandom"],
-      "allowedTransitive": ["MereRunDecode", "MereRunGemmaModel", "MereRunLagunaModel", "MereRunMLXTestSupport", "MereRunModelKit", "MereRunTensor", "product:mlx-swift/MLX", "product:mlx-swift/MLXFast", "product:mlx-swift/MLXNN", "product:mlx-swift/MLXRandom", "product:swift-crypto/Crypto"]
+      "allowedTransitive": ["MereRunEnvironment", "MereRunDecode", "MereRunGemmaModel", "MereRunLagunaModel", "MereRunMLXTestSupport", "MereRunModelIDs", "MereRunModelKit", "MereRunTensor", "product:mlx-swift/MLX", "product:mlx-swift/MLXFast", "product:mlx-swift/MLXNN", "product:mlx-swift/MLXRandom", "product:swift-crypto/Crypto"]
     },
     {
       "name": "MediaIO",
@@ -328,7 +354,7 @@
       "owner": "studio",
       "purpose": "macOS Studio application entry point",
       "allowedDirect": ["MereRunContract", "StudioKit", "StudioUI", "product:Sparkle/Sparkle"],
-      "allowedTransitive": ["MereRunContract", "StudioKit", "StudioUI", "product:Sparkle/Sparkle"]
+      "allowedTransitive": ["MereRunContract", "MereRunModelIDs", "StudioKit", "StudioUI", "product:Sparkle/Sparkle"]
     },
     {
       "name": "MereRunAppTests",
@@ -338,7 +364,7 @@
       "owner": "testing",
       "purpose": "Regression coverage for MereRunApp, MereRunContract",
       "allowedDirect": ["MereRunApp", "MereRunContract"],
-      "allowedTransitive": ["MereRunApp", "MereRunContract", "StudioKit", "StudioUI", "product:Sparkle/Sparkle"]
+      "allowedTransitive": ["MereRunApp", "MereRunContract", "MereRunModelIDs", "StudioKit", "StudioUI", "product:Sparkle/Sparkle"]
     },
     {
       "name": "MereRunAudioModels",
@@ -350,26 +376,9 @@
       "allowedDirect": ["product:mlx-swift/MLX", "product:mlx-swift/MLXFast", "product:mlx-swift/MLXNN", "product:mlx-swift/MLXRandom"],
       "allowedTransitive": ["product:mlx-swift/MLX", "product:mlx-swift/MLXFast", "product:mlx-swift/MLXNN", "product:mlx-swift/MLXRandom"]
     },
-    {
-      "name": "MereRunCLI",
-      "variants": ["darwin", "linux-source", "linux-cuda-prebuilt"],
-      "role": "executable-entry-point",
-      "manifestType": "executable",
-      "owner": "cli",
-      "purpose": "Public CLI parsing, transport, and presentation",
-      "allowedDirect": ["AudioCodecs", "AudioCore", "AudioSTT", "AudioTTS", "MediaIO", "MereRunAdmission", "MereRunContract", "MereRunCore", "MereRunEvaluation", "MereRunExecution", "MereRunRelayKit", "MereRunResidency", "product:hummingbird/Hummingbird", "product:swift-argument-parser/ArgumentParser", "product:swift-crypto/Crypto"],
-      "allowedTransitive": ["MereRunSheetSageModel", "AudioWhistleModel", "MereRunKolibriModel", "AudioBreezeTTSModel", "AudioCodecs", "AudioCore", "AudioParakeetModel", "AudioQwen3ASRModel", "AudioQwen3TTSModel", "AudioSTT", "AudioSortformer", "AudioTTS", "COnnxRuntimeCoreML", "MediaIO", "MereRunAdmission", "MereRunAudioModels", "MereRunContract", "MereRunCore", "MereRunDecode", "MereRunEvaluation", "MereRunExecution", "MereRunGLiNERModel", "MereRunGemmaModel", "MereRunH3Model", "MereRunImageModels", "MereRunKVCache", "MereRunLTXModel", "MereRunLagunaModel", "MereRunLayaModel", "MereRunD1Model", "MereRunModelKit", "MereRunQwenModel", "MereRunRelayKit", "MereRunResidency", "MereRunTensor", "MereRunTextEncoder", "llama", "magentart", "product:hummingbird/Hummingbird", "product:mlx-swift/MLX", "product:mlx-swift/MLXFFT", "product:mlx-swift/MLXFast", "product:mlx-swift/MLXNN", "product:mlx-swift/MLXOptimizers", "product:mlx-swift/MLXRandom", "product:swift-argument-parser/ArgumentParser", "product:swift-crypto/Crypto", "product:swift-onnxruntime/CONNXRuntime", "product:swift-transformers/Tokenizers", "product:swift-transformers/Transformers", "AudioDrama3Model", "AudioPhononModel", "MereRunCoreMLModel", "MereRunNemotronBoltModel", "MereRunFlintModel", "AudioNemotronTranscribeModel", "MereRunUnlimitedOCRModel", "CMereRunJPEG", "MereRunInkling2Model", "AudioSOVTranscribeModel"]
-    },
-    {
-      "name": "MereRunCLITests",
-      "variants": ["darwin", "linux-source", "linux-cuda-prebuilt"],
-      "role": "test-target",
-      "manifestType": "test",
-      "owner": "testing",
-      "purpose": "CLI and serving integration regressions; MLX test-resource initialization",
-      "allowedDirect": ["AudioCore", "MediaIO", "MereRunCLI", "MereRunEvaluation", "MereRunMLXTestSupport"],
-      "allowedTransitive": ["MereRunSheetSageModel", "AudioWhistleModel", "MereRunKolibriModel", "AudioBreezeTTSModel", "AudioCodecs", "AudioCore", "AudioParakeetModel", "AudioQwen3ASRModel", "AudioQwen3TTSModel", "AudioSTT", "AudioSortformer", "AudioTTS", "COnnxRuntimeCoreML", "MediaIO", "MereRunAdmission", "MereRunAudioModels", "MereRunCLI", "MereRunContract", "MereRunCore", "MereRunDecode", "MereRunEvaluation", "MereRunExecution", "MereRunGLiNERModel", "MereRunGemmaModel", "MereRunH3Model", "MereRunImageModels", "MereRunKVCache", "MereRunLTXModel", "MereRunLagunaModel", "MereRunLayaModel", "MereRunD1Model", "MereRunMLXTestSupport", "MereRunModelKit", "MereRunQwenModel", "MereRunRelayKit", "MereRunResidency", "MereRunTensor", "MereRunTextEncoder", "llama", "magentart", "product:hummingbird/Hummingbird", "product:mlx-swift/MLX", "product:mlx-swift/MLXFFT", "product:mlx-swift/MLXFast", "product:mlx-swift/MLXNN", "product:mlx-swift/MLXOptimizers", "product:mlx-swift/MLXRandom", "product:swift-argument-parser/ArgumentParser", "product:swift-crypto/Crypto", "product:swift-onnxruntime/CONNXRuntime", "product:swift-transformers/Tokenizers", "product:swift-transformers/Transformers", "AudioDrama3Model", "AudioPhononModel", "MereRunCoreMLModel", "MereRunNemotronBoltModel", "MereRunFlintModel", "AudioNemotronTranscribeModel", "MereRunUnlimitedOCRModel", "CMereRunJPEG", "MereRunInkling2Model", "AudioSOVTranscribeModel"]
-    },
+    {"name": "MereRunCLI", "variants": ["darwin", "linux-source", "linux-cuda-prebuilt"], "role": "executable-entry-point", "manifestType": "executable", "owner": "cli", "purpose": "Public CLI parsing, transport, and presentation", "allowedDirect": ["AudioDialogDCNModel", "AudioFishRealtimeModel", "MereRunMingModel", "AudioCodecs", "AudioCore", "AudioSTT", "AudioTTS", "MediaIO", "MereRun3D", "MereRunAdmission", "MereRunContract", "MereRunCore", "MereRunEnvironment", "MereRunEvaluation", "MereRunExecution", "MereRunGeo", "MereRunMusic", "MereRunRelayKit", "MereRunResidency", "MereRunTextUtilities", "MereRunVideo", "MereRunVision", "product:hummingbird/Hummingbird", "product:swift-argument-parser/ArgumentParser", "product:swift-crypto/Crypto"], "allowedTransitive": ["AudioDialogDCNModel", "MereRunMingModel", "MereRunModelIDs", "product:swift-transformers/Hub", "AudioCohereASRModel", "AudioBreezeTTSModel", "AudioCodecs", "AudioCore", "AudioDrama3Model", "AudioFishRealtimeModel", "AudioHaruModel", "AudioNemotronTranscribeModel", "AudioParakeetModel", "AudioPhononModel", "AudioQwen3ASRModel", "AudioQwen3TTSModel", "AudioSOVTranscribeModel", "AudioSTT", "AudioSortformer", "AudioTTS", "AudioWhistleModel", "CMereRunJPEG", "COnnxRuntimeCoreML", "MediaIO", "MereRun3D", "MereRunAdmission", "MereRunAudioModels", "MereRunContract", "MereRunCore", "MereRunCoreMLModel", "MereRunD1Model", "MereRunDecode", "MereRunEnvironment", "MereRunEvaluation", "MereRunExecution", "MereRunFlintModel", "MereRunGLiNERModel", "MereRunGemmaModel", "MereRunGeo", "MereRunH3Model", "MereRunImageModels", "MereRunInkling2Model", "MereRunLFM3Model", "MereRunKVCache", "MereRunKolibriModel", "MereRunLTXModel", "MereRunLagunaModel", "MereRunLayaModel", "MereRunModelKit", "MereRunMusic", "MereRunNemoChonkModel", "MereRunNemotronBoltModel", "MereRunQwenModel", "MereRunRelayKit", "MereRunResidency", "MereRunSheetSageModel", "MereRunTensor", "MereRunTextEncoder", "MereRunTextUtilities", "MereRunUnlimitedOCRModel", "MereRunUnlimitedSVGModel", "MereRunVideo", "MereRunVision", "llama", "CMereRunMagenta", "product:hummingbird/Hummingbird", "product:mlx-swift/MLX", "product:mlx-swift/MLXFFT", "product:mlx-swift/MLXFast", "product:mlx-swift/MLXNN", "product:mlx-swift/MLXOptimizers", "product:mlx-swift/MLXRandom", "product:swift-argument-parser/ArgumentParser", "product:swift-crypto/Crypto", "product:swift-onnxruntime/CONNXRuntime", "product:swift-transformers/Tokenizers", "product:swift-transformers/Transformers"]},
+    {"name": "MereRunCLITests", "variants": ["darwin", "linux-source", "linux-cuda-prebuilt"], "role": "test-target", "manifestType": "test", "owner": "testing", "purpose": "CLI and serving integration regressions; MLX test-resource initialization", "allowedDirect": ["AudioDialogDCNModel", "AudioFishRealtimeModel", "AudioCore", "MediaIO", "MereRun3D", "MereRunCLI", "MereRunEvaluation", "MereRunGeo", "MereRunMLXTestSupport", "MereRunMusic", "MereRunTextUtilities", "MereRunVideo", "MereRunVision"], "allowedTransitive": ["AudioDialogDCNModel", "MereRunMingModel", "MereRunModelIDs", "product:swift-transformers/Hub", "AudioCohereASRModel", "AudioBreezeTTSModel", "AudioCodecs", "AudioCore", "AudioDrama3Model", "AudioFishRealtimeModel", "AudioHaruModel", "AudioNemotronTranscribeModel", "AudioParakeetModel", "AudioPhononModel", "AudioQwen3ASRModel", "AudioQwen3TTSModel", "AudioSOVTranscribeModel", "AudioSTT", "AudioSortformer", "AudioTTS", "AudioWhistleModel", "CMereRunJPEG", "COnnxRuntimeCoreML", "MediaIO", "MereRun3D", "MereRunAdmission", "MereRunAudioModels", "MereRunCLI", "MereRunContract", "MereRunCore", "MereRunCoreMLModel", "MereRunD1Model", "MereRunDecode", "MereRunEnvironment", "MereRunEvaluation", "MereRunExecution", "MereRunFlintModel", "MereRunGLiNERModel", "MereRunGemmaModel", "MereRunGeo", "MereRunH3Model", "MereRunImageModels", "MereRunInkling2Model", "MereRunLFM3Model", "MereRunKVCache", "MereRunKolibriModel", "MereRunLTXModel", "MereRunLagunaModel", "MereRunLayaModel", "MereRunMLXTestSupport", "MereRunModelKit", "MereRunMusic", "MereRunNemoChonkModel", "MereRunNemotronBoltModel", "MereRunQwenModel", "MereRunRelayKit", "MereRunResidency", "MereRunSheetSageModel", "MereRunTensor", "MereRunTextEncoder", "MereRunTextUtilities", "MereRunUnlimitedOCRModel", "MereRunUnlimitedSVGModel", "MereRunVideo", "MereRunVision", "llama", "CMereRunMagenta", "product:hummingbird/Hummingbird", "product:mlx-swift/MLX", "product:mlx-swift/MLXFFT", "product:mlx-swift/MLXFast", "product:mlx-swift/MLXNN", "product:mlx-swift/MLXOptimizers", "product:mlx-swift/MLXRandom", "product:swift-argument-parser/ArgumentParser", "product:swift-crypto/Crypto", "product:swift-onnxruntime/CONNXRuntime", "product:swift-transformers/Tokenizers", "product:swift-transformers/Transformers"]},
+    {"name": "MereRunEnvironment", "variants": ["darwin", "linux-source", "linux-cuda-prebuilt"], "role": "internal-operation", "manifestType": "regular", "owner": "environment", "purpose": "Shared parsing of MERERUN_* on/off switches", "allowedDirect": [], "allowedTransitive": []},
     {
       "name": "MereRunContract",
       "variants": ["darwin", "linux-source", "linux-cuda-prebuilt"],
@@ -377,9 +386,10 @@
       "manifestType": "regular",
       "owner": "contract",
       "purpose": "Portable CLI capability and result contracts",
-      "allowedDirect": [],
-      "allowedTransitive": []
+      "allowedDirect": ["MereRunModelIDs"],
+      "allowedTransitive": ["MereRunModelIDs"]
     },
+    {"name": "MereRunEnvironmentTests", "variants": ["darwin", "linux-source", "linux-cuda-prebuilt"], "role": "test-target", "manifestType": "test", "owner": "testing", "purpose": "Shared MERERUN_* switch vocabulary and defaults", "allowedDirect": ["MereRunEnvironment"], "allowedTransitive": ["MereRunEnvironment"]},
     {
       "name": "MereRunContractTests",
       "variants": ["darwin", "linux-source", "linux-cuda-prebuilt"],
@@ -388,28 +398,10 @@
       "owner": "testing",
       "purpose": "Regression coverage for MereRunContract",
       "allowedDirect": ["MereRunContract"],
-      "allowedTransitive": ["MereRunContract"]
+      "allowedTransitive": ["MereRunContract", "MereRunModelIDs"]
     },
-    {
-      "name": "MereRunCore",
-      "variants": ["darwin", "linux-source", "linux-cuda-prebuilt"],
-      "role": "public-library",
-      "manifestType": "regular",
-      "owner": "runtime",
-      "purpose": "Public runtime orchestration and compatibility facade",
-      "allowedDirect": ["MereRunSheetSageModel", "MereRunKolibriModel", "AudioCodecs", "AudioCore", "AudioQwen3ASRModel", "COnnxRuntimeCoreML", "MediaIO", "MereRunAudioModels", "MereRunContract", "MereRunDecode", "MereRunExecution", "MereRunGemmaModel", "MereRunH3Model", "MereRunImageModels", "MereRunKVCache", "MereRunLTXModel", "MereRunLagunaModel", "MereRunGLiNERModel", "MereRunLayaModel", "MereRunD1Model", "MereRunModelKit", "MereRunQwenModel", "MereRunTensor", "MereRunTextEncoder", "llama", "magentart", "product:mlx-swift/MLX", "product:mlx-swift/MLXFFT", "product:mlx-swift/MLXFast", "product:mlx-swift/MLXNN", "product:mlx-swift/MLXOptimizers", "product:mlx-swift/MLXRandom", "product:swift-crypto/Crypto", "product:swift-onnxruntime/CONNXRuntime", "product:swift-transformers/Transformers", "AudioDrama3Model", "MereRunNemotronBoltModel", "MereRunCoreMLModel", "MereRunFlintModel", "MereRunUnlimitedOCRModel", "MereRunInkling2Model"],
-      "allowedTransitive": ["MereRunSheetSageModel", "MereRunKolibriModel", "AudioCodecs", "AudioCore", "AudioQwen3ASRModel", "COnnxRuntimeCoreML", "MediaIO", "MereRunAudioModels", "MereRunContract", "MereRunDecode", "MereRunExecution", "MereRunGemmaModel", "MereRunH3Model", "MereRunImageModels", "MereRunKVCache", "MereRunLTXModel", "MereRunLagunaModel", "MereRunGLiNERModel", "MereRunLayaModel", "MereRunD1Model", "MereRunModelKit", "MereRunQwenModel", "MereRunTensor", "MereRunTextEncoder", "llama", "magentart", "product:mlx-swift/MLX", "product:mlx-swift/MLXFFT", "product:mlx-swift/MLXFast", "product:mlx-swift/MLXNN", "product:mlx-swift/MLXOptimizers", "product:mlx-swift/MLXRandom", "product:swift-crypto/Crypto", "product:swift-onnxruntime/CONNXRuntime", "product:swift-transformers/Transformers", "AudioDrama3Model", "MereRunNemotronBoltModel", "MereRunCoreMLModel", "MereRunFlintModel", "MereRunUnlimitedOCRModel", "CMereRunJPEG", "MereRunInkling2Model"]
-    },
-    {
-      "name": "MereRunCoreTests",
-      "variants": ["darwin", "linux-source", "linux-cuda-prebuilt"],
-      "role": "test-target",
-      "manifestType": "test",
-      "owner": "testing",
-      "purpose": "Regression coverage for AudioCodecs, AudioCore, AudioParakeetModel, AudioQwen3ASRModel, AudioQwen3TTSModel, AudioSTT, AudioSortformer, AudioTTS, MediaIO, MereRunAudioModels, MereRunContract, MereRunCore, MereRunGemmaModel, MereRunH3Model, MereRunImageModels, MereRunLTXModel, MereRunLagunaModel, MereRunMLXTestSupport, MereRunQwenModel, MereRunTensor, MereRunTextEncoder, product:swift-crypto/Crypto, product:swift-jinja/Jinja",
-      "allowedDirect": ["MereRunSheetSageModel", "MereRunAdmission", "AudioCodecs", "AudioCore", "AudioParakeetModel", "AudioQwen3ASRModel", "AudioQwen3TTSModel", "AudioSTT", "AudioSortformer", "AudioTTS", "MediaIO", "MereRunAudioModels", "MereRunContract", "MereRunCore", "MereRunGemmaModel", "MereRunH3Model", "MereRunImageModels", "MereRunLTXModel", "MereRunLagunaModel", "MereRunGLiNERModel", "MereRunLayaModel", "MereRunD1Model", "MereRunMLXTestSupport", "MereRunQwenModel", "MereRunTensor", "MereRunTextEncoder", "product:swift-crypto/Crypto", "product:swift-jinja/Jinja", "AudioDrama3Model", "MereRunCoreMLModel"],
-      "allowedTransitive": ["MereRunSheetSageModel", "MereRunAdmission", "AudioWhistleModel", "MereRunKolibriModel", "AudioBreezeTTSModel", "AudioCodecs", "AudioCore", "AudioParakeetModel", "AudioQwen3ASRModel", "AudioQwen3TTSModel", "AudioSTT", "AudioSortformer", "AudioTTS", "COnnxRuntimeCoreML", "MediaIO", "MereRunAudioModels", "MereRunContract", "MereRunCore", "MereRunDecode", "MereRunExecution", "MereRunGLiNERModel", "MereRunGemmaModel", "MereRunH3Model", "MereRunImageModels", "MereRunKVCache", "MereRunLTXModel", "MereRunLagunaModel", "MereRunLayaModel", "MereRunD1Model", "MereRunMLXTestSupport", "MereRunModelKit", "MereRunQwenModel", "MereRunTensor", "MereRunTextEncoder", "llama", "magentart", "product:mlx-swift/MLX", "product:mlx-swift/MLXFFT", "product:mlx-swift/MLXFast", "product:mlx-swift/MLXNN", "product:mlx-swift/MLXOptimizers", "product:mlx-swift/MLXRandom", "product:swift-crypto/Crypto", "product:swift-jinja/Jinja", "product:swift-onnxruntime/CONNXRuntime", "product:swift-transformers/Tokenizers", "product:swift-transformers/Transformers", "AudioDrama3Model", "AudioPhononModel", "MereRunCoreMLModel", "MereRunNemotronBoltModel", "MereRunFlintModel", "AudioNemotronTranscribeModel", "MereRunUnlimitedOCRModel", "CMereRunJPEG", "MereRunInkling2Model", "AudioSOVTranscribeModel"]
-    },
+    {"name": "MereRunCore", "variants": ["darwin", "linux-source", "linux-cuda-prebuilt"], "role": "public-library", "manifestType": "regular", "owner": "runtime", "purpose": "Public runtime orchestration and compatibility facade", "allowedDirect": ["AudioCodecs", "AudioDrama3Model", "AudioHaruModel", "AudioSOVTranscribeModel", "MediaIO", "MereRunAudioModels", "MereRunContract", "MereRunD1Model", "MereRunDecode", "MereRunEnvironment", "MereRunExecution", "MereRunFlintModel", "MereRunNemoChonkModel", "MereRunGLiNERModel", "MereRunGemmaModel", "MereRunH3Model", "MereRunImageModels", "MereRunInkling2Model", "MereRunLFM3Model", "MereRunKVCache", "MereRunKolibriModel", "MereRunLTXModel", "MereRunLagunaModel", "MereRunLayaModel", "MereRunModelKit", "MereRunNemotronBoltModel", "MereRunQwenModel", "MereRunTensor", "MereRunTextEncoder", "llama", "product:mlx-swift/MLX", "product:mlx-swift/MLXFFT", "product:mlx-swift/MLXFast", "product:mlx-swift/MLXNN", "product:mlx-swift/MLXOptimizers", "product:mlx-swift/MLXRandom", "product:swift-crypto/Crypto", "product:swift-transformers/Transformers"], "allowedTransitive": ["AudioCodecs", "AudioDrama3Model", "AudioHaruModel", "AudioSOVTranscribeModel", "CMereRunJPEG", "MediaIO", "MereRunAudioModels", "MereRunContract", "MereRunD1Model", "MereRunDecode", "MereRunEnvironment", "MereRunExecution", "MereRunFlintModel", "MereRunModelIDs", "MereRunNemoChonkModel", "MereRunGLiNERModel", "MereRunGemmaModel", "MereRunH3Model", "MereRunImageModels", "MereRunInkling2Model", "MereRunLFM3Model", "MereRunKVCache", "MereRunKolibriModel", "MereRunLTXModel", "MereRunLagunaModel", "MereRunLayaModel", "MereRunModelKit", "MereRunNemotronBoltModel", "MereRunQwenModel", "MereRunTensor", "MereRunTextEncoder", "llama", "product:mlx-swift/MLX", "product:mlx-swift/MLXFFT", "product:mlx-swift/MLXFast", "product:mlx-swift/MLXNN", "product:mlx-swift/MLXOptimizers", "product:mlx-swift/MLXRandom", "product:swift-crypto/Crypto", "product:swift-transformers/Transformers"]},
+    {"name": "MereRunCoreTests", "variants": ["darwin", "linux-source", "linux-cuda-prebuilt"], "role": "test-target", "manifestType": "test", "owner": "testing", "purpose": "Regression coverage for AudioCodecs, AudioCore, AudioParakeetModel, AudioQwen3ASRModel, AudioQwen3TTSModel, AudioSTT, AudioSortformer, AudioTTS, MediaIO, MereRunAudioModels, MereRunContract, MereRunCore, MereRunGemmaModel, MereRunH3Model, MereRunImageModels, MereRunLTXModel, MereRunLagunaModel, MereRunMLXTestSupport, MereRunQwenModel, MereRunTensor, MereRunTextEncoder, product:swift-crypto/Crypto, product:swift-jinja/Jinja", "allowedDirect": ["AudioCodecs", "AudioCore", "AudioDrama3Model", "AudioParakeetModel", "AudioQwen3ASRModel", "AudioQwen3TTSModel", "AudioSTT", "AudioSortformer", "AudioTTS", "MediaIO", "MereRun3D", "MereRunAdmission", "MereRunAudioModels", "MereRunContract", "MereRunCore", "MereRunCoreMLModel", "MereRunD1Model", "MereRunGLiNERModel", "MereRunGemmaModel", "MereRunGeo", "MereRunH3Model", "MereRunImageModels", "MereRunLTXModel", "MereRunLagunaModel", "MereRunLayaModel", "MereRunMLXTestSupport", "MereRunMusic", "MereRunQwenModel", "MereRunSheetSageModel", "MereRunTensor", "MereRunTextEncoder", "MereRunTextUtilities", "MereRunVideo", "MereRunVision", "product:swift-crypto/Crypto", "product:swift-jinja/Jinja"], "allowedTransitive": ["AudioCohereASRModel", "AudioBreezeTTSModel", "AudioCodecs", "AudioCore", "AudioDrama3Model", "AudioHaruModel", "AudioNemotronTranscribeModel", "AudioParakeetModel", "AudioPhononModel", "AudioQwen3ASRModel", "AudioQwen3TTSModel", "AudioSOVTranscribeModel", "AudioSTT", "AudioSortformer", "AudioTTS", "AudioWhistleModel", "CMereRunJPEG", "COnnxRuntimeCoreML", "MediaIO", "MereRun3D", "MereRunAdmission", "MereRunAudioModels", "MereRunContract", "MereRunCore", "MereRunCoreMLModel", "MereRunD1Model", "MereRunDecode", "MereRunEnvironment", "MereRunExecution", "MereRunFlintModel", "MereRunModelIDs", "MereRunNemoChonkModel", "MereRunGLiNERModel", "MereRunGemmaModel", "MereRunGeo", "MereRunH3Model", "MereRunImageModels", "MereRunInkling2Model", "MereRunLFM3Model", "MereRunKVCache", "MereRunKolibriModel", "MereRunLTXModel", "MereRunLagunaModel", "MereRunLayaModel", "MereRunMLXTestSupport", "MereRunModelKit", "MereRunMusic", "MereRunNemotronBoltModel", "MereRunQwenModel", "MereRunSheetSageModel", "MereRunTensor", "MereRunTextEncoder", "MereRunTextUtilities", "MereRunUnlimitedOCRModel", "MereRunUnlimitedSVGModel", "MereRunVideo", "MereRunVision", "llama", "CMereRunMagenta", "product:mlx-swift/MLX", "product:mlx-swift/MLXFFT", "product:mlx-swift/MLXFast", "product:mlx-swift/MLXNN", "product:mlx-swift/MLXOptimizers", "product:mlx-swift/MLXRandom", "product:swift-crypto/Crypto", "product:swift-jinja/Jinja", "product:swift-onnxruntime/CONNXRuntime", "product:swift-transformers/Tokenizers", "product:swift-transformers/Transformers"]},
     {
       "name": "MereRunDecode",
       "variants": ["darwin", "linux-source", "linux-cuda-prebuilt"],
@@ -467,8 +459,8 @@
       "manifestType": "regular",
       "owner": "MereRunGemmaModel",
       "purpose": "Gemma text and vision computation",
-      "allowedDirect": ["MereRunDecode", "MereRunTensor", "product:mlx-swift/MLX", "product:mlx-swift/MLXFast", "product:mlx-swift/MLXNN", "product:mlx-swift/MLXRandom"],
-      "allowedTransitive": ["MereRunDecode", "MereRunModelKit", "MereRunTensor", "product:mlx-swift/MLX", "product:mlx-swift/MLXFast", "product:mlx-swift/MLXNN", "product:mlx-swift/MLXRandom", "product:swift-crypto/Crypto"]
+      "allowedDirect": ["MereRunEnvironment", "MereRunDecode", "MereRunTensor", "product:mlx-swift/MLX", "product:mlx-swift/MLXFast", "product:mlx-swift/MLXNN", "product:mlx-swift/MLXRandom"],
+      "allowedTransitive": ["MereRunEnvironment", "MereRunDecode", "MereRunModelIDs", "MereRunModelKit", "MereRunTensor", "product:mlx-swift/MLX", "product:mlx-swift/MLXFast", "product:mlx-swift/MLXNN", "product:mlx-swift/MLXRandom", "product:swift-crypto/Crypto"]
     },
     {
       "name": "MereRunH3Model",
@@ -478,7 +470,7 @@
       "owner": "MereRunH3Model",
       "purpose": "H3 transformer and VAE computation",
       "allowedDirect": ["MereRunAudioModels", "MereRunTensor", "product:mlx-swift/MLX", "product:mlx-swift/MLXFast", "product:mlx-swift/MLXNN", "product:mlx-swift/MLXRandom"],
-      "allowedTransitive": ["MereRunAudioModels", "MereRunModelKit", "MereRunTensor", "product:mlx-swift/MLX", "product:mlx-swift/MLXFast", "product:mlx-swift/MLXNN", "product:mlx-swift/MLXRandom", "product:swift-crypto/Crypto"]
+      "allowedTransitive": ["MereRunEnvironment", "MereRunAudioModels", "MereRunModelIDs", "MereRunModelKit", "MereRunTensor", "product:mlx-swift/MLX", "product:mlx-swift/MLXFast", "product:mlx-swift/MLXNN", "product:mlx-swift/MLXRandom", "product:swift-crypto/Crypto"]
     },
     {
       "name": "MereRunImageModels",
@@ -487,8 +479,8 @@
       "manifestType": "regular",
       "owner": "MereRunImageModels",
       "purpose": "Image model computation",
-      "allowedDirect": ["MereRunTensor", "product:mlx-swift/MLX", "product:mlx-swift/MLXFast", "product:mlx-swift/MLXNN", "product:mlx-swift/MLXRandom"],
-      "allowedTransitive": ["MereRunModelKit", "MereRunTensor", "product:mlx-swift/MLX", "product:mlx-swift/MLXFast", "product:mlx-swift/MLXNN", "product:mlx-swift/MLXRandom", "product:swift-crypto/Crypto"]
+      "allowedDirect": ["MereRunEnvironment", "MereRunTensor", "product:mlx-swift/MLX", "product:mlx-swift/MLXFast", "product:mlx-swift/MLXNN", "product:mlx-swift/MLXRandom"],
+      "allowedTransitive": ["MereRunEnvironment", "MereRunModelIDs", "MereRunModelKit", "MereRunTensor", "product:mlx-swift/MLX", "product:mlx-swift/MLXFast", "product:mlx-swift/MLXNN", "product:mlx-swift/MLXRandom", "product:swift-crypto/Crypto"]
     },
     {
       "name": "MereRunKVCache",
@@ -517,8 +509,8 @@
       "manifestType": "regular",
       "owner": "MereRunLagunaModel",
       "purpose": "Laguna text computation",
-      "allowedDirect": ["MereRunDecode", "MereRunGemmaModel", "MereRunTensor", "product:mlx-swift/MLX", "product:mlx-swift/MLXFast", "product:mlx-swift/MLXNN", "product:mlx-swift/MLXRandom"],
-      "allowedTransitive": ["MereRunDecode", "MereRunGemmaModel", "MereRunModelKit", "MereRunTensor", "product:mlx-swift/MLX", "product:mlx-swift/MLXFast", "product:mlx-swift/MLXNN", "product:mlx-swift/MLXRandom", "product:swift-crypto/Crypto"]
+      "allowedDirect": ["MereRunEnvironment", "MereRunDecode", "MereRunGemmaModel", "MereRunTensor", "product:mlx-swift/MLX", "product:mlx-swift/MLXFast", "product:mlx-swift/MLXNN", "product:mlx-swift/MLXRandom"],
+      "allowedTransitive": ["MereRunEnvironment", "MereRunDecode", "MereRunGemmaModel", "MereRunModelIDs", "MereRunModelKit", "MereRunTensor", "product:mlx-swift/MLX", "product:mlx-swift/MLXFast", "product:mlx-swift/MLXNN", "product:mlx-swift/MLXRandom", "product:swift-crypto/Crypto"]
     },
     {
       "name": "MereRunMLXTestSupport",
@@ -531,14 +523,24 @@
       "allowedTransitive": ["product:mlx-swift/MLX"]
     },
     {
+      "name": "MereRunModelIDs",
+      "variants": ["darwin", "linux-source", "linux-cuda-prebuilt"],
+      "role": "internal-operation",
+      "manifestType": "regular",
+      "owner": "model-management",
+      "purpose": "Canonical model IDs and exact aliases shared by the portable command contract and model metadata",
+      "allowedDirect": [],
+      "allowedTransitive": []
+    },
+    {
       "name": "MereRunModelKit",
       "variants": ["darwin", "linux-source", "linux-cuda-prebuilt"],
       "role": "public-library",
       "manifestType": "regular",
       "owner": "model-management",
       "purpose": "Portable model identity and storage metadata",
-      "allowedDirect": ["product:swift-crypto/Crypto"],
-      "allowedTransitive": ["product:swift-crypto/Crypto"]
+      "allowedDirect": ["MereRunModelIDs", "product:swift-crypto/Crypto"],
+      "allowedTransitive": ["MereRunModelIDs", "product:swift-crypto/Crypto"]
     },
     {
       "name": "MereRunModelKitTests",
@@ -548,7 +550,7 @@
       "owner": "testing",
       "purpose": "Regression coverage for MereRunModelKit",
       "allowedDirect": ["MereRunModelKit"],
-      "allowedTransitive": ["MereRunModelKit", "product:swift-crypto/Crypto"]
+      "allowedTransitive": ["MereRunModelIDs", "MereRunModelKit", "product:swift-crypto/Crypto"]
     },
     {
       "name": "MereRunQwenModel",
@@ -557,8 +559,8 @@
       "manifestType": "regular",
       "owner": "MereRunQwenModel",
       "purpose": "Qwen text and vision computation",
-      "allowedDirect": ["MereRunKVCache", "MereRunTensor", "MereRunTextEncoder", "product:mlx-swift/MLX", "product:mlx-swift/MLXFast", "product:mlx-swift/MLXNN", "product:mlx-swift/MLXRandom"],
-      "allowedTransitive": ["MereRunKVCache", "MereRunModelKit", "MereRunTensor", "MereRunTextEncoder", "product:mlx-swift/MLX", "product:mlx-swift/MLXFast", "product:mlx-swift/MLXNN", "product:mlx-swift/MLXRandom", "product:swift-crypto/Crypto"]
+      "allowedDirect": ["MereRunEnvironment", "MereRunKVCache", "MereRunTensor", "MereRunTextEncoder", "product:mlx-swift/MLX", "product:mlx-swift/MLXFast", "product:mlx-swift/MLXNN", "product:mlx-swift/MLXRandom"],
+      "allowedTransitive": ["MereRunEnvironment", "MereRunKVCache", "MereRunModelIDs", "MereRunModelKit", "MereRunTensor", "MereRunTextEncoder", "product:mlx-swift/MLX", "product:mlx-swift/MLXFast", "product:mlx-swift/MLXNN", "product:mlx-swift/MLXRandom", "product:swift-crypto/Crypto"]
     },
     {
       "name": "MereRunRelayKit",
@@ -607,8 +609,8 @@
       "manifestType": "regular",
       "owner": "tensor",
       "purpose": "Tensor kernels and checkpoint loading",
-      "allowedDirect": ["MereRunModelKit", "product:mlx-swift/MLX", "product:mlx-swift/MLXFast", "product:mlx-swift/MLXNN"],
-      "allowedTransitive": ["MereRunModelKit", "product:mlx-swift/MLX", "product:mlx-swift/MLXFast", "product:mlx-swift/MLXNN", "product:swift-crypto/Crypto"]
+      "allowedDirect": ["MereRunEnvironment", "MereRunModelKit", "product:mlx-swift/MLX", "product:mlx-swift/MLXFast", "product:mlx-swift/MLXNN"],
+      "allowedTransitive": ["MereRunEnvironment", "MereRunModelIDs", "MereRunModelKit", "product:mlx-swift/MLX", "product:mlx-swift/MLXFast", "product:mlx-swift/MLXNN", "product:swift-crypto/Crypto"]
     },
     {
       "name": "MereRunTextEncoder",
@@ -628,7 +630,7 @@
       "owner": "testing",
       "purpose": "Regression coverage for MereRunKVCache, MereRunMLXTestSupport, MereRunQwenModel, MereRunTensor, product:mlx-swift/MLXRandom",
       "allowedDirect": ["MereRunKVCache", "MereRunMLXTestSupport", "MereRunQwenModel", "MereRunTensor", "product:mlx-swift/MLXRandom"],
-      "allowedTransitive": ["MereRunKVCache", "MereRunMLXTestSupport", "MereRunModelKit", "MereRunQwenModel", "MereRunTensor", "MereRunTextEncoder", "product:mlx-swift/MLX", "product:mlx-swift/MLXFast", "product:mlx-swift/MLXNN", "product:mlx-swift/MLXRandom", "product:swift-crypto/Crypto"]
+      "allowedTransitive": ["MereRunEnvironment", "MereRunKVCache", "MereRunMLXTestSupport", "MereRunModelIDs", "MereRunModelKit", "MereRunQwenModel", "MereRunTensor", "MereRunTextEncoder", "product:mlx-swift/MLX", "product:mlx-swift/MLXFast", "product:mlx-swift/MLXNN", "product:mlx-swift/MLXRandom", "product:swift-crypto/Crypto"]
     },
     {
       "name": "SpeechRuntimeTests",
@@ -638,7 +640,7 @@
       "owner": "testing",
       "purpose": "Regression coverage for AudioParakeetModel, AudioQwen3ASRModel, AudioQwen3TTSModel, AudioSortformer, MereRunKVCache, MereRunMLXTestSupport, product:mlx-swift/MLXRandom",
       "allowedDirect": ["AudioWhistleModel", "AudioParakeetModel", "AudioQwen3ASRModel", "AudioQwen3TTSModel", "AudioSortformer", "MereRunKVCache", "MereRunMLXTestSupport", "product:mlx-swift/MLXRandom"],
-      "allowedTransitive": ["AudioWhistleModel", "AudioParakeetModel", "AudioQwen3ASRModel", "AudioQwen3TTSModel", "AudioSortformer", "MereRunKVCache", "MereRunMLXTestSupport", "MereRunModelKit", "product:mlx-swift/MLX", "product:mlx-swift/MLXFast", "product:mlx-swift/MLXNN", "product:mlx-swift/MLXRandom", "product:swift-crypto/Crypto"]
+      "allowedTransitive": ["MereRunEnvironment", "AudioWhistleModel", "AudioParakeetModel", "AudioQwen3ASRModel", "AudioQwen3TTSModel", "AudioSortformer", "MereRunKVCache", "MereRunMLXTestSupport", "MereRunModelIDs", "MereRunModelKit", "product:mlx-swift/MLX", "product:mlx-swift/MLXFast", "product:mlx-swift/MLXNN", "product:mlx-swift/MLXRandom", "product:swift-crypto/Crypto"]
     },
     {
       "name": "StudioKit",
@@ -648,7 +650,7 @@
       "owner": "studio",
       "purpose": "Portable Studio command and job state",
       "allowedDirect": ["MereRunContract"],
-      "allowedTransitive": ["MereRunContract"]
+      "allowedTransitive": ["MereRunContract", "MereRunModelIDs"]
     },
     {
       "name": "StudioKitTests",
@@ -658,7 +660,7 @@
       "owner": "testing",
       "purpose": "Regression coverage for MereRunContract, StudioKit, StudioTestSupport",
       "allowedDirect": ["MereRunContract", "StudioKit", "StudioTestSupport"],
-      "allowedTransitive": ["MereRunContract", "StudioKit", "StudioTestSupport"]
+      "allowedTransitive": ["MereRunContract", "MereRunModelIDs", "StudioKit", "StudioTestSupport"]
     },
     {
       "name": "StudioTestSupport",
@@ -668,7 +670,7 @@
       "owner": "studio",
       "purpose": "Shared Studio test fixtures",
       "allowedDirect": ["StudioKit"],
-      "allowedTransitive": ["MereRunContract", "StudioKit"]
+      "allowedTransitive": ["MereRunContract", "MereRunModelIDs", "StudioKit"]
     },
     {
       "name": "StudioUI",
@@ -678,7 +680,7 @@
       "owner": "studio",
       "purpose": "macOS Studio SwiftUI presentation",
       "allowedDirect": ["MereRunContract", "StudioKit"],
-      "allowedTransitive": ["MereRunContract", "StudioKit"]
+      "allowedTransitive": ["MereRunContract", "MereRunModelIDs", "StudioKit"]
     },
     {
       "name": "StudioUITests",
@@ -688,7 +690,7 @@
       "owner": "testing",
       "purpose": "Regression coverage for MereRunContract, StudioKit, StudioTestSupport, StudioUI",
       "allowedDirect": ["MereRunContract", "StudioKit", "StudioTestSupport", "StudioUI"],
-      "allowedTransitive": ["MereRunContract", "StudioKit", "StudioTestSupport", "StudioUI"]
+      "allowedTransitive": ["MereRunContract", "MereRunModelIDs", "StudioKit", "StudioTestSupport", "StudioUI"]
     },
     {
       "name": "llama",
@@ -712,15 +714,14 @@
       "requiresPath": "Sources/llama/module.modulemap"
     },
     {
-      "name": "magentart",
-      "variants": ["darwin"],
-      "role": "binary-adapter",
-      "manifestType": "binary",
-      "owner": "music",
-      "purpose": "Vendored Magenta realtime runtime adapter",
+      "name": "CMereRunMagenta",
+      "variants": ["darwin", "linux-source", "linux-cuda-prebuilt"],
+      "role": "internal-operation",
+      "manifestType": "regular",
+      "owner": "MereRunMusic",
+      "purpose": "C ABI declarations for the optional Magenta RealTime runtime",
       "allowedDirect": [],
-      "allowedTransitive": [],
-      "requiresPath": "vendor/magentart.xcframework"
+      "allowedTransitive": []
     },
     {
       "name": "MereRunLayaModel",
@@ -765,6 +766,135 @@
       ]
     },
     {
+      "name": "AudioHaruModel",
+      "variants": [
+        "darwin",
+        "linux-source",
+        "linux-cuda-prebuilt"
+      ],
+      "role": "model-runtime",
+      "manifestType": "regular",
+      "owner": "AudioHaruModel",
+      "purpose": "Native Haru audio projections, MeanFlow head, causal codec and duplex session",
+      "allowedDirect": [
+        "MereRunQwenModel",
+        "MereRunKVCache",
+        "product:mlx-swift/MLX",
+        "product:mlx-swift/MLXFast",
+        "product:mlx-swift/MLXNN",
+        "product:mlx-swift/MLXRandom"
+      ],
+      "allowedTransitive": [
+        "MereRunEnvironment",
+        "MereRunKVCache",
+        "MereRunModelIDs",
+        "MereRunModelKit",
+        "MereRunQwenModel",
+        "MereRunTensor",
+        "MereRunTextEncoder",
+        "product:mlx-swift/MLX",
+        "product:mlx-swift/MLXFast",
+        "product:mlx-swift/MLXNN",
+        "product:mlx-swift/MLXRandom",
+        "product:swift-crypto/Crypto"
+      ]
+    },
+    {
+      "name": "HaruRuntimeTests",
+      "variants": [
+        "darwin",
+        "linux-source",
+        "linux-cuda-prebuilt"
+      ],
+      "role": "test-target",
+      "manifestType": "test",
+      "owner": "testing",
+      "purpose": "Haru checkpoint, codec continuity and duplex inference coverage",
+      "allowedDirect": [
+        "AudioHaruModel",
+        "MereRunMLXTestSupport",
+        "product:mlx-swift/MLX",
+        "product:mlx-swift/MLXNN"
+      ],
+      "allowedTransitive": [
+        "MereRunEnvironment",
+        "AudioHaruModel",
+        "MereRunMLXTestSupport",
+        "MereRunKVCache",
+        "MereRunModelIDs",
+        "MereRunModelKit",
+        "MereRunQwenModel",
+        "MereRunTensor",
+        "MereRunTextEncoder",
+        "product:mlx-swift/MLX",
+        "product:mlx-swift/MLXFast",
+        "product:mlx-swift/MLXNN",
+        "product:mlx-swift/MLXRandom",
+        "product:swift-crypto/Crypto"
+      ]
+    },
+    {
+      "name": "AudioDialogDCNModel",
+      "variants": [
+        "darwin",
+        "linux-source",
+        "linux-cuda-prebuilt"
+      ],
+      "role": "model-runtime",
+      "manifestType": "regular",
+      "owner": "AudioDialogDCNModel",
+      "purpose": "PolyAI Dialog-DCN-1 1.7B Core ML Apple Neural Engine audio decision runtime",
+      "allowedDirect": [
+        "product:swift-transformers/Hub",
+        "product:swift-transformers/Tokenizers"
+      ],
+      "allowedTransitive": [
+        "product:swift-transformers/Hub",
+        "product:swift-transformers/Tokenizers"
+      ]
+    },
+    {
+      "name": "AudioFishRealtimeModel",
+      "variants": [
+        "darwin",
+        "linux-source",
+        "linux-cuda-prebuilt"
+      ],
+      "role": "model-runtime",
+      "manifestType": "regular",
+      "owner": "AudioFishRealtimeModel",
+      "purpose": "Fish Realtime1-Mini causal audio encoder, turn detection and speech reasoning",
+      "allowedDirect": [
+        "AudioCodecs",
+        "AudioDrama3Model",
+        "MereRunQwenModel",
+        "product:swift-crypto/Crypto",
+        "product:swift-transformers/Tokenizers",
+        "product:mlx-swift/MLX",
+        "product:mlx-swift/MLXFast",
+        "product:mlx-swift/MLXNN"
+      ],
+      "allowedTransitive": [
+        "CMereRunJPEG",
+        "MediaIO",
+        "AudioCodecs",
+        "AudioDrama3Model",
+        "MereRunEnvironment",
+        "MereRunKVCache",
+        "MereRunModelIDs",
+        "MereRunModelKit",
+        "MereRunQwenModel",
+        "MereRunTensor",
+        "MereRunTextEncoder",
+        "product:mlx-swift/MLX",
+        "product:mlx-swift/MLXFast",
+        "product:mlx-swift/MLXNN",
+        "product:mlx-swift/MLXRandom",
+        "product:swift-crypto/Crypto",
+        "product:swift-transformers/Tokenizers"
+      ]
+    },
+    {
       "name": "AudioDrama3Model",
       "variants": [
         "darwin",
@@ -785,7 +915,9 @@
         "product:mlx-swift/MLXRandom"
       ],
       "allowedTransitive": [
+        "MereRunEnvironment",
         "MereRunKVCache",
+        "MereRunModelIDs",
         "MereRunModelKit",
         "MereRunQwenModel",
         "MereRunTensor",
@@ -816,9 +948,11 @@
         "product:mlx-swift/MLXNN"
       ],
       "allowedTransitive": [
+        "MereRunEnvironment",
         "AudioDrama3Model",
         "MereRunKVCache",
         "MereRunMLXTestSupport",
+        "MereRunModelIDs",
         "MereRunModelKit",
         "MereRunQwenModel",
         "MereRunTensor",
@@ -832,6 +966,12 @@
     }
   ],
   "products": [
+    {"name": "MereRun3D", "variants": ["darwin", "linux-source", "linux-cuda-prebuilt"], "exposure": "supported-sdk", "owner": "MereRun3D", "purpose": "3D reconstruction, geometry estimation, depth estimation, and mesh/point-cloud export runtimes", "targets": ["MereRun3D"], "consumers": ["Swift package clients migrating from MereRunCore", "MereRunCLI"], "disposition": "Maintain the public modality API for Swift package consumers.", "removalCondition": "Requires a documented public API migration."},
+    {"name": "MereRunGeo", "variants": ["darwin", "linux-source", "linux-cuda-prebuilt"], "exposure": "supported-sdk", "owner": "MereRunGeo", "purpose": "Earth-observation and satellite imagery model runtimes (OlmoEarth, TESSERA, TerraMind)", "targets": ["MereRunGeo"], "consumers": ["Swift package clients migrating from MereRunCore", "MereRunCLI"], "disposition": "Maintain the public modality API for Swift package consumers.", "removalCondition": "Requires a documented public API migration."},
+    {"name": "MereRunMusic", "variants": ["darwin", "linux-source", "linux-cuda-prebuilt"], "exposure": "supported-sdk", "owner": "MereRunMusic", "purpose": "Music generation, SFX synthesis, stem separation, music transcription, and audio restoration runtimes", "targets": ["MereRunMusic"], "consumers": ["Swift package clients migrating from MereRunCore", "MereRunCLI"], "disposition": "Maintain the public modality API for Swift package consumers.", "removalCondition": "Requires a documented public API migration."},
+    {"name": "MereRunTextUtilities", "variants": ["darwin", "linux-source", "linux-cuda-prebuilt"], "exposure": "supported-sdk", "owner": "MereRunTextUtilities", "purpose": "Text-utility and embedding runtimes (Embeddings, PrivacyFilter, Clef, GLiNER, D1, Laya)", "targets": ["MereRunTextUtilities"], "consumers": ["Swift package clients migrating from MereRunCore", "MereRunCLI"], "disposition": "Maintain the public modality API for Swift package consumers.", "removalCondition": "Requires a documented public API migration."},
+    {"name": "MereRunVideo", "variants": ["darwin", "linux-source", "linux-cuda-prebuilt"], "exposure": "supported-sdk", "owner": "MereRunVideo", "purpose": "Video and world generation runtimes (LTX, Wan2, MiniMaxH3, Cosmos3, SCAIL2) and video generation operations", "targets": ["MereRunVideo"], "consumers": ["Swift package clients migrating from MereRunCore", "MereRunCLI"], "disposition": "Maintain the public modality API for Swift package consumers.", "removalCondition": "Requires a documented public API migration."},
+    {"name": "MereRunVision", "variants": ["darwin", "linux-source", "linux-cuda-prebuilt"], "exposure": "supported-sdk", "owner": "MereRunVision", "purpose": "Vision specialist runtimes (SAM3, FalconPerception, OCR, Clairic, FaceAnalysis, Pose, OpticalFlow)", "targets": ["MereRunVision"], "consumers": ["Swift package clients migrating from MereRunCore", "MereRunCLI"], "disposition": "Maintain the public modality API for Swift package consumers.", "removalCondition": "Requires a documented public API migration."},
     {
       "name": "AudioCodecs",
       "variants": ["darwin", "linux-source", "linux-cuda-prebuilt"],

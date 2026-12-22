@@ -1,4 +1,7 @@
 import { inject, type App, type InjectionKey } from 'vue'
+import nouveau from '../../../../design/nouveau/tokens.json'
+
+const { accent, 'accent-hover': accentHover, 'on-accent': onAccent } = nouveau.color
 
 export type MereAtlasAccent = 'green' | 'blue' | 'plum' | 'copper'
 
@@ -51,7 +54,9 @@ export const mereDocsKeyColors = {
   projects: defineMereDocsKeyColor('#7A5B2A', '#614820', '#D8B876', '#E7D09B'),
   zone: defineMereDocsKeyColor('#733E93', '#5B3175', '#C9A0EC', '#DDC0F4'),
   deliver: defineMereDocsKeyColor('#A1661B', '#805014', '#E6BE6D', '#F0D493', '#171714', '#171714'),
-  run: defineMereDocsKeyColor('#4658E8', '#3042D0', '#91A0FF', '#B5BFFF'),
+  run: defineMereDocsKeyColor(
+    accent.light, accentHover.light, accent.dark, accentHover.dark, onAccent.light, onAccent.dark,
+  ),
 } satisfies Record<string, MereDocsKeyColor>
 
 export type MereDocsKeyColorName = keyof typeof mereDocsKeyColors
@@ -73,7 +78,6 @@ export interface MereDocsLink {
 export interface MereDocSectionSignal {
   match: string[]
   label: string
-  detail: string
   primaryHref: string
   primaryText: string
   secondaryHref: string
@@ -156,7 +160,6 @@ export const defaultMereDocsThemeConfig: MereDocsThemeConfig = {
     {
       match: ['/product/'],
       label: 'Product docs',
-      detail: 'Customer-facing workflows and app boundaries',
       primaryHref: '/product/products/',
       primaryText: 'Product directory',
       secondaryHref: '/product/what-can-i-do',
@@ -165,7 +168,6 @@ export const defaultMereDocsThemeConfig: MereDocsThemeConfig = {
     {
       match: ['/ecosystem/', '/apps/'],
       label: 'Ecosystem atlas',
-      detail: 'Repository ownership, app surfaces, and traversal order',
       primaryHref: '/ecosystem/repository-catalog',
       primaryText: 'Repository catalog',
       secondaryHref: '/apps/product-apps',
@@ -174,7 +176,6 @@ export const defaultMereDocsThemeConfig: MereDocsThemeConfig = {
     {
       match: ['/architecture/'],
       label: 'Architecture',
-      detail: 'Runtime contracts, integration boundaries, and portfolio shape',
       primaryHref: '/architecture/system-atlas',
       primaryText: 'System atlas',
       secondaryHref: '/architecture/auth-and-runtime-contracts',
@@ -183,7 +184,6 @@ export const defaultMereDocsThemeConfig: MereDocsThemeConfig = {
     {
       match: ['/operations/'],
       label: 'Operations',
-      detail: 'Verification, release, local dev, and incident signals',
       primaryHref: '/operations/ecosystem-verification',
       primaryText: 'Verification',
       secondaryHref: '/operations/cross-app-release-sequence',
@@ -192,7 +192,6 @@ export const defaultMereDocsThemeConfig: MereDocsThemeConfig = {
     {
       match: ['/reference/'],
       label: 'Reference',
-      detail: 'Inventories, matrices, ports, naming, and dependency truth',
       primaryHref: '/reference/documentation-coverage-matrix',
       primaryText: 'Docs matrix',
       secondaryHref: '/reference/ecosystem-inventory',
@@ -201,7 +200,6 @@ export const defaultMereDocsThemeConfig: MereDocsThemeConfig = {
     {
       match: ['/runtime/', '/tools/', '/extensions/'],
       label: 'Command and runtime',
-      detail: 'Local AI, command planes, plugins, and agent-ready artifacts',
       primaryHref: '/runtime/mere-run-and-native',
       primaryText: 'mere.run',
       secondaryHref: '/tools/command-plane',
@@ -210,7 +208,6 @@ export const defaultMereDocsThemeConfig: MereDocsThemeConfig = {
   ],
   defaultSectionSignal: {
     label: 'Mere docs',
-    detail: 'Product guide, ecosystem atlas, and operator reference',
     primaryHref: '/product/',
     primaryText: 'Product docs',
     secondaryHref: '/ecosystem/overview',

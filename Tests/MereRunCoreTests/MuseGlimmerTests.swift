@@ -336,6 +336,26 @@ final class MuseGlimmerTests: MereRunCoreTestCase {
         XCTAssertEqual(expanded, [1, 10, 9, 9, 11, 2, 10, 9, 9, 9, 11, 3])
     }
 
+    func testATEMLiteralEntitiesAreNotHTMLDecoded() throws {
+        let schema: [String: ChatJSONValue] = ["type": .string("object"), "additionalProperties": .bool(false),
+            "properties": .object(["code": .object(["type": .string("string")]), "&amp;": .object(["type": .string("string")]),
+                "data": .object(["type": .string("object"), "additionalProperties": .bool(false),
+                    "properties": .object(["literal": .object(["type": .string("string")])]), "required": .array([.string("literal")])])]),
+            "required": .array([.string("code"), .string("data")])]
+        let tool = ToolDefinition(name: "record", description: "record", parameterSchema: schema)
+        let literal = "&lt;not-a-tag&gt; &amp; &amp;amp; &#39; 🦜"
+        let source = " to=record<|message|><atem:function_calls><atem:invoke name=\"record\">"
+            + "<atem:parameter name=\"code\">" + literal + "</atem:parameter>"
+            + "<atem:parameter name=\"&amp;\">literal</atem:parameter>"
+            + "<atem:parameter name=\"data\">" + ChatJSONValue.object(["literal": .string(literal)]).jsonString
+            + "</atem:parameter></atem:invoke></atem:function_calls><|eot|>"
+        let calls = try MuseGlimmerToolParser.validatedToolCalls(source, tools: [tool], parallel: false)
+        XCTAssertEqual(calls.first?.jsonArguments?["code"], .string(literal))
+        XCTAssertEqual(calls.first?.jsonArguments?["&amp;"], .string("literal"))
+        XCTAssertEqual(calls.first?.jsonArguments?["data"]?.objectValue?["literal"], .string(literal))
+        XCTAssertEqual(MuseGlimmerToolParser.parseToolCalls(source).first?.arguments["code"], literal)
+    }
+
     func testATEMToolParserPreservesScalarAndJSONValues() {
         let raw = """
         <atem:function_calls>
@@ -578,6 +598,61 @@ final class MuseGlimmerTests: MereRunCoreTestCase {
 
         XCTAssertEqual(assistantCache.map(\.offset), [3, 3])
         XCTAssertEqual(logits.shape, [1, 3, 32])
+    }
+
+    func testDFlashStopsCountingAtEOSAndHonorsGreedyHistoryPenalties() throws {
+        let target = MuseGlimmerModel(config: try Self.config())
+        let assistant = MuseGlimmerAssistantModel(config: try Self.assistantConfig())
+        // Force the first anchor to be 1 and every subsequent raw argmax to be 0.
+        let shape = target.lmHead.weight.shape
+        try target.update(parameters: ModuleParameters.unflattened([
+            ("lm_head.weight", MLXArray.zeros(shape, dtype: .float32)),
+        ]), verify: .noUnusedKeys)
+        let logits = MLXArray.zeros([1, 1, shape[0]], dtype: .float32)
+        logits[0, 0, 1] = MLXArray(Float(1))
+        func generate(stops: Set<Int>, penalty: Float) throws -> MuseGlimmerDFlashDecodeResult {
+            let sampling = GenerationConfig(maxTokens: 5, temperature: 0, topK: 0, topP: 1, minP: 0,
+                                            repetitionPenalty: 1, presencePenalty: penalty)
+            return try MuseGlimmerDFlashDecoder.decode(
+                initialLogits: logits, target: target, targetCache: target.makeCache(),
+                assistant: assistant, assistantCache: assistant.makeCache(), generationConfig: sampling,
+                eosTokens: stops, tokenBudget: 5, historySeedTokens: [], speculativeTokens: 3,
+                assistantModelPath: nil, minimumAcceptanceRate: 0
+            )
+        }
+        let stopped = try generate(stops: [0], penalty: 0)
+        XCTAssertEqual(stopped.generatedTokens, [1])
+        XCTAssertEqual(stopped.stats.draftedTokens, 3)
+        XCTAssertEqual(stopped.stats.acceptedTokens, 1)
+        XCTAssertEqual(stopped.stats.rejectedTokens, 0)
+        XCTAssertEqual(stopped.stats.fullAcceptanceRounds, 0)
+        XCTAssertEqual(try generate(stops: [], penalty: 1).generatedTokens, [1, 0, 2, 3, 4])
+    }
+
+    func testGreedyDFlashDeliversAnchorBeforeStartingAnotherVerification() throws {
+        let target = MuseGlimmerModel(config: try Self.config())
+        let assistant = MuseGlimmerAssistantModel(config: try Self.dflash2Config())
+        let logits = MLXArray.zeros([1, 1, target.lmHead.weight.dim(0)], dtype: .float32)
+        logits[0, 0, 1] = MLXArray(Float(1))
+        let sampling = GenerationConfig(maxTokens: 8, temperature: 0, topK: 0, topP: 1, minP: 0, repetitionPenalty: 1)
+        for scheduling in [MuseGlimmerDFlashScheduling.eager, .deferred] {
+            for isEOS in [true, false] {
+                var emitted: [Int] = []
+                let result = try MuseGlimmerDFlashDecoder.decode(
+                    initialLogits: logits, target: target, targetCache: target.makeCache(),
+                    assistant: assistant, assistantCache: assistant.makeCache(), generationConfig: sampling,
+                    eosTokens: isEOS ? [1] : [], tokenBudget: 8, historySeedTokens: [], speculativeTokens: 3,
+                    assistantModelPath: nil, decodeToken: { String($0) }, emitPiece: { token, _ in emitted.append(token) },
+                    shouldContinue: { emitted.isEmpty }, scheduling: scheduling, observer: { event in
+                        if case .drafted = event { XCTFail("The first anchor already ended generation") }
+                    }
+                )
+                XCTAssertEqual(emitted, isEOS ? [] : [1])
+                XCTAssertEqual(result.generatedTokens, emitted)
+                XCTAssertEqual(result.firstTokenSeconds == nil, isEOS)
+                XCTAssertEqual(result.stats.targetVerificationForwards, 0)
+            }
+        }
     }
 
     func testGreedyDFlashDecodeMatchesSerialTargetTokens() throws {
@@ -935,7 +1010,7 @@ final class MuseGlimmerTests: MereRunCoreTestCase {
     }
     """#
 
-    private static let dflash2ConfigJSON = #"""
+    static let dflash2ConfigJSON = #"""
     {
       "model_type":"qwen3",
       "architectures":["DFlash2DraftModel"],
@@ -971,7 +1046,7 @@ final class MuseGlimmerTests: MereRunCoreTestCase {
     }
     """#
 
-    private static let configJSON = #"""
+    static let configJSON = #"""
     {
       "model_type":"muse_glimmer",
       "architectures":["MuseGlimmerForConditionalGeneration"],

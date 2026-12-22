@@ -46,6 +46,8 @@ public struct TTSRequest: Sendable, Hashable {
     public var seed: UInt64?
     /// Optional Breeze TTS 2 classifier-free guidance scale.
     public var cfgScale: Float?
+    /// Per-segment generation budget for speech models that expose a token limit.
+    public var maxNewTokens: Int?
     public var outputURL: URL
 
     public init(
@@ -59,6 +61,7 @@ public struct TTSRequest: Sendable, Hashable {
         temperature: Float = TTSRequest.defaultTemperature,
         seed: UInt64? = nil,
         cfgScale: Float? = nil,
+        maxNewTokens: Int? = nil,
         outputURL: URL
     ) {
         self.text = text
@@ -71,6 +74,7 @@ public struct TTSRequest: Sendable, Hashable {
         self.temperature = temperature
         self.seed = seed
         self.cfgScale = cfgScale
+        self.maxNewTokens = maxNewTokens
         self.outputURL = outputURL
     }
 }
@@ -165,6 +169,7 @@ public struct ASRRequest: Sendable, Hashable, Codable {
     public var maxTokens: Int
     public var whistle: WhistleOptions?
     public var sov: SOVTranscribeOptions?
+    public var cohere: CohereASROptions?
 
     public init(
         audioURL: URL,
@@ -172,7 +177,8 @@ public struct ASRRequest: Sendable, Hashable, Codable {
         task: ASRTask = .transcribe,
         maxTokens: Int = 448,
         whistle: WhistleOptions? = nil,
-        sov: SOVTranscribeOptions? = nil
+        sov: SOVTranscribeOptions? = nil,
+        cohere: CohereASROptions? = nil
     ) {
         self.audioURL = audioURL
         self.language = language
@@ -180,6 +186,7 @@ public struct ASRRequest: Sendable, Hashable, Codable {
         self.maxTokens = maxTokens
         self.whistle = whistle
         self.sov = sov
+        self.cohere = cohere
     }
 }
 

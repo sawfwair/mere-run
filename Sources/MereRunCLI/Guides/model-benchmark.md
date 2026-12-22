@@ -78,7 +78,7 @@ or validate an empty checkpoint without model loading or Metal work.
 
 ```bash
 mere.run model benchmark gemma4-kv \
-  --model text-chat-gemma4-turbo \
+  --model text-chat-gemma4-26b-a4b-nvfp4 \
   --decode-tokens 48 \
   --json
 ```
@@ -87,7 +87,7 @@ Run a small promotion matrix by varying prompt fixture size and decode length:
 
 ```bash
 mere.run model benchmark gemma4-kv \
-  --model text-chat-gemma4-turbo \
+  --model text-chat-gemma4-26b-a4b-nvfp4 \
   --prompt-repeat-values 32,128,220 \
   --decode-token-values 32,128 \
   --json
@@ -120,11 +120,11 @@ Replay a real OpenAI-compatible chat workload against a running API server:
 MERERUN_GEMMA4_PREFIX_KV_CACHE=0 \
 mere.run api serve \
   --engine text-chat-gemma4 \
-  --model text-chat-gemma4-turbo \
+  --model text-chat-gemma4-26b-a4b-nvfp4 \
   --max-active-requests 1
 
 mere.run model benchmark api-workload \
-  --model text-chat-gemma4-turbo \
+  --model text-chat-gemma4-26b-a4b-nvfp4 \
   --json
 ```
 
@@ -177,7 +177,7 @@ image prompts:
 
 ```bash
 mere.run model benchmark vlm \
-  --models vision-chat-gemma4-12b,vision-inspect-qwen3-vl-2b,text-chat-q36-nano \
+  --models vision-chat-gemma4-12b,vision-inspect-qwen3-vl-2b,text-chat-qwen36-35b-a3b-optiq-4bit \
   --json
 ```
 
@@ -228,7 +228,7 @@ benchmark, not a model-quality eval.
 ## Qwen3.6 MTP Benchmark
 
 `model benchmark q36-mtp` runs requested-token comparisons for Qwen-family
-models with MTP draft heads (`text-chat-q36-nano` by default; `--model` also
+models with MTP draft heads (`text-chat-qwen36-35b-a3b-optiq-4bit` by default; `--model` also
 accepts `text-agent-ornith-9b` and the official Ornith 1.5 Q4/Q6/Q8/BF16 ids).
 Managed Ornith 1.5 pulls install one shared, pinned MTP companion:
 
@@ -266,20 +266,20 @@ engine-specific variables are force-on/force-off overrides for explicit A/Bs:
 MERERUN_GEMMA4_PREFIX_KV_CACHE=0 \
 mere.run api serve \
   --engine text-chat-gemma4 \
-  --model text-chat-gemma4-turbo \
+  --model text-chat-gemma4-26b-a4b-nvfp4 \
   --max-active-requests 1
 
 mere.run model benchmark api-workload \
-  --model text-chat-gemma4-turbo \
+  --model text-chat-gemma4-26b-a4b-nvfp4 \
   --json
 
 mere.run api serve \
   --engine text-chat-gemma4 \
-  --model text-chat-gemma4-turbo \
+  --model text-chat-gemma4-26b-a4b-nvfp4 \
   --max-active-requests 4
 
 mere.run model benchmark api-workload \
-  --model text-chat-gemma4-turbo \
+  --model text-chat-gemma4-26b-a4b-nvfp4 \
   --concurrency 4 \
   --json
 ```
@@ -311,6 +311,21 @@ Use one of:
 
 The fixture prompt is for runtime comparison only; it is not a quality eval.
 
+## LFM3 with DFlash2
+
+Use the same installed model and suite for both runs. Start with the
+defaults, then repeat with `MERERUN_LFM3_DFLASH2=0` to disable drafting.
+Compare the actual responses and token counts alongside timing.
+
+```bash
+mere.run model benchmark chat --models text-chat-lfm3-1.7b-qad-4bit --log-responses --json
+mere.run model benchmark tool-calls --models text-chat-lfm3-1.7b-qad-4bit --log-responses --json
+mere.run model benchmark vlm --models vision-chat-lfm3-2b-qad-4bit --json
+```
+
+The synthetic image questions request short answers with thinking disabled.
+The vision model still encodes each image before token generation begins.
+
 ## Chat Benchmark
 
 `model benchmark chat` runs a tiny, fixed Mere-style chat slice against local
@@ -320,7 +335,7 @@ The default comparison lane is:
 - the hardware-aware default from `text chat`
 - `text-chat-lfm25-a1b-8bit`
 - `text-chat-gemma4-12b-4bit`
-- `text-chat-gemma4-nano`
+- `text-chat-gemma4-e4b-bf16`
 
 The default suite is `mere-chat-slice`, currently 40 original fixtures covering:
 
@@ -357,7 +372,7 @@ Narrow the run while iterating:
 
 ```bash
 mere.run model benchmark chat \
-  --models text-chat-lfm25-a1b-8bit,text-chat-gemma4-nano \
+  --models text-chat-lfm25-a1b-8bit,text-chat-gemma4-e4b-bf16 \
   --cases MereChat/0,MereChat/1,MereChat/3 \
   --log-responses
 ```
@@ -375,7 +390,7 @@ arguments when the prompt requires a local lookup or action.
 
 The default comparison is:
 
-- `text-chat-q36-nano`
+- `text-chat-qwen36-35b-a3b-optiq-4bit`
 - `text-chat-gemma4-12b-4bit`
 
 The default suite currently has 10 original Mere-style cases covering:
@@ -395,7 +410,7 @@ Narrow the run while iterating:
 
 ```bash
 mere.run model benchmark tool-calls \
-  --models text-chat-q36-nano,text-chat-gemma4-12b-4bit \
+  --models text-chat-qwen36-35b-a3b-optiq-4bit,text-chat-gemma4-12b-4bit \
   --cases MereTool/0,MereTool/4 \
   --log-responses
 ```
@@ -409,7 +424,7 @@ members of this lane for the current machine:
 
 - `text-agent-ornith-9b`: native Q35/MLX OptiQ coding-agent target.
 - `text-code-north-mini`: native llama.cpp/GGUF North Mini Code target.
-- `text-code-qwen3`: native llama.cpp/GGUF Qwen3-Coder baseline, included by
+- `text-code-qwen3-coder-next-q4-k-m`: native llama.cpp/GGUF Qwen3-Coder baseline, included by
   default only on 64 GB and larger machines.
 
 For larger explicit Ornith runs, pass `--models text-agent-ornith-35b-mlx` for
@@ -545,7 +560,7 @@ mere.run model benchmark vlm \
 
 ## Notes
 
-- Pull `text-chat-gemma4-turbo` before running the benchmark.
+- Pull `text-chat-gemma4-26b-a4b-nvfp4` before running the benchmark.
 - Pull the supported models shown by `mere.run model benchmark code --dry-run`
   before running the default code benchmark comparison.
 - Pull `text-agent-ornith-35b` before running larger explicit Ornith code evals.

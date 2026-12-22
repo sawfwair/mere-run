@@ -61,8 +61,17 @@ package final class StudioModelStore: ObservableObject {
         return job.exitCode == 0 ? "Download complete." : "Download failed. Open the log, then download the model again."
     }
 
+    private func catalogID(_ id: String) -> String {
+        if metadata[id] != nil { return id }
+        return rows.first { $0.aliases.contains(id) }?.id ?? id
+    }
+
     package func download(modelID: String) -> Job? {
-        downloads.first { $0.request.draft?.model == modelID }
+        let id = catalogID(modelID)
+        return downloads.first { job in
+            guard let requested = job.request.draft?.model else { return false }
+            return catalogID(requested) == id
+        }
     }
 
     @discardableResult
@@ -72,10 +81,27 @@ package final class StudioModelStore: ObservableObject {
         return controller.run(studio: request)
     }
 
+    func blockedOnlyByMemory(_ modelID: String) -> Bool {
+        guard let controller else { return false }
+        if let capability = controller.modelCapabilitiesByID[modelID] { return capability.blockedOnlyByMemory }
+        return snapshotContext == [controller.cliPath, controller.modelsRoot, controller.hubCache]
+            && metadata[catalogID(modelID)]?.blockedOnlyByMemory == true
+    }
+
     package func cancelDownload(modelID: String) {
         guard let job = download(modelID: modelID) else { return }
         controller?.jobs.cancel(job.id)
         objectWillChange.send()
+    }
+
+    package func restoreCachedModelsOnStartup() async {
+        guard let controller else { return }
+        let context = [controller.cliPath, controller.modelsRoot, controller.hubCache]
+        let result = await controller.utilityCommandResult(args: CommandFlags.ModelList.command + [CommandFlags.ModelList.restoreCache, CommandFlags.ModelList.json])
+        // Older custom CLI builds can still provide the ordinary inventory.
+        guard result.exitCode == 0, context == [controller.cliPath, controller.modelsRoot, controller.hubCache] else { return }
+        controller.refreshRequestedReadiness()
+        await refresh()
     }
 
     /// A refresh publishes one complete snapshot. Older requests cannot overwrite a newer one
@@ -147,7 +173,7 @@ package final class StudioModelStore: ObservableObject {
             return StudioModelInventoryRow(
                 id: row.id, category: row.category, status: row.status,
                 size: ByteCountFormatter.string(fromByteCount: usage.referencedBytes, countStyle: .file),
-                usageTerms: row.usageTerms, title: row.title, summary: row.summary,
+                usageTerms: row.usageTerms, title: row.title, aliases: row.aliases, summary: row.summary,
                 estimatedDownloadBytes: row.estimatedDownloadBytes,
                 minimumUnifiedMemoryGB: row.minimumUnifiedMemoryGB,
                 recommendedUnifiedMemoryGB: row.recommendedUnifiedMemoryGB,

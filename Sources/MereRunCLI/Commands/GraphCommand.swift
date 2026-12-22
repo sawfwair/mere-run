@@ -988,7 +988,7 @@ struct WorkflowGraphRequirements: Equatable {
             case "image.generate": defaultModelID = ImageGenerate.defaultManagedModelID.rawValue
             case "vision.ground": defaultModelID = VisionGround.defaultManagedModelID.rawValue
             case "vision.segment", "vision.track": defaultModelID = VisionSegment.defaultManagedModelID.rawValue
-            case "video.generate": defaultModelID = ModelResolver.ModelID.ltxVideo23AVMLX.rawValue
+            case "video.generate": defaultModelID = ModelResolver.ModelID.ltxVideo25DistilledBF16.rawValue
             default: defaultModelID = nil
             }
             return resolveModelIDs(

@@ -1,4 +1,5 @@
 import Foundation
+import MereRunEnvironment
 import MediaIO
 import MLX
 import MLXNN
@@ -22,28 +23,32 @@ public actor Q35Generator: ChatGenerator {
     /// sync per step; the legacy path performed one blocking readback per row
     /// per step. MERERUN_Q35_BATCHED_GPU_SAMPLING=0 restores per-row host
     /// sampling.
-    static let batchedGPUSamplingEnabled: Bool = {
-        let raw = ProcessInfo.processInfo.environment["MERERUN_Q35_BATCHED_GPU_SAMPLING"]?
-            .trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
-        return raw != "0" && raw != "false" && raw != "off"
-    }()
+    static let batchedGPUSamplingEnabled: Bool = MereRunEnvironmentSwitch.isEnabled("MERERUN_Q35_BATCHED_GPU_SAMPLING", default: true)
     public static let qwen3VLMinPixels = 2_048
     public static let qwen3VLMaxPixels = 16_777_216
 
+    #if os(macOS) && arch(arm64)
+    var nativeTextSession: NativeTextSession?
+    #endif
     var model: Q35Model?
     var tokenizerAndTemplate: Q35TokenizerAndTemplate?
     var visionTower: Q35VisionTower?
     var mtpModel: (any Q35MTPDraftModel)?
     var dflash2Model: Q35DFlash2Model?
     var loadedModelPath: String?
+    var loadedLoRA: LoRA?
+    var activeModelUsers = 0
     var loadedConfig: Q35Config?
     var loadedGenerationEOSTokenIds: [Int] = []
     var loadedResources: Q35Resources?
     var loadedVisionResources: Q35Resources?
 
+    #if DEBUG || MERERUN_RELEASE_REPLAY
+    var lastGeneratedTokenIDsForTesting: [Int] = []
+    #endif
+
     #if DEBUG
     var checkpointTransformForTesting: (@Sendable (Q35Model) throws -> Void)?
-    var lastGeneratedTokenIDsForTesting: [Int] = []
 
     /// Installed-checkpoint experiments run before fusion releases source weights.
     /// This hook is absent from production builds and never changes source files.
@@ -58,6 +63,7 @@ public actor Q35Generator: ChatGenerator {
     let continuousBatchingEnabled: Bool
     let dflash2ModelPath: String?
     let dflash2Enabled: Bool
+    let defaultLoRA: LoRA?
     let visionMinPixels: Int
     let visionMaxPixels: Int
 
@@ -81,12 +87,13 @@ public actor Q35Generator: ChatGenerator {
 
     public init(
         modelId: String = Q35Resources.defaultModelId,
-        prefixKVCacheEnabled: Bool = ProcessInfo.processInfo.environment["MERERUN_Q35_PREFIX_KV_CACHE"] == "1",
-        continuousBatchingEnabled: Bool = ProcessInfo.processInfo.environment["MERERUN_Q35_CONTINUOUS_BATCHING"] == "1",
+        prefixKVCacheEnabled: Bool = MereRunEnvironmentSwitch.isEnabled("MERERUN_Q35_PREFIX_KV_CACHE", default: false),
+        continuousBatchingEnabled: Bool = MereRunEnvironmentSwitch.isEnabled("MERERUN_Q35_CONTINUOUS_BATCHING", default: false),
         dflash2ModelPath: String? = ProcessInfo.processInfo.environment["MERERUN_Q35_DFLASH2_PATH"],
         dflash2Enabled: Bool = true,
         visionMinPixels: Int? = nil,
-        visionMaxPixels: Int? = nil
+        visionMaxPixels: Int? = nil,
+        defaultLoRA: LoRA? = nil
     ) {
         let visionPixelBounds = Q35Resources.visionPixelBounds(forModelId: modelId)
         self.modelId = modelId
@@ -94,6 +101,7 @@ public actor Q35Generator: ChatGenerator {
         self.continuousBatchingEnabled = continuousBatchingEnabled
         self.dflash2ModelPath = dflash2ModelPath
         self.dflash2Enabled = dflash2Enabled
+        self.defaultLoRA = defaultLoRA
         self.visionMinPixels = visionMinPixels ?? visionPixelBounds.minimum
         self.visionMaxPixels = visionMaxPixels ?? visionPixelBounds.maximum
     }
@@ -122,28 +130,7 @@ public actor Q35Generator: ChatGenerator {
         _ request: ChatRequest,
         progressHandler: (@Sendable (ChatProgress) -> Void)?
     ) async throws -> ChatResponse {
-        activeChatRequestCount += 1
-        defer { activeChatRequestCount = max(0, activeChatRequestCount - 1) }
-        return try await withRequestStream {
-            let rootURL = try await resolveModelRoot(modelPath: nil, progressHandler: progressHandler)
-            let loadStart = Date()
-            try await ensureLoaded(rootURL: rootURL, progressHandler: progressHandler)
-            let loadSeconds = Date().timeIntervalSince(loadStart)
-
-            var response = try await generate(
-                request,
-                progressHandler: progressHandler,
-                maxContextLength: request.maxContextTokens
-                    ?? Q35Resources.defaultContextLength(forModelId: modelId)
-            )
-            if var timing = response.timing {
-                timing.loadSeconds = loadSeconds
-                response.timing = timing
-            } else {
-                response.timing = ChatTiming(loadSeconds: loadSeconds)
-            }
-            return response
-        }
+        try await chat(request, modelPath: nil, progressHandler: progressHandler)
     }
 
     public func chat(
@@ -155,10 +142,15 @@ public actor Q35Generator: ChatGenerator {
         defer { activeChatRequestCount = max(0, activeChatRequestCount - 1) }
         return try await withRequestStream {
             let rootURL = try await resolveModelRoot(modelPath: modelPath, progressHandler: progressHandler)
+            #if os(macOS) && arch(arm64)
+            if let native = try await tryNativeText(request, root: rootURL, progress: progressHandler) { return native }
+            #endif
             let loadStart = Date()
-            try await ensureLoaded(rootURL: rootURL, progressHandler: progressHandler)
+            try ensureLoaded(rootURL: rootURL, lora: request.lora ?? defaultLoRA, progressHandler: progressHandler)
             let loadSeconds = Date().timeIntervalSince(loadStart)
 
+            activeModelUsers += 1
+            defer { activeModelUsers -= 1 }
             var response = try await generate(
                 request,
                 progressHandler: progressHandler,
@@ -184,11 +176,17 @@ public actor Q35Generator: ChatGenerator {
                 modelPath: modelPath,
                 progressHandler: progressHandler
             )
-            try await ensureLoaded(rootURL: rootURL, progressHandler: progressHandler)
+            #if os(macOS) && arch(arm64)
+            if try prepareNativeText(root: rootURL, progress: progressHandler) { return }
+            #endif
+            try ensureLoaded(rootURL: rootURL, lora: defaultLoRA, progressHandler: progressHandler)
         }
     }
 
     public func unload() {
+        #if os(macOS) && arch(arm64)
+        nativeTextSession = nil
+        #endif
         failQueuedDecodeRows(CancellationError())
         resetPrefixKVCache()
         model = nil
@@ -197,6 +195,7 @@ public actor Q35Generator: ChatGenerator {
         mtpModel = nil
         dflash2Model = nil
         loadedModelPath = nil
+        loadedLoRA = nil
         loadedConfig = nil
         loadedGenerationEOSTokenIds = []
         loadedResources = nil
@@ -205,15 +204,22 @@ public actor Q35Generator: ChatGenerator {
     }
 
     public func prefixKVCacheStats() -> PrefixKVCacheStats {
-        PrefixKVCacheStats(
+        #if os(macOS) && arch(arm64)
+        let nativeEntries = nativeTextSession?.prefixCache.count ?? 0
+        let nativeStoredTokens = nativeTextSession?.prefixCache.storedTokens ?? 0
+        #else
+        let nativeEntries = 0
+        let nativeStoredTokens = 0
+        #endif
+        return PrefixKVCacheStats(
             enabled: prefixKVCacheEnabled,
-            entries: prefixKVCache.count,
+            entries: prefixKVCache.count + nativeEntries,
             maxEntries: Self.prefixKVCacheMaxEntries,
             hits: prefixKVCacheHits,
             misses: prefixKVCacheMisses,
             storedPrefixes: prefixKVCacheStores,
             reusedTokens: prefixKVCacheReusedTokens,
-            storedTokens: prefixKVCache.keys.reduce(0) { $0 + $1.tokens.count }
+            storedTokens: prefixKVCache.keys.reduce(0) { $0 + $1.tokens.count } + nativeStoredTokens
         )
     }
 

@@ -98,6 +98,15 @@ private func report(_ commandLine: String...) throws -> MereRunFamilyResolutionR
     #expect(fourStem.family == "bs-roformer-4stem" && fourStem.violations.count == 1)
     #expect(try report("music", "separate", "a.wav", "--model", "music-separate-bs-roformer-4stem", "--overlap", "11")
         .violations.isEmpty)
+
+    // DeFormer chunks are 176,400 samples (divisible by 2 and 4, not 11) and allow bfloat16.
+    let deformer = try report(
+        "music", "separate", "a.wav", "--model", "music-separate-deformer-m", "--dtype", "bfloat16", "--overlap", "4"
+    )
+    #expect(deformer.family == "deformer" && deformer.violations.isEmpty)
+    #expect(try report("music", "separate", "a.wav", "--model", "music-separate-deformer-s", "--overlap", "11")
+        .violations.count == 1)
+    #expect(try report("music", "separate", "a.wav", "--dtype", "bfloat16").violations.count == 1)
 }
 
 @Test func serveScopesMiniMaxAndACEStepOptions() throws {
@@ -182,5 +191,37 @@ final class MusicACEStepRootOverrideGateTests: XCTestCase {
         let report = try report(["--model", "music-acestep-xl-sft", "--task-type", "lego"])
         XCTAssertEqual(report.family, "ace-step-sft")
         XCTAssertEqual(report.violations.count, 1)
+    }
+}
+
+@Test func magentaRT3RoutesFileAndLiveAccompaniment() throws {
+    let command = try MusicAccompany.parse([
+        "--input-audio", "guitar.wav", "--output", "bass.wav", "--role", "bass",
+    ])
+    try command.validate()
+    #expect(command.role == .bass)
+    #expect(command.model == "music-magenta-rt3-base")
+
+    let live = try MusicAccompany.parse(["--live", "--calibrate", "--model", "google/magenta-realtime-3"])
+    try live.validate()
+    #expect(live.calibrate)
+    let route = try report("music", "accompany", "--live", "--calibrate", "--model", live.model)
+    #expect(route.family == "magenta-rt3")
+    #expect(route.violations.isEmpty)
+}
+
+@Test func magentaRT3RejectsConflictingInputsAndOutOfRangeGuidance() {
+    for arguments in [
+        ["--live", "--input-audio", "guitar.wav"],
+        ["--live", "--prompt", "jazz", "--style-audio", "style.wav"],
+        ["--live", "--no-play"],
+        ["--live", "--no-play", "--output", "take.wav", "--calibrate"],
+        ["--input-audio", "guitar.wav", "--play", "--calibrate"],
+        ["--live", "--cfg-audio", "3"],
+    ] {
+        #expect(throws: (any Error).self) {
+            let command = try MusicAccompany.parse(arguments)
+            try command.validate()
+        }
     }
 }

@@ -22,7 +22,7 @@ public enum QuantizedModelManifestWriter {
 
         func inferFamily(from id: String) -> MereRunModelManifest.Family? {
             if id.hasPrefix("image-flux1-") { return .flux1 }
-            if id.hasPrefix("image-klein-") { return .klein }
+            if id.hasPrefix("image-flux2-klein-") || id.hasPrefix("image-klein-") { return .klein }
             if id.hasPrefix("image-flux2-") { return .klein }
             if id.hasPrefix("image-zimage-") { return .zimage }
             if id.hasPrefix("image-hidream-") { return .hidream }
@@ -54,9 +54,12 @@ public enum QuantizedModelManifestWriter {
         }
 
         let family = baseManifest.family ?? inferFamily(from: id) ?? {
-            switch engine {
+            switch engine.known {
+            case .kandinskyImageSR: return .kandinskyImageSR
             case .flux1: return .flux1
             case .flux2Klein: return .klein
+            case .mingDesignLayer: return .mingDesignLayer
+            case .nemotronImage: return .nemotronImage
             case .miniMaxH3Image: return .h3Image
             case .flux3: return .flux3
             case .cosmos3Super: return .cosmos
@@ -67,7 +70,8 @@ public enum QuantizedModelManifestWriter {
             case .qwenImageEdit, .qwenImage21: return .qwen
             case .ideogram4: return .ideogram
             case .gemma4: return .gemma
-            case .lfm2: return .liquid
+            case .lfm2, .lfm3: return .liquid
+            case .nemoChonk: return .nemoChonk
             case .flint: return .flint
             case .laguna: return .laguna
             case .qwen35HybridMoE: return .qwen
@@ -80,20 +84,23 @@ public enum QuantizedModelManifestWriter {
             case .moge2, .depthAnything3: return .geometry
             case .videoDepthAnything: return .depth
             case .marigoldV2: return .depth
-            case .tripoSR, .instantMesh, .trellis2: return .threeD
+            case .tripoSR, .instantMesh, .trellis2, .flito: return .threeD
             case .qwen3TTS, .breezeTTS, .drama3TTS, .phononTTS: return .tts
-            case .qwen3ASR, .parakeetASR, .whistleASR, .nemotronTranscribeASR, .sovTranscribeASR: return .asr
+            case .qwen3ASR, .parakeetASR, .whistleASR, .nemotronTranscribeASR, .sovTranscribeASR, .cohereTranscribeASR: return .asr
             case .sortformer: return .asr
             case .qwen3Embedding, .embeddingGemma2, .embeddingGemma2CoreML, .pplxEmbedV2: return .embed
             case .laya: return .laya
             case .d1: return .d1
+            case .nemotronDecision: return .nemotronDecision
             case .clef: return .clef
+            case .clairic: return .clairic
             case .gliner25Decide: return .gliner
             case .openAIPrivacyFilter: return .privacy
             case .qwen3Coder, .northMiniCode: return .code
             case .lightOnOCR, .unlimitedOCR: return .ocr
-            case .aceStep, .miniMaxMusic3, .yue2, .magentaRT2, .muScriptor, .sheetSage2, .roFormer: return .music
-            case .apBWE, .univerSR, .auk: return .audio
+            case .unlimitedSVG: return .vectorization
+            case .aceStep, .miniMaxMusic3, .yue2, .magentaRT2, .magentaRT3, .muScriptor, .sheetSage2, .roFormer, .deformer: return .music
+            case .apBWE, .univerSR, .auk, .haru, .fishRealtimeATD, .fishRealtimeThinker, .dialogDCNCoreML: return .audio
             case .woosh, .mmaudio: return .sfx
             case .ltxVideo, .wanVideo, .miniMaxH3, .cosmos3Edge: return .video
             case .psiChat: return .psi
@@ -127,7 +134,7 @@ public enum QuantizedModelManifestWriter {
 
         let supports: [MereRunModelManifest.Capability] = {
             let baseline: [MereRunModelManifest.Capability] = baseManifest.supports ?? {
-                switch engine {
+                switch engine.known {
                 case .flux1:
                     return [.txt2img, .loraInference]
                 case .flux2Klein:
@@ -140,6 +147,8 @@ public enum QuantizedModelManifestWriter {
                     return [.txt2img, .img2img, .referenceEdit, .subjectPersonalization]
                 case .krea2, .cosmos3Super:
                     return [.txt2img]
+                case .mingDesignLayer: return [.layerDecomposition]
+                case .nemotronImage: return [.txt2img]
                 case .qwenImage21:
                     return [.txt2img, .referenceEdit]
                 case .miniMaxH3Image, .flux3:
@@ -152,7 +161,7 @@ public enum QuantizedModelManifestWriter {
                     return [.chat, .codeGeneration]
                 case .gemma4:
                     return [.chat]
-                case .museGlimmer:
+                case .nemoChonk, .museGlimmer:
                     return [.chat, .codeGeneration, .visionChat]
                 case .nemotronH:
                     return [.chat, .codeGeneration]
@@ -166,7 +175,7 @@ public enum QuantizedModelManifestWriter {
                         .videoUnderstanding,
                         .documentUnderstanding,
                     ]
-                case .lfm2:
+                case .lfm2, .lfm3:
                     return [.chat]
                 case .laguna:
                     return [.chat, .codeGeneration]
@@ -194,11 +203,21 @@ public enum QuantizedModelManifestWriter {
                     return [.relativeDepth]
                 case .tripoSR, .trellis2:
                     return [.imageTo3D, .meshGeneration]
+                case .flito:
+                    return [.imageTo3D, .gaussianSplatting, .meshGeneration]
                 case .instantMesh:
                     return [.multiViewReconstruction, .meshGeneration]
+                case .fishRealtimeATD:
+                    return [.turnDetection]
+                case .fishRealtimeThinker:
+                    return [.audioUnderstanding]
+                case .dialogDCNCoreML:
+                    return [.turnDetection, .audioUnderstanding]
+                case .haru:
+                    return [.speechConversation]
                 case .qwen3TTS, .breezeTTS, .drama3TTS, .phononTTS:
                     return [.speechSynthesis]
-                case .qwen3ASR, .parakeetASR, .whistleASR, .nemotronTranscribeASR, .sovTranscribeASR:
+                case .qwen3ASR, .parakeetASR, .whistleASR, .nemotronTranscribeASR, .sovTranscribeASR, .cohereTranscribeASR:
                     return [.speechRecognition]
                 case .sortformer:
                     return [.speakerDiarization]
@@ -206,22 +225,30 @@ public enum QuantizedModelManifestWriter {
                     return [.textEmbedding]
                 case .openAIPrivacyFilter:
                     return [.textAnonymization]
-                case .laya, .clef, .d1:
+                case .laya, .clef, .d1, .nemotronDecision:
                     return [.textDecision]
+                case .clairic:
+                    return [.textExtraction]
                 case .gliner25Decide:
                     return [.textClassification, .textExtraction]
                 case .qwen3Coder, .northMiniCode:
                     return [.chat, .codeGeneration]
+                case .unlimitedSVG:
+                    return [.visionVectorization]
                 case .lightOnOCR, .unlimitedOCR:
                     return [.visionOCR]
                 case .aceStep, .miniMaxMusic3, .yue2, .magentaRT2:
                     return [.musicGeneration]
+                case .magentaRT3:
+                    return [.musicAccompaniment]
                 case .muScriptor, .sheetSage2:
                     return [.musicTranscription]
-                case .roFormer:
+                case .roFormer, .deformer:
                     return [.musicSeparation]
                 case .auk:
                     return []
+                case .kandinskyImageSR:
+                    return [.imageSuperResolution]
                 case .apBWE, .univerSR:
                     return [.audioEnhancement]
                 case .woosh:
@@ -285,7 +312,7 @@ public enum QuantizedModelManifestWriter {
 
         // If we couldn't infer defaults from the base manifest, set reasonable engine defaults.
         if manifest.defaults == nil {
-            switch engine {
+            switch engine.known {
             case .flux1:
                 manifest.defaults = MereRunModelManifest.Defaults(steps: 28, cfg: 3.5)
             case .flux2Klein:
@@ -306,6 +333,10 @@ public enum QuantizedModelManifestWriter {
                 )
             case .qwenImage21:
                 manifest.defaults = MereRunModelManifest.Defaults(steps: 40, cfg: 1.0)
+            case .mingDesignLayer:
+                manifest.defaults = MereRunModelManifest.Defaults(steps: 12, cfg: 2)
+            case .nemotronImage, .kandinskyImageSR:
+                manifest.defaults = MereRunModelManifest.Defaults(steps: 1, cfg: 1)
             case .miniMaxH3Image:
                 manifest.defaults = MereRunModelManifest.Defaults(steps: 6, cfg: 1)
             case .flux3:
@@ -314,11 +345,11 @@ public enum QuantizedModelManifestWriter {
                 manifest.defaults = MereRunModelManifest.Defaults(steps: 40, cfg: 4.0)
             case .ideogram4:
                 manifest.defaults = MereRunModelManifest.Defaults(steps: 20, cfg: 7.0)
-            case .flint, .gemma4:
+            case .nemoChonk, .flint, .gemma4:
                 break
             case .museGlimmer, .nemotronH, .nemotronOmni:
                 break
-            case .lfm2:
+            case .lfm2, .lfm3:
                 break
             case .laguna:
                 break
@@ -327,11 +358,11 @@ public enum QuantizedModelManifestWriter {
             case .samSegmentation, .falconPerception, .terramindFlood, .terramindFire, .tessera,
                  .olmoEarth, .insightFace, .moge2,
                  .videoDepthAnything, .depthAnything3, .marigoldV2,
-                 .tripoSR, .instantMesh, .trellis2:
+                 .tripoSR, .instantMesh, .trellis2, .flito:
                 break
-            case .laya, .clef, .d1, .gliner25Decide, .qwen3TTS, .breezeTTS, .drama3TTS, .phononTTS, .qwen3ASR, .parakeetASR, .whistleASR, .nemotronTranscribeASR, .sovTranscribeASR, .sortformer, .qwen3Embedding, .embeddingGemma2, .embeddingGemma2CoreML, .pplxEmbedV2, .openAIPrivacyFilter,
-                 .qwen3Coder, .northMiniCode, .lightOnOCR, .unlimitedOCR, .woosh, .mmaudio, .psiChat, .deepseekV4Flash,
-                 .muScriptor, .sheetSage2, .roFormer, .apBWE, .univerSR, .auk, .inkling2, .inkling:
+            case .laya, .clef, .clairic, .d1, .nemotronDecision, .gliner25Decide, .qwen3TTS, .breezeTTS, .drama3TTS, .phononTTS, .qwen3ASR, .parakeetASR, .whistleASR, .nemotronTranscribeASR, .sovTranscribeASR, .cohereTranscribeASR, .sortformer, .qwen3Embedding, .embeddingGemma2, .embeddingGemma2CoreML, .pplxEmbedV2, .openAIPrivacyFilter,
+                 .qwen3Coder, .northMiniCode, .lightOnOCR, .unlimitedOCR, .unlimitedSVG, .woosh, .mmaudio, .psiChat, .deepseekV4Flash,
+                 .magentaRT3, .muScriptor, .sheetSage2, .roFormer, .deformer, .apBWE, .univerSR, .auk, .inkling2, .inkling, .haru, .fishRealtimeATD, .fishRealtimeThinker, .dialogDCNCoreML:
                 break
             case .aceStep, .magentaRT2, .ltxVideo:
                 manifest.defaults = MereRunModelManifest.Defaults(steps: 8, cfg: 1.0)

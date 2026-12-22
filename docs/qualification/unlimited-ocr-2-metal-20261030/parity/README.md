@@ -1,15 +1,15 @@
 # Unlimited-OCR-2 numerical parity follow-up
 
 This follow-up fixes native BF16 arithmetic differences found after the
-[initial Metal qualification](../README). The source and original checkpoint
+[initial Metal qualification](../README.md). The source and original checkpoint
 remain pinned to `c14071b549f4fcab10909f3c4acc6a2edb366947`. The original
 document outputs are preserved in the parent directory; corrected outputs are
 recorded separately here.
 
-The later [native JPEG follow-up](../jpeg/README) replaces the JPEG input
+The later [native JPEG follow-up](../jpeg/README.md) replaces the JPEG input
 decoder and reruns receipt comparisons. The measurements below describe the
 earlier ImageIO input path and remain preserved as its baseline.
-The [execution follow-up](../execution/README) also corrects the historical
+The [execution follow-up](../execution/README.md) also corrects the historical
 JPEG/PNG price attribution: the harness JPEG and canonical PNG CLI runs loaded
 different Metal binaries, so that contrast didn't isolate decoding.
 

@@ -7,6 +7,7 @@ package class ParakeetBaseModel: Module, ParakeetDecodingModel {
     package let config: ParakeetModelConfig
     @ModuleInfo(key: "encoder") var encoder: ParakeetConformer?
     package var externalEncoder: (any ParakeetExternalEncoder)?
+    package var encoderEvaluationInterval = 0
 
     package var preferredWindowBatchSize: Int { 1 }
 
@@ -48,8 +49,37 @@ package class ParakeetBaseModel: Module, ParakeetDecodingModel {
         guard let encoder else {
             throw ParakeetError.missingMLXEncoder
         }
-        let (features, lengths) = encoder(mel)
+        let (features, lengths) = encoder(mel, evaluationInterval: encoderEvaluationInterval)
         return ParakeetEncoderOutput(features: features, lengths: lengths)
+    }
+
+    package func encodeMultiLayer(
+        _ mel: MLXArray,
+        tapLayers: [Int] = ParakeetMelFrameStats.defaultTapLayers,
+        stopAtMaxTap: Bool = false
+    ) throws -> ParakeetMultiLayerOutput {
+        guard let encoder else {
+            throw ParakeetError.missingMLXEncoder
+        }
+        let batch = normalizeBatch(mel)
+        let (finalFeatures, lengths, stackedTaps) = try encoder.encodeWithTaps(
+            batch,
+            tapLayers: tapLayers,
+            stopAtMaxTap: stopAtMaxTap
+        )
+        let frameCount = finalFeatures.dim(1)
+        let melStats = ParakeetMelFrameStats.pool(
+            batch,
+            frameCount: frameCount,
+            subsamplingFactor: config.encoder.subsamplingFactor
+        )
+        return ParakeetMultiLayerOutput(
+            finalFeatures: finalFeatures,
+            lengths: lengths,
+            tapLayers: tapLayers,
+            stackedTaps: stackedTaps,
+            melFrameStats: melStats
+        )
     }
 
     var timePerEncoderStep: TimeInterval {

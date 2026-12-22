@@ -176,7 +176,7 @@ ensure_audio_fixture() {
 
   "$MERE_RUN" speech synthesize \
     "Mere run smoke test. The quick check is working." \
-    --model speech-tts-qwen3-nano \
+    --model speech-tts-qwen3-1.7b-voicedesign \
     --voice "A calm clear voice" \
     --temperature 0.2 \
     --quiet \
@@ -331,7 +331,7 @@ smoke_model() {
         return
       }
       backend="parakeet"
-      [[ "$model" == "speech-asr-qwen3" ]] && backend="qwen"
+      [[ "$model" == "speech-asr-qwen3-1.7b-8bit" ]] && backend="qwen"
       run_logged "$model" "$category" "speech transcribe" \
         "$MERE_RUN" speech transcribe "$audio" \
           --backend "$backend" \

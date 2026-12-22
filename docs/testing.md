@@ -18,9 +18,22 @@ packages, some ship one architecture, and some ship macOS only.
 
 ## Fast validation
 
+For the first build on a Mac, follow the [source setup](./getting-started.md#build-the-package).
+After switching branches or updating MLX pins, prepare the MLX sources
+before running SwiftPM directly.
+
 ```bash
+python3 scripts/prepare_mlx.py
 swift build
 swift test
+```
+
+For a documentation change, run the [docs checks](./development-workflow.md#docs-only-change)
+as well. These tests cover command and catalog changes while you edit.
+
+```bash
+swift test --filter DocumentationContractTests
+swift test --filter ManagedModelCatalogTests/testModelSourcesCatalogTableMatchesManagedModelCatalog
 ```
 
 Use this for:
@@ -233,7 +246,7 @@ scripts/compare-ltx-av-audio.py \
   --mere ./mere-unified-av.mp4 \
   --ltx ./ltx-reference.mp4 \
   --ltx-repo /path/to/LTX-2 \
-  --model-root "$HOME/Library/Application Support/MereRun/models/video-ltx-av" \
+  --model-root "$HOME/Library/Application Support/MereRun/models/video-ltx2-distilled-bf16" \
   --json-out ./ltx-av-audio-report.json
 ```
 
@@ -246,11 +259,10 @@ is kept separate from BWE actually being present in the installed checkpoint.
 Use it to separate waveform/vocoder problems from mux or AAC encoding
 differences.
 
-`video-ltx23-full-mlx` is the managed LTX 2.3 dev + distilled-LoRA checkpoint
-for the high-quality two-stage `--quality final` and A2Vid paths. Generated
-audio is independently selected with `--output-mode audio-video`; leaving it
-off does not turn the full checkpoint into the fast lane. The standalone
-`video-ltx23-av-mlx` distilled split remains the fast `--quality draft` lane.
+`--quality draft` selects `video-ltx25-distilled-bf16` by default.
+`--quality final` and A2Vid select `video-ltx25-full-bf16`.
+Use `--output-mode audio-video` for generated audio. For legacy comparisons
+select `video-ltx23-full-mlx` or `video-ltx23-av-mlx` explicitly.
 Both can be scanned by the comparison script after generating a sample. The
 Unsloth LTX 2.3 GGUF checkpoints are a separate quantized runner shape, not a
 drop-in native MLX model root.
@@ -411,7 +423,7 @@ Check:
 ```bash
 swift run mere.run status
 swift run mere.run model list
-swift run mere.run model info image-klein-max
+swift run mere.run model info image-flux2-klein-4b-bf16
 ```
 
 `status` shows the active model store first; `model info` is better when you

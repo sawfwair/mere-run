@@ -1,0 +1,1281 @@
+{
+  "schema_version": 1,
+  "date": "2026-12-17",
+  "model": "nvidia/NVIDIA-Nemotron-3.5-Decision-8B-NVFP4",
+  "environment": {
+    "machine": "Apple M5 Max, 40 GPU cores, 128 GiB unified memory",
+    "hardware": "applegpu_g17s",
+    "macOS": "27.2.1",
+    "swift": "6.4.4 (swiftlang-6.4.4.3.6 clang-2100.5.3.3)",
+    "sdk": "MacOSX27.3",
+    "base": "3e90ca34957ce6b1a00d0fe8dff4a7061b151ef2",
+    "checkout": "local working tree with the native implementation",
+    "transformers": "48473106a93b2d8dfb114b82f0628ebbb71734e7",
+    "mlx": {
+      "swift_revision": "1e077ba968b291e0237d1ab522b271d433fa1713",
+      "core_revision": "e3214809fa5ebd5aac5d6783e8101513b3d9a774",
+      "source_path": "mlx/backend/metal/quantized.cpp",
+      "base_sha256": "b34865aefca6dd2987cc87ed1ebd40181a6de58cf672af676d30f9233c7ac0ac",
+      "patched_sha256": "24d910208eace758c57b18b432ce860b2c6a2bef42c59e93a19c060c9aaf1689",
+      "patch_sha256": "3938e661352a1931830331fd217c106522a90f18b0b4987af8b8296a6fac8f86"
+    },
+    "metallib_sha256": "64431ed485178f63a8dc870c8231ba021090c3356218c607a726821a7b6abb82",
+    "checkpoint_revision": "ef1a265d1bb1cf78685ef48cf249a9e3e0b28535",
+    "model_sha256": {
+      "config.json": "3ee129cde6d52b14ac8c2f6b24604cefa72b5d2d3932ffdf1bc59797e214d194",
+      "decision.json": "8bc641b0cb55b7417fe3837bb5ac9d66b017bd8b58241c5bbcd7e8b0165a9bdc",
+      "decision_template.jinja": "46c2631b0e2ea5b3e96263222099f018c63c66c44acae75c646b3c3adc415bf8",
+      "model.safetensors": "a2da22b9a29275b583ada99ddbf7022c9d8c142c37a917c53ad1d7fb4db2c443",
+      "tokenizer.json": "623c34567aebb18582765289fbe23d901c62704d6518d71866e0e58db892b5b7",
+      "tokenizer_config.json": "6acf5cc3be4935b5128dea755b2770a548614cafd00e0ef6f372cf30f7fa65eb"
+    },
+    "build_sha256": {
+      "Cmlx.o": "2326f6c77f3e9ff778e77f2025fa99661147c6d3060d407b6e120f5c87094acd",
+      "MLX.o": "44c9683e87a491328f0c8b564d000bac22f2176a4b8889268a86af52b63d2f83",
+      "MereRunTextUtilities.o": "38b0cf6502130989cb54c4c00b62d9060900054a5f2a2f1386f9500184c6ec4b",
+      "MereRunCore.o": "a70951ac68d45425d5cfd1c50d0ad830ae6a6faaa3842162940b3520d4aece37",
+      "Tokenizers.o": "8396bc1c8f8cf112dd33b0cedac64e149ff0cfd1cd7431b709edd017eeae86fa",
+      "mere.run": "64faf33479f3b6180e2df4616f88dfd95f568faf999f14de6d471747ff406ef3",
+      "paired": "38fb76205ff9474f0b048cdf642f005c3a6af14856ea159edaad3cbc06ecea62",
+      "stress-linked": "99712c664aa16ec8ff824f920fd06c634dfe86f507f7b882b18b8604f6c3fba7",
+      "ref-stress": "c92b75f22e63a26729f4318f2a5431dfdb0bf2b3fc3ef3efc973c3ee2bacbab5",
+      "earlier-cli": "a9d626706d5eed697406d2bd18c0af241bbe040b852cb501614facad80f371f2",
+      "sustained": "b6dd082f90fd3563f3beca638630347f126c1f4c7a7ae37602ec4250bad20e05"
+    }
+  },
+  "optimized_swift_sources_sha256": {
+    "DecisionBPE.swift": "53e0af9bbe31f2c5c6e8478610ed9cd30458bb1d926a892bead3e08d8551d6d9",
+    "DecisionKernels.swift": "f1ad8451ffb915e62d14f443761d61afd1c85a9852dc242828c201a4624a5cc9",
+    "DecisionProjection.swift": "23e7e6b8f0930dbc68696b09142e81cc50dbde55be8402d7f3c29246c1fe39d4",
+    "NemotronDecisionModel.swift": "060b5dabb5a5c1a0d402bc6d2960a4b0cbf587d56d38468113be8ea041cf48bc",
+    "NemotronDecisionOperation.swift": "569533f3595186bfc5976339d30a801fb7429308ce7ac07dbfd959de02490519",
+    "NemotronDecisionRequest.swift": "16d938857c376cd5ff0583d80da7ec2096ac87fa6d2015325160c3445af7e25a",
+    "LFM2IgnoreMergesEncoder.swift": "eb7805f4b3622ba9c2180957227c0f62f904341c6d4d84b1b2eb3ce2ed0e8976"
+  },
+  "warm_method": {
+    "unit": "one answered question",
+    "statistic": "questions per request divided by median wall seconds",
+    "timed": "decode JSON, prompt, tokenize, inference, CPU readback, encode sorted response JSON",
+    "excluded": "process startup, file I/O, model loading, two warmup calls per build and layout",
+    "concurrency": 1,
+    "alternating": true,
+    "ac_power": true,
+    "accepted_timing_blocks": 40,
+    "discarded_timing_blocks": 5,
+    "maximum_other_client_share": 0.009491214660347188,
+    "other_client_share_limit": 0.01,
+    "minimum_observed_idle_cpu_percent": 80.0,
+    "maximum_observed_idle_gpu_percent": 9,
+    "resampling": "5000 paired bootstrap draws with replacement, seed 20261217, 2.5 and 97.5 percentiles"
+  },
+  "warm_results": [
+    {
+      "workload": "invoice",
+      "mode": "independent",
+      "questions": 3,
+      "input_tokens": 421,
+      "pairs": 12,
+      "original_ms": 558.454,
+      "optimized_ms": 366.27,
+      "optimized_p95_ms": 373.523,
+      "original_decisions_s": 5.37198,
+      "optimized_decisions_s": 8.19067,
+      "original_aggregate_decisions_s": 5.27925,
+      "optimized_aggregate_decisions_s": 8.17656,
+      "speedup": 1.5247,
+      "speedup_lower": 1.51015,
+      "speedup_upper": 1.5409,
+      "request_sha256": "d8095121220639589b28107a8aeb2fcec9ef57faa61c01f5cf165b052f0eac23",
+      "response_sha256": "103461ae9afe6939a3080b261e7fc4e9d1c3e13ff0e51accf3b8bbb84f52f4d2",
+      "original_nanoseconds": [
+        607468666,
+        557517125,
+        560995958,
+        558063167,
+        559630167,
+        560482500,
+        625809125,
+        558844083,
+        557660583,
+        557429459,
+        557512875,
+        557742375
+      ],
+      "optimized_nanoseconds": [
+        369329583,
+        363225083,
+        373522791,
+        363280958,
+        372427917,
+        363461292,
+        369337750,
+        363277125,
+        369079542,
+        363081291,
+        369527000,
+        363278417
+      ]
+    },
+    {
+      "workload": "invoice",
+      "mode": "shared",
+      "questions": 3,
+      "input_tokens": 287,
+      "pairs": 12,
+      "original_ms": 314.655,
+      "optimized_ms": 258.709,
+      "optimized_p95_ms": 282.361,
+      "original_decisions_s": 9.53426,
+      "optimized_decisions_s": 11.59605,
+      "original_aggregate_decisions_s": 9.37258,
+      "optimized_aggregate_decisions_s": 11.43716,
+      "speedup": 1.21625,
+      "speedup_lower": 1.20748,
+      "speedup_upper": 1.22361,
+      "request_sha256": "6407fc0512015adf687fadc7e6f20353417bdb4a7c7d6d0525c329bc2f1f4e86",
+      "response_sha256": "744b9671a96aba5594a4a8aad63b8f0da2e004e3b69f2042b4567a1228f2156e",
+      "original_nanoseconds": [
+        314112000,
+        313940250,
+        321001292,
+        344170542,
+        315115416,
+        314374209,
+        315057875,
+        313931500,
+        314935291,
+        346473042,
+        313809000,
+        314073084
+      ],
+      "optimized_nanoseconds": [
+        258588541,
+        258023208,
+        260945083,
+        282361333,
+        258146000,
+        261706166,
+        258828958,
+        258328958,
+        258922917,
+        275086750,
+        258384208,
+        258311459
+      ]
+    },
+    {
+      "workload": "single",
+      "mode": "independent",
+      "questions": 1,
+      "input_tokens": 140,
+      "pairs": 12,
+      "original_ms": 185.958,
+      "optimized_ms": 135.027,
+      "optimized_p95_ms": 146.439,
+      "original_decisions_s": 5.37757,
+      "optimized_decisions_s": 7.40594,
+      "original_aggregate_decisions_s": 5.05018,
+      "optimized_aggregate_decisions_s": 7.31635,
+      "speedup": 1.37719,
+      "speedup_lower": 1.37549,
+      "speedup_upper": 1.38011,
+      "request_sha256": "de1a7eb615286c2bbdc8b347b98c5bb1c14114ce6602f5113aeb09099622a25b",
+      "response_sha256": "351a0cd0de64f0be828c361d4c690c8441ab30f9108a279909a8b50c3914ff40",
+      "original_nanoseconds": [
+        185862916,
+        185779375,
+        186403083,
+        254527000,
+        185624667,
+        185701542,
+        186378041,
+        185994292,
+        185921000,
+        262295417,
+        185625458,
+        186038750
+      ],
+      "optimized_nanoseconds": [
+        135376167,
+        134878834,
+        135092542,
+        146438709,
+        134923708,
+        134922500,
+        135046000,
+        134987333,
+        135043917,
+        143544375,
+        134899041,
+        135009500
+      ]
+    },
+    {
+      "workload": "single",
+      "mode": "shared",
+      "questions": 1,
+      "input_tokens": 140,
+      "pairs": 12,
+      "original_ms": 185.384,
+      "optimized_ms": 137.097,
+      "optimized_p95_ms": 155.466,
+      "original_decisions_s": 5.3942,
+      "optimized_decisions_s": 7.29412,
+      "original_aggregate_decisions_s": 5.19774,
+      "optimized_aggregate_decisions_s": 7.14224,
+      "speedup": 1.35222,
+      "speedup_lower": 1.34798,
+      "speedup_upper": 1.35887,
+      "request_sha256": "95046ed6a1fbd80a2967fe326225631948d415fde31850d46eb4d9a25581eb18",
+      "response_sha256": "7350475f1e2b685794143396a32141e6565474e89ae995d73826982e2a55b226",
+      "original_nanoseconds": [
+        228093542,
+        185083333,
+        185193709,
+        185803500,
+        185832458,
+        185157792,
+        227151666,
+        185283875,
+        184155292,
+        186390416,
+        185485000,
+        185064583
+      ],
+      "optimized_nanoseconds": [
+        155465833,
+        137360166,
+        136833417,
+        137922916,
+        137580000,
+        136463583,
+        155108583,
+        136353584,
+        136386666,
+        137754541,
+        136261583,
+        136653375
+      ]
+    },
+    {
+      "workload": "eight",
+      "mode": "independent",
+      "questions": 8,
+      "input_tokens": 1144,
+      "pairs": 12,
+      "original_ms": 1539.552,
+      "optimized_ms": 1007.243,
+      "optimized_p95_ms": 1119.163,
+      "original_decisions_s": 5.19632,
+      "optimized_decisions_s": 7.94247,
+      "original_aggregate_decisions_s": 5.16863,
+      "optimized_aggregate_decisions_s": 7.90221,
+      "speedup": 1.52848,
+      "speedup_lower": 1.48291,
+      "speedup_upper": 1.58543,
+      "request_sha256": "1e925177e8eb9bfff839f754bec973771de146df2bb23e1a1e59bb9cc8b3a481",
+      "response_sha256": "c6cf49299e5b759fdd2908f30e7fcc53c149579f1d54e29d6e33bc17fc07f3be",
+      "original_nanoseconds": [
+        1538724500,
+        1524973584,
+        1502225041,
+        1540379750,
+        1484253000,
+        1605415708,
+        1567299541,
+        1545565667,
+        1540773833,
+        1511538959,
+        1531715583,
+        1680714084
+      ],
+      "optimized_nanoseconds": [
+        964290125,
+        1013745667,
+        1031166584,
+        964403875,
+        1000739834,
+        1031900625,
+        967623958,
+        977773250,
+        1033923916,
+        978956750,
+        1064811208,
+        1119163291
+      ]
+    },
+    {
+      "workload": "eight",
+      "mode": "shared",
+      "questions": 8,
+      "input_tokens": 675,
+      "pairs": 12,
+      "original_ms": 750.726,
+      "optimized_ms": 603.795,
+      "optimized_p95_ms": 667.372,
+      "original_decisions_s": 10.65636,
+      "optimized_decisions_s": 13.24952,
+      "original_aggregate_decisions_s": 10.548,
+      "optimized_aggregate_decisions_s": 13.05379,
+      "speedup": 1.24334,
+      "speedup_lower": 1.21794,
+      "speedup_upper": 1.26231,
+      "request_sha256": "fa9be4c814707f5c30270d0593931272496a2b3bb07f8d78477d345f6975fd80",
+      "response_sha256": "bfd85a195f0d15114595d803ea4257e4943d59b10aa4c0ef8cb3842cd6b035aa",
+      "original_nanoseconds": [
+        723954209,
+        732803125,
+        775419833,
+        728574833,
+        758011584,
+        758057708,
+        725196542,
+        738534000,
+        787750917,
+        743439417,
+        810317041,
+        819193250
+      ],
+      "optimized_nanoseconds": [
+        584139042,
+        579747333,
+        614285291,
+        596128334,
+        622374042,
+        611462167,
+        584375416,
+        584873166,
+        656420333,
+        595770917,
+        657238416,
+        667371541
+      ]
+    },
+    {
+      "workload": "long",
+      "mode": "independent",
+      "questions": 3,
+      "input_tokens": 1789,
+      "pairs": 12,
+      "original_ms": 2057.578,
+      "optimized_ms": 1736.112,
+      "optimized_p95_ms": 1823.301,
+      "original_decisions_s": 1.45803,
+      "optimized_decisions_s": 1.728,
+      "original_aggregate_decisions_s": 1.46409,
+      "optimized_aggregate_decisions_s": 1.75063,
+      "speedup": 1.18516,
+      "speedup_lower": 1.163,
+      "speedup_upper": 1.23783,
+      "request_sha256": "67193f01b0db9e95df61cf3db00ccdc07f7358fc12c8cd65766943d6dd6c84c4",
+      "response_sha256": "58bfd9b3442302a3456ba8cf74dc9c8a28935d8ca247043c7427a1b84ce0b36e",
+      "original_nanoseconds": [
+        2036151791,
+        2053362292,
+        2181084958,
+        1931114875,
+        2132602542,
+        2116998417,
+        1989537250,
+        2011273459,
+        2134639417,
+        1874943125,
+        2065104833,
+        2061793209
+      ],
+      "optimized_nanoseconds": [
+        1633669417,
+        1779116209,
+        1823301042,
+        1636103417,
+        1742844125,
+        1803199792,
+        1608105583,
+        1729380667,
+        1782335625,
+        1595735667,
+        1682678875,
+        1747563041
+      ]
+    },
+    {
+      "workload": "long",
+      "mode": "shared",
+      "questions": 3,
+      "input_tokens": 743,
+      "pairs": 12,
+      "original_ms": 901.053,
+      "optimized_ms": 719.241,
+      "optimized_p95_ms": 764.945,
+      "original_decisions_s": 3.32944,
+      "optimized_decisions_s": 4.17106,
+      "original_aggregate_decisions_s": 3.37803,
+      "optimized_aggregate_decisions_s": 4.20607,
+      "speedup": 1.25278,
+      "speedup_lower": 1.22949,
+      "speedup_upper": 1.27655,
+      "request_sha256": "42190e744d107e48078ca597ae829f765a972d7a09cad603a2625beb47a9b9da",
+      "response_sha256": "7617cb095adfa1bcfecbf4d4d28b9fc1204793bfd312a83aa48f1b2358deb945",
+      "original_nanoseconds": [
+        819608125,
+        937855292,
+        922789750,
+        868892833,
+        902596917,
+        933954084,
+        820917542,
+        899509041,
+        907661750,
+        852391375,
+        882462208,
+        908452792
+      ],
+      "optimized_nanoseconds": [
+        655218917,
+        752004667,
+        747137792,
+        705394916,
+        707135791,
+        764944750,
+        647890709,
+        731872417,
+        731346584,
+        689824416,
+        691209791,
+        735076959
+      ]
+    },
+    {
+      "workload": "checks8",
+      "mode": "independent",
+      "questions": 8,
+      "input_tokens": 1150,
+      "pairs": 6,
+      "original_ms": 1527.725,
+      "optimized_ms": 964.55,
+      "optimized_p95_ms": 970.029,
+      "original_decisions_s": 5.23655,
+      "optimized_decisions_s": 8.29402,
+      "original_aggregate_decisions_s": 5.21018,
+      "optimized_aggregate_decisions_s": 8.27959,
+      "speedup": 1.58387,
+      "speedup_lower": 1.56599,
+      "speedup_upper": 1.62579,
+      "request_sha256": "b6ada40dc5dbd6ed3c571f112de3dc3fce40f0c57f0bb4d22bc940d745a7564b",
+      "response_sha256": "ed94519491aa87b6524e3f46a1c5b8b25097228fc96dc2a84bbe032d264c13e2",
+      "original_nanoseconds": [
+        1539282083,
+        1513146709,
+        1555344625,
+        1507525500,
+        1581260084,
+        1516167500
+      ],
+      "optimized_nanoseconds": [
+        970028959,
+        964452583,
+        969598416,
+        964460042,
+        964639584,
+        964212375
+      ]
+    },
+    {
+      "workload": "checks8",
+      "mode": "shared",
+      "questions": 8,
+      "input_tokens": 646,
+      "pairs": 6,
+      "original_ms": 722.12,
+      "optimized_ms": 564.194,
+      "optimized_p95_ms": 569.555,
+      "original_decisions_s": 11.0785,
+      "optimized_decisions_s": 14.17952,
+      "original_aggregate_decisions_s": 11.05085,
+      "optimized_aggregate_decisions_s": 14.18507,
+      "speedup": 1.27991,
+      "speedup_lower": 1.27133,
+      "speedup_upper": 1.2959,
+      "request_sha256": "cdc928ed0f100a0e0f19cd2e149942fd8759882c0a398790163763dafa3b18e0",
+      "response_sha256": "0a1ef289c182f259770e0367fb9197e38a5aa7c296ff1ae021dc21344f4c2d4e",
+      "original_nanoseconds": [
+        709779458,
+        741003459,
+        720265750,
+        734259125,
+        714277583,
+        723973708
+      ],
+      "optimized_nanoseconds": [
+        557430416,
+        569204500,
+        559183333,
+        569368042,
+        559097125,
+        569555333
+      ]
+    },
+    {
+      "workload": "checks16",
+      "mode": "independent",
+      "questions": 16,
+      "input_tokens": 2302,
+      "pairs": 6,
+      "original_ms": 3050.682,
+      "optimized_ms": 1929.141,
+      "optimized_p95_ms": 1937.919,
+      "original_decisions_s": 5.24473,
+      "optimized_decisions_s": 8.29385,
+      "original_aggregate_decisions_s": 5.24692,
+      "optimized_aggregate_decisions_s": 8.29,
+      "speedup": 1.58137,
+      "speedup_lower": 1.57772,
+      "speedup_upper": 1.58684,
+      "request_sha256": "bd2549c3507942b0f98ebeba06b46acdb5006ee5c8253711c3968ba6c2827ff2",
+      "response_sha256": "449825cdd2cc1c266ed01417766a3b2b61839e55a7ccf7ca765fe360d8337a6f",
+      "original_nanoseconds": [
+        3043600041,
+        3059611167,
+        3057523750,
+        3034364083,
+        3053382334,
+        3047981542
+      ],
+      "optimized_nanoseconds": [
+        1928208916,
+        1926709000,
+        1937919459,
+        1925074209,
+        1932225584,
+        1930073334
+      ]
+    },
+    {
+      "workload": "checks16",
+      "mode": "shared",
+      "questions": 16,
+      "input_tokens": 1222,
+      "pairs": 6,
+      "original_ms": 1272.856,
+      "optimized_ms": 1044.075,
+      "optimized_p95_ms": 1099.303,
+      "original_decisions_s": 12.57016,
+      "optimized_decisions_s": 15.32457,
+      "original_aggregate_decisions_s": 12.61521,
+      "optimized_aggregate_decisions_s": 15.09264,
+      "speedup": 1.21912,
+      "speedup_lower": 1.16907,
+      "speedup_upper": 1.22409,
+      "request_sha256": "3471a4fa1792b4dced5417ee83d4c8f108c9044b5f9b2f4459935eea596d0652",
+      "response_sha256": "5136202e2323da3f1d75556ef2ffc43c786b3121191dead2174bc1242c8459b6",
+      "original_nanoseconds": [
+        1262168666,
+        1309152000,
+        1231184500,
+        1283543583,
+        1239802542,
+        1284011416
+      ],
+      "optimized_nanoseconds": [
+        1038101125,
+        1096541166,
+        1039198292,
+        1099302625,
+        1038620125,
+        1048951958
+      ]
+    },
+    {
+      "workload": "checks32",
+      "mode": "independent",
+      "questions": 32,
+      "input_tokens": 4616,
+      "pairs": 6,
+      "original_ms": 6230.115,
+      "optimized_ms": 4233.628,
+      "optimized_p95_ms": 4505.688,
+      "original_decisions_s": 5.13634,
+      "optimized_decisions_s": 7.55853,
+      "original_aggregate_decisions_s": 5.13348,
+      "optimized_aggregate_decisions_s": 7.54083,
+      "speedup": 1.47158,
+      "speedup_lower": 1.39329,
+      "speedup_upper": 1.53485,
+      "request_sha256": "b15b4c7ed96d98b69ad19fc1dc23be2ffd4f2810f783ce2bd7ce3c5ae1661c53",
+      "response_sha256": "e84c04268562c239725358fd93b23c067e48c54222a233f8d3fefa8eae4ad522",
+      "original_nanoseconds": [
+        5999448459,
+        6270362541,
+        6103776958,
+        6528909833,
+        6189867042,
+        6309172709
+      ],
+      "optimized_nanoseconds": [
+        4179770500,
+        4049718875,
+        4505688208,
+        4287485167,
+        4317786000,
+        4120927959
+      ]
+    },
+    {
+      "workload": "checks32",
+      "mode": "shared",
+      "questions": 32,
+      "input_tokens": 2384,
+      "pairs": 6,
+      "original_ms": 2477.427,
+      "optimized_ms": 2080.043,
+      "optimized_p95_ms": 2192.828,
+      "original_decisions_s": 12.91663,
+      "optimized_decisions_s": 15.3843,
+      "original_aggregate_decisions_s": 12.88743,
+      "optimized_aggregate_decisions_s": 15.34511,
+      "speedup": 1.19105,
+      "speedup_lower": 1.16323,
+      "speedup_upper": 1.22928,
+      "request_sha256": "b02669e3449a1f67a001c2905f4d5c70dbd6515625bfd6c52b6b597360ca067a",
+      "response_sha256": "d05e0705a2f837b08838a5525a1252eb8448fa50520d60c366a03f14647798e5",
+      "original_nanoseconds": [
+        2558141459,
+        2320837209,
+        2652415833,
+        2396712875,
+        2646200250,
+        2323926334
+      ],
+      "optimized_nanoseconds": [
+        2169039875,
+        1996495958,
+        2192828208,
+        2007440542,
+        2152644791,
+        1993679458
+      ]
+    },
+    {
+      "workload": "checks64",
+      "mode": "independent",
+      "questions": 64,
+      "input_tokens": 9242,
+      "pairs": 6,
+      "original_ms": 12645.294,
+      "optimized_ms": 8765.919,
+      "optimized_p95_ms": 9385.386,
+      "original_decisions_s": 5.06117,
+      "optimized_decisions_s": 7.301,
+      "original_aggregate_decisions_s": 5.0196,
+      "optimized_aggregate_decisions_s": 7.23232,
+      "speedup": 1.44255,
+      "speedup_lower": 1.36938,
+      "speedup_upper": 1.49447,
+      "request_sha256": "e7b9fdfe68ef0170b5bb424b083cbff5abef42afb58b7e66cac69bbbecb37592",
+      "response_sha256": "8fcd62cad05e53940ded597654980ab7a240d5dde76c9bef235e2b0e21ec77b7",
+      "original_nanoseconds": [
+        12778609542,
+        12520643875,
+        12743645292,
+        12546943625,
+        13746238209,
+        12164092792
+      ],
+      "optimized_nanoseconds": [
+        8722802000,
+        8634587709,
+        8603616542,
+        9385385750,
+        8939603625,
+        8809036167
+      ]
+    },
+    {
+      "workload": "checks64",
+      "mode": "shared",
+      "questions": 64,
+      "input_tokens": 4706,
+      "pairs": 6,
+      "original_ms": 5153.515,
+      "optimized_ms": 4392.742,
+      "optimized_p95_ms": 4620.601,
+      "original_decisions_s": 12.41871,
+      "optimized_decisions_s": 14.56949,
+      "original_aggregate_decisions_s": 12.39465,
+      "optimized_aggregate_decisions_s": 14.75658,
+      "speedup": 1.17319,
+      "speedup_lower": 1.16485,
+      "speedup_upper": 1.21853,
+      "request_sha256": "468dd4dcf253f70ba0492d62b7ddf92fca4f9957ef45fd6aa741fd9d4a651a26",
+      "response_sha256": "b8706d9eb999b668de2bfd16b4039df67e7e3973a677c5da493b93f252bbfd38",
+      "original_nanoseconds": [
+        5145803542,
+        5161226375,
+        5015433500,
+        5367526041,
+        4947627208,
+        5343481875
+      ],
+      "optimized_nanoseconds": [
+        4354673291,
+        4430811041,
+        4233618750,
+        4439873375,
+        3942706041,
+        4620601042
+      ]
+    }
+  ],
+  "continuous_optimized": {
+    "accepted": [
+      {
+        "key": "invoice-independent",
+        "source": "sustained",
+        "wall_seconds": 60.2408,
+        "completed_decisions": 441,
+        "completed_requests": 147,
+        "decisions_per_second": 7.32061,
+        "nominal_or_fair_thermal_state": true,
+        "thermal_state_max": 1,
+        "sampled_seconds": 59.7662,
+        "benchmark_counter_delta": 59465323375,
+        "other_clients_counter_delta": 9944208,
+        "other_client_share": 0.000167
+      },
+      {
+        "key": "invoice-shared",
+        "source": "steady",
+        "wall_seconds": 60.0894,
+        "completed_decisions": 633,
+        "completed_requests": 211,
+        "decisions_per_second": 10.5343,
+        "nominal_or_fair_thermal_state": true,
+        "thermal_state_max": 0,
+        "sampled_seconds": 59.7731,
+        "benchmark_counter_delta": 59216745084,
+        "other_clients_counter_delta": 34430042,
+        "other_client_share": 0.000581
+      },
+      {
+        "key": "checks8-independent",
+        "source": "sustained",
+        "wall_seconds": 60.7107,
+        "completed_decisions": 440,
+        "completed_requests": 55,
+        "decisions_per_second": 7.24749,
+        "nominal_or_fair_thermal_state": true,
+        "thermal_state_max": 1,
+        "sampled_seconds": 59.745,
+        "benchmark_counter_delta": 59137885625,
+        "other_clients_counter_delta": 16784874,
+        "other_client_share": 0.000284
+      },
+      {
+        "key": "checks8-shared",
+        "source": "steady",
+        "wall_seconds": 60.0915,
+        "completed_decisions": 784,
+        "completed_requests": 98,
+        "decisions_per_second": 13.04678,
+        "nominal_or_fair_thermal_state": true,
+        "thermal_state_max": 0,
+        "sampled_seconds": 58.9287,
+        "benchmark_counter_delta": 58358629208,
+        "other_clients_counter_delta": 142360624,
+        "other_client_share": 0.002433
+      },
+      {
+        "key": "checks16-independent",
+        "source": "steady",
+        "wall_seconds": 60.7245,
+        "completed_decisions": 448,
+        "completed_requests": 28,
+        "decisions_per_second": 7.37758,
+        "nominal_or_fair_thermal_state": true,
+        "thermal_state_max": 0,
+        "sampled_seconds": 59.7501,
+        "benchmark_counter_delta": 59184483292,
+        "other_clients_counter_delta": 178949790,
+        "other_client_share": 0.003014
+      },
+      {
+        "key": "checks16-shared",
+        "source": "steady",
+        "wall_seconds": 60.1938,
+        "completed_decisions": 848,
+        "completed_requests": 53,
+        "decisions_per_second": 14.08782,
+        "nominal_or_fair_thermal_state": true,
+        "thermal_state_max": 0,
+        "sampled_seconds": 58.9104,
+        "benchmark_counter_delta": 58343496500,
+        "other_clients_counter_delta": 6775250,
+        "other_client_share": 0.000116
+      },
+      {
+        "key": "checks32-independent",
+        "source": "steady",
+        "wall_seconds": 60.7232,
+        "completed_decisions": 448,
+        "completed_requests": 14,
+        "decisions_per_second": 7.37774,
+        "nominal_or_fair_thermal_state": true,
+        "thermal_state_max": 0,
+        "sampled_seconds": 59.7174,
+        "benchmark_counter_delta": 58779357083,
+        "other_clients_counter_delta": 135826374,
+        "other_client_share": 0.002305
+      },
+      {
+        "key": "checks32-shared",
+        "source": "steady",
+        "wall_seconds": 60.0655,
+        "completed_decisions": 864,
+        "completed_requests": 27,
+        "decisions_per_second": 14.38429,
+        "nominal_or_fair_thermal_state": true,
+        "thermal_state_max": 0,
+        "sampled_seconds": 58.9235,
+        "benchmark_counter_delta": 58267534834,
+        "other_clients_counter_delta": 45193042,
+        "other_client_share": 0.000775
+      },
+      {
+        "key": "checks64-independent",
+        "source": "steady",
+        "wall_seconds": 60.7683,
+        "completed_decisions": 448,
+        "completed_requests": 7,
+        "decisions_per_second": 7.37226,
+        "nominal_or_fair_thermal_state": true,
+        "thermal_state_max": 0,
+        "sampled_seconds": 59.7841,
+        "benchmark_counter_delta": 59246322041,
+        "other_clients_counter_delta": 4269791,
+        "other_client_share": 7.2e-05
+      },
+      {
+        "key": "checks64-shared",
+        "source": "steady",
+        "wall_seconds": 64.6213,
+        "completed_decisions": 896,
+        "completed_requests": 14,
+        "decisions_per_second": 13.86541,
+        "nominal_or_fair_thermal_state": true,
+        "thermal_state_max": 0,
+        "sampled_seconds": 63.0614,
+        "benchmark_counter_delta": 62253334000,
+        "other_clients_counter_delta": 201545249,
+        "other_client_share": 0.003227
+      }
+    ],
+    "rejected_windows": 7,
+    "initially_accepted_over_one_percent": [
+      {
+        "key": "invoice-shared",
+        "source": "sustained",
+        "wall_seconds": 60.012,
+        "completed_decisions": 609,
+        "completed_requests": 203,
+        "decisions_per_second": 10.14798,
+        "nominal_or_fair_thermal_state": true,
+        "thermal_state_max": 1,
+        "sampled_seconds": 58.9162,
+        "benchmark_counter_delta": 57259740917,
+        "other_clients_counter_delta": 876530662,
+        "other_client_share": 0.015077
+      },
+      {
+        "key": "checks32-shared",
+        "source": "sustained",
+        "wall_seconds": 60.7004,
+        "completed_decisions": 864,
+        "completed_requests": 27,
+        "decisions_per_second": 14.23383,
+        "nominal_or_fair_thermal_state": true,
+        "thermal_state_max": 1,
+        "sampled_seconds": 59.7362,
+        "benchmark_counter_delta": 57119850916,
+        "other_clients_counter_delta": 1636858542,
+        "other_client_share": 0.027858
+      }
+    ]
+  },
+  "response_equivalence": {
+    "decisions": 562,
+    "distinct_requests": 100,
+    "mismatches": 0,
+    "observations": 532,
+    "probabilities": 1664,
+    "timed_requests": 288,
+    "timed_thermal": {
+      "0": 272,
+      "1": 16
+    }
+  },
+  "delivery_panel_comparisons_within_each_build": [
+    {
+      "layout": "independent",
+      "smaller": 8,
+      "larger": 16,
+      "different_probabilities": 0,
+      "threshold_crossings": 0,
+      "largest_probability_change": 0.0
+    },
+    {
+      "layout": "independent",
+      "smaller": 16,
+      "larger": 32,
+      "different_probabilities": 0,
+      "threshold_crossings": 0,
+      "largest_probability_change": 0.0
+    },
+    {
+      "layout": "independent",
+      "smaller": 32,
+      "larger": 64,
+      "different_probabilities": 0,
+      "threshold_crossings": 0,
+      "largest_probability_change": 0.0
+    },
+    {
+      "layout": "shared",
+      "smaller": 8,
+      "larger": 16,
+      "different_probabilities": 0,
+      "threshold_crossings": 0,
+      "largest_probability_change": 0.0
+    },
+    {
+      "layout": "shared",
+      "smaller": 16,
+      "larger": 32,
+      "different_probabilities": 14,
+      "threshold_crossings": 0,
+      "largest_probability_change": 0.03476841002702713
+    },
+    {
+      "layout": "shared",
+      "smaller": 32,
+      "larger": 64,
+      "different_probabilities": 0,
+      "threshold_crossings": 0,
+      "largest_probability_change": 0.0
+    }
+  ],
+  "ticket_check": {
+    "description": "24 synthetic tickets with preassigned answer keys. The counts include only answer types returned by the runtime. Both builds agree exactly.",
+    "metric": "Selected option, yes/no at probability >= 0.5, file count rounded to the nearest integer with halves rounded up.",
+    "script_sha256": "17dd60f8a2d22c7d653c78728960e88d92169d9d64e8601502c39377a3632e24",
+    "per_layout": {
+      "independent": {
+        "tickets": 24,
+        "correct": 96,
+        "decisions": 96,
+        "correct_by_question": {
+          "route": 24,
+          "refund": 24,
+          "callback": 24,
+          "files": 24
+        },
+        "file_count_mae": 0.0018710562580963597,
+        "differences_between_builds": 0,
+        "errors": []
+      },
+      "shared": {
+        "tickets": 24,
+        "correct": 95,
+        "decisions": 96,
+        "correct_by_question": {
+          "route": 23,
+          "refund": 24,
+          "callback": 24,
+          "files": 24
+        },
+        "file_count_mae": 0.002760688199487049,
+        "differences_between_builds": 0,
+        "errors": [
+          {
+            "case": "ticket07",
+            "field": "route",
+            "actual": "billing",
+            "expected": "delivery"
+          }
+        ]
+      }
+    }
+  },
+  "fresh_cli_seconds": {
+    "shared-orig": [
+      2.1490454169688746,
+      2.143383917049505,
+      2.799736041110009,
+      2.761701915995218,
+      2.2795165419811383,
+      2.3068386249942705
+    ],
+    "shared-fast": [
+      1.3191175829852,
+      1.3006436249706894,
+      0.908197124954313,
+      0.8903040409786627,
+      1.2531535420566797,
+      1.3260314170038328
+    ],
+    "independent-fast": [
+      0.994385416037403,
+      1.4065785000566393,
+      1.4338812499772757,
+      1.349498875089921,
+      0.999229709035717,
+      1.3348197909072042
+    ],
+    "independent-orig": [
+      3.0230153339216486,
+      3.0282203749520704,
+      2.397773874923587,
+      3.1669593330007046,
+      3.0464189590420574,
+      3.0379777080379426
+    ]
+  },
+  "optimized_operation_memory": [
+    {
+      "workload": "invoice",
+      "layout": "independent",
+      "peak_active_mlx_bytes": 9541561288
+    },
+    {
+      "workload": "invoice",
+      "layout": "shared",
+      "peak_active_mlx_bytes": 8237788072
+    },
+    {
+      "workload": "single",
+      "layout": "independent",
+      "peak_active_mlx_bytes": 8040278712
+    },
+    {
+      "workload": "single",
+      "layout": "shared",
+      "peak_active_mlx_bytes": 8072538904
+    },
+    {
+      "workload": "eight",
+      "layout": "independent",
+      "peak_active_mlx_bytes": 8642669712
+    },
+    {
+      "workload": "eight",
+      "layout": "shared",
+      "peak_active_mlx_bytes": 8371876680
+    },
+    {
+      "workload": "long",
+      "layout": "independent",
+      "peak_active_mlx_bytes": 8626351216
+    },
+    {
+      "workload": "long",
+      "layout": "shared",
+      "peak_active_mlx_bytes": 8637983592
+    },
+    {
+      "workload": "checks32",
+      "layout": "independent",
+      "peak_active_mlx_bytes": 8574923600
+    },
+    {
+      "workload": "checks32",
+      "layout": "shared",
+      "peak_active_mlx_bytes": 8565968216
+    }
+  ],
+  "long_context_checks": {
+    "retrieval-final": [
+      {
+        "layout": "independent",
+        "input_tokens": 65536,
+        "key": "purple",
+        "choice": "purple",
+        "probabilities": {
+          "blue": 0.0005878863739781082,
+          "green": 0.0004578463558573276,
+          "purple": 0.9985242486000061,
+          "red": 0.00043010697118006647
+        },
+        "peak_active_mlx_bytes": 13484371040
+      },
+      {
+        "layout": "shared",
+        "input_tokens": 65536,
+        "key": "purple",
+        "choice": "purple",
+        "probabilities": {
+          "blue": 0.0008284251089207828,
+          "green": 0.0007782331085763872,
+          "purple": 0.9977680444717407,
+          "red": 0.0006253281026147306
+        },
+        "peak_active_mlx_bytes": 13954148692
+      },
+      {
+        "layout": "independent",
+        "input_tokens": 131072,
+        "key": "purple",
+        "choice": "red",
+        "probabilities": {
+          "blue": 0.22678762674331665,
+          "green": 0.23398664593696594,
+          "purple": 0.25698405504226685,
+          "red": 0.2822417616844177
+        },
+        "peak_active_mlx_bytes": 17209043276
+      },
+      {
+        "layout": "shared",
+        "input_tokens": 131072,
+        "key": "purple",
+        "choice": "red",
+        "probabilities": {
+          "blue": 0.2243228405714035,
+          "green": 0.26225996017456055,
+          "purple": 0.2208450436592102,
+          "red": 0.29257214069366455
+        },
+        "peak_active_mlx_bytes": 19994077524
+      }
+    ],
+    "ref-max": [
+      {
+        "layout": "independent",
+        "input_tokens": 131072,
+        "key": "purple",
+        "choice": "red",
+        "probabilities": {
+          "blue": 0.22678762674331665,
+          "green": 0.23398664593696594,
+          "purple": 0.25698405504226685,
+          "red": 0.2822417616844177
+        },
+        "peak_active_mlx_bytes": 48127323352
+      },
+      {
+        "layout": "shared",
+        "input_tokens": 131072,
+        "key": "purple",
+        "choice": "red",
+        "probabilities": {
+          "blue": 0.2243228405714035,
+          "green": 0.26225996017456055,
+          "purple": 0.2208450436592102,
+          "red": 0.29257214069366455
+        },
+        "peak_active_mlx_bytes": 48127322240
+      }
+    ],
+    "records-final": [
+      {
+        "layout": "independent",
+        "input_tokens": 131072,
+        "key": "purple",
+        "choice": "purple",
+        "probabilities": {
+          "blue": 0.0006063203909434378,
+          "green": 0.0007088607526384294,
+          "purple": 0.9981498718261719,
+          "red": 0.0005350758437998593
+        },
+        "peak_active_mlx_bytes": 17209043880
+      },
+      {
+        "layout": "shared",
+        "input_tokens": 131072,
+        "key": "purple",
+        "choice": "purple",
+        "probabilities": {
+          "blue": 0.0007087108097039163,
+          "green": 0.000665771949570626,
+          "purple": 0.9979386925697327,
+          "red": 0.0006869056960567832
+        },
+        "peak_active_mlx_bytes": 19994077524
+      }
+    ]
+  },
+  "matrix_reference": {
+    "steel_TFLOPs": 15.656908039229602,
+    "bf16_TFLOPs": 58.63331521875461,
+    "relative": {
+      "invoice-independent": {
+        "matrix_reference_per_s": 9.19,
+        "percent_of_reference": 89.1
+      },
+      "invoice-shared": {
+        "matrix_reference_per_s": 13.47,
+        "percent_of_reference": 86.1
+      },
+      "single-independent": {
+        "matrix_reference_per_s": 9.182,
+        "percent_of_reference": 80.7
+      },
+      "single-shared": {
+        "matrix_reference_per_s": 9.182,
+        "percent_of_reference": 79.4
+      },
+      "eight-independent": {
+        "matrix_reference_per_s": 9.028,
+        "percent_of_reference": 88.0
+      },
+      "eight-shared": {
+        "matrix_reference_per_s": 15.294,
+        "percent_of_reference": 86.6
+      },
+      "long-independent": {
+        "matrix_reference_per_s": 2.164,
+        "percent_of_reference": 79.8
+      },
+      "long-shared": {
+        "matrix_reference_per_s": 5.211,
+        "percent_of_reference": 80.0
+      },
+      "checks8-independent": {
+        "matrix_reference_per_s": 8.981,
+        "percent_of_reference": 92.4
+      },
+      "checks8-shared": {
+        "matrix_reference_per_s": 15.98,
+        "percent_of_reference": 88.7
+      },
+      "checks16-independent": {
+        "matrix_reference_per_s": 8.973,
+        "percent_of_reference": 92.4
+      },
+      "checks16-shared": {
+        "matrix_reference_per_s": 16.903,
+        "percent_of_reference": 90.7
+      },
+      "checks32-independent": {
+        "matrix_reference_per_s": 8.949,
+        "percent_of_reference": 84.5
+      },
+      "checks32-shared": {
+        "matrix_reference_per_s": 17.333,
+        "percent_of_reference": 88.8
+      },
+      "checks64-independent": {
+        "matrix_reference_per_s": 8.94,
+        "percent_of_reference": 81.7
+      },
+      "checks64-shared": {
+        "matrix_reference_per_s": 17.564,
+        "percent_of_reference": 82.9
+      }
+    }
+  },
+  "exclusions": [
+    "The initial paired pass had no in-run counter requirement and was superseded by the full isolated repeat.",
+    "A mismatched preliminary shader run was discarded.",
+    "Long-context checks are outside the paired timing and parity totals."
+  ]
+}

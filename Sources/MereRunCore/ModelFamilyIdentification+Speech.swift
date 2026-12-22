@@ -6,9 +6,30 @@ extension ModelFamilyIdentifier {
     /// config decoder in AudioParakeetModel, which Core does not depend on, so a local ASR folder
     /// stays unidentified and the command checks it.
     static let speechProbes: [String: Probe] = [
+        "speech.converse": speechConverseProbe,
+        "speech.realtime": speechRealtimeProbe,
         "speech.diarize": speechDiarizeProbe,
         "speech.synthesize": speechSynthesizeProbe
     ]
+
+    static let speechRealtimeProbe: Probe = { model, _ in
+        let root = URL(fileURLWithPath: (model as NSString).expandingTildeInPath)
+        guard let data = try? Data(contentsOf: root.appending(path: "config.json")),
+              let type = try? JSONDecoder().decode(SpeechModelType.self, from: data) else { return nil }
+        switch type.modelType {
+        case "fish_atd": return .family("atd")
+        case "fish_omni" where type.audioEncoder?.modelType == "fish_qwen3_audio_encoder": return .family("thinker")
+        default: return nil
+        }
+    }
+
+    static let speechConverseProbe: Probe = { model, _ in
+        let root = URL(fileURLWithPath: (model as NSString).expandingTildeInPath)
+        guard let data = try? Data(contentsOf: root.appending(path: "config.json")),
+              let type = try? JSONDecoder().decode(SpeechModelType.self, from: data),
+              type.modelType == "haru" else { return nil }
+        return .family("haru")
+    }
 
     /// `speech diarize` loads any local folder, and runs Nemotron 3 on one that holds its NeMo
     /// archive and Sortformer on the rest (`Nemotron3DiarizationResources.isNemotron3`). Anything
@@ -47,7 +68,12 @@ extension ModelFamilyIdentifier {
 
 private struct SpeechModelType: Decodable {
     let modelType: String?
-    enum CodingKeys: String, CodingKey { case modelType = "model_type" }
+    struct Encoder: Decodable {
+        let modelType: String?
+        enum CodingKeys: String, CodingKey { case modelType = "model_type" }
+    }
+    let audioEncoder: Encoder?
+    enum CodingKeys: String, CodingKey { case modelType = "model_type", audioEncoder = "audio_encoder_config" }
 }
 
 /// The speaker names in a Qwen3-TTS `config.json`; each id's shape is the runtime's concern.

@@ -3,9 +3,9 @@
 `mere.run` implements the official LTX 2.5 inference family directly in Swift
 and MLX. It does not launch Python, PyTorch, a sidecar, or an upstream script.
 
-The compatibility target is immutable:
+The initial port and checkpoint packages use these pins. The sampling updates below track a later upstream revision.
 
-- **Code:** `Lightricks/LTX-2` release `v1.2.0`, commit
+- **Original port:** `Lightricks/LTX-2` release `v1.2.0`, commit
   `d151147788a9284cca791edc6ce898007e727fe6`
 - **Weights:** `Lightricks/LTX-2.5`, revision
   `dd53cc2cd45bbeaa3563dfb575cba3f49cf44761`
@@ -21,6 +21,78 @@ When `--width` and `--height` are omitted, recipe-native geometry is preserved:
 1536 x 1024 for standard two-stage, keyframe interpolation, and DFR;
 1920 x 1088 for HQ; and 768 x 512 for dev one-stage. Explicit dimensions take
 precedence.
+
+## Which recipe runs
+
+The sampling reference is [Lightricks/LTX-2 at c3a7efb](https://github.com/Lightricks/LTX-2/tree/c3a7efb18256cba2d76cc32f5b47811d7c9ad642).
+The [upstream changelog](https://github.com/Lightricks/LTX-2/blob/c3a7efb18256cba2d76cc32f5b47811d7c9ad642/CHANGELOG.md)
+records the switch to a standalone distilled DFR checkpoint and the later
+change to ancestral sampling in both stages. Expect different output for old seeds.
+
+| Entry point | First stage | Refinement | Default decode |
+| --- | --- | --- | --- |
+| 2.5 Distilled (CLI default or `--quality draft`) | 8 ancestral Euler steps | 3 ancestral Euler steps, joint audio and video | Convolutional VAE |
+| 2.5 Full (Studio default or `--quality final`) | 30 guided Euler steps, scheduler default of 4096 tokens | Distilled LoRA at 1, clean stage-one audio as conditioning | DiffVAE |
+| Full with `--ltx-preset hq` | 15 Res2s steps, latent-dependent shift, LoRA at 0.25 | Res2s with LoRA at 0.5, keeps stage-one audio for export | DiffVAE |
+| Full with `--dfr` | Standalone distilled transformer, seam keyframes, 8 ancestral Euler steps | 3 ancestral Euler steps with x2 IC-LoRA at 0.5, keeps stage-one audio for export | DiffVAE |
+
+The [Distilled](https://github.com/Lightricks/LTX-2/blob/c3a7efb18256cba2d76cc32f5b47811d7c9ad642/packages/ltx-pipelines/src/ltx_pipelines/distilled.py)
+and [DFR](https://github.com/Lightricks/LTX-2/blob/c3a7efb18256cba2d76cc32f5b47811d7c9ad642/packages/ltx-pipelines/src/ltx_pipelines/dfr_pipeline.py)
+passes share a seeded stream for initial noise. Ancestral steps use independent
+streams at seed + 10000 and seed + 20000, with eta 1. Optional temporal tiles
+use eta 0.5 and condition on frozen audio. The transformer keeps the schedule
+in FP32 through sinusoidal embedding. BF16 rounding before the 1000× scale
+would change the phase of the embedding.
+
+The managed Distilled package differs from the upstream quick start in two
+places worth isolating in a quality comparison. It uses a Q4 Gemma 4 language
+tower and a convolutional decoder. The upstream example uses BF16 Gemma and
+the diffusion decoder. Both mere.run packages keep the video transformer in
+BF16. The [Phosphene model registry](https://github.com/mrbizarro/Phosphene/blob/b1182776168075528cc6707fbda1a2e42b7becf8/mlx_ltx_panel.py#L1295-L1360)
+pairs Q4 Gemma with Q4 or Q8 transformer packs and a separate dev/HQ add-on.
+That comparison alone cannot isolate a source of visual degradation.
+
+## Decode and export
+
+Full and Distilled read the per-channel mean and standard deviation from
+the video VAE checkpoint. The spatial upsampler needs these statistics even
+when DiffVAE handles the final decode. Image conditioning and A2V use the
+same latent scale. For official 2.5 weights the keys start with
+`per_channel_statistics.` directly, without a `vae.` prefix.
+
+At 1536 × 1024 and 121 frames, the diffusion decoder's final hidden state has
+over three billion elements. The native decoder splits each diffusion block
+along time before applying its projections. Every output frame reads the full
+shifted 11-frame neighborhood from the previous block, using the original
+temporal positions for rotary embeddings. This internal split needs no blending
+and is independent of the generation pipeline's temporal tiling.
+
+The streaming SDR writer converts BGRA frames to limited-range BT.709 and
+records the matrix in the MP4. Keep the original files for player comparisons.
+An untagged older export can appear different across players.
+
+## Visual qualification
+
+Use the same prompt, reference image, frame count, canvas, playback rate and
+seed list on both engines. Start with 121 frames at 24 fps, 1536 × 1024 and
+seeds 10, 11 and 12. Keep prompt enhancement, TeaCache and temporal upsampling
+off. Record the actual decoder, text tower, checkpoint revisions and adapter
+strengths. MLX and PyTorch draw different random tensors from the same integer
+seed. Compare multiple clips blind, or inject identical noise for numerical tests.
+
+1. Check camera motion and subject continuity with a slow pan past a foreground
+   object. Check fine texture and flicker on fabric, hair or foliage.
+2. Reuse one first-frame image at strengths 1 and 0.75. Check the opening frame,
+   identity after occlusion and whether motion starts naturally.
+3. Compare Full with and without `--video-decoder convolutional` at a fixed seed
+   to isolate decoding. Compare DFR with zero and one temporal round separately.
+   Inspect seam frames and verify audio alignment at the start and end.
+4. Keep the preflight JSON, timings, full clips and review notes. A passing
+   sampler fixture or a playable MP4 establishes no visual parity by itself.
+
+The optional higher-resolution upstream spatial epilogue and chunked generation
+are outside this comparison. The native temporal tiler uses its own overlap
+layout. No pixel-equivalence or visual-quality score is implied by this matrix.
 
 ## Install
 
@@ -65,9 +137,8 @@ does not prove that every checkpoint file is installed.
 | Dub-It | `video dub-it` | Reference video identity plus clean negative-time reference audio, original fractional FPS |
 | Text-to-audio | `audio generate` | Audio-only denoising and decode with CFG/STG, LoRA, custom sigma, and DurationHead controls |
 
-The upstream repository has twelve entry-point files but thirteen table rows
-because generated keyframes are an independently testable checkpoint feature
-shared by multiple official pipelines.
+Generated keyframes are an independently testable checkpoint feature shared
+by multiple pipelines.
 
 ## Shared controls
 
@@ -98,10 +169,23 @@ The acceleration surface remains native Swift, MLX, and Metal:
 - `video session` keeps the LTX 2.5 transformer, decoders, and LoRA adapters
   resident. Its exact-key bounded prompt cache retains materialized Gemma 4
   connector outputs; repeat prompts avoid text-encoder reload and execution.
+- The eager 2.5 transformer shares the positive pass with spatiotemporal
+  guidance up to the first block where either stream changes. The negative
+  prompt and isolated modalities still run independently. This state lives
+  for one denoiser evaluation, including a separate lifetime for each Res2s
+  midpoint. Diagnostic parity captures and TeaCache bypass this path.
+- For large BF16 video tensors on Metal, the eager path reuses rotary
+  frequencies, applies fused RMS normalization and split rotations, and
+  looks up MLX's GELU result for each BF16 input bit pattern. Uniform video
+  timesteps share a projection across tokens. Masks with different timesteps
+  retain their individual projections. These changes keep the sampling
+  schedule, guidance weights, attention windows and decoder selection intact.
 - `--ltx-transformer-execution compiled` reuses one compiled MLX graph across
   all 48 V2 transformer blocks by rebinding each block's parameters. Eager is
   the compatibility default because fusion order can change floating-point
-  results slightly.
+  results slightly. Generation with runtime LoRAs, including DFR and HQ, uses
+  eager blocks so adapter contributions execute. Permanently fused weights
+  remain compatible with the compiled runner.
 - `--ltx-guidance-projection-cache automatic|enabled` materializes the positive
   prompt's per-block text K/V projections once per denoising evaluation and
   reuses them across STG and modality-guidance passes. It has an explicit
@@ -120,7 +204,9 @@ The acceleration surface remains native Swift, MLX, and Metal:
   pixel-identical acceleration, and remains disabled unless requested.
 - DiffVAE neighborhood attention routes to a fused three-dimensional Metal
   online-softmax kernel on supported Apple GPUs. The bounded MLX SDPA tiling
-  path remains the automatic compatibility fallback.
+  path remains the automatic compatibility fallback. The BF16 decoder also
+  rotates each temporal and spatial pair directly in Metal, with separate
+  Float32 products to preserve the MLX rounding order.
 - The public, immutable managed Distilled and Full distributions store their
   transformers directly in mere.run's native module-key namespace. Tensor
   payload bytes and BF16 precision are unchanged; no source transformer is
@@ -197,6 +283,26 @@ MERERUN_LTX25_DIFFVAE_WEIGHTS=/path/to/LTX-2.5/vae/ltx-2.5-video-vae-bf16.safete
   LTXDiffusionVideoDecoderTests/testInstalledOfficialCheckpointMetadataCoversEveryNativeParameter
 ```
 
+To isolate decoder quality, set `MERERUN_VIDEO_LTX_DEBUG_DECODER_PREFIX=/tmp/ltx`
+on a Full DiffVAE generation. This captures `/tmp/ltx_input.npy` before decoding.
+Use the decoder prefix alone for capture. The broader debug save prefix records
+per-forward tensors and can consume over 100 GB during generation.
+
+Replay the saved scene through both BF16 decoders without rerunning the transformer.
+The optional MP4 exports use 24 fps and the diffusion decoder uses seed 10.
+
+```bash
+MERERUN_TEST_MLX_DEVICE=gpu MERERUN_TEST_LTX25_ROOT=/path/to/LTX-2.5 \
+  MERERUN_TEST_LTX25_LATENTS=/tmp/ltx_input.npy \
+  MERERUN_VIDEO_LTX_DEBUG_SAVE_PREFIX=/tmp/replay \
+  swift test --filter LTXDiffusionVideoDecoderTests/testInstalledStudioDecoderReplay
+```
+
+Compare `/tmp/replay_convolutional.mp4` and `/tmp/replay_diffusion.mp4` at
+matched frame numbers, especially around occlusions and fine moving textures.
+The debug prefix also saves pre-encode RGB frames and the diffusion noise
+as NumPy files for cross-runtime comparisons.
+
 The release qualification set covers video-only two-stage generation,
 generated synchronized audio-video, source-audio A2Vid with soundtrack
 readback, arbitrary timed keyframe interpolation, Retake with preserved audio,
@@ -204,5 +310,5 @@ and text-to-audio. `model info --components` also verifies the complete packed
 full-model layout. An explicit external binding gets catalog-derived model info
 without writing a manifest into its read-only checkpoint directory.
 
-The separately gated DFR detailer cannot be checkpoint-smoked until the
-account behind `HF_TOKEN` has accepted that adapter repository's gate.
+DFR requires the separately gated detailer. A managed pull requires access to
+its repository. An existing file can also be supplied with `--detailing-lora`.

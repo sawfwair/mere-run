@@ -71,6 +71,7 @@ public actor ResidentRuntimeSlot<Key: Equatable & Sendable, Value: Sendable> {
         for key: Key,
         idleTTL: Duration? = nil,
         pinned: Bool = false,
+        releaseAfterUse: Bool = false,
         currentIdlePolicy: (@Sendable (Key) -> ResidentIdlePolicy)? = nil,
         idlePolicyPollInterval: Duration = .seconds(1),
         operationCoordinator: RuntimeOperationCoordinator? = nil,
@@ -115,6 +116,11 @@ public actor ResidentRuntimeSlot<Key: Equatable & Sendable, Value: Sendable> {
             markReady(key: key)
             let idleGeneration = touch(key: key)
             activeRequests = max(0, activeRequests - 1)
+            if releaseAfterUse, queuedRequests == 0, let resident,
+               !(currentIdlePolicy?(key).pinned ?? pinned) {
+                removeResident(resident, reason: .requestCompleted)
+                await unload(resident.value)
+            }
             await lease.release()
             scheduleIdleEviction(
                 expectedKey: key,
@@ -168,6 +174,13 @@ public actor ResidentRuntimeSlot<Key: Equatable & Sendable, Value: Sendable> {
             return false
         }
 
+        removeResident(resident, reason: reason)
+        await unload(resident.value)
+        await lease.release()
+        return true
+    }
+
+    private func removeResident(_ resident: Resident, reason: RuntimeEvictionReason) {
         self.resident = nil
         invalidateIdleEviction()
         lastKey = resident.key
@@ -176,9 +189,6 @@ public actor ResidentRuntimeSlot<Key: Equatable & Sendable, Value: Sendable> {
         lastEvictedAt = currentDate()
         lastEvictionReason = reason
         evictionCount += 1
-        await unload(resident.value)
-        await lease.release()
-        return true
     }
 
     public func residentKey() -> Key? {

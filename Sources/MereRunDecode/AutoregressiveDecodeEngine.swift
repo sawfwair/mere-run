@@ -143,7 +143,7 @@ public enum AutoregressiveDecodeEngine {
                 firstTokenSeconds = Date().timeIntervalSince(start)
             }
             let tokenPiece = decodeToken?(token) ?? ""
-            let region = regionTracker.classify(tokenPiece)
+            let region = request.classifyChatMarkup ? regionTracker.classify(tokenPiece) : request.logprobRegion
             if request.logprobCapture.isEnabled {
                 let captureStart = Date().timeIntervalSinceReferenceDate
                 var measurement = tokenLogprobMeasurement(

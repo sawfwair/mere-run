@@ -70,6 +70,87 @@ final class StudioSnapshotTests: XCTestCase {
         }
     }
 
+    private static let pluginCatalog = """
+    {"contractVersion": "1", "updatedAt": "2026-09-03", "defaultChannel": "stable", "source": "remote", "plugins": [
+      {"id": "invoice", "name": "Invoice", "description": "Draft and send invoices.", "repo": "mere-run/invoice", "package": "invoice",
+       "subdirectory": "", "entrypoint": "invoice", "capabilities": ["invoice.create"], "channels": {}, "installed": true, "verified": true, "installedVersion": "1.2.0"},
+      {"id": "ledger", "name": "Ledger", "description": "Keep a local ledger.", "repo": "mere-run/ledger", "package": "ledger",
+       "subdirectory": "", "entrypoint": "ledger", "capabilities": ["ledger.read"], "channels": {}, "installed": false, "verified": false}
+    ]}
+    """
+
+    /// Installed beside not installed on the Adapters and Plugins pages, where the accent and the
+    /// status green sit closest together, plus the Voice Router's empty state. Write is left out:
+    /// its page opens the user's own drafts, so `StudioWriteTests` renders the editor instead.
+    func testCatalogAndVoiceRouterSnapshots() throws {
+        let adapters = ModelsInventoryScript.adapters.replacingOccurrences(
+            of: #""byteCount": 44000000, "installed": true"#, with: #""byteCount": 44000000, "installed": false"#)
+        let pages = try SnapshotFixture(outputDirectory: fixture.outputDirectory, seed: .mockup,
+            processRunner: SnapshotProcessRunner(script: [
+                .init(matches: { $0 == ["adapter", "list", "--json"] }, stdout: adapters, exitCode: 0),
+                .init(matches: { $0.starts(with: ["plugin", "list"]) }, stdout: Self.pluginCatalog, exitCode: 0)
+            ] + ModelsInventoryScript.readinessResponses))
+        defer { pages.tearDown() }
+        for task in [StudioTask.modelsAdapters, .pluginsCatalog, .chatVoiceRouter] {
+            for appearance in StudioSnapshotAppearance.allCases {
+                let navigation = NavigationModel()
+                let view = StudioRootView()
+                    .environmentObject(pages.controller)
+                    .environmentObject(pages.library)
+                    .environmentObject(navigation)
+                    .frame(width: Self.shellSize.width, height: Self.shellSize.height)
+                try pages.write(view, size: Self.shellSize, appearance: appearance,
+                    name: "page-\(task.rawValue)-\(appearance.rawValue)", settle: 2,
+                    afterAppear: { navigation.open(task: task) })
+                XCTAssertEqual(navigation.destination.task, task)
+            }
+        }
+    }
+
+    func testVideoDirectionSnapshots() throws {
+        let installed = [(id: StudioDraft.fullVideoModel, category: "video", title: "LTX 2.5 Full"),
+                         (id: StudioDraft.distilledVideoModel, category: "video", title: "LTX 2.5 Distilled")]
+        let video = try SnapshotFixture(outputDirectory: fixture.outputDirectory, seed: .analyze,
+            processRunner: SnapshotProcessRunner(script: ModelsInventoryScript.readinessResponses(installing: installed)))
+        defer { video.tearDown() }
+        for workflow in StudioVideoWorkflow.allCases {
+            let navigation = NavigationModel()
+            var draft = StudioDraft.baseline(for: .video)
+            draft.selectVideo(workflow, fullAvailable: true)
+            draft.prompt = "A quiet tracking shot follows the potter as she turns toward the window."
+            draft.inputPath = video.mugURL.path
+            draft.endImagePath = video.portraitURL.path
+            draft.audioPath = video.narrationURL.path
+            draft.videoReferencePath = video.clipURL.path
+            draft.direction.adapter = "/tmp/motion-control.safetensors"
+            draft.direction.append([video.mugURL.path, video.portraitURL.path, video.largeMugURL.path], lastFrame: draft.videoLastFrame)
+            let size = workflow == .audio || workflow == .image ? CGSize(width: 1080, height: 730) : Self.fidelitySize
+            let view = StudioRootView(seededDrafts: [.video: draft])
+                .environmentObject(video.controller)
+                .environmentObject(video.library)
+                .environmentObject(navigation)
+                .frame(width: size.width, height: size.height)
+            try video.write(view, size: size, appearance: workflow == .audio ? .light : .dark,
+                            name: "video-\(workflow.rawValue)", settle: workflow == .endpoints ? 10 : 4, afterAppear: {
+                navigation.open(task: .videoGenerate)
+                if workflow == .endpoints { navigation.toggleInspector(for: .videoGenerate) }
+            })
+        }
+        var retake = StudioTaskDraft(templateID: .videoRetake)
+        retake.form["--source"] = .text(video.clipURL.path)
+        retake.form["--start-time"] = .number(1)
+        retake.form["--end-time"] = .number(3.5)
+        video.controller.taskSessions.setTaskDraft(retake, for: .videoEdit)
+        let navigation = NavigationModel()
+        let view = StudioRootView()
+            .environmentObject(video.controller)
+            .environmentObject(video.library)
+            .environmentObject(navigation)
+            .frame(width: Self.fidelitySize.width, height: Self.fidelitySize.height)
+        try video.write(view, size: Self.fidelitySize, appearance: .dark, name: "video-retake", settle: 2,
+                        afterAppear: { navigation.open(task: .videoEdit) })
+    }
+
     func testModelSamplingDefaultsSnapshots() throws {
         let installed: [(id: String, category: String, title: String)] = [
             ("image-qwen-edit-2511", "image", "Qwen Edit 2511 Quality"),
@@ -1123,7 +1204,7 @@ final class StudioSnapshotTests: XCTestCase {
         let size = CGSize(width: 900, height: 760)
         for appearance in StudioSnapshotAppearance.allCases {
             let states = StudioConversationView(
-                item: thread, liveReply: nil, isRunning: false, mode: .chat,
+                item: thread, stream: nil, isRunning: false, mode: .chat,
                 onNewChat: {}, onCopy: { _ in }, onRetry: {}, onEdit: { _ in }, onBranch: { _ in }
             )
             .background(MereRunTheme.background)
@@ -1134,11 +1215,11 @@ final class StudioSnapshotTests: XCTestCase {
             streaming.messages = Array(thread.messages?.prefix(5) ?? [])
             let live = StudioConversationView(
                 item: streaming,
-                liveReply: ConversationTranscript.Reply(
+                stream: StudioConversationStream(reply: ConversationTranscript.Reply(
                     answer: "",
                     reasoning: "The user wants MLX, so the tensors are MLXArray and the scheduler step is explicit.",
                     isThinking: true
-                ),
+                )),
                 isRunning: true, mode: .chat,
                 onNewChat: {}, onCopy: { _ in }, onRetry: {}, onEdit: { _ in }, onBranch: { _ in }
             )
@@ -1897,6 +1978,55 @@ final class StudioSnapshotTests: XCTestCase {
         }
     }
 
+    func testHaruConversationSnapshots() throws {
+        let model = (id: "speech-haru-4b", category: "audio", title: "Haru-4B")
+        let process = SnapshotProcessRunner(script: ModelsInventoryScript.analyzeReadinessResponses(alsoInstalling: [model]))
+        let pages = try SnapshotFixture(outputDirectory: fixture.outputDirectory, processRunner: process)
+        defer { pages.tearDown() }
+        StudioTestDefaults.redirectOutputs(under: pages.root)
+        defer { StudioTestDefaults.restore() }
+        let task = StudioTask.chatConversation
+        let navigation = NavigationModel(destination: task.destination)
+
+        func render(_ name: String, size: CGSize, appearance: StudioSnapshotAppearance) throws {
+            let view = StudioRootView()
+                .environmentObject(pages.controller)
+                .environmentObject(pages.library)
+                .environmentObject(navigation)
+                .frame(width: size.width, height: size.height)
+            try pages.write(view, size: size, appearance: appearance, name: name, settle: 1.5) { navigation.open(task: task) }
+        }
+
+        let compact = CGSize(width: 960, height: 760)
+        let wide = CGSize(width: 1_440, height: 920)
+        try render("haru-ready-light", size: compact, appearance: .light)
+
+        process.liveSessionMarkers = ["converse"]
+        pages.controller.readinessByTask[task] = .ready
+        let runner = StudioTaskRunner(controller: pages.controller, library: pages.library)
+        let request = try runner.run(try XCTUnwrap(StudioTaskDraft(task: task)), task: task)
+        let job = try XCTUnwrap(pages.controller.jobs.job(requestID: request.id))
+        let live = try XCTUnwrap(process.liveStarts.last, job.result?.outputText ?? job.status)
+        live.stdout(#"{"haruEvent":"capturing","speaking":false,"text":""}"# + "\n")
+        live.stdout(#"{"haruEvent":"frame","speaking":true,"text":"Hi! What would you like to talk about?","startMs":1300}"# + "\n")
+        live.stdout(#"{"haruEvent":"inputCommit","speaking":false,"text":"Hello, Haru.","startMs":400}"# + "\n")
+        live.stdout(#"{"haruEvent":"inputPartial","speaking":false,"text":"I have a question","startMs":2500}"# + "\n")
+        try render("haru-live-dark", size: wide, appearance: .dark)
+
+        XCTAssertEqual(job.haruLiveOutput?.isSpeaking, true)
+        let output = try XCTUnwrap(job.expectedOutput)
+        try SnapshotFixture.writeSilentWAV(to: output, seconds: 5)
+        live.stdout("""
+        {"frames":38,"sampleRate":24000,"transcript":"Hi! What would you like to talk about?",\
+        "segments":[{"speaker":"user","startMs":400,"text":"Hello, Haru."},\
+        {"speaker":"haru","startMs":1300,"text":"Hi! What would you like to talk about?"},\
+        {"speaker":"user","startMs":2500,"text":"I have a question."}]}
+        """ + "\n")
+        live.termination(0)
+        try render("haru-saved-light", size: wide, appearance: .light)
+        XCTAssertEqual(pages.library.items.first { $0.id == request.id }?.outputURL, output)
+    }
+
     /// The Audio and Voice pages through the root, light and dark at 1440×820 and once at
     /// 960×760: Who Spoke, Enhance, and Separate on the shared task workspace with a finished
     /// run each (the stems list plays from the manifest), Voice ▸ Voices as the Manage page with
@@ -2117,9 +2247,10 @@ final class StudioSnapshotTests: XCTestCase {
     /// player, and the result column draw, light and dark; its inspector column beside it; and
     /// Vision ▸ Pose empty, so the serif empty state and the well's attach button show.
     func testTaskWorkspaceSnapshots() throws {
+        let model = (id: "music-magenta-rt3-base", category: "music", title: "Magenta RealTime 3")
         let workspace = try SnapshotFixture(
             outputDirectory: fixture.outputDirectory,
-            processRunner: SnapshotProcessRunner(script: ModelsInventoryScript.analyzeReadinessResponses)
+            processRunner: SnapshotProcessRunner(script: ModelsInventoryScript.analyzeReadinessResponses(alsoInstalling: [model]))
         )
         defer { workspace.tearDown() }
         try workspace.seedEnhanceRun()
@@ -2144,6 +2275,7 @@ final class StudioSnapshotTests: XCTestCase {
                        size: CGSize(width: 1_140, height: 820))
         }
         try render(.visionPose, name: "task-workspace-pose-empty-light", appearance: .light, size: CGSize(width: 960, height: 760))
+        try render(.musicAccompany, name: "task-workspace-music-accompany-light", appearance: .light, size: CGSize(width: 960, height: 760))
 
         let draft = try XCTUnwrap(sessions.taskDraft(for: .audioEnhance))
         let inspector = StudioTaskInspector(

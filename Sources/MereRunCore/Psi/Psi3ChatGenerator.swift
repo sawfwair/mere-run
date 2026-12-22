@@ -26,7 +26,7 @@ public actor Psi3ChatGenerator: ChatGenerator {
         let rootURL = try await resolveModelRoot(modelPath: nil, progressHandler: progressHandler)
 
         if loadedModelPath != rootURL.path {
-            progressHandler?(ChatProgress(stage: .loadingModel, message: "Loading Psi model..."))
+            progressHandler?(ChatProgress(stage: .loadingModel, message: "Loading GLM-4.7-Flash model..."))
             model = try GLM47Flash(modelRoot: rootURL)
             loadedModelPath = rootURL.path
         }
@@ -60,7 +60,7 @@ public actor Psi3ChatGenerator: ChatGenerator {
         let rootURL = try await resolveModelRoot(modelPath: modelPath, progressHandler: progressHandler)
 
         if loadedModelPath != rootURL.path {
-            progressHandler?(ChatProgress(stage: .loadingModel, message: "Loading Psi model..."))
+            progressHandler?(ChatProgress(stage: .loadingModel, message: "Loading GLM-4.7-Flash model..."))
             model = try GLM47Flash(modelRoot: rootURL)
             loadedModelPath = rootURL.path
         }
@@ -92,7 +92,7 @@ public actor Psi3ChatGenerator: ChatGenerator {
     ) async throws {
         let rootURL = try await resolveModelRoot(modelPath: modelPath, progressHandler: progressHandler)
         if loadedModelPath != rootURL.path {
-            progressHandler?(ChatProgress(stage: .loadingModel, message: "Loading Psi model..."))
+            progressHandler?(ChatProgress(stage: .loadingModel, message: "Loading GLM-4.7-Flash model..."))
             model = try GLM47Flash(modelRoot: rootURL)
             loadedModelPath = rootURL.path
         }

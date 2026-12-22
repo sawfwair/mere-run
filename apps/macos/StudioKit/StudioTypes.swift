@@ -308,6 +308,7 @@ package struct StudioDraft: Codable, Equatable, Sendable {
     package var refAudioPath = ""
     package var refText = ""
     package var speechCFGScale: Double?
+    package var speechMaxNewTokens: Int?
     package var saveProfileName = ""
     /// A CustomVoice named speaker (`--speaker`) in style mode. Optional preserves saved Studio
     /// drafts from before speakers were exposed; nil sends none.
@@ -434,8 +435,10 @@ package struct StudioDraft: Codable, Equatable, Sendable {
     package var speechInstruction: String?
     package var speechDraftModel: String?
     package var speechPackedWeights: String?
+    package var cohereTranscriptMode: String?
     /// Video's LTX LoRAs as `PATH[=STRENGTH]`, one per line or separated by commas.
     package var videoLoRAs: String?
+    package var videoDirection: StudioVideoDirection?
     package var videoEnhancePrompt: Bool?
     /// Segment's and Track's `--show-boxes`, and Segment's `--multimask`.
     package var visionShowBoxes: Bool?
@@ -445,6 +448,13 @@ package struct StudioDraft: Codable, Equatable, Sendable {
     package var readMaxTokens: Int?
     package var captionFocus: String?
     package var captionTriggerToken: String?
+    package var chatCheckpointFolder: String?
+
+    package var localChatCheckpointPath: String? {
+        guard let folder = chatCheckpointFolder, !folder.isBlank else { return nil }
+        return NSString(string: folder).expandingTildeInPath
+    }
+
     /// The audio and video a Chat turn carries to an omni model (`--audio`, `--video`); the
     /// image rides in `inputPath`. Optional preserves saved Studio drafts from before them.
     package var chatAudioPath: String?
@@ -458,8 +468,8 @@ package struct StudioDraft: Codable, Equatable, Sendable {
         inputPath = ""
         batchInputs = nil
         model = CommandCatalog.template(id: mode.defaultTemplateID)?.defaultModel ?? ""
-        width = mode == .video ? 768 : 1024
-        height = mode == .video ? 512 : 1024
+        width = mode == .video ? (base?.width ?? 1536) : 1024
+        height = mode == .video ? (base?.height ?? 1024) : 1024
         steps = mode == .music ? 8 : mode == .video ? 40 : 4
         seed = ""
         durationSeconds = 10
@@ -473,6 +483,7 @@ package struct StudioDraft: Codable, Equatable, Sendable {
         refAudioPath = ""
         refText = ""
         speechCFGScale = nil
+        speechMaxNewTokens = nil
         saveProfileName = ""
         voiceSpeaker = nil
         temperature = base?.temperature ?? 0.7
@@ -589,13 +600,16 @@ package struct StudioDraft: Codable, Equatable, Sendable {
         speechInstruction = nil
         speechDraftModel = nil
         speechPackedWeights = nil
+        cohereTranscriptMode = nil
         videoLoRAs = nil
+        videoDirection = nil
         videoEnhancePrompt = nil
         visionShowBoxes = nil
         visionMultimask = nil
         readMaxTokens = nil
         captionFocus = nil
         captionTriggerToken = nil
+        chatCheckpointFolder = nil
         chatAudioPath = nil
         chatVideoPath = nil
     }
@@ -663,9 +677,11 @@ package enum StudioCapabilityRequirement: Equatable {
 package enum StudioCommandError: LocalizedError, Equatable {
     case missingPrompt(String)
     case missingInput(String)
+    case invalidVideo(String)
     /// Every drawn prompt is a negative point, which only ever refines a box or a positive point.
     case negativePointsOnly
     case missingTemplate(CommandTemplateID)
+    case checkpointFolderUnavailable(String)
     /// A per-turn attachment the chosen model does not read: the model's name, what it can't
     /// read ("audio"), and the kind of model that can ("an omni model").
     case unreadAttachment(model: String, kind: String, alternative: String)
@@ -676,10 +692,13 @@ package enum StudioCommandError: LocalizedError, Equatable {
             return "\(label) is required."
         case .missingInput(let label):
             return "Attach \(label.lowercased()) first."
+        case .invalidVideo(let reason): return reason
         case .negativePointsOnly:
             return "Add a box or a positive point for the negative points to refine."
         case .missingTemplate(let id):
             return "No command template found for \(id.rawValue)."
+        case .checkpointFolderUnavailable(let path):
+            return "The checkpoint folder is unavailable: \(path). Choose the folder again."
         case .unreadAttachment(let model, let kind, let alternative):
             return "\(model) can't read \(kind). Choose \(alternative) or remove the attachment."
         }
@@ -709,6 +728,10 @@ package enum StudioCommandAdapter {
 
         if validating {
             try validate(mode: mode, templateID: templateID, draft: effective)
+            if mode == .video, let scope, scope.supportsVideoDirection,
+               let issue = studioDraft.videoWorkflowIssue(scope: scope) {
+                throw StudioCommandError.invalidVideo(issue)
+            }
             // Scoping would drop a file the model can't read; a run says so instead.
             if let scope, let slot = mode.unreadAttachmentSlots(for: studioDraft, scope: scope).first {
                 throw StudioCommandError.unread(slot, family: scope.family?.title)
@@ -824,7 +847,8 @@ package enum StudioCommandAdapter {
                 draft.sandboxDir = studioDraft.sandboxDir
                 draft.preflight = studioDraft.preflight
                 draft.json = studioDraft.preflightJSON
-                draft.requireInstalled = studioDraft.requireInstalled
+                draft.modelRoot = studioDraft.localChatCheckpointPath ?? ""
+                draft.requireInstalled = studioDraft.requireInstalled || !draft.modelRoot.isBlank
             }
             // Conversation turns stream so the canvas renders tokens live; the reply is
             // accumulated and think-stripped app-side.
@@ -840,6 +864,7 @@ package enum StudioCommandAdapter {
             draft.prompt = prompt
             draft.seed = studioDraft.seed
             draft.speechCFGScale = studioDraft.speechCFGScale
+            draft.speechMaxNewTokens = studioDraft.speechMaxNewTokens
             draft.secondaryText = secondary.isEmpty ? draft.secondaryText : secondary
             draft.model = studioDraft.model.isBlank ? draft.model : studioDraft.model
             draft.voiceMode = studioDraft.voiceMode
@@ -868,6 +893,7 @@ package enum StudioCommandAdapter {
             draft.speechInstruction = studioDraft.speechInstruction
             draft.speechDraftModel = studioDraft.speechDraftModel
             draft.speechPackedWeights = studioDraft.speechPackedWeights
+            draft.cohereTranscriptMode = studioDraft.cohereTranscriptMode
 
         case .readImage:
             draft.inputPath = studioDraft.inputPath
@@ -987,6 +1013,13 @@ package enum StudioCommandAdapter {
             draft.h3Steps = studioDraft.h3Steps
             draft.h3ReferenceInputs = studioDraft.h3ReferenceInputs
             draft.videoLoRAs = studioDraft.videoLoRAs
+            draft.videoDirection = studioDraft.videoDirection?.forRun
+            if let direction = studioDraft.videoDirection {
+                let workflow = direction.workflow
+                if workflow != .audio { draft.audioPath = "" }
+                if workflow != .audio && workflow != .endpoints { draft.endImagePath = "" }
+                if workflow != .audio && workflow != .endpoints && workflow != .image { draft.inputPath = "" }
+            }
             draft.videoEnhancePrompt = studioDraft.videoEnhancePrompt
 
         case .sfx:
@@ -1024,6 +1057,7 @@ package enum StudioCommandAdapter {
 
     /// The managed model the composer's run needs, for its pull progress; empty when none.
     package static func requiredModel(for mode: StudioMode, draft: StudioDraft, source: StudioScopeSource) -> String {
+        if mode == .chat, draft.localChatCheckpointPath != nil { return "" }
         guard case .managedModel(let model)? = capabilityRequirement(for: mode, draft: draft, source: source) else {
             if !draft.model.isBlank { return draft.model }
             return CommandCatalog.template(id: templateID(for: mode, draft: draft))?.defaultModel ?? ""
@@ -1042,8 +1076,10 @@ package enum StudioCommandAdapter {
         draft: StudioDraft,
         source: StudioScopeSource
     ) -> StudioCapabilityRequirement? {
-        if let scope = source.scope(mode: mode, draft: draft), scope.capability.routing != nil {
-            if let reason = scope.blockingReason { return .unavailable(reason) }
+        let scope = source.scope(mode: mode, draft: draft)
+        if let reason = scope?.blockingReason { return .unavailable(reason) }
+        if mode == .chat, draft.localChatCheckpointPath != nil { return nil }
+        if let scope, scope.capability.routing != nil {
             if case .unidentified(let model) = scope.resolution {
                 return StudioTaskSchema.isLocalPath(model) ? nil : .managedModel(model)
             }
@@ -1067,7 +1103,7 @@ package enum StudioCommandAdapter {
         }
 
         if mode == .listen {
-            return "speech-asr-parakeet"
+            return "speech-asr-parakeet-tdt-0.6b-v3"
         }
 
         return nil
@@ -1080,6 +1116,13 @@ package enum StudioCommandAdapter {
     ) throws {
         let prompt = draft.prompt.trimmingCharacters(in: .whitespacesAndNewlines)
         let input = draft.inputPath.trimmingCharacters(in: .whitespacesAndNewlines)
+
+        if mode == .chat, let path = draft.localChatCheckpointPath {
+            var isDirectory: ObjCBool = false
+            guard FileManager.default.fileExists(atPath: path, isDirectory: &isDirectory), isDirectory.boolValue else {
+                throw StudioCommandError.checkpointFolderUnavailable(path)
+            }
+        }
 
         if mode.requiresAttachment && input.isEmpty {
             throw StudioCommandError.missingInput(mode.acceptedTypes.first == .audio ? "audio" : mode.acceptedTypes.first == .movie ? "video" : "image")
@@ -1223,6 +1266,19 @@ package struct StudioMessage: Codable, Identifiable, Equatable {
     }
 }
 
+/// Translation from a layer’s generated position in output pixels, measured from the top left.
+package struct StudioLayerOffset: Codable, Equatable, Sendable {
+    package let x: Int
+    package let y: Int
+
+    package init(x: Int, y: Int) {
+        self.x = x
+        self.y = y
+    }
+
+    package static let zero = Self(x: 0, y: 0)
+}
+
 package struct StudioLibraryItem: Codable, Identifiable, Equatable {
     package let id: UUID
     package var mode: StudioMode
@@ -1253,6 +1309,8 @@ package struct StudioLibraryItem: Codable, Identifiable, Equatable {
     /// guessing from the file extension. Absent for rows written before receipts and for files
     /// whose role could not be determined. See `StudioArtifactRole`.
     package var artifactRoles: [String: String]? = nil
+    /// Manual layer placements keyed by filename so a moved result bundle keeps its arrangement.
+    package var layerOffsets: [String: StudioLayerOffset]? = nil
     // Conversation channel — non-nil only for .chat / .code threads. Optional + additive so
     // legacy library.json rows (which lack these keys) decode unchanged with nil.
     package var messages: [StudioMessage]? = nil
@@ -1343,6 +1401,10 @@ package struct StudioLibraryItem: Codable, Identifiable, Equatable {
 
     /// The receipt role recorded for one artifact, or nil for the primary output and for rows
     /// whose run predates receipts.
+    package func layerOffset(for url: URL) -> StudioLayerOffset {
+        layerOffsets?[url.lastPathComponent] ?? .zero
+    }
+
     package func artifactRole(for url: URL) -> String? {
         artifactRoles?[url.standardizedFileURL.path]
     }
@@ -1430,6 +1492,7 @@ package enum ModelReadinessState: Equatable {
 package struct StudioModelCapability: Equatable {
     package let modelID: String
     package let isSupported: Bool
+    package var blockedOnlyByMemory = false
     package let minimumUnifiedMemoryGB: Int?
     package let recommendedUnifiedMemoryGB: Int?
     package let download: String?
@@ -1507,7 +1570,9 @@ package enum ModelCapabilitiesParser {
             }
             package struct Model: Decodable {
                 package let id: String
+                package let aliases: [String]?
                 package let supported: Bool
+                package let blockedOnlyByMemory: Bool?
                 package let minimumUnifiedMemoryGB: Int?
                 package let recommendedUnifiedMemoryGB: Int?
                 package let download: String?
@@ -1520,12 +1585,13 @@ package enum ModelCapabilitiesParser {
         }
 
         guard let payload = try? JSONDecoder().decode(Payload.self, from: data) else { return nil }
-        let capabilities = Dictionary(uniqueKeysWithValues: payload.models.map { model in
+        var capabilities = Dictionary(uniqueKeysWithValues: payload.models.map { model in
             (
                 model.id,
                 StudioModelCapability(
                     modelID: model.id,
                     isSupported: model.supported,
+                    blockedOnlyByMemory: model.blockedOnlyByMemory == true,
                     minimumUnifiedMemoryGB: model.minimumUnifiedMemoryGB,
                     recommendedUnifiedMemoryGB: model.recommendedUnifiedMemoryGB,
                     download: model.download,
@@ -1533,6 +1599,13 @@ package enum ModelCapabilitiesParser {
                 )
             )
         })
+        // Saved drafts can name an older ID. Keep one inventory row and index
+        // readiness and hardware restrictions by every spelling the CLI accepts.
+        for model in payload.models {
+            for alias in model.aliases ?? [] where capabilities[alias] == nil {
+                capabilities[alias] = capabilities[model.id]
+            }
+        }
         return StudioModelCapabilityReport(
             capabilitiesByID: capabilities,
             recommendedChatModelID: payload.recommendedChatModel?.modelID,
@@ -1631,7 +1704,7 @@ package struct StudioRunProgress: Equatable {
 }
 
 /// Parses the progress lines `mere.run` writes to stderr — model download/extraction
-/// (`[image-zimage-nano] 45%  1.2 GB / 3.4 GB`) and per-step generation, in both the
+/// (`[image-zimage-turbo-4bit] 45%  1.2 GB / 3.4 GB`) and per-step generation, in both the
 /// human `Generating (2/4)` form and the `--progress-json` NDJSON event stream — into a
 /// single determinate-or-indeterminate value the canvas can render.
 package enum StudioProgressParser {
@@ -1815,6 +1888,7 @@ package enum StudioProgressParser {
             ("[image-to-3d]", "TripoSR"),
             ("[image-to-3d-trellis2]", "TRELLIS.2"),
             ("[image-to-3d-multiview]", "InstantMesh"),
+            ("[image-to-3d-flito]", "FLiTo"),
             ("[depth-video]", "Video depth"),
             ("[geometry]", "Geometry"),
             ("[geometry-multiview]", "Multi-view geometry"),

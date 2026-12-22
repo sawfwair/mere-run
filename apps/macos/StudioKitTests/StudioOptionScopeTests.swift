@@ -12,6 +12,15 @@ final class StudioOptionScopeTests: XCTestCase {
     private typealias Video = StudioScopeContracts.Video
     private let source = StudioScopeContracts.source([Music.capability, Video.capability])
 
+    func testPreparedComposerScopeOnlyAppliesToTheExactDraftAndMode() {
+        var draft = StudioDraft.baseline(for: .music)
+        let prepared = source.preparing(mode: .music, draft: draft)
+        XCTAssertEqual(prepared.scope(mode: .music, draft: draft), source.scope(mode: .music, draft: draft))
+        XCTAssertEqual(prepared.scope(mode: .video, draft: draft), source.scope(mode: .video, draft: draft))
+        draft.model = "music-yue2"
+        XCTAssertEqual(prepared.scope(mode: .music, draft: draft)?.family?.id, Music.yue2)
+    }
+
     // MARK: Hidden values
 
     func testAHiddenValueSurvivesAModelSwitchAndComesBack() throws {
@@ -316,7 +325,7 @@ final class StudioOptionScopeTests: XCTestCase {
 
     /// H-b: a picker offers every model the contract runs the command with: the families'
     /// models, the ones whose family depends on what is installed (`identified_models`, such as
-    /// `video-ltx-av`), and the defaults, less the excluded. A template's own default is offered.
+    /// `video-ltx2-distilled-bf16`), and the defaults, less the excluded. A template's own default is offered.
     func testPickersOfferEveryModelTheCommandRuns() {
         let source = StudioScopeSource(identities: StudioFixedModelIdentities())
         var pickers: [(name: String, capability: MereRunCommandCapability, scope: StudioModelScope, templateDefault: String?)] = []
@@ -353,7 +362,7 @@ final class StudioOptionScopeTests: XCTestCase {
             }
         }
         let video = StudioModelScope(templateID: .videoGenerate, source: source)
-        for id in ["video-ltx-av", "video-ltx23-full-mlx", "video-ltx23-a2vid-mlx"] {
+        for id in ["video-ltx2-distilled-bf16", "video-ltx23-full-mlx", "video-ltx23-a2vid-mlx"] {
             XCTAssertEqual(video.runnableModels?.contains(id), true, id)
         }
     }

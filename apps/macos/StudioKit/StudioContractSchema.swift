@@ -1097,6 +1097,7 @@ package enum StudioContractBindings {
         "--language": .text("language", \.language),
         "--temperature": .number("temperature", \.temperature),
         "--seed": .integerText("seed", \.seed),
+        "--max-new-tokens": .optionalInteger("speechMaxNewTokens", \.speechMaxNewTokens),
         "--cfg-scale": .optionalNumber("speechCFGScale", \.speechCFGScale),
         "--save-profile": .text("saveProfileName", \.saveProfileName),
     ]) { first, _ in first } }
@@ -1113,9 +1114,11 @@ package enum StudioContractBindings {
         "--instruction": .optionalText("speechInstruction", \.speechInstruction),
         "--draft-model": .optionalText("speechDraftModel", \.speechDraftModel),
         "--sov-packed-weights": .optionalText("speechPackedWeights", \.speechPackedWeights),
+        "--cohere-mode": .optionalText("cohereTranscriptMode", \.cohereTranscriptMode),
     ]) { first, _ in first } }
 
     private static var chat: [String: StudioContractBinding<StudioDraft>] { model.merging([
+        "--model-root": .optionalText("chatCheckpointFolder", \.chatCheckpointFolder),
         "--system": .text("secondaryText", \.secondaryText),
         "--image": .text("inputPath", \.inputPath),
         "--audio": .text("chatAudioPath", \.chatAudioPathText),

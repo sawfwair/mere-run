@@ -1,8 +1,8 @@
 # Configuration
 
-Configure `mere.run` with persisted settings or environment variables.
-Persisted settings apply across shells; environment variables apply to one
-process. This page also marks the settings that contain secrets.
+Use `mere.run config` to save settings across shell sessions. To change
+a setting for one command, set an environment variable when you run it.
+Check which settings contain secrets before you share a configuration.
 
 ## Persisted settings: `mere.run config`
 
@@ -19,22 +19,22 @@ The following keys are available:
   the full token, pass `--reveal` to `get`.
 - `hf-endpoint`: alternative Hugging Face endpoint for managed downloads.
 
-```bash
-swift run mere.run config set hf-token hf_xxxxxxxx
-swift run mere.run config get hf-token --reveal
-swift run mere.run config list
-```
-
-To keep the token out of process arguments in scripts and GUI launchers, pass it
-through an environment variable:
+To store a token from Terminal on macOS, run the first line, enter your
+token at the hidden prompt, and press Return. Then run the remaining lines.
+The final check shows a masked value.
 
 ```bash
-export MERERUN_CONFIG_VALUE=hf_xxxxxxxx
-swift run mere.run config set hf-token --from-env MERERUN_CONFIG_VALUE
+read -rs MERERUN_CONFIG_VALUE
+export MERERUN_CONFIG_VALUE
+mere.run config set hf-token --from-env MERERUN_CONFIG_VALUE
 unset MERERUN_CONFIG_VALUE
+mere.run config get hf-token
 ```
 
-The macOS Studio Settings screen uses this environment-backed path.
+If a launcher already provides a token in `HF_TOKEN`, you can use
+`mere.run config set hf-token --from-env HF_TOKEN`. Studio also uses an
+environment variable to pass the token to `config set`. To stop using the
+saved token, run `mere.run config unset hf-token`.
 
 Environment variables take precedence over the configuration file. The Hugging
 Face token resolves from `HF_TOKEN`, then `HUGGING_FACE_HUB_TOKEN`, and then the
@@ -71,7 +71,7 @@ single pull's payload elsewhere, pass `model pull --cache-dir PATH` instead.
 
 ```bash
 export MERERUN_HUB_CACHE=/Volumes/Models/huggingface
-swift run mere.run model pull image-zimage-nano
+swift run mere.run model pull image-zimage-turbo-4bit
 ```
 
 Managed pulls use cataloged Hugging Face repositories only.
@@ -123,8 +123,22 @@ except `/health`, including the `/v1/*` and `/runtime/*` routes. The
 `--api-key` option takes precedence.
 
 The key is optional for a loopback-only server and required for a non-loopback
-bind. `mere.run status` also reads it when it probes `/v1/models`, and
-`mere.run open-webui quickstart` uses it as its default API key.
+bind. `mere.run status` also reads it when it probes `/v1/models`.
+
+The [Open WebUI quickstart](./runtime/api-server.md#open-webui-companion)
+generates a random API key when it starts both services on loopback and
+you haven't supplied one. Set a private, single-line key without semicolons
+when reusing either service or binding the API outside loopback.
+
+### `MERERUN_OPEN_WEBUI_ADMIN_PASSWORD`
+
+Sets the password for the first Open WebUI admin and signs in to configure
+the model connection. The default account is `admin@example.com`. Supply
+the existing password when reusing a volume. Changing the environment
+variable doesn't reset a stored password. The CLI needs the password unless
+you skip both Docker startup and configuration, or only preview the plan.
+`--admin-password` takes precedence. Prefer the environment to keep the
+password out of shell history and process arguments.
 
 ## Runtime experiments
 
@@ -142,6 +156,44 @@ keeps semantic checkpoints ahead of ordinary chunk checkpoints when pruning.
 
 Continuous batching and SSD KV cache are not enabled by this flag.
 
+### `MERERUN_LFM3_METAL`
+
+On a Mac with Apple GPU family 10 and macOS 26 or later, LFM3 uses Metal
+tensor operations for verification. Set this to `0` to use the portable MLX
+implementation while keeping DFlash2 enabled. Older Macs use MLX automatically.
+Restart a resident model to change this setting.
+
+### `MERERUN_LFM3_DFLASH2`
+
+[LFM3 and LFM3-VL](./runtime/text.md#lfm3-with-dflash2) enable DFlash2 by
+default. Set this to `0` to load only the target for a comparison. The
+vision projector still loads on the first image.
+
+### `MERERUN_LFM3_DFLASH2_TREE_NODES`
+
+Choose 1 through 15 proposed nodes per verification round. The default is
+15, in addition to the confirmed root. This changes draft work and the
+number of rows checked together. Restart a resident model to change it.
+
+<a name="mererun-lfm3-frequency-table"></a>
+### `MERERUN_LFM3_FREQUENCY_TABLE`
+
+Set this to the local path of Liquid's
+[`token_freq_mix.npy`](https://github.com/Liquid4All/lfm3-metal/blob/18ba8fc8eec73050854254702af37084de235d28/token_freq_mix.npy)
+to choose the draft vocabulary by frequency for either LFM3 model. With
+`METAL` set to the directory containing the table, run
+
+```sh
+MERERUN_LFM3_FREQUENCY_TABLE="$METAL/token_freq_mix.npy" \
+  mere.run text chat --model text-chat-lfm3-1.7b-qad-4bit \
+  --prompt "Explain binary search with an example." --stats
+```
+
+The override takes precedence over `dflash2/token_freq_mix.npy` in the
+bundle. If neither is present, the drafter uses BPE rank. An explicit missing or invalid table
+fails when the drafter loads. Restart resident models to change the table.
+Check `ranking=frequency`, `ranking=bpe`, or `ranking=off` in `--stats`.
+
 ### `MERERUN_LFM2_PREFIX_KV_CACHE`
 
 In-memory prompt-prefix reuse for the LFM2 chat runtime is enabled by default
@@ -154,6 +206,41 @@ token prefix seeds later requests, so a repeated or extended prompt re-prefills
 only its tail. Intermediate prefill chunks are not cloned. The cache is bounded
 to 4 entries with the shared retention planner, which keeps semantic
 conversation checkpoints ahead of exact-prompt entries when pruning.
+
+### `MERERUN_INKLING2_PREFIX_KV_CACHE`
+
+In-memory prompt-prefix reuse for the Inkling 2 chat runtime is enabled by
+default in `mere.run api serve`. Set `0`, `false`, or `off` to disable it.
+One-shot CLI invocations keep it off. Like LFM2, the runtime retains exact
+prompts plus the stable conversation prefix before the final message, bounded
+to 4 entries. Both kinds rank equally, so pruning drops the least recently used
+entry and keeps the latest exact prompt, which an agent's next turn extends. Inkling 2 Mini runs its middle layers more than once, so a
+checkpoint copies the attention KV and short-convolution state of each pass.
+When DSpark prefilled the prompt, the checkpoint also holds the draft's KV and
+last target features, and only a DSpark request reuses it. A reused prefix ends
+before the first image, because image positions hold placeholder tokens.
+
+<a name="mererun-nemochonk-prefix-kv-cache"></a>
+### `MERERUN_NEMOCHONK_PREFIX_KV_CACHE`
+
+Native NemoChonk Metal reuses the last long text prompt by default in
+`mere.run api serve`. Set `0`, `false`, or `off` to disable reuse. One-shot
+commands leave it off by default. MLX, image prompts and requests with
+an explicit cache scope bypass this cache.
+
+A resident model keeps one text prefix in memory. For prompts of at least
+4,096 tokens it saves up to five restart points, including two near the end.
+A follow-up resumes from the latest point with identical token IDs, then
+processes the remaining text. Speculative decoding also checks the token
+after that point. Keeping the document in its own unchanged message lets
+the server reuse its tokenization too. If only the final question changes,
+the tokenizer can often re-encode just the ending.
+
+A different document, a short request or an image request can replace or
+clear the cached prefix. Unloading the model releases the cache. The server
+keeps this cache in memory only.
+`/runtime/status` shows how many tokens were reused. Prefill throughput
+counts only the tokens processed on that request.
 
 ### Continuous batching
 
@@ -214,17 +301,18 @@ entries, and the typed ledger lives under
 
 ### `MERERUN_MUSE_GLIMMER_DFLASH`
 
-Muse Glimmer DFlash is enabled by default when a managed assistant companion is
-installed. The runtime prefers DFlash2, then falls back to an existing original
-DFlash or local Q4 companion. Set this to `0`, `false`, `no`, or `off` to force
-target-only decode. The runtime uses the assistant after both text and image
-prefill and verifies every proposal with the target.
+Muse Glimmer uses DFlash by default when the matching assistant is installed.
+Set this to `0`, `false`, `no`, or `off` to force target-only decoding.
+The runtime can use the assistant after both text and image prefill. The
+target checks every proposed token. Constrained generation uses the target
+alone.
 
 ### `MERERUN_MUSE_GLIMMER_DFLASH_TOKENS`
 
-Overrides proposals per DFlash round. Both Muse assistants support up to `15`;
-the measured affine-Q4 MLX default is `3`, and values are clamped to the active
-assistant's supported range.
+Overrides the number of proposals the target verifies per round. The
+[Glimmer 1.5 INT4](./runtime/text.md#glimmer-1-5-int4) default is `7`. The
+original affine-Q4 default is `3`. The runtime clamps the override to the
+active assistant's supported range, up to `15`.
 
 ### `MERERUN_MUSE_GLIMMER_DFLASH_MIN_OUTPUT`
 
@@ -233,16 +321,18 @@ context and enters speculative decode. Defaults to `32` tokens.
 
 ### `MERERUN_MUSE_GLIMMER_DFLASH_MIN_ACCEPTANCE`
 
-Minimum cumulative draft acceptance retained after the first two DFlash
-rounds. Defaults to `0.4`; lower acceptance triggers a lossless target-only
-fallback for the rest of the request.
+Minimum cumulative draft acceptance after the first two DFlash rounds.
+The default is `0` for Glimmer 1.5 INT4 and `0.4` for the original Glimmer.
+A positive threshold allows the runtime to switch to target-only decoding
+when acceptance is low.
 
 ### `MERERUN_MUSE_GLIMMER_DFLASH_PATH`
 
-Selects an explicit local Muse Glimmer assistant directory. When unset, the
-runtime prefers managed DFlash2, then an existing managed original DFlash
-install, then the optional local `vision-chat-muse-glimmer-30b-assistant-q4`
-conversion.
+Selects a local Muse Glimmer assistant directory. Glimmer 1.5 INT4 requires
+the matching packed assistant and looks for the managed
+`vision-chat-muse-glimmer-1.5-30b-int4-dflash2` when this variable is unset.
+The original Glimmer prefers managed DFlash2, then managed original DFlash,
+then the optional local `vision-chat-muse-glimmer-30b-assistant-q4` conversion.
 
 ### DSpark and DFlash speculation
 
@@ -295,6 +385,7 @@ maximize the match rate. This mode is disabled by default because the selected a
 acceptance economics measured below the pipelined sampled decode path at long
 context.
 
+<a name="mererun-gemma4-prompt-lookup"></a>
 ### `MERERUN_GEMMA4_PROMPT_LOOKUP`
 
 Draft-model-free speculation for Gemma 4 12B greedy (temperature 0)
@@ -371,6 +462,15 @@ Fusion trades roughly 4 GB of additional resident weight copies for the fused
 matmuls on the 12B and is skipped automatically while a text LoRA adapter
 wraps the affected projection modules.
 
+### `MERERUN_GEMMA4_SHARED_PROJECTION_STORAGE`
+
+Set to `1` to try sharing packed Q4 weights between the fused and separate
+projections of the managed Gemma 4 12B 4-bit text model. The runtime prepares
+the shared buffers when it loads the model and uses its existing fused
+matmuls. This option is off by default. It requires projection fusion to
+be enabled. See the [recorded voice replay](./runtime/sov-omni-validation.md#share-the-fused-projection-weights)
+for measured memory and latency.
+
 ### `MERERUN_GEMMA4_FUSED_DECODE_KERNELS`
 
 Opt-in (`1`, `true`, or `on`) custom fused Metal kernels for the elementwise
@@ -398,10 +498,14 @@ prompt encode (1 ms status poll). This is a hard engine constraint, not a
 tunable: overlapping `mrt2_engine_generate_frame` with the asynchronous
 encode segfaults, verified live against the engine by the gated
 `MagentaRT2PromptSwapTests`. Stall-free swaps require the engine's threaded
-`mrt2_runner_*` API with its buffered audio ring. The engine's Metal
-libraries inside `vendor/magentart.xcframework` are Git LFS objects. A
-checkout without hydrated LFS fails at model load with a metallib error. Run
-`git lfs install --local && git lfs pull` and rebuild.
+`mrt2_runner_*` API with its buffered audio ring.
+
+### Magenta assets in source checkouts
+
+Source checkouts store the Metal libraries for the bundled RT2 and RT3 runtime
+in Git LFS. To populate these files before building from source, run
+`git lfs install --local && git lfs pull`. The distributed CLI and app include
+the Metal libraries.
 
 ### `MERERUN_SAMPLER_TOP_P_PREFILTER`
 
@@ -518,7 +622,7 @@ Useful for locating whether decode is CPU-, schedule-, or GPU-bound.
 
 ### `MERERUN_Q35_MTP_SPECULATION`
 
-Controls the Qwen-family MTP path used by `text-chat-q36-nano` and
+Controls the Qwen-family MTP path used by `text-chat-qwen36-35b-a3b-optiq-4bit` and
 the `vision-chat-q38-27b` BF16 and 4-bit lanes, plus both managed
 Qwen3.8-Flash-Next profiles. Set this to
 `1`, `true`, `yes`, or `on` to force consideration when the effective context
@@ -528,7 +632,9 @@ embedded in the BF16 checkpoint; `vision-chat-q38-27b-4bit` mounts the matching
 4-bit/group-64 MLX Fast proposal head with a 2-bit shortlist readout and mounts
 its pinned official vision tower separately under `vision/`. The Q4 target
 enables serial-exact MTP by default; BF16 remains opt-in. Qwen3.6 hybrid MoE
-retains its adaptive default. Flash-Next uses its bundled
+retains its adaptive default. Bonsai 2.5 27B loads its bundled MTP v2 head
+when explicitly enabled and proposes one draft token per round by default.
+Image and single-tool requests use the target decoder. Flash-Next uses its bundled
 one-layer head by default for greedy short-prompt decode after exact target
 verification and real-checkpoint speed qualification. When continuous batching is enabled, an eligible
 MTP request takes the speculative lane only if no peer is already admitted. A
@@ -538,6 +644,7 @@ migrate an MTP request that is already running.
 The `Q35` name is an internal compatibility prefix for the Qwen-family runtime;
 the public managed model IDs retain their Qwen release names.
 
+<a name="mererun-q35-packed-greedy-verification"></a>
 ### `MERERUN_Q35_PACKED_GREEDY_VERIFICATION`
 
 Set to `1`, `true`, or `on` to batch draft and target token IDs into one
@@ -563,6 +670,7 @@ The layout preserves serial arithmetic in synthetic GPU tests. Full-model
 output and throughput qualification remain pending; the default is unchanged.
 See the [component results](benchmarks/qwen38-exact-q4-verification-2026-11-08.md).
 
+<a name="mererun-q38-m5-verification"></a>
 ### `MERERUN_Q38_M5_VERIFICATION`
 
 The Metal 4 matrix backend is automatic for eligible DFlash 2 text requests on
@@ -620,6 +728,7 @@ DFlash 2 route; its serial calls use the same padded matrix tile and
 have not been tuned for standalone throughput. The repository gate passed;
 broader quality evaluation remains pending.
 
+<a name="mererun-q35-dflash2"></a>
 ### `MERERUN_Q35_DFLASH2`
 
 Qwen3.8 27B Q4 automatically uses the installed `dflash2/` companion for eligible
@@ -634,6 +743,37 @@ download. Refresh an older install with:
 ```bash
 mere.run model pull vision-chat-q38-27b-4bit --force
 ```
+
+### `MERERUN_Q35_DFLASH2_LORA`
+
+Set this variable to `1` to try DFlash 2 with a LoRA on `vision-chat-q38-27b-4bit`,
+including text tool-call requests from Pi. This experiment uses the existing
+draft with MLX verification against the adapted model. It requires the installed
+draft component or an explicit `MERERUN_Q35_DFLASH2_PATH`. Pi uses up to 4,096
+output tokens per model turn and can make multiple turns per task. Use
+`MERERUN_Q35_DFLASH2=0` to compare with target-only decoding.
+
+### `MERERUN_Q35_DFLASH2_PREFIX_CACHE`
+
+With a LoRA loaded, DFlash 2 reuses matching prompt prefixes by default when
+the server's Qwen prefix cache is enabled and the request uses default KV
+storage. The cache stores both target and draft state. Set this variable to
+`0` to disable DFlash 2 prefix reuse or to `1` to enable it for the base model.
+
+### `MERERUN_Q38_SAMPLED_TREE`
+
+The tuned Qwen3.8 27B Q4 runtime selects the vocabulary-indexed sampled tree for
+eligible xhigh text requests, including the default reasoning effort. Set this
+variable to `0` to restore the previous sampler. Changing the sampler can
+change seeded output. See [Qwen3.8](./runtime/text.md#qwen3-8) for eligibility.
+
+### `MERERUN_Q38_THINKING_TOKEN_LIMIT`
+
+The automatic fast profile reserves 2,048 tokens for the answer transition and
+generation when a 16,384-token output budget fits in context. Other output
+budgets keep model-directed reasoning. Set this variable to `0` to disable
+the automatic limit or a positive integer to choose a thinking limit on the
+vocabulary tree. The transition and answer use the request's total token budget.
 
 ### `MERERUN_Q35_DFLASH2_PATH`
 
@@ -774,7 +914,7 @@ Qwen linear-attention state and LFM2 convolution state remain native. The cache
 supports prefix forks and compatible same-offset batching, but dequantizes for
 attention; use it as an explicit long-context memory control relative to a
 full-precision KV cache, not an assumed speed win. In particular,
-`text-chat-gemma4-turbo` already defaults to a smaller 4-bit TurboQuant cache,
+`text-chat-gemma4-26b-a4b-nvfp4` already defaults to a smaller 4-bit TurboQuant cache,
 so forcing `affine8` can increase its KV residency. `default` restores the
 engine/model/server default, which is not necessarily full precision. `polar2`
 and `auto` remain Gemma4-only modes.
@@ -818,7 +958,7 @@ remains enabled by default.
 
 ### `MERERUN_PSI_COMPRESSED_MLA`
 
-Opt-in compressed latent-attention cache for the native Psi/GLM runtime. Set
+Opt-in compressed latent-attention cache for the native GLM-4.7-Flash runtime. Set
 `1`, `true`, `yes`, or `on` to force it. Set `auto` to engage only at the
 threshold selected by `MERERUN_PSI_COMPRESSED_MLA_MIN_PROMPT_TOKENS` (default
 `2048`). Unset and false-like values keep expanded per-head K/V. Even `auto` is
@@ -827,7 +967,7 @@ so the runtime does not promote this path without checkpoint quality evidence.
 
 ### `MERERUN_PSI_FUSED_MOE`
 
-Set to `1`, `true`, `yes`, or `on` to stack Psi/GLM gate and up expert weights
+Set to `1`, `true`, `yes`, or `on` to stack GLM-4.7-Flash gate and up expert weights
 and issue one quantized gather matmul instead of two. Long prefill routes are
 sorted by expert regardless of this flag. Fusion retains a second resident copy
 of gate/up weights and is therefore off by default pending real-checkpoint
@@ -875,6 +1015,14 @@ layers concatenate their fixed-size recurrent windows. The scheduler preserves
 earliest-position fairness, compacts finished rows every step, and falls back
 to an independent forward if cache types or shapes do not prove compatibility.
 
+### `MERERUN_PARAKEET_ENCODER_EVALUATION_INTERVAL`
+
+Set to `4` to evaluate native MLX Parakeet encoder layers in groups of
+four and reduce temporary allocations. The encoder still processes the
+entire recording at each layer. A positive number sets the group size.
+Zero or a negative value uses the default evaluation schedule. Core ML
+uses its own schedule. See the [transcription memory measurements](./runtime/sov-omni-validation.md#isolate-the-peak-during-transcription-and-routing).
+
 ## Debug toggles
 
 These toggles are off by default. Use them to troubleshoot deeper runtime paths.
@@ -900,3 +1048,29 @@ latents, Stage-2 input/output, representative post-LoRA weights, and per-forward
 AdaLN/RoPE plus first-block sublayer tensors. Set both
 `MERERUN_VIDEO_LTX_A2VID_*_NOISE_PATH` variables to replay `.npy` noise tensors
 exported by the pinned upstream MLX pipeline.
+
+## Environment variable validation and status reporting
+
+Every recognized `MERERUN_*` variable is registered in `MereRunEnvironmentRegistry`
+(`Sources/MereRunContract/`). At CLI startup, `mere.run` checks active `MERERUN_*`
+variables and prints a non-fatal warning on `stderr` when a name looks like a typo of
+a registered variable (with the closest match as a suggestion) or when a value does
+not match the syntax its reader honors. Names that resemble no registered variable
+are left alone, since build, release, and benchmark scripts use their own `MERERUN_*`
+settings. Warnings stay off `stdout` and are suppressed under
+`--quiet`, `--help`, and `--version`.
+
+Every on/off switch reads its value the same way: `1`, `true`, `yes`, and `on` turn it
+on, and `0`, `false`, `no`, and `off` turn it off, ignoring case and surrounding spaces.
+Any other value leaves the switch at its default and prints a warning. Variables that
+select a mode or a number, such as `MERERUN_Q35_PRISM_FUSION=shared`, keep their own
+values, and the warning names them.
+
+When any `MERERUN_*` overrides are set, `mere.run status`, `mere.run status --json`,
+and the API server's `/runtime/status` payload report the active overrides and any
+validation warnings. `mere.run status` prints its warnings once, in its own output.
+Sensitive variables (`MERERUN_API_KEY`, `MERERUN_RELAY_TOKEN`, `MERERUN_CONFIG_VALUE`,
+`MERERUN_OPEN_WEBUI_ADMIN_PASSWORD`, and `MERERUN_SECRET_*`) are always reported as
+`[redacted]`. `/runtime/status` also redacts path and free-form string values, which
+often contain local usernames, and keeps switch and numeric values for tuning
+diagnostics.

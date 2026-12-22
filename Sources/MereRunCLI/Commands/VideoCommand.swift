@@ -1,4 +1,5 @@
 import ArgumentParser
+import MereRunVideo
 import Foundation
 import MLX
 import MereRunContract
@@ -73,7 +74,7 @@ struct VideoExportLatents: AsyncParsableCommand {
 
         Example:
           mere.run video export-latents \\
-            --model video-ltx-av \\
+            --model video-ltx2-distilled-bf16 \\
             -o out.safetensors \\
             "a cinematic drone flyover at sunrise"
         """
@@ -120,7 +121,7 @@ struct VideoExportLatents: AsyncParsableCommand {
             throw ValidationError(
                 """
                 LTX 2.3 split MLX model roots are recognized, but `video export-latents` still requires the older \
-                `video-ltx-av` merged LTX layout.
+                `video-ltx2-distilled-bf16` merged LTX layout.
                 """
             )
         }
@@ -168,12 +169,11 @@ struct VideoGenerate: AsyncParsableCommand {
         Prints the output MP4 path to stdout.
         Progress and diagnostics are printed to stderr.
 
-        Quality and output are separate choices. The default is a fast draft
-        checkpoint with video-only output. Use an official LTX 2.5 catalog id
-        for distilled, full, HQ, keyframe, DFR, IC-LoRA, HDR, and generated-AV
-        workflows. --output-mode audio-video requests synchronized generated
-        audio. Supplying --audio selects native two-stage A2Vid and preserves
-        the chosen source segment as the soundtrack.
+        The default is LTX 2.5 Distilled with video-only output. Use
+        --quality final for LTX 2.5 Full. HQ, keyframe interpolation, DFR
+        and source audio also select Full. Use --output-mode audio-video
+        to generate synchronized audio. Supplying --audio selects two-stage
+        A2Vid and preserves the chosen source segment as the soundtrack.
 
         --variant distilled|unified-av remains available for compatibility. Do
         not combine it with --quality or --output-mode.
@@ -201,7 +201,7 @@ struct VideoGenerate: AsyncParsableCommand {
     @Option(name: [.customShort("m"), .long], help: "Managed video model id or local model root. Defaults by operation.")
     var model: String = ""
 
-    @Option(name: [.customLong("quality")], help: "LTX checkpoint quality: draft uses LTX 2.3 standalone distilled; final uses LTX 2.3 dev + distilled-LoRA or LTX 2.5 distilled.")
+    @Option(name: [.customLong("quality")], help: "LTX 2.5 checkpoint quality: draft selects Distilled (default), final selects Full.")
     var quality: LTXVideoQuality?
 
     @Option(name: [.customLong("output-mode")], help: "LTX deliverable: video-only or synchronized audio-video.")
@@ -581,7 +581,7 @@ struct VideoGenerate: AsyncParsableCommand {
 
     @Flag(
         name: [.customLong("dfr")],
-        help: "Use the official LTX 2.5 Diffusion Fidelity Rendering pipeline."
+        help: "Run LTX 2.5 DFR with the Full bundle’s distilled transformer. Requires the installed x2 detailer or --detailing-lora."
     )
     var dfr: Bool = false
 
@@ -593,7 +593,7 @@ struct VideoGenerate: AsyncParsableCommand {
 
     @Option(
         name: [.customLong("detailing-lora")],
-        help: "DFR stage-two IC-LoRA as PATH[=STRENGTH]. Repeat to stack detailing adapters."
+        help: "DFR stage-two IC-LoRA as ID or PATH[=STRENGTH]. Defaults to ltx25-pixel-spatial-upscaler-x2 at 0.5. Repeat to stack."
     )
     var detailingLoRAArguments: [String] = []
 

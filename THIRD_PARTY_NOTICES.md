@@ -1,5 +1,95 @@
 # Third-Party Notices
 
+## Kyutai MIRAGE
+
+The MIRAGE Qwen3.5 inference and stream format adapt
+[Kyutai MIRAGE](https://github.com/kyutai-labs/mirage/tree/07488e44234fe8f19e53de6623a726e12cf33d3b).
+Copyright (c) 2026 Kyutai. The code is licensed under the
+[MIT License](./licenses/kyutai-mirage-MIT.txt). Checkpoint weights have their own
+terms on Hugging Face.
+
+## oMLX banded attention
+
+The experimental Inkling 2 global prefill kernel adapts oMLX's
+[`nax_attention.py`](https://github.com/jundot/omlx/blob/633d6cf62971262149c2b2477361487958da3915/omlx/utils/nax_attention.py)
+and [`nax_tiles.py`](https://github.com/jundot/omlx/blob/633d6cf62971262149c2b2477361487958da3915/omlx/custom_kernels/nax_tiles.py)
+under the Apache License 2.0. The Swift wrapper specializes the source for
+Inkling 2's BF16 global attention. The upstream kernel incorporates Apple MLX
+Metal routines, copyright (c) 2024-25 Apple Inc., under the MIT License.
+Both license texts appear elsewhere in this file.
+
+## Inkling 2 packed expert prefill
+
+`Sources/MereRunInkling2Model/Inkling2ExpertPrefill.swift` adapts the packed
+NVFP4 conversion and MXFP8 scale decoding from Apple MLX's
+`mlx/backend/metal/kernels/fp_quantized_nax.h` and `fp8.h`, copyright
+© 2025–2026 Apple Inc., under the MIT License. The MLX runtime bundle
+notice below includes the license text.
+
+## Haru
+
+`Sources/AudioHaruModel` adapts the Haru model, MeanFlow head, VibeVoice
+acoustic codec, and conversation protocol from higurashi-ai/Haru at
+`7fe6b7665f8bf035998f401f8cb779fbe53f2751`, licensed under Apache License 2.0.
+See <https://github.com/higurashi-ai/Haru/tree/7fe6b7665f8bf035998f401f8cb779fbe53f2751>.
+The Apache License 2.0 text appears in the YuE2 notice below. Haru-4B
+checkpoint weights are distributed separately under Apache License 2.0.
+
+## Shared attention for Qwen draft blocks
+
+`Sources/MereRunQwenModel/Q35NativeDraftAttention+Metal.swift` embeds the
+shared and split-row kernels from TensorFold 1.2.7's
+`zig/kernels/metal/core/shared_attention.metal`. Copyright 2026 TensorFold
+contributors. The Apache License 2.0 text is included in this file's YuE2 notice.
+[Pinned TensorFold source](https://github.com/ashhart/TensorFold/blob/93a2e93ecebff8aa52b88e58c5dd222516e69c5f/zig/kernels/metal/core/shared_attention.metal).
+
+## BF16 top-k for draft proposals
+
+`Sources/MereRunTensor/M5NativeTopK+Metal.swift` embeds TensorFold 1.2.7's
+wide-row top-k kernels from `zig/kernels/metal/core/bf16_topk.metal`.
+Copyright 2026 TensorFold contributors. The Apache License 2.0 text is
+included in this file's YuE2 notice.
+[Pinned TensorFold source](https://github.com/ashhart/TensorFold/blob/93a2e93ecebff8aa52b88e58c5dd222516e69c5f/zig/kernels/metal/core/bf16_topk.metal).
+
+## Group-affine Q4 register experiment
+
+`Sources/MereRunTensor/M5TiledAffineQ4+GroupAffine.swift` adapts the register
+integer-code unpack, next-group prefetch, FP32 group sums, post-product affine
+correction, and ordered split reduction from TensorFold 1.2.7,
+`zig/kernels/metal/core/lane_projection.metal`, under Apache License 2.0:
+<https://github.com/ashhart/TensorFold/tree/93a2e93ecebff8aa52b88e58c5dd222516e69c5f>.
+Its operand packer derives integer-code positions from Metal's cooperative
+tensor coordinates; separate tile-major scale/bias buffers and stacked gate/up
+output adapt that algorithm to mere.run's immutable inference parameters.
+The Apache License 2.0 text is included in this file's YuE2 notice.
+
+## Register matrix operand experiment
+
+`Sources/MereRunTensor/M5TiledAffineQ4+Register.swift` uses Metal Performance
+Primitives register operands reviewed in TensorFold 1.2.7,
+`zig/kernels/metal/core/lane_projection.metal`, under Apache License 2.0:
+<https://github.com/ashhart/TensorFold/tree/v1.2.7>.
+The experiment retains mere.run's staged FP16 dequantization and ordered
+accumulation instead of TensorFold's post-dot-product affine correction.
+The Apache License 2.0 text is included in this file's YuE2 notice.
+
+## Indexed tree attention
+
+`Sources/MereRunQwenModel/Q35IndexedTreeKernels.swift` adapts the vector SDPA
+reduction loops from Apple MLX's `sdpa_vector.h`, copyright © 2024 Apple Inc.,
+under the MIT License. Indexed reads share committed KV buffers while retaining
+the native query scaling, softmax, partial dtype, and ordered reduction.
+The MLX runtime bundle notice below reproduces the MIT permission notice.
+
+## MLX packed prefill fragments
+
+`Sources/MereRunTensor/PackedAffineQ4Prefill.swift` uses the packed QMM template,
+Q4 staging, and ordered eight-term FP32 accumulation from
+Apple MLX's `quantized.h` and `steel/gemm/mma.h`, copyright © 2023–2026
+Apple Inc., under the MIT License. The runtime bundle notice below reproduces
+the MIT permission notice. Its matrix-accelerator operand construction follows
+the existing Splash-derived matrix helpers described below.
+
 ## Salesforce SOV-Transcribe-1 and DFlash
 
 `Sources/AudioSOVTranscribeModel/`, `Sources/AudioSTT/SOVTranscribe/`, and
@@ -13,6 +103,18 @@ The converter exports the audio encoder and projector. The native
 implementation replaces PyTorch modules, cache handling, and model
 execution with Swift/MLX and an optional Core ML audio graph. The public
 configuration fixtures retain the upstream schemas. The Apache License 2.0 text is included in this file's YuE2 notice.
+
+## Salesforce SOV-Omni-1-Mini
+
+`Sources/AudioSOVTranscribeModel/SOVOmniProjector.swift` and the SOV-Omni
+runtime under `Sources/MereRunCore/Gemma4/` implement the released audio
+projector and preprocessing in Swift. The pinned Salesforce reference is
+licensed under the Apache License, Version 2.0.
+[SOV-Omni-1-Mini reference](https://huggingface.co/salesforce-sovereign-intelligence/SOV-Omni-1-Mini/tree/7afe5258479f60e3a1f00d44070fd8ced82f3bb4)
+
+The optional local converter `scripts/convert-sov-omni-mlx.py` uses Apple
+MLX 0.32.0, copyright © 2023 Apple Inc., under the MIT License.
+[MLX 0.32.0 license](https://github.com/ml-explore/mlx/blob/v0.32.0/LICENSE)
 
 ## Fused head normalization and RoPE
 
@@ -171,6 +273,16 @@ code; those source-derived implementations are noted below as well.
 
 When any vendored artifact changes, update this file in the same pull request
 with the new upstream source, version or commit when known, and license data.
+
+## JavaScript development dependencies
+
+The [docs build](./pnpm-lock.yaml) uses Vite 6.4.6 and Vue 3.5.47
+(MIT) and source-map-js 1.3.0 (BSD-3-Clause).
+
+The [Pi integration tests](./integrations/pi/pnpm-lock.yaml) use
+`@earendil-works/pi-ai` and `@earendil-works/pi-coding-agent` 1.10.0
+(MIT). The coding agent's dependency overrides select minimatch 11.0.13
+(BlueOak-1.0.0) and semver 7.8.6 (ISC).
 
 ## SwiftPM networking dependencies
 
@@ -531,6 +643,10 @@ Flash-Next disk-backed PLE lookup and incremental QSA key caching are adapted
 from [`ddalcu/mlx-serve`](https://github.com/ddalcu/mlx-serve), revision
 `09970f9bd3051fa2f39fc03e7df3d4a937c37e2e`. License: MIT.
 
+`Sources/MereRunInkling2Model/Inkling2SplitAttention.swift` adapts the
+Inkling 2 `relsplit.metal` and `relcomb.metal` kernels from revision
+`2fe9be834a601c70ef1a597563026340f0e722fe`. License: MIT.
+
 ```text
 MIT License
 
@@ -884,6 +1000,31 @@ or distribute NVIDIA's separately proprietary FlexiCubes or renderer source;
 mesh topology is produced by mere.run's native marching-tetrahedra code and no
 FlexiCubes topology-parity claim is made.
 
+### FLiTo image-to-3D inference
+
+The Swift/MLX implementation in `Sources/MereRun3D/FLiTo/` follows
+[Apple's FLiTo reference](https://github.com/apple-aiml-research/ml-flito/tree/8eb704e8fc34c09b86e939cfe105ced95a1cb78c)
+and its published inference recipes. Reference software copyright (C) 2026
+Apple Inc. All Rights Reserved. See Apple's
+[software license](https://github.com/apple-aiml-research/ml-flito/blob/8eb704e8fc34c09b86e939cfe105ced95a1cb78c/LICENSE).
+The native implementation uses Apple Vision for opaque photographs and the
+shared Swift marching-tetrahedra extractor for the optional mesh.
+
+Apple Machine Learning Research Model is licensed under the Apple Machine
+Learning Research Model License Agreement. The [separately downloaded
+FLiTo weights](https://huggingface.co/apple/FLiTo/tree/b84cb6fe868b9724c27b9c832dccd743c9af7d9a)
+are restricted to research purposes under [that agreement](https://huggingface.co/apple/FLiTo/blob/b84cb6fe868b9724c27b9c832dccd743c9af7d9a/LICENSE).
+Managed installations retain the license. The encoder comes from
+[DINOv2 with registers](https://huggingface.co/facebook/dinov2-with-registers-large)
+and the sparse structure decoder from
+[TRELLIS-image-large](https://huggingface.co/microsoft/TRELLIS-image-large).
+This repository contains no FLiTo checkpoints.
+
+The native writer and Studio reader implement the
+[SPZ v3 format](https://github.com/nianticlabs/spz/tree/affd0ecea7fbb4c265ee119475af7ee5b2997482)
+and use system zlib. The [MIT-licensed reference codec](https://github.com/nianticlabs/spz/blob/affd0ecea7fbb4c265ee119475af7ee5b2997482/LICENSE)
+is copyright (c) 2024 Niantic Labs.
+
 ### AP-BWE
 
 - purpose: native Swift/MLX 16 kHz to 48 kHz speech bandwidth extension
@@ -1009,6 +1150,113 @@ the mere.run source license and from the MIT license on the MMAudio graph.
 
 ## Vendored artifacts
 
+### Instrument Serif font for Studio display text
+
+- purpose: headlines in the macOS Studio (registered for the app process at
+  launch by `MereRunTheme.Brand`)
+- upstream project: [`Instrument/instrument-serif`](https://github.com/Instrument/instrument-serif);
+  SIL Open Font License 1.1
+- package location: `apps/macos/StudioUI/Resources/Fonts/InstrumentSerif-Regular.ttf`,
+  the web font in `design/nouveau/fonts/display.woff2` saved as TrueType,
+  with the license beside it in `InstrumentSerif-OFL.txt`; shipped in
+  `MereRun.app/Contents/Resources/MereRun_StudioUI.bundle/Fonts`
+
+```text
+Copyright 2022 The Instrument Serif Project Authors (https://github.com/Instrument/instrument-serif)
+
+This Font Software is licensed under the SIL Open Font License, Version 1.1.
+This license is copied below, and is also available with a FAQ at:
+https://scripts.sil.org/OFL
+
+
+-----------------------------------------------------------
+SIL OPEN FONT LICENSE Version 1.1 - 26 February 2007
+-----------------------------------------------------------
+
+PREAMBLE
+The goals of the Open Font License (OFL) are to stimulate worldwide
+development of collaborative font projects, to support the font creation
+efforts of academic and linguistic communities, and to provide a free and
+open framework in which fonts may be shared and improved in partnership
+with others.
+
+The OFL allows the licensed fonts to be used, studied, modified and
+redistributed freely as long as they are not sold by themselves. The
+fonts, including any derivative works, can be bundled, embedded,
+redistributed and/or sold with any software provided that any reserved
+names are not used by derivative works. The fonts and derivatives,
+however, cannot be released under any other type of license. The
+requirement for fonts to remain under this license does not apply
+to any document created using the fonts or their derivatives.
+
+DEFINITIONS
+"Font Software" refers to the set of files released by the Copyright
+Holder(s) under this license and clearly marked as such. This may
+include source files, build scripts and documentation.
+
+"Reserved Font Name" refers to any names specified as such after the
+copyright statement(s).
+
+"Original Version" refers to the collection of Font Software components as
+distributed by the Copyright Holder(s).
+
+"Modified Version" refers to any derivative made by adding to, deleting,
+or substituting -- in part or in whole -- any of the components of the
+Original Version, by changing formats or by porting the Font Software to a
+new environment.
+
+"Author" refers to any designer, engineer, programmer, technical
+writer or other person who contributed to the Font Software.
+
+PERMISSION & CONDITIONS
+Permission is hereby granted, free of charge, to any person obtaining
+a copy of the Font Software, to use, study, copy, merge, embed, modify,
+redistribute, and sell modified and unmodified copies of the Font
+Software, subject to the following conditions:
+
+1) Neither the Font Software nor any of its individual components,
+in Original or Modified Versions, may be sold by itself.
+
+2) Original or Modified Versions of the Font Software may be bundled,
+redistributed and/or sold with any software, provided that each copy
+contains the above copyright notice and this license. These can be
+included either as stand-alone text files, human-readable headers or
+in the appropriate machine-readable metadata fields within text or
+binary files as long as those fields can be easily viewed by the user.
+
+3) No Modified Version of the Font Software may use the Reserved Font
+Name(s) unless explicit written permission is granted by the corresponding
+Copyright Holder. This restriction only applies to the primary font name as
+presented to the users.
+
+4) The name(s) of the Copyright Holder(s) or the Author(s) of the Font
+Software shall not be used to promote, endorse or advertise any
+Modified Version, except to acknowledge the contribution(s) of the
+Copyright Holder(s) and the Author(s) or with their explicit written
+permission.
+
+5) The Font Software, modified or unmodified, in part or in whole,
+must be distributed entirely under this license, and must not be
+distributed under any other license. The requirement for fonts to
+remain under this license does not apply to any document created
+using the Font Software.
+
+TERMINATION
+This license becomes null and void if any of the above conditions are
+not met.
+
+DISCLAIMER
+THE FONT SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND,
+EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO ANY WARRANTIES OF
+MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT
+OF COPYRIGHT, PATENT, TRADEMARK, OR OTHER RIGHT. IN NO EVENT SHALL THE
+COPYRIGHT HOLDER BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY,
+INCLUDING ANY GENERAL, SPECIAL, INDIRECT, INCIDENTAL, OR CONSEQUENTIAL
+DAMAGES, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING
+FROM, OUT OF THE USE OR INABILITY TO USE THE FONT SOFTWARE OR FROM
+OTHER DEALINGS IN THE FONT SOFTWARE.
+```
+
 ### Caveat font for the Studio wordmark
 
 - purpose: the `mere.` wordmark in the macOS Studio sidebar (Caveat Medium,
@@ -1123,6 +1371,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
 - upstream project: [`ggml-org/llama.cpp`](https://github.com/ggml-org/llama.cpp)
 - pinned upstream commit: `4988f6e866057afd130c1515ecef0c9bab9a15f8` (`Add arch support for cohere2-MoE (#24260)`, 2026-06-13)
 - rebuild note: regenerated from a neutral temporary checkout using the upstream `build-xcframework.sh` script; see [`scripts/rebuild_llama_xcframework.sh`](./scripts/rebuild_llama_xcframework.sh)
+- local modification: upstream `dSYMs` debug-symbol bundles are not vendored, and the matching `DebugSymbolsPath` entries are removed from `Info.plist`
 - license: MIT
 
 ```
@@ -1180,21 +1429,20 @@ limitations under the License.
 - source project: [`sawfwair/mlx-swift`](https://github.com/sawfwair/mlx-swift),
   based on upstream [`ml-explore/mlx-swift`](https://github.com/ml-explore/mlx-swift)
   0.32.3
-- pinned package revision: `1e077ba968b291e0237d1ab522b271d433fa1713`
-- embedded MLX revision: `e3214809fa5ebd5aac5d6783e8101513b3d9a774`
-- owned host-dispatch patch: `scripts/patches/mlx-m5-affine-q8-nax.patch`,
-  applied by `scripts/prepare_mlx.py` against the exact pinned source hash.
-  This restores generation-17 affine Q8 NAX dispatch after numerical
-  qualification. Other quantization modes retain the existing restriction.
-  The patch changes no shader sources or vendored shader bytes.
+- pinned package revision: `c10dd6afe7d0923e2dfc9e8eeeeb6828b26b6fc9`
+- embedded MLX revision: `496e352598a1efe5fdb40914ddf71dc88c394d6c`
+- owned host-dispatch patch: `scripts/patches/mlx-m5-affine-q8-nax.patch`.
+  The build helper applies the verified patch to preserve generation-17
+  affine Q8 NAX dispatch. Released Qwen4 also selects qualified
+  generation-17 affine Q4/group-64 kernels when it builds its graph.
 - embedded C bindings: [`sawfwair/mlx-c`](https://github.com/sawfwair/mlx-c),
-  revision `dc502b106252d1899e93dd6f6da0a77a2366e80b`, based on upstream
+  revision `030f64b75329d13f9621a93485e017de864026cf`, based on upstream
   `ml-explore/mlx-c` revision `57731b00e8bed710e0750e7356da9f18f8eb3e20`;
   MIT license
-- incorporated upstream MLX v0.32.4 revision:
-  `36969c094354086e15d2a327a9c50feb20b9cf11`
+- incorporated upstream MLX v0.32.5 revision:
+  `cfc675e9e59cb6ee29a647cf8fe87ef844eff879`
 - generated-kernel and required core AOT source SHA-256:
-  `fa09ca655de6f70381043762d7d02bc20e9debe49996904624f5dae3d0f40b35`
+  `461976ae21316570ecc2ac154423938bf293adc414b7224f6d17a26ab0999fdc`
 - build compatibility: Metal Shading Language 3.2, macOS deployment target 15.0
   for compilation and linking; rebuilt for macOS 15 support
 - license: MIT
@@ -1223,25 +1471,32 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ```
 
-### `vendor/magentart.xcframework`
+### `vendor/magentart.xcframework` and `vendor/magentart3.xcframework`
 
-- purpose: optional native Magenta RealTime 2 runtime used by `mere.run music generate --model music-magenta-rt2-*` and `mere.run music realtime`
+- purpose: native Magenta RealTime on Apple Silicon macOS. These frameworks serve
+  RT2 music generation and realtime streaming and RT3 audio accompaniment
+  through `mere.run music accompany`.
 - upstream project: [`magenta/magenta-realtime`](https://github.com/magenta/magenta-realtime)
-- pinned upstream commit: `51836beddf5fbb33636830efd919884f40ef56c5`
-- rebuild note: generated from a temporary upstream checkout plus the C ABI shim in [`scripts/rebuild_magentart_xcframework.sh`](./scripts/rebuild_magentart_xcframework.sh)
+- RT2 source revision: `51836beddf5fbb33636830efd919884f40ef56c5`, built with
+  [`scripts/rebuild_magentart_xcframework.sh`](./scripts/rebuild_magentart_xcframework.sh)
+- RT3 source revision: `adac8156e32696298a608349cbe8e8232fcef6c1`, built with
+  [`scripts/rebuild_magentart3_xcframework.sh`](./scripts/rebuild_magentart3_xcframework.sh)
 - code license: Apache License 2.0
-- model weights: [`google/magenta-realtime-2`](https://huggingface.co/google/magenta-realtime-2), revision `010aa0dcb0dfd27b24f0ad07b4dad63e8f9521cc`, Creative Commons Attribution 4.0 International
-- native build components: the pinned upstream CMake build links
-  [MLX v0.31.1](https://github.com/ml-explore/mlx/tree/v0.31.1) (MIT,
-  copyright © 2023 Apple Inc.),
-  [SentencePiece v0.2.0](https://github.com/google/sentencepiece/tree/v0.2.0)
-  (Apache License 2.0), and
-  [TensorFlow Lite v2.21.0](https://github.com/tensorflow/tensorflow/tree/v2.21.0/tensorflow/lite)
-  (Apache License 2.0) into the framework executable
-- Metal resources: the rebuild script copies the MLX build's `mlx.metallib`
-  into both `Resources/mlx.metallib` and `Resources/default.metallib`; the
-  tracked files are identical (SHA-256
-  `8a3a3b6c8b433adc2201f59e417619a6351e55d848ff23559803bab59a543a99`)
+- model weights: [`google/magenta-realtime-2`](https://huggingface.co/google/magenta-realtime-2),
+  revision `010aa0dcb0dfd27b24f0ad07b4dad63e8f9521cc`, and
+  [`google/magenta-realtime-3`](https://huggingface.co/google/magenta-realtime-3),
+  revision `d432ee581d834114ee99e1b11cca1b1d91f5b61b`, Creative Commons Attribution 4.0 International
+- native build components: [MLX v0.31.1](https://github.com/ml-explore/mlx/tree/v0.31.1)
+  for RT2 and [MLX v0.32.1](https://github.com/ml-explore/mlx/tree/v0.32.1) for RT3
+  (MIT, copyright © 2023 Apple Inc.), [SentencePiece v0.2.0](https://github.com/google/sentencepiece/tree/v0.2.0)
+  (Apache License 2.0), and [TensorFlow Lite v2.21.0](https://github.com/tensorflow/tensorflow/tree/v2.21.0/tensorflow/lite)
+  (Apache License 2.0)
+- Native runtime distribution: `mere.run model pull` downloads the pinned
+  library and one matching `Resources/mlx.metallib` per runtime. The source
+  XCFrameworks store matching `mlx.metallib` and `default.metallib` files in
+  Git LFS for rebuilding and publishing. The shader SHA-256 is
+  `8a3a3b6c8b433adc2201f59e417619a6351e55d848ff23559803bab59a543a99` for RT2
+  and `f8687ada60ab28d6512c2a0fb5ad0448d9533ff420f787130849461a6353aae2` for RT3.
 
 The Apache License 2.0 text for the Apache-licensed components appears in
 [YuE2 source license](#yue2-source-license). The MLX license text follows.
@@ -1323,6 +1578,14 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ```
+
+## ACE Music V1 Flash native music runtime
+
+- Reference source: [ACE Music V1 Flash](https://github.com/ACE-Music/ACE-Music-V1-Flash/tree/6306d0472ba8d428ebc0b2f7b1be8683edd108f0), Apache License 2.0, copyright 2026 TimeDomain, Inc.
+- Native adaptations: `Sources/MereRunMusic/ACEMusic/` and `Sources/MereRunQwenModel/Q35ACEMusic*.swift`. The CLI bundles the upstream prompt examples in `Sources/MereRunCLI/Resources/ACEMusicExamples.json`.
+- DSpark reference source: [mlx-dspark 0.21.3](https://pypi.org/project/mlx-dspark/0.21.3/).
+- The spectral decoder architecture incorporates [EAR_VAE2](https://github.com/Eps-Acoustic-Revolution-Lab/EAR_VAE2/tree/a0a2f6537037e86391c63e72915913c3d1c4d2ce), Apache License 2.0, as attributed in the upstream ACE Music distribution. The Apache License 2.0 text appears in the YuE2 notice below.
+- ACE Music v1 Flash is licensed under the ACE Music v1 Flash Community License Agreement, Copyright © 2026 TimeDomain, Inc. All Rights Reserved. The model weights are downloaded separately under [that agreement](https://huggingface.co/ACE-Music/ACE-Music-V1-Flash/blob/main/LICENSE).
 
 ## YuE2 native music runtime
 
@@ -1651,6 +1914,14 @@ CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT,
 TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE
 SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 
+## Kandinsky ImageSR 2.0
+
+The Swift/MLX runtime follows Kandinsky Lab's
+[MIT-licensed reference pipeline](https://github.com/kandinskylab/kandinsky-image-sr/blob/908daa1a26cf942b1ecb06a0b02cab5776e39bb6/LICENSE)
+and Hugging Face Diffusers' Apache-2.0 Kandinsky transformer.
+Copyright (c) 2026 kandinskylab and gen-ai-team. The official MIT-licensed
+checkpoint includes the Apache-2.0 FLUX.1-schnell VAE.
+
 ## Qwen Image 2.1 native model implementation
 
 `Sources/MereRunImageModels/QwenImage21/` implements the transformer and RGBA
@@ -1697,11 +1968,22 @@ outputs are governed by the BreezeBlue Research and Non-Commercial License,
 independently of the Swift and Python source licenses. No checkpoint weights
 are bundled here.
 
+## Clairic native extraction implementation
+
+- model and slot protocol: [Cloudflare/clairic-flash](https://huggingface.co/Cloudflare/clairic-flash/tree/36ad68b999560f56b57ef16a22180f8cb83c6d77) and [Cloudflare/clairic](https://huggingface.co/Cloudflare/clairic/tree/2c161be5cc71bacd6605b99a8c07547e58cfa434), Apache-2.0
+- local code: `Sources/MereRunCore/Clairic` and `Sources/MereRunQwenModel/ClairicGrammar.swift`
+- license text: `licenses/clairic-APACHE-2.0.txt`
+
+The Swift implementation adapts the release prompt text, the ordinary slot
+protocol, and printed date and time normalization. Model weights are downloaded
+separately.
+
 ## Clef native decision implementation
 
 - source: [mlx-community/clef-4bit reference loader](https://huggingface.co/mlx-community/clef-4bit/blob/e0a23bd4406c15075b7473616429c46f3fd130a9/clef_mlx.py), publisher-declared Apache-2.0
 - base model: [Cloudflare/Clef](https://huggingface.co/Cloudflare/clef)
 - model artifacts: `mlx-community/clef-4bit`, revision `e0a23bd4406c15075b7473616429c46f3fd130a9`
+- Clef 2 model, tokenizer, configuration fixtures, and schema reference from [`Cloudflare/clef-2`](https://huggingface.co/Cloudflare/clef-2/tree/0fe0dd34811ce7402715d7f37ea48ae3147394df), Apache-2.0.
 - Flash model artifacts: [mlx-community/clef-flash-4bit](https://huggingface.co/mlx-community/clef-flash-4bit/tree/6822f0f244ee9e19df76908ba3302f7fe40ceea6), based on [Cloudflare/clef-flash](https://huggingface.co/Cloudflare/clef-flash), publisher-declared Apache-2.0
 - local code: `Sources/MereRunQwenModel/ClefJointHead.swift`, `ClefJointLayers.swift`, and `Sources/MereRunCore/Clef`
 
@@ -1805,6 +2087,18 @@ in `licenses/clef-APACHE-2.0.txt`.
   and sigmoid MoE routing with selection-only expert bias and routed scaling
 - no trained weights or tokenizer are bundled in this repository
 
+## NVIDIA Nemotron 3.5 Decision
+
+The native Swift/MLX implementation in `Sources/MereRunTextUtilities/NemotronDecision`
+follows the [NVIDIA decision reference](https://huggingface.co/nvidia/NVIDIA-Nemotron-3.5-Decision-8B-BF16)
+and [NVFP4 release](https://huggingface.co/nvidia/NVIDIA-Nemotron-3.5-Decision-8B-NVFP4/tree/ef1a265d1bb1cf78685ef48cf249a9e3e0b28535).
+Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+The separately downloaded checkpoint includes its OpenMDW-1.1 LICENSE
+and NOTICE with origin credits for Nemotron-Labs-Diffusion-8B and
+Ministral-3-8B-Instruct-2512-BF16. Answer confidence follows the
+[Transformers decision API](https://github.com/huggingface/transformers/tree/main/src/transformers/decision)
+(Apache-2.0).
+
 ## D1 native decision implementation
 
 - source: [LiquidAI/d1-3B](https://huggingface.co/LiquidAI/d1-3B/tree/da1fe36a861f24690f27f622dca1d8688503d113), revision `da1fe36a861f24690f27f622dca1d8688503d113`
@@ -1843,6 +2137,20 @@ reference is the public [Whistle WebGPU port](https://huggingface.co/spaces/mrfa
 No ONNX graph or Cactus executable is included or executed by the native runtime.
 The publisher's Apache-2.0 license is retained in `licenses/whistle-APACHE-2.0.txt`.
 
+## Fish Audio Realtime1-Mini
+
+Built with Fish Audio. The native Swift implementation uses the
+[ATD reference code](https://huggingface.co/fishaudio/realtime1-mini-atd/tree/86d58f08907d3c9f304eff936109f586516fb2d2)
+(Apache-2.0) for the audio encoder, continuous feature extraction and turn
+decoding, and the [vLLM-Omni Thinker frontend](https://github.com/vllm-project/vllm-omni/pull/12270)
+for the whole-clip preprocessing conventions. The implementation uses MLX
+and packs Thinker's routed experts to affine 4-bit weights in memory.
+No upstream Python code or model weights are bundled.
+
+The separately downloaded [ATD](https://huggingface.co/fishaudio/realtime1-mini-atd/blob/86d58f08907d3c9f304eff936109f586516fb2d2/LICENSE)
+and [Thinker](https://huggingface.co/fishaudio/realtime1-mini-thinker/blob/ef956067ef3ec89fc59d9391719b5472854d8a59/LICENSE)
+checkpoints use the Fish Audio Community License 1.1.
+
 ## DRAMA-3 architecture reference and model weights
 
 The native DRAMA-3 graph follows the SGLang-Omni implementation at
@@ -1863,6 +2171,36 @@ Built with Fish Audio. The separately downloaded
 are governed by the [Fish Audio Community License, Version 1.0](https://huggingface.co/fishaudio/drama-3/blob/dd64a85cd82e9521f7202610ede97b367fc83946/LICENSE).
 The installer requires explicit acceptance. Standalone Q4 exports preserve the
 license and include the required attribution and a modification notice.
+
+### DRAMA-3 long-form speech and incremental decoding
+
+The Swift text splitter, conversation history and causal decoder adapt the
+[native SGLang-Omni MLX implementation](https://github.com/sgl-project/sglang-omni/tree/46d06d76c147679ce008bf0c5643367044aff900/sglang_omni_mlx/native/src)
+(Apache-2.0, copyright the SGLang-Omni contributors). That implementation
+credits [mlx-audio v0.6.2](https://github.com/Blaizzy/mlx-audio/tree/f6d5da9626bcdc5be6eccb3e7b79648548dd1b22)
+for DRAMA-3 and the Fish S1 DAC codec.
+
+MIT License
+
+Copyright (c) 2024 Prince Canuma
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
 
 ## EmbeddingGemma 2 Core ML runtime and preprocessing
 
@@ -1931,6 +2269,16 @@ The model weights use the separate FLUX Kommunity License v1.0, preserved in
 Managed downloads require explicit local acceptance and Hugging Face access.
 The bundled Qwen3-VL text encoder uses Apache-2.0. The numerical test fixtures
 contain synthetic weights, not pretrained model parameters.
+
+## Bonsai 2.5 model pack
+
+The optional `text-chat-bonsai-2-5-27b-2bit` model uses Prism ML's Apache-2.0
+MLX pack at revision `aa432fd0e17612f6684e728d4d3c42b6656bcabb`. The pack
+derives from Alibaba Cloud's Apache-2.0 Qwen3.8-27B. Managed pulls retain
+Prism ML's `LICENSE` and `NOTICE.txt`.
+
+Copyright 2026-present Prism ML, Inc. Created using Bonsai by Prism ML.
+Qwen3.8-27B is copyright 2026 Alibaba Cloud.
 
 ## Bonsai 2 Small model packs
 
@@ -2081,3 +2429,14 @@ configuration and tensor metadata in `Tests/Inkling2RuntimeTests/Fixtures` come
 from Thinking Machines Lab’s `thinkingmachines/Inkling-2-Small` checkpoint,
 revision `aac974122acd33ddb0d3e1f54433a9c5dd2249ce`, under Apache License 2.0.
 The Apache License 2.0 text appears in this file’s YuE2 notice.
+
+### Ming Image layer decomposition
+
+The Swift runtime in `Sources/MereRunMingModel/` adapts
+[ming-image-swift](https://github.com/xocialize/ming-image-swift/tree/d20b200a6ebc16100173079d158ca308d800b249)
+by Xocialize under the [MIT license](licenses/MingImageSwift-LICENSE).
+`MingExactConv.swift` adapts
+[mlx-exact-conv-swift 0.1.1](https://github.com/xocialize/mlx-exact-conv-swift/tree/0.1.1)
+under [Apache 2.0](licenses/MLXExactConv-LICENSE).
+The [Ming Image 0.2 Design Layer weights](https://huggingface.co/inclusionAI/Ming-Image-0.2-Design-Layer)
+are published by inclusionAI under MIT.

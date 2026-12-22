@@ -15,7 +15,8 @@ dependency. Core re-exports their public types for existing callers.
 | `MereRunTensor` | Shared tensor loading and routed quantization primitives |
 | `MereRunGemmaModel` | Attention-cache implementations reused by Laguna |
 | `MereRunDecode` | Sampling, incremental text decoding, and shared decode contracts |
-| `MereRunCore` | Installed resources, checkpoint mapping, prompts, media preparation, request defaults, adapter installation, batching, and cleanup |
+| `MereRunCore` | Installed resources, shared request defaults, and Laguna runtime orchestration |
+| `MereRunVideo` | H3 video checkpoint loading, prompts, media preparation, adapters, and cleanup |
 
 Package access connects model hooks to Core without adding a public runtime
 API. The dependency checker validates the targets' transitive dependencies in
@@ -29,7 +30,7 @@ quantization kernels live in `MereRunTensor`, where other runtimes share them.
 
 ### H3
 
-1. `Sources/MereRunCore/MiniMaxH3/MiniMaxH3Generator.swift` holds retained
+1. `Sources/MereRunVideo/MiniMaxH3/MiniMaxH3Generator.swift` holds retained
    runtime state.
 2. Its extensions cover loading, denoising, schedule application, generation,
    reference generation and preparation, and conditioning.

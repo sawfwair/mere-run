@@ -4,6 +4,57 @@ import MLX
 import XCTest
 
 final class PyTorchStateDictArchiveTests: XCTestCase {
+    func testLightningEnvelopeIsOptInAndKeepsOnlyTensorState() throws {
+        var pickle = Data([0x80, 0x02, 0x7D, 0x28])
+        appendUnicode("state_dict", to: &pickle)
+        pickle.append(stateDictPickle(shape: [1], stride: [1], storageElementCount: 1).dropFirst(2).dropLast())
+        appendUnicode("hyper_parameters", to: &pickle)
+        pickle.append(contentsOf: [0x7D, 0x28])
+        appendUnicode("trainable", to: &pickle)
+        pickle.append(0x88)
+        appendUnicode("optional", to: &pickle)
+        pickle.append(0x4E)
+        appendUnicode("scale", to: &pickle)
+        pickle.append(contentsOf: [0x47, 0x3F, 0xF0, 0, 0, 0, 0, 0, 0])
+        appendUnicode("phases", to: &pickle)
+        pickle.append(contentsOf: [0x5D, 0x28])
+        appendUnicode("train", to: &pickle)
+        appendUnicode("eval", to: &pickle)
+        pickle.append(contentsOf: [0x65, 0x75, 0x75, 0x2E])
+
+        let url = try writeCheckpoint(pickle: pickle, storage: floatData([7]))
+        defer { try? FileManager.default.removeItem(at: url) }
+        XCTAssertThrowsError(try PyTorchStateDictArchive(url: url))
+        let archive = try PyTorchStateDictArchive(url: url, verifyEntryChecksums: true, lightning: true)
+        XCTAssertNil(archive.formatVersion)
+        XCTAssertNil(archive.configMetadata)
+        XCTAssertEqual(archive.tensors.map(\.name), ["weight"])
+        XCTAssertEqual(try archive.rawData(named: "weight"), floatData([7]))
+    }
+
+    func testLightningReaderRejectsExecutableOrTensorMetadataAndWrongRoots() throws {
+        let state = stateDictPickle(shape: [1], stride: [1], storageElementCount: 1)
+        var parser = RestrictedStateDictPickle(data: state, lightning: true)
+        XCTAssertThrowsError(try parser.parse())
+        var envelope = Data([0x80, 0x02, 0x7D, 0x28])
+        appendUnicode("state_dict", to: &envelope)
+        envelope.append(state.dropFirst(2).dropLast())
+        appendUnicode("release", to: &envelope)
+        let invalid: [Data] = [
+            Data("cos\nsystem\n".utf8),
+            Data("ctorch\nFloatStorage\n".utf8),
+            Data(state.dropFirst(2).dropLast()),
+            Data([0x5D, 0x28, 0x88, 0x65]),
+            Data([0x5D, 0x88, 0x61]),
+            Data([0x47, 0x7F, 0xF0, 0, 0, 0, 0, 0, 0]), // BINFLOAT +infinity
+            Data([0x47, 0]),
+        ]
+        for metadata in invalid {
+            parser = RestrictedStateDictPickle(data: envelope + metadata + Data([0x75, 0x2E]), lightning: true)
+            XCTAssertThrowsError(try parser.parse())
+        }
+    }
+
     func testLoadsWhitelistedProtocolTwoFloatTensor() throws {
         let url = try writeCheckpoint(
             pickle: stateDictPickle(shape: [2], stride: [1], storageElementCount: 2),
@@ -67,6 +118,37 @@ final class PyTorchStateDictArchiveTests: XCTestCase {
         let archive = try PyTorchStateDictArchive(url: url)
         XCTAssertEqual(archive.tensors.map(\.name), ["weight"])
         XCTAssertEqual(try archive.rawData(named: "weight"), floatData([1.5, -2]))
+    }
+
+    func testAcceptsVersionedConfigAndModelStateDictWrapper() throws {
+        struct SampleConfig: Decodable, Equatable {
+            let sampleRate: Int
+            let mlpRatio: Double
+            let sources: [String]
+            let enabled: Bool
+
+            enum CodingKeys: String, CodingKey {
+                case sampleRate = "sample_rate"
+                case mlpRatio = "mlp_ratio"
+                case sources
+                case enabled
+            }
+        }
+        let url = try writeCheckpoint(
+            pickle: versionedModelWrapperPickle(shape: [2], stride: [1], storageElementCount: 2),
+            storage: floatData([1.5, -2])
+        )
+        defer { try? FileManager.default.removeItem(at: url) }
+
+        let archive = try PyTorchStateDictArchive(url: url)
+        XCTAssertEqual(archive.formatVersion, 1)
+        XCTAssertEqual(archive.tensors.map(\.name), ["weight"])
+        XCTAssertEqual(try archive.rawData(named: "weight"), floatData([1.5, -2]))
+        let config = try archive.decodeConfig(SampleConfig.self)
+        XCTAssertEqual(
+            config,
+            SampleConfig(sampleRate: 44_100, mlpRatio: 4.0, sources: ["drums", "bass"], enabled: true)
+        )
     }
 
     func testAcceptsCUDAStorageLocationWithoutExecutingDeviceCode() throws {
@@ -428,6 +510,48 @@ private func generatorStateDictPickle(
     data.append(inner)
     data.append(contentsOf: [0x75, 0x2E]) // SETITEMS, STOP
     return data
+}
+
+private func versionedModelWrapperPickle(
+    shape: [Int],
+    stride: [Int],
+    storageElementCount: Int
+) -> Data {
+    var inner = stateDictPickle(
+        shape: shape,
+        stride: stride,
+        storageElementCount: storageElementCount
+    )
+    inner.removeFirst(2)
+    inner.removeLast()
+
+    var data = Data([0x80, 0x02, 0x7D, 0x28]) // PROTO 2, EMPTY_DICT, MARK
+    appendUnicode("format_version", to: &data)
+    appendInteger(1, to: &data)
+    appendUnicode("config", to: &data)
+    data.append(contentsOf: [0x7D, 0x28]) // EMPTY_DICT, MARK
+    appendUnicode("sample_rate", to: &data)
+    appendInteger(44_100, to: &data)
+    appendUnicode("mlp_ratio", to: &data)
+    appendFloat(4.0, to: &data)
+    appendUnicode("sources", to: &data)
+    data.append(contentsOf: [0x5D, 0x28]) // EMPTY_LIST, MARK
+    appendUnicode("drums", to: &data)
+    appendUnicode("bass", to: &data)
+    data.append(0x65) // APPENDS
+    appendUnicode("enabled", to: &data)
+    data.append(0x88) // NEWTRUE
+    data.append(0x75) // SETITEMS (config)
+    appendUnicode("model", to: &data)
+    data.append(inner)
+    data.append(contentsOf: [0x75, 0x2E]) // SETITEMS (outer), STOP
+    return data
+}
+
+private func appendFloat(_ value: Double, to data: inout Data) {
+    data.append(0x47) // BINFLOAT
+    var bigEndian = value.bitPattern.bigEndian
+    withUnsafeBytes(of: &bigEndian) { data.append(contentsOf: $0) }
 }
 
 private func appendUnicode(_ value: String, to data: inout Data) {

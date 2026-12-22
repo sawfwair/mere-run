@@ -1,4 +1,13 @@
 extension Gemma4TextCausalLM {
+    package func prepareSharedProjectionStorageIfEnabled() throws {
+        guard Gemma4FusedProjectionPolicy.enabled, Gemma4FusedProjectionPolicy.sharedStorageEnabled else { return }
+        for layer in languageModel.layers {
+            try Task.checkCancellation()
+            layer.selfAttention.prepareSharedProjectionStorage()
+            layer.mlp.prepareSharedProjectionStorage()
+        }
+    }
+
     package func setExperimentalCompiledPost(_ enabled: Bool) {
         for layer in languageModel.layers { layer.experimentalCompiledPost = enabled }
     }

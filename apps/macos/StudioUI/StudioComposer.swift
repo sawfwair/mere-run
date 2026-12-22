@@ -32,13 +32,20 @@ struct StudioComposer: View {
     /// inspector shows it at its top, beside the controls it explains, and the Command view as
     /// its "Not sent" line.
     var showsScopeNote = true
+    var onRetake: (() -> Void)?
+    var videoInputs: Binding<Bool>?
+    private var videoScope: StudioOptionScope? {
+        guard mode == .video, let scope = scopeSource.scope(mode: mode, draft: draft),
+              scope.supportsVideoDirection else { return nil }
+        return scope
+    }
 
     @EnvironmentObject private var controller: MereRunController
     @Environment(\.studioScopeSource) private var scopeSource
     @Environment(\.studioLibraryItems) private var libraryItems
     @State private var editingChip: StudioComposerChipKind?
     private var operations: [StudioOperationSelection] {
-        StudioOperationSelection.prompt(mode, draft: $draft, source: scopeSource, capabilities: controller.modelCapabilitiesByID)
+        StudioOperationSelection.prompt(mode, draft: $draft, source: scopeSource, capabilities: controller.blockedModelsByID)
     }
 
     private enum Metrics {
@@ -50,14 +57,21 @@ struct StudioComposer: View {
     }
 
     var body: some View {
+        let operations = operations
+        let videoScope = videoScope
+        let showWell = mode.showsAttachmentWell(for: draft, source: scopeSource)
         VStack(alignment: .leading, spacing: Metrics.rowSpacing) {
-            if mode.showsAttachmentWell(for: draft, source: scopeSource) {
+            if let videoScope {
+                StudioVideoComposer(draft: $draft, scope: videoScope, onRetake: onRetake, inputs: videoInputs)
+            } else if showWell {
                 attachmentWell
                     .transition(.opacity.combined(with: .move(edge: .top)))
             }
             promptEntry
-            ForEach(operations) { selection in StudioOperationPicker(selection: selection) }
-            chipStrip
+            ForEach(operations.filter { videoScope == nil || $0.id != "--quality" }) { selection in
+                StudioOperationPicker(selection: selection)
+            }
+            chipStrip(operations: operations)
             if showsScopeNote, let notice = StudioInspectorSchema.notice(for: mode, draft: draft, source: scopeSource) {
                 StudioScopeNote(notice: notice)
             }
@@ -74,7 +88,7 @@ struct StudioComposer: View {
         }
         .mereFocusRing(promptFocus.wrappedValue, cornerRadius: Metrics.cornerRadius)
         .padding(Metrics.outerInsets)
-        .animation(MereRunTheme.Motion.standard, value: mode.showsAttachmentWell(for: draft, source: scopeSource))
+        .animation(MereRunTheme.Motion.standard, value: showWell)
     }
 
     // MARK: - Attachment well
@@ -125,7 +139,7 @@ struct StudioComposer: View {
             TextField(
                 "",
                 text: $draft.prompt,
-                prompt: Text(mode.promptPlaceholder).foregroundStyle(MereRunTheme.textMuted),
+                prompt: Text(videoScope == nil ? mode.promptPlaceholder : draft.videoWorkflow.promptHint).foregroundStyle(MereRunTheme.textMuted),
                 axis: .vertical
             )
             .textFieldStyle(.plain)
@@ -155,7 +169,7 @@ struct StudioComposer: View {
 
     // MARK: - Chip strip
 
-    private var chipStrip: some View {
+    private func chipStrip(operations: [StudioOperationSelection]) -> some View {
         HStack(alignment: .center, spacing: 6) {
             ForEach(mode.composerChips(for: draft, source: scopeSource)) { chip in
                 if chip.kind == .readImageAction || operations.contains(where: { chip.kind.flags(for: mode).contains($0.id) }) {
@@ -492,7 +506,8 @@ struct StudioComposer: View {
             model: $draft.model,
             modelInventory: modelInventory,
             readiness: readiness,
-            onShowModels: onShowModels
+            onShowModels: onShowModels,
+            checkpointFolder: mode == .chat ? $draft.chatCheckpointFolder : nil
         )
     }
 
@@ -592,21 +607,23 @@ struct StudioComposer: View {
         .accessibilityHint(accessibilityRunHint)
     }
 
+    private var videoIssue: String? { videoScope.flatMap { draft.videoWorkflowIssue(scope: $0) } }
+
     private var sendEnabled: Bool {
-        !readiness.blocksRun && !sendBlocked
+        !readiness.blocksRun && !sendBlocked && videoIssue == nil
     }
 
     private var sendHelp: String {
         if sendBlocked { return "Waiting for the current reply…" }
         if readiness.blocksRun { return readiness.message(titles: titles) }
-        return "Run (⌘↩)"
+        return videoIssue ?? "Run (⌘↩)"
     }
 
     /// Spoken explanation of why Run is disabled, so the blocked state is not color-only.
     private var accessibilityRunHint: String {
         if sendBlocked { return "Waiting for the current reply to finish" }
         if readiness.blocksRun { return readiness.message(titles: titles) }
-        return ""
+        return videoIssue ?? ""
     }
 }
 
@@ -722,14 +739,12 @@ struct StudioAttachmentSlotView<Draft: StudioAttachmentDraft>: View {
         }
         .focusable()
         .onHover { hovering = $0 }
-        .dropDestination(for: URL.self) { urls, _ in
-            let accepted = urls.filter(slot.accepts)
-            guard !accepted.isEmpty else { return false }
-            slot.attach(accepted, to: &draft)
-            return true
-        } isTargeted: { targeted in
-            withAnimation(MereRunTheme.Motion.quick) { isDropTargeted = targeted }
+        .onDrop(of: [.fileURL], isTargeted: $isDropTargeted) { providers in
+            StudioFileDrop.receive(providers) { urls in
+                slot.attach(urls, to: &draft)
+            }
         }
+        .animation(MereRunTheme.Motion.quick, value: isDropTargeted)
         .onPasteCommand(of: [.fileURL, .image, .audio]) { _ in
             StudioAttachmentPaste.paste(into: &draft, slots: [slot], allowsText: false)
         }

@@ -434,7 +434,7 @@ warning:
   "request": {
     "data": "./style-dataset",
     "output": "./style.safetensors",
-    "model": "image-klein-base-9b",
+    "model": "image-flux2-klein-base-9b",
     "recipe": "klein-fast-style"
   },
   "result": {},

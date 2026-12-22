@@ -24,6 +24,7 @@ extension CLIFamilyRouters {
             return nil
         }
         return switch route.decision.backend {
+        case .cohere: "cohere-transcribe"
         case .sov: "sov-transcribe"
         case .nemotron: "nemotron-transcribe"
         case .whistle: "whistle"

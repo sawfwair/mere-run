@@ -27,6 +27,170 @@ final class FusedBenchmarkSuiteTests: XCTestCase {
         XCTAssertTrue(generation.localizedDescription.contains("the row remains pending"))
     }
 
+    func testAuthoredChatGradesContentAndPresentationIndependently() {
+        let expectation = ChatBenchmarkExpectation(requiredPhrases: ["paid"], maxWords: 1)
+
+        let correctWithExtraWords = expectation.evaluate("The invoice is paid.")
+        XCTAssertFalse(correctWithExtraWords.passed)
+        XCTAssertEqual(correctWithExtraWords.passedChecks, 1)
+        XCTAssertEqual(correctWithExtraWords.answerCorrect, true)
+        XCTAssertEqual(correctWithExtraWords.formatCompliant, false)
+
+        let incorrectInFormat = expectation.evaluate("overdue")
+        XCTAssertFalse(incorrectInFormat.passed)
+        XCTAssertEqual(incorrectInFormat.answerCorrect, false)
+        XCTAssertEqual(incorrectInFormat.formatCompliant, true)
+    }
+
+    func testAuthoredChatPreservesStrictJSONScoringAndReportsBareJSONCompliance() {
+        let expectation = ChatBenchmarkExpectation(
+            mustBeJSON: true,
+            requiredJSONKeys: ["dock"],
+            expectedJSONValues: ["dock": "HERE-42"]
+        )
+
+        let fenced = expectation.evaluate(#"""
+        ```json
+        {"dock":"HERE-42"}
+        ```
+        """#)
+        XCTAssertTrue(fenced.passed)
+        XCTAssertEqual(fenced.answerCorrect, true)
+        XCTAssertEqual(fenced.formatCompliant, false)
+
+        let wrongIdentifier = expectation.evaluate(#"{"dock":"HERE42"}"#)
+        XCTAssertFalse(wrongIdentifier.passed)
+        XCTAssertEqual(wrongIdentifier.answerCorrect, false)
+        XCTAssertEqual(wrongIdentifier.formatCompliant, true)
+
+        let missingObject = expectation.evaluate("HERE-42")
+        XCTAssertFalse(missingObject.passed)
+        XCTAssertEqual(missingObject.passedChecks, 1)
+        XCTAssertNil(missingObject.answerCorrect)
+        XCTAssertEqual(missingObject.formatCompliant, false)
+    }
+
+    func testJointRegexChecksKeepTheirStrictResult() {
+        let expectation = ChatBenchmarkExpectation(requiredRegexes: ["^HERE-42$"])
+        let exact = expectation.evaluate("HERE-42")
+        XCTAssertTrue(exact.passed)
+        XCTAssertNil(exact.answerCorrect)
+        XCTAssertNil(exact.formatCompliant)
+
+        let wrong = expectation.evaluate("HERE42")
+        XCTAssertFalse(wrong.passed)
+        XCTAssertNil(wrong.answerCorrect)
+        XCTAssertNil(wrong.formatCompliant)
+    }
+
+    func testAnswerValueIgnoresFollowingNotesAndRetainsExactIdentifier() {
+        let references = ["HERE-42"]
+        let response = "</think>**Answer:** **`HERE-42`**\n\nNote: It appears near receipt 520."
+        XCTAssertTrue(BenchmarkAnswerText.matches(response, references: references))
+        XCTAssertFalse(BenchmarkAnswerText.isBareLine(response))
+        XCTAssertTrue(BenchmarkAnswerText.isBareLine("HERE-42"))
+
+        XCTAssertFalse(BenchmarkAnswerText.matches("HERE42\n\nNote: HERE-42 is printed elsewhere.", references: references))
+        XCTAssertFalse(BenchmarkAnswerText.matches("HERE-42\n\nCorrection: HERE42", references: references))
+        XCTAssertTrue(BenchmarkAnswerText.matches("HERE-42\n\nFinal answer: HERE-42", references: references))
+        XCTAssertFalse(BenchmarkAnswerText.matches("No visible identifier.\n\nNote: HERE-42 is a guess.", references: references))
+    }
+
+    func testAuthoredJSONAnswerIgnoresAdditionalCodeAndProse() {
+        let expectation = ChatBenchmarkExpectation(
+            requiredPhrases: ["orders@example.test"],
+            forbiddenPhrases: ["old@example.test"],
+            mustBeJSON: true,
+            requiredJSONKeys: ["dock", "sender"],
+            expectedJSONValues: ["dock": "HERE-42"]
+        )
+        let response = #"""
+        ```json
+        {"dock":"HERE-42","sender":"orders@example.test"}
+        ```
+
+        The older sender was old@example.test. Another record contains {"dock":"HERE42"}.
+        """#
+        let scored = expectation.evaluate(response)
+        XCTAssertFalse(scored.passed)
+        XCTAssertEqual(scored.answerCorrect, true)
+        XCTAssertEqual(scored.formatCompliant, false)
+        let correction = #"""
+        {"dock":"HERE-42","sender":"orders@example.test"}
+
+        Correction: {"dock":"HERE42","sender":"orders@example.test"}
+        """#
+        XCTAssertEqual(expectation.evaluate(correction).answerCorrect, false)
+    }
+
+    func testAuthoredArithmeticGradesTheResultAheadOfNotes() throws {
+        let fixture = try XCTUnwrap(ChatBenchmarkCase.mereChatSlice.first { $0.caseID == "MereChat/7" })
+        let correct = fixture.evaluate("**Answer: 17**\n\nFormula: 12 + 5 = 17. Total including drafts is 20.")
+        XCTAssertFalse(correct.passed)
+        XCTAssertEqual(correct.answerCorrect, true)
+        XCTAssertEqual(fixture.evaluate("20\n\nNote: The inbox and sent counts add up to 17.").answerCorrect, false)
+        XCTAssertEqual(fixture.evaluate("17 is incorrect. The answer is 20.").answerCorrect, false)
+    }
+
+    func testAuthoredVisionGradesTheRequestedRelation() {
+        let correct = "The green triangle is located directly **above** the blue square. "
+            + "The blue square is immediately below it."
+        XCTAssertEqual(FusedBenchmarkVisionFixtures.answerMatches("MereVision/DenseCaption", response: correct), true)
+        let wrong = "The green triangle is not above the blue square."
+        XCTAssertEqual(FusedBenchmarkVisionFixtures.answerMatches("MereVision/DenseCaption", response: wrong), false)
+    }
+
+    func testExternalExactAnswerMetricReportsFormatSeparately() throws {
+        let manifest = try FusedBenchmarkManifest.bundled()
+        let descriptor = try XCTUnwrap(manifest.cases.first { $0.id == "longbench.hotpotqa-0" })
+        let source = try XCTUnwrap(manifest.source(id: descriptor.sourceID))
+        let payload = try FusedExternalBenchmarkCase(
+            id: descriptor.id,
+            kind: .chat,
+            sourceVersion: source.version,
+            originalID: descriptor.sourceCaseID,
+            messages: [.init(role: .user, content: "Read the identifier.")],
+            tools: nil,
+            requiredPhrases: nil,
+            forbiddenPhrases: nil,
+            expectedToolName: nil,
+            expectedArguments: nil,
+            entryPoint: nil,
+            tests: nil,
+            imageSHA256: nil,
+            contentSHA256: "",
+            sourceRevision: "pinned-test-revision",
+            textMetric: .exactAnswer,
+            referenceAnswers: ["HERE-42"]
+        ).stamped()
+        let resolved = try FusedResolvedBenchmarkCase.resolve(
+            descriptor: descriptor,
+            manifest: manifest,
+            imported: [payload.id: payload]
+        )
+        let response = "HERE-42\n\nThe value is on the first line of the form."
+        let scoring = try resolved.score(
+            response: .init(response: response, tokensGenerated: 4),
+            visibleResponse: response,
+            allowCodeExecution: false,
+            python: "python3",
+            sandbox: .none,
+            executionTimeout: 1
+        )
+        XCTAssertEqual(scoring.answerCorrect, true)
+        XCTAssertEqual(scoring.formatCompliant, false)
+        XCTAssertEqual(scoring.passed, false)
+        XCTAssertEqual(scoring.score, 1)
+    }
+
+    func testFusedCheckRatesCountOnlyApplicableRows() throws {
+        let rate = try XCTUnwrap(FusedBenchmarkCheckRate([true, false, nil, true]))
+        XCTAssertEqual(rate.evaluated, 3)
+        XCTAssertEqual(rate.passes, 2)
+        XCTAssertEqual(rate.passRate, 2.0 / 3)
+        XCTAssertNil(FusedBenchmarkCheckRate([nil]))
+    }
+
     func testBundledManifestIsVersionedAndLiteCoversEverySourceFamily() throws {
         let manifest = try FusedBenchmarkManifest.bundled()
         let comprehensive = manifest.selectedCases(for: .comprehensive)
@@ -377,6 +541,43 @@ final class FusedBenchmarkSuiteTests: XCTestCase {
         }
     }
 
+    func testNemoChonkAndGlimmer15UseTheirPublishedSamplingAndDefaultEffort() throws {
+        let manifest = try FusedBenchmarkManifest.bundled()
+        let descriptor = try XCTUnwrap(manifest.cases.first { $0.id == "mere.chat.grounding.latest" })
+        let benchmark = try FusedResolvedBenchmarkCase.resolve(
+            descriptor: descriptor, manifest: manifest, imported: [:]
+        )
+        let expected = [
+            NemoChonkResources.modelID: FusedBenchmarkSamplingProfile(
+                name: "nemochonk-nano-native-high", temperature: 1, topP: 1, topK: 0, minP: 0.005,
+                reasoningEffort: 0.5, reasoningTier: "high", showThinking: false
+            ),
+            MuseGlimmerResources.glimmer15ModelId: FusedBenchmarkSamplingProfile(
+                name: "glimmer-1.5-native-xhigh", temperature: 1, topP: 0.95, topK: 64, minP: 0,
+                reasoningEffort: 1, reasoningTier: "xhigh", showThinking: false
+            ),
+        ]
+        for suite in FusedBenchmarkSuiteSelection.allCases {
+            for (id, profile) in expected {
+                let profiles = FusedBenchmarkSamplingProfile.nativeProfiles(modelID: id, suite: suite)
+                XCTAssertEqual(profiles, [profile])
+                let request = try XCTUnwrap(benchmark.request(
+                    profile: try XCTUnwrap(profiles.first), capture: .summary, maxTokens: nil, contextSize: 32_768
+                ))
+                XCTAssertEqual(request.temperature, profile.temperature)
+                XCTAssertEqual(request.topP, profile.topP)
+                XCTAssertEqual(request.topK, profile.topK)
+                XCTAssertEqual(request.minP, profile.minP)
+                XCTAssertEqual(request.reasoningEffort, profile.reasoningEffort)
+                XCTAssertFalse(request.showThinking)
+            }
+        }
+        let original = FusedBenchmarkSamplingProfile.nativeProfiles(
+            modelID: MuseGlimmerResources.modelId, suite: .lite
+        )
+        XCTAssertEqual(original.map(\.name), ["sampled-fallback"])
+    }
+
     func testQwenComprehensiveRunsEveryNativeReasoningTier() {
         let profiles = FusedBenchmarkSamplingProfile.nativeProfiles(
             modelID: Q35Resources.q38TwentySevenB4BitModelId,
@@ -384,6 +585,23 @@ final class FusedBenchmarkSuiteTests: XCTestCase {
         )
         XCTAssertEqual(profiles.compactMap(\.reasoningTier), ["low", "medium", "xhigh"])
         XCTAssertTrue(profiles.allSatisfy { $0.temperature == 1 && $0.topP == 0.95 && $0.topK == 20 })
+    }
+
+    func testQwen4RecordsTheRecommendedHighThinkingProfile() {
+        let profiles = FusedBenchmarkSamplingProfile.nativeProfiles(
+            modelID: Q35Resources.qwen4ThirtyFiveB4BitModelId,
+            suite: .lite
+        )
+        XCTAssertEqual(profiles, [FusedBenchmarkSamplingProfile(
+            name: "qwen4-native-high",
+            temperature: 1,
+            topP: 0.95,
+            topK: 20,
+            minP: 0,
+            reasoningEffort: 0.5,
+            reasoningTier: "high",
+            showThinking: true
+        )])
     }
 
     func testExternalFixtureRequiresMatchingContentHash() throws {
@@ -605,16 +823,59 @@ final class FusedBenchmarkSuiteTests: XCTestCase {
             manifest: manifest,
             imported: [fixture.id: fixture]
         )
-        let source = "print(input().upper())"
-        let scoring = try resolved.score(
-            response: ChatResponse(response: source, tokensGenerated: 4),
-            visibleResponse: source,
-            allowCodeExecution: true,
-            python: "/usr/bin/python3",
-            sandbox: .none,
-            executionTimeout: 2
-        )
+        func score(_ source: String) throws -> FusedBenchmarkScoring {
+            try resolved.score(
+                response: ChatResponse(response: source, tokensGenerated: 4),
+                visibleResponse: source, allowCodeExecution: true,
+                python: "python3", sandbox: .auto, executionTimeout: 2
+            )
+        }
+        for source in [
+            "print(input().upper())",
+            """
+            import sys
+            def main(lines: List[bytes]):
+                sys.stdout.buffer.write(lines[0].upper())
 
+            if __name__ == "__main__":
+                main(sys.stdin.buffer.readlines())
+            """,
+        ] {
+            let scoring = try score(source)
+            XCTAssertEqual(scoring.passed, true, scoring.error ?? "")
+            XCTAssertEqual(scoring.score, 1)
+            XCTAssertEqual(scoring.answerCorrect, true)
+            XCTAssertNil(scoring.formatCompliant)
+        }
+        XCTAssertEqual(try score("print('MERE')").passed, false)
+    }
+
+    func testLiveCodeBenchSolutionUsesCandidateModuleNameWithTypingImports() throws {
+        let manifest = try FusedBenchmarkManifest.bundled()
+        let descriptor = try XCTUnwrap(manifest.cases.first { $0.id == "lcb.release-v5.stratum-3" })
+        let fixture = try FusedExternalBenchmarkCase(
+            id: descriptor.id, kind: .code, sourceVersion: "release_v5", originalID: descriptor.sourceCaseID,
+            messages: [ChatMessage(role: .user, content: "Sum the values.")],
+            tools: nil, requiredPhrases: nil, forbiddenPhrases: nil, expectedToolName: nil,
+            expectedArguments: nil, entryPoint: "total", tests: nil, imageSHA256: nil, contentSHA256: "",
+            sourceRevision: "dataset@0fe84c3912ea0c4d4a78037083943e8f0c4dd505",
+            codeEvaluation: .functional,
+            codeTests: [FusedExternalCodeTest(input: "[3,4]", output: "7")]
+        ).stamped()
+        let resolved = try FusedResolvedBenchmarkCase.resolve(
+            descriptor: descriptor, manifest: manifest, imported: [fixture.id: fixture]
+        )
+        let source = """
+        assert __name__ == "candidate"
+        class Solution:
+            def total(self, values: List[int]) -> int:
+                return sum(values)
+        """
+        let scoring = try resolved.score(
+            response: ChatResponse(response: source, tokensGenerated: 12),
+            visibleResponse: source, allowCodeExecution: true,
+            python: "python3", sandbox: .auto, executionTimeout: 2
+        )
         XCTAssertEqual(scoring.passed, true, scoring.error ?? "")
         XCTAssertEqual(scoring.score, 1)
     }

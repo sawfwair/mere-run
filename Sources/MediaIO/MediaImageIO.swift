@@ -17,6 +17,14 @@ public enum MediaImageIO {
         #endif
     }
 
+    package static func decodeOrientedSRGB(_ url: URL) throws -> MediaImage {
+        #if canImport(CoreGraphics)
+        try AppleMediaImageIO.decodeOrientedSRGB(url)
+        #else
+        try FFmpegMediaIO.decodeImage(url)
+        #endif
+    }
+
     public static func decode(data: Data) throws -> MediaImage {
         #if canImport(CoreGraphics)
         try AppleMediaImageIO.decode(data: data)
@@ -56,6 +64,20 @@ public enum MediaImageIO {
         defer { try? FileManager.default.removeItem(at: temp) }
         try writePNG(image, to: temp)
         return try Data(contentsOf: temp)
+    }
+
+    public static func compositeOnWhite(_ image: MediaImage) throws -> MediaImage {
+        var rgba = image.rgba8
+        for offset in stride(from: 0, to: rgba.count, by: 4) {
+            let alpha = UInt16(rgba[offset + 3])
+            let inverse = UInt16(255) - alpha
+            for channel in 0..<3 {
+                let value = UInt16(rgba[offset + channel]) * alpha + UInt16(255) * inverse
+                rgba[offset + channel] = UInt8((value + 127) / 255)
+            }
+            rgba[offset + 3] = 255
+        }
+        return try MediaImage(width: image.width, height: image.height, rgba8: rgba)
     }
 
     public static func resized(_ image: MediaImage, width: Int, height: Int) throws -> MediaImage {

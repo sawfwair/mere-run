@@ -1,4 +1,5 @@
 import Foundation
+@testable import MereRunMusic
 import XCTest
 @testable import MereRunCLI
 @testable import MereRunCore
@@ -198,6 +199,10 @@ final class MusicAnalyzeCommandParsingTests: XCTestCase {
         XCTAssertEqual(
             commandNames,
             Set([
+                "accompany",
+                "ace",
+                "ace-serve",
+                "ace-examples",
                 "analyze",
                 "generate",
                 "realtime",

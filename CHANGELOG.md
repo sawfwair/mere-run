@@ -6,11 +6,487 @@ The format is based on Keep a Changelog.
 
 ## Unreleased
 
-- Fix Linux `mere.run model pull` aborting with FoundationNetworking's
-  `_MultiHandle` retain-count fault. Hub snapshot HEAD/download sessions are
-  kept for process lifetime on Linux, and revision resolution prefers the Hub
-  revision API over short-lived no-redirect sessions when tree responses omit
-  `X-Repo-Commit`.
+### Added
+
+- Run [LFM3-1.7B and LFM3-VL-2B with DFlash2](./docs/runtime/text.md#lfm3-with-dflash2)
+  through `text chat` or `api serve --engine text-chat-lfm3`. Each explicit
+  model pull includes the matching drafter and requires license acceptance.
+  Use `--stats` to check draft verification and vocabulary selection.
+- Compare [tool calls](./docs/benchmarking.md#tool-calls) with `--thinking`,
+  `--prompt-profile`, `--repetition-penalty`, and `--seed`. The default
+  profile keeps the original tasks and scoring rules.
+- Follow [workflow progress](./docs/workflows.md#follow-a-run) while a node
+  runs. Image, video, music, sound effect, and speech nodes now append
+  `node_progress` events with their stage and step count to `events.jsonl`.
+- Follow LTX generation with `video generate --progress-json`, which now reports
+  model loading, text encoding, each denoising step, and decoding.
+
+### Changed
+
+- Studio for Mac uses the same colors and display type as the docs and
+  mere.run. The accent is green in place of bronze, in light and dark.
+
+### Fixed
+
+- Fix `mere.run model pull` aborting on Linux with FoundationNetworking's
+  `_MultiHandle` retain-count fault. Hub snapshot sessions are kept for process
+  lifetime on Linux, and the requested revision is looked up through the Hub
+  revision API when tree responses omit `X-Repo-Commit`.
+
+## 1.0.0 - 2026-12-21
+
+### Upgrading from 0.86.0 on Mac
+
+- **Installed models.** Leave your model folders and manifests in place.
+  All 228 previous IDs still work. The catalog keeps 204 names and maps
+  24 to [new checkpoint names](https://docs.mere.run/runtime/model-management#model-id-aliases).
+  Use the new names in scripts you write today. Run
+  `mere.run model capabilities --all --json` to see each model’s aliases.
+- **Open WebUI.** Back up your Docker volume. If you previously disabled
+  sign-in, start with a fresh volume. The quickstart now listens on loopback,
+  requires sign-in, and disables public registration. Set
+  `MERERUN_OPEN_WEBUI_ADMIN_PASSWORD` for the admin account. The CLI can
+  generate a key for a new local pair. Supply your own key to reuse a service
+  or expose the API beyond loopback. See [Upgrade an existing installation](https://docs.mere.run/runtime/api-server#upgrade-an-existing-installation).
+- **Swift SDK.** `ManagedModelID` (also `ModelResolver.ModelID`) is now a
+  struct. Its constants and `allCases` order stay the same. Its `rawValue`
+  returns the current catalog ID. [Add a default branch](https://docs.mere.run/repository-tour#matching-managed-model-ids-in-swift)
+  to exhaustive switches on model IDs, manifest engines, families and
+  capabilities, `TextChatFamily`, `ManagedModelValidationKind`, and
+  `RuntimeServingEngine`. Keep your `NativeChatRuntime` constructors.
+  Replace associated-value patterns with [typed generator access](https://docs.mere.run/repository-tour#accessing-a-native-chat-generator),
+  `modelPath`, and `useStandalone`.
+
+### Voice conversations
+
+- Talk hands-free in **Chat → Voice Router** in Studio. Interrupt a spoken
+  reply, link built-in or custom tools, and ask for confirmation before a
+  tool runs. Studio can read replies aloud with a local or system voice.
+- Open **Audio → Fish Realtime** or use `speech realtime` with
+  [Fish Audio Realtime1-Mini](https://docs.mere.run/runtime/speech#fish-realtime1-mini).
+  ATD detects when someone finishes speaking. Thinker answers questions
+  directly from the recording.
+- Use [Dialog-DCN](https://docs.mere.run/runtime/speech#classify-a-spoken-turn-with-dialog-dcn)
+  with `speech decide --voice-turn` or Voice Router to check whether the
+  speaker has finished, who they’re addressing, and their tone. The model
+  runs locally with Core ML.
+
+### Chat and decisions
+
+- Ask [Muse Glimmer 1.5 INT4](https://docs.mere.run/runtime/text#glimmer-1-5-int4)
+  about text or images. The native Swift and MLX runtime reads Meta’s packed
+  weights directly. One pull installs the model and its DFlash-2 assistant.
+- Run [NemoChonk Nano Preview](https://docs.mere.run/runtime/text#nemochonk-nano-preview)
+  on text and images. Supported Macs use Metal by default for image prompts.
+  Set `--context-size 1048576` for the full window, including images and output.
+  The API server reuses matching text prefixes in memory by default.
+  Set `MERERUN_NEMOCHONK_PREFIX_KV_CACHE=0` to disable reuse.
+- Classify text or JSON with [Nemotron 3.5 Decision 8B](https://docs.mere.run/runtime/nemotron-decision)
+  using `text decide --model text-decide-nemotron-3.5-8b-nvfp4`. Each question
+  gets an independent read by default. You can share state across questions.
+- [Fused benchmarks](https://docs.mere.run/benchmark-fused) use native
+  profiles for NemoChonk and Glimmer. This release also fixes Python scoring.
+
+### Creative tools
+
+- Change the picture in an [LTX 2.5 retake](https://docs.mere.run/runtime/video#retake-a-region)
+  with `video retake --preserve-audio`. Standard and HDR exports now copy
+  the first audio track without re-encoding it. This fixes [#745](https://github.com/sawfwair/mere-run/issues/745).
+- Split stereo music into 12 instrument stems with [DeFormer](https://docs.mere.run/runtime/music#source-separation-and-restoration).
+  Run `music separate --model music-separate-deformer-m` or choose the model
+  in Studio. The Swift and MLX runtime reads Meta’s checkpoints directly.
+- Turn one object photo into a Gaussian splat with [FLiTo](https://docs.mere.run/runtime/vision#flito-object-splats).
+  The three research-only checkpoints support PLY and SPZ v3 export,
+  an optional vertex-colored GLB, and directional color in Studio.
+  TRELLIS.2 now runs the final two residual blocks of its structure decoder,
+  which can change the result for the same input and seed.
+- Try the [Creative Annual](https://mere.run/showcase/). Explore 28 studies,
+  follow a [ticket request](https://mere.run/workflow/) through a local workflow,
+  or [find two doors in a photo](https://docs.mere.run/showcase) on your Mac.
+
+## 0.86.0 - 2026-12-16
+
+- Open **Chat → Voice Router** in macOS Studio to record a turn or attach
+  audio. See the transcript, acoustic notes, and whether the compact model
+  answered or passed the recording to SOV Mixed. You can play replies aloud
+  and resume saved conversations.
+  [Voice Router](apps/macos/README.md)
+- Generate a single WAV from a DRAMA-3 script of up to 4,096 Unicode code
+  points. Batch and streaming modes split long scripts at natural breaks and
+  keep voice context across chunks. The default temperature is now 1.0.
+  Streaming emits audio every seven frames by default.
+- Set `--max-new-tokens` to give each DRAMA-3 chunk 1 to 4,096 acoustic
+  frames (default 1,024). If a chunk reaches its limit, the CLI warns and
+  continues with the next chunk. The affected sentence can end early.
+  [DRAMA-3 guide](docs/runtime/speech.md#drama-3-on-a-36-gb-mac)
+- Reduce lag while Studio streams a chat reply by updating the active turn
+  and reusing model checks in the composer and sidebar.
+- Try an individual model above this Mac’s recommended memory limit in
+  **Settings → Models → Memory**. This experimental option is off by default.
+  It applies only when memory is the sole catalog restriction. The CLI
+  reports this as `blockedOnlyByMemory` in `model capabilities --all --json`.
+  Runtime resource checks still apply.
+  [Model capabilities](docs/runtime/model-management.md#mererun-model-capabilities)
+
+## 0.85.0 - 2026-12-15
+
+- Run Qwen4 35B-A3B 4-bit on native Metal by default on Apple Silicon.
+  The backend supports image prompts, local LoRA adapters, concurrent serving,
+  prefix caching, and contexts up to 262,144 tokens with Q8 or Q4 KV caches.
+  It provisions and verifies the pinned DFlash2 draft. Set
+  `MERERUN_QWEN4_NATIVE_METAL=0` to use MLX.
+  [Qwen4 guide](docs/runtime/text.md#qwen4-35b-a3b)
+- Open **Write** in macOS Studio to generate several Inkling 2 Mini Base
+  continuations, branch from alternative words, and inspect changes made by
+  Inkling's loop. The new `POST /v1/completions` endpoint supports up to eight
+  continuations in one batch, streamed token alternatives, stop modes for
+  natural continuations and branches, and per-pass log probabilities.
+  [Write with Mini Base](docs/runtime/inkling2.md#write-with-mini-base-in-macos-studio)
+- In Studio and `mere.run speech route`, carry tool proposals across
+  recordings and confirm them before dispatch. Use the Gemma 4 Turbo acoustic
+  projector to include sound and vocal-tone cues. Gemma 4 Turbo handles
+  supported spoken edits locally and uses log probabilities to route uncertain
+  replies. Regular multi-turn replies use plain text unless acoustic notes
+  need structured state.
+  [Recorded conversation guide](docs/runtime/sov-omni.md#route-a-recorded-conversation)
+- Return token log probabilities from the native Gemma 4 chat API and fix a
+  routing gradient crash when training LoRA adapters on Gemma 4 MoE checkpoints.
+- Install the BF16 DreamX World 5B AR checkpoint with
+  `mere.run model pull video-dreamx-world-5b-ar-mlx`. The pull reuses an
+  installed Wan companion. `world serve` also accepts local directories.
+  [DreamX setup](docs/runtime/world.md#install-the-models)
+- Fix a DRAMA-3 decoding loop that can leave long silences after short
+  opening sentences. The repetition-aware redraw excludes recent semantic
+  tokens so speech can resume.
+
+## 0.84.0 - 2026-12-12
+
+- Continue raw text or image prompts with Inkling 2 Mini Base through the
+  native CLI and local API. Packed expert prefill is faster on M5 Max.
+  [Inkling 2 guide](docs/runtime/inkling2.md#complete-a-prompt-with-mini-base)
+- Broaden DRAMA-3's repetition-aware sampling. Some short opening sentences can
+  still produce long silences.
+- Serialize MLX Metal library repairs and replace stale libraries atomically
+  when multiple processes start at the same time.
+
+## 0.83.0 - 2026-12-11
+
+- Use LTX 2.5 for video generation by default. macOS Studio starts with
+  Full and adds controls for first and last frames, timed keyframes,
+  source audio, video references, and retaking a section of a clip.
+  The CLI selects Distilled for plain generation and Full for final quality
+  or workflows that require it. Native BF16 video generation reuses guidance
+  work and uses faster Metal kernels.
+  [Video guide](docs/runtime/video.md#direct-a-shot-in-macos-studio)
+- Run Cloudflare Clef 2 locally with `mere.run text decide`. Choose the
+  original BF16 checkpoint or the 39.7 GB mixed 4-bit MLX checkpoint to make
+  structured decisions from text, JSON, images, or video frames.
+  [Clef guide](docs/runtime/clef.md#choose-a-checkpoint)
+- Generate music or ABC scores from a local ACE Music V1 Flash checkpoint
+  with `mere.run music ace`. Play finished audio as it renders, resume a
+  session, or retake part of a track.
+  [ACE Music guide](docs/runtime/music.md#ace-music-v1-flash)
+
+## 0.82.1 - 2026-12-10
+
+- Attach images by dragging them from the macOS Studio Library onto the **Source
+  image** slot in **Image > Layers**.
+- Fix an output-folder error that stopped Ming Design Layer runs in Studio.
+  Auto layer count also recognizes comma-separated numbered layer plans.
+
+## 0.82.0 - 2026-12-10
+
+- Generate images and edit from multiple references with Ideogram 4.6 Dev on
+  Apple Silicon. Choose the BF16 checkpoint or the affine 8-bit MLX checkpoint.
+  [Ideogram 4.6 Dev guide](docs/runtime/image.md#ideogram-46-dev)
+
+- Decompose images into transparent layers on Apple Silicon with Ming Image 0.2
+  Design Layer. In macOS Studio, open **Image > Layers** to move layers on or
+  off the canvas, drag individual PNGs into other apps, and export the edited
+  stack as a PNG or a layered Photoshop document. The CLI command is
+  `mere.run image decompose`.
+
+- Install native Magenta RealTime runtimes on demand with `mere.run model pull`.
+  RT2 Small and Base share one runtime. Pull an existing Magenta model again
+  to install its runtime and reuse its weights.
+
+## 0.81.0 - 2026-12-09
+
+- Generate native Magenta RealTime 3 accompaniment from an audio file or a
+  live input on Apple Silicon. Mere bundles the runtime and downloads the
+  model through `mere.run model pull`.
+
+- Watch a local video at one frame per second with native MIRAGE Qwen3.5.
+  `vision watch` emits a timestamped JSON line each time the model replies.
+  [MIRAGE setup and examples](docs/runtime/vision.md#mirage-video-understanding)
+
+- Match MLX-LM's Qwen4 attention scale and quantized projection layout. Refresh
+  the MLX runtime and Metal library to 0.32.5 for the qualified Apple Silicon
+  kernels.
+
+- Report deterministic answer and format checks separately in fused benchmark
+  results and preserve the existing strict pass rate and score. Grade declared
+  answer values independently of trailing notes and Markdown.
+
+- Match Qwen4's MLX-LM vision rotary frequency calculation when reading
+  images in Mere.
+
+- Transcribe files locally with Cohere Transcribe 2 or Transcribe 2 Nano.
+  Both BF16 checkpoints support word timestamps and a clean mode that
+  removes disfluencies. [Cohere transcription guide](docs/runtime/speech.md)
+- Enhance images at their original size or upscale them by 2× or 4× with
+  Kandinsky ImageSR 2.0. [Image upscaling command](docs/cli.md#mere-run-image-upscale)
+- Try compact-first routing for recorded voice conversations with
+  `speech route`. The opt-in route uses Parakeet and Gemma 4 for compact
+  replies and falls back to SOV Mixed when needed.
+
+- Convert raster images to editable SVG locally with `vision vectorize` and
+  the native BF16 Unlimited-SVG checkpoint. [Unlimited-SVG guide](docs/runtime/unlimited-svg.md)
+
+- Add native Qwen4 35B-A3B text and image inference on Apple Silicon.
+  The managed 4-bit MLX checkpoint uses asynchronous target decoding.
+
+- Use Sawfwair's Qwen4 HC8 Attention Down checkpoint for new
+  `vision-chat-qwen4-35b-4bit` installs.
+  [Qwen4 model source](docs/model-sources.md#qwen4-35b-a3b)
+
+- Run MedGemma 2 E4B and 26B-A4B locally through the native Gemma 4 runtime.
+  Both checkpoints accept text, images, and video. E4B also accepts audio.
+  [MedGemma 2 model sources](docs/model-sources.md#medgemma-2)
+
+- Answer spoken questions and return tool calls locally with
+  `omni-chat-sov-omni-1-mini-mixed` or the original BF16
+  `omni-chat-sov-omni-1-mini`. Use `text chat --audio` or send audio to
+  the OpenAI-compatible chat endpoint. On Apple Silicon Macs with at least
+  64 GiB of unified memory, `text chat --audio` selects the mixed checkpoint
+  by default. [SOV-Omni guide](docs/runtime/sov-omni.md)
+
+## 0.80.1 - 2026-11-29
+
+- Ship the changes listed under 0.79.0 and 0.80.0 in the macOS app and CLI.
+  The previous packaged release was 0.78.0.
+- Fine-tune the Inkling 2 Mini output head with a text-only LoRA adapter.
+  Speed, Official, and Q8 Head support the `unembed` target.
+- Warn about likely `MERERUN_*` typos and invalid values. Inspect recognized
+  overrides with `mere.run status --json` or `/runtime/status`.
+- Restore Swift 6.4 builds with the default SwiftPM backend by removing
+  references to debug symbols absent from the vendored llama.xcframework.
+
+## 0.80.0 - 2026-11-29
+
+- **Breaking Swift SDK change.** Clients using desktop modality APIs must add and import the
+  corresponding library product. See the [migration guide](docs/repository-tour.md#migrating-desktop-swift-clients)
+  for the six products. To use the default image executor, including Cosmos3-Super,
+  import both `MereRunCore` and `MereRunVideo`.
+
+- Read every `MERERUN_*` on/off switch the same way. `1`, `true`, `yes`, and
+  `on` now turn any switch on, and `0`, `false`, `no`, and `off` turn it off,
+  ignoring case and surrounding spaces. Before, many switches honored only
+  `1`, and four (`MERERUN_Q35_PRISM_METAL`, `MERERUN_Q38_TUNED_DEFAULTS`,
+  `MERERUN_INKLING2_PACKED_EXPERTS`, and `MERERUN_Q38_INCREMENTAL_PROGRESS`)
+  stayed on when set to `false`. A value outside that list now keeps the
+  switch's default instead of turning it on or off, and `MERERUN_LORA_DEBUG`
+  needs an on value rather than any value.
+
+## 0.79.0 - 2026-11-27
+
+- Generate images on Apple Silicon with Nemotron Labs Image 30B-A3B. Pull the recommended mixed Q6
+  checkpoint with `mere.run model pull image-nemotron-labs-30b-a3b-q6 --accept-model-license`.
+  The native raster generator also supports the original checkpoint and local Q4 exports.
+- Accept several images in one message for Inkling 2 in `api serve`. Each
+  image after the first becomes its own message, so a Pi agent that calls
+  several screenshot tools in one turn no longer gets a 400 error.
+- Map `reasoning_effort: "none"` to Inkling 2's effort level 0 in `api serve`.
+  It previously left the effort unset, so Inkling 2 reasoned at its default
+  of 0.9.
+- Extend Inkling 2 Mini Speed's compiled DSpark verifier to 131,072 tokens
+  on M5 Max with 128 GiB of unified memory, including the generation budget.
+  A matched 106,200-token prompt decoded at 65 tokens a second with the
+  compiled verifier and 23 with the dynamic verifier.
+- Reuse Inkling 2 prompt prefixes past images in `api serve`. A cached prefix
+  matches only a prompt with the same image pixels, and the vision features of
+  the 16 most recent images are kept, so an agent that looks at screenshots no
+  longer re-reads everything after its first image on each turn.
+- Use 256-token prefill chunks for Inkling 2 Mini prompts up to 131,072 tokens
+  on M5 Max, instead of up to 32,768. A cold 45,800-token prompt now reads at
+  about 450 tokens a second instead of about 170, a 105,000-token prompt at
+  about 310, and peak memory doesn't rise. `MERERUN_INKLING2_PREFILL_CHUNK` overrides the chunk size, from 8
+  through 512.
+- Resample an Inkling 2 reply that ends a tool-using turn with neither text
+  nor a tool call. Inkling 2 sometimes stops right after its reasoning, and an
+  agent such as Pi reads that as the end of its task. Sampled requests with
+  tools retry up to twice; `MERERUN_INKLING2_EMPTY_REPLY_RETRIES` sets 0
+  through 5.
+
+## 0.78.0 - 2026-11-26
+
+- Reuse matching prompt prefixes for Inkling 2 in `api serve`. On a cache hit,
+  the next turn prefills only the tokens after the cached prefix.
+  `/runtime/status` reports cache hits and reused tokens. To disable reuse,
+  set `MERERUN_INKLING2_PREFIX_KV_CACHE=0`.
+- Group packed Inkling 2 Mini expert matmuls during fresh prefill on M5 Max.
+  Prompts from 1,025 through 32,768 tokens use 256-token chunks.
+
+## 0.77.0 - 2026-11-25
+
+- Add `text-chat-bonsai-2-5-27b-2bit`, Prism ML's Ternary Bonsai 2.5 27B
+  checkpoint for native MLX text and vision chat. The model uses its published
+  sampling defaults and supports tool calls, reasoning effort, and an opt-in
+  MTP v2 draft head for eligible text requests.
+- Try experimental full-depth LoopCD-Hidden guidance for Inkling 2 Mini with
+  `MERERUN_INKLING2_LOOPCD_STRENGTH=0.25`. Guidance is off by default.
+
+- Transcribe the microphone in Studio's Haru conversation workspace with
+  Parakeet 0.6B v3 (MLX). The live transcript shows your speech and Haru's
+  replies, and Studio saves both with the conversation.
+- Expand the [For Business guides](docs/business/index.md) with setup and
+  verification steps for companion plugin workflows, including cited web
+  research, shared archives, document review, and media handoffs. Simplify
+  the selected-link highlight in the documentation sidebar.
+
+## 0.76.0 - 2026-11-23
+
+- Use Inkling 2 Mini Speed by default for `vision-chat-inkling-2-mini`. A single
+  download includes quantized attention and output projections and the native
+  DSpark draft assets. Select `vision-chat-inkling-2-mini-q8-head` for Q8 Head or
+  `vision-chat-inkling-2-mini-official` for the original checkpoint.
+
+- Run eligible Inkling 2 Mini Speed requests with native packed affine
+  projections, split Metal attention, fused expert operations, and a compiled
+  DSpark verifier. Speed uses three draft proposals per round and compiles
+  verification for contexts up to 16,384 tokens; longer requests use the
+  dynamic verifier. Existing Mini installs can pull the default model again
+  to get Speed. The Q8 Head and original checkpoints remain selectable.
+- Restore cached models when macOS Studio launches. Rebuild missing managed
+  model directories from validated cache artifacts, preserve model-location
+  bindings, and expose the same recovery through `model list --restore-cache`.
+
+## 0.75.0 - 2026-11-21
+
+- Add the managed `vision-chat-inkling-2-mini-q8-head` checkpoint. One
+  `mere.run model pull vision-chat-inkling-2-mini-q8-head` installs the
+  18.45 GiB snapshot, including the original expert and vision weights,
+  tokenizer assets, and official DSpark weights.
+- Load a prepacked MLX affine Q8 output head shared by the target and DSpark.
+  Precomputed draft projections let the snapshot omit the original BF16
+  output head. The original Mini checkpoint retains BF16 target verification.
+  The checkpoint exporter verifies upstream weight hashes and checks saved
+  projection logits against the in-memory Q8 projections.
+
+## 0.74.1 - 2026-11-21
+
+- Pass the running Core executable to companion plugins launched by
+  `mere.run plugin run`, `plugin doctor`, or install setup. Restore catalog
+  installation guidance when a plugin is missing.
+
+## 0.74.0 - 2026-11-21
+
+- Add a Haru conversation workspace under Studio's Chat section. Start a live
+  microphone conversation or respond to an audio file, choose a character card
+  and voice reference, follow the live transcript, and replay saved replies.
+  End a conversation through the running job so cleanup and saved results stay
+  coordinated when navigating between tasks.
+
+- Lease reusable MLX request streams throughout FLUX.2 Klein generation and
+  editing. Keep execution, cache cleanup, and cancellation on the leased stream
+  and release it when the request finishes.
+
+- Run Inkling 2 Mini text and image chat in Swift/MLX. Install the original
+  mixed NVFP4/MXFP8 checkpoint with `mere.run model pull vision-chat-inkling-2-mini`.
+  The decoder shares weights across three passes through its middle layers
+  and keeps separate attention and convolution state for each pass. On macOS,
+  Mini uses resident packed experts and fused short convolutions on Metal.
+- Use the bundled Inkling 2 Mini DSpark draft by default for eligible sampled
+  requests with resident Metal experts. Mini defaults to temperature `1` and
+  unrestricted sampling. Set `MERERUN_INKLING2_DSPARK=0` to disable drafting.
+
+- Serve Cosmos3-Super 4-Step through `image generate` and the image API.
+  `image-cosmos3-super-t2i-4step` previously ran only as
+  `video cosmos3 --mode text-to-image`, so `image generate` failed with
+  "Missing mererun_model.json" for a model the inventory listed as an installed
+  image model. Both commands now run the same runtime. The checkpoint keeps its
+  fixed four steps and CFG 1 and accepts text prompts only. A folder registered
+  with `model location bind` runs without a manifest.
+
+- Add bounded schema-constrained Messages output and strict custom tools for
+  switchable-thinking Qwen and Gemma adapters. Extend native Glimmer with
+  channel-aware constrained JSON and typed tools while preserving adaptive
+  reasoning. Publish the supported schema subset and reject unsupported
+  combinations before generation. Constrained requests use final-target decoding;
+  [Glimmer Q8 qualification](docs/benchmarks/glimmer-constrained-messages-2026-11-20.md)
+  records known-answer and throughput checks and six independently verified fresh
+  desktop trials. Preserve literal ATEM examples in user answers and exact
+  incremental UTF-8 during native constrained sampling.
+- Use a JSON envelope for strict Glimmer tool calls to preserve nested strings
+  without mixing JSON and XML escaping. Retain native reasoning channels and
+  validate complete turns before publishing calls. Preserve literal entity text
+  in ordinary ATEM parameters, support nullable strict parameters, and version
+  the strict-tool cache identity. Publish the
+  [tool-string qualification](docs/benchmarks/glimmer-tool-strings-2026-11-20.md)
+  separately from the earlier failure record.
+- Render PDF pages, including image-only scans, for the native Glimmer Messages
+  adapter on macOS. Preserve page order, document metadata, and image token
+  counting with explicit rendering limits.
+
+- Add opt-in DFlash 2 for the 4-bit Qwen3.8 27B model with a LoRA, including
+  Pi tool calls. This mode reuses matching prompt prefixes by default when the
+  server prefix cache is enabled and the request uses default KV storage.
+
+## 0.73.1 - 2026-11-21
+
+- Show the signed Mac install method in the CLI and Studio, retain pipx as an
+  explicit source option, and support removing managed plugin packages from
+  the Plugins view or with `mere.run plugin uninstall`.
+
+## 0.73.0 - 2026-11-19
+
+- Let unattended macOS test gates reopen synthetic run records while the
+  screen is locked, using an explicit Debug-only file-protection policy.
+  Release builds retain the existing protection for users' run records.
+
+- Add native Haru-4B speech-to-speech inference. Use `speech converse` to
+  replay an audio file or start a live macOS conversation. The command accepts
+  a character card and voice reference and can save the reply as a WAV file.
+
+- Add native SOV-Transcribe-1 file transcription with the original BF16
+  checkpoint, language and vocabulary instructions, optional DFlash decoding,
+  and opt-in packed Q8 experts. Add a portable Q8 bundle that loads without
+  the original BF16 decoder or a conversion cache. Portable and cached Q8
+  tensors and outputs match in the recorded tests; Q8 can differ from BF16.
+  Broad multilingual accuracy and memory capacity limits remain unqualified.
+
+- Add native Clairic and Clairic Flash BF16 extraction through `text extract`
+  for text, images, and PDF pages on macOS. Return typed fields, confidence,
+  null probabilities, and source spans; support explicitly printed dates and
+  times with `source_only`. Both checkpoints passed the recorded text, image,
+  and PDF cases. Learned computation, duration, estimation, forecasting, and
+  inferred date/time heads remain unsupported; broader upstream parity is
+  unmeasured.
+
+- Register the pinned Qwen3.8-27B Pi LoRA adapter for native BF16 and MLX Q4
+  models through `agent start`, `api serve`, and `text chat`. The cataloged
+  adapter defaults to thinking off. A live Pi coding smoke passed with Q4;
+  BF16 coverage is limited to projection and catalog tests.
+
+- Enable native sampled-tree decoding for eligible single-request Qwen3.8
+  27B Q4 xhigh text generation on the qualified M5 DFlash2 path. Preserve the
+  request's sampling parameters and stream reasoning separately. A requested
+  16,384-token output budget reserves 2,048 tokens for the answer transition
+  and generation when it fits in context. Set `MERERUN_Q38_SAMPLED_TREE=0`
+  to use the previous sampler, or `MERERUN_Q38_THINKING_TOKEN_LIMIT=0` to
+  disable the transition independently. Qualification covers the recorded
+  prompts and seeds; a separate writing prompt still failed.
+
+- Clarify operation, engine, backend, and model selection throughout Studio.
+  Offer operation and model alternatives when recovering from a missing model,
+  filter incompatible choices, and preserve compatible models and local paths
+  when switching operations. Bind OCR model selection to its backend and hide
+  model menus for commands without a model argument.
+
+- Add local checkpoint folder selection to macOS Chat and Server. Check that
+  the Chat folder is available before sending, retain saved selections, and
+  pass the chosen path to the selected CLI runtime. Keep these folder choices
+  outside the managed model catalog.
 
 - Add a native Swift/MLX reference runtime for Inkling 2 Small text and image
   chat, reasoning, and tools through `vision-chat-inkling-2-small` and the

@@ -32,6 +32,7 @@ private struct StudioWorkspaceView: View {
     @ObservedObject private var controller: MereRunController
     @ObservedObject private var library: StudioLibraryStore
     @ObservedObject private var navigation: NavigationModel
+    @State private var showingVideoInputs = false
     @State private var prompt: StudioPromptTaskController
     @Environment(\.openWindow) private var openWindow
     @Environment(\.controlActiveState) private var controlActiveState
@@ -207,9 +208,9 @@ private struct StudioWorkspaceView: View {
         return library.items.first { $0.id == activeConversationID && $0.isConversation }
     }
 
-    private var activeConversationLiveReply: ConversationTranscript.Reply? {
+    private var activeConversationStream: StudioConversationStream? {
         guard let activeConversationID else { return nil }
-        return controller.conversationLiveReplies[activeConversationID]
+        return controller.conversationStreams[activeConversationID]
     }
 
     private var activeConversationRunning: Bool {
@@ -233,7 +234,7 @@ private struct StudioWorkspaceView: View {
             openModels: { navigation.open(task: .modelsInstalled) },
             recheck: refreshReadiness,
             operations: StudioOperationSelection.prompt(mode, draft: $prompt.draft, source: scopeSource,
-                                                       capabilities: controller.modelCapabilitiesByID)
+                                                       capabilities: controller.blockedModelsByID)
         )
     }
 
@@ -246,7 +247,13 @@ private struct StudioWorkspaceView: View {
     }
 
     /// Domains whose default task needs a managed model this machine cannot run.
-    private var domainUnavailableMessages: [StudioDomain: String] {
+    @State private var domainUnavailableMessages: [StudioDomain: String] = [:]
+
+    private func refreshDomainAvailability() {
+        guard !controller.blockedModelsByID.isEmpty else {
+            domainUnavailableMessages = [:]
+            return
+        }
         var messages: [StudioDomain: String] = [:]
         for domain in StudioDomain.allCases {
             guard let candidate = domain.defaultTask.mode else { continue }
@@ -255,12 +262,12 @@ private struct StudioWorkspaceView: View {
             let requirement = StudioCommandAdapter.capabilityRequirement(for: candidate, draft: candidateDraft, source: scopeSource)
             guard let requirement,
                   case .managedModel(let modelID) = requirement,
-                  let message = controller.modelCapabilitiesByID[modelID]?.unavailableMessage(titles: models.titles) else {
+                  let message = controller.blockedModelsByID[modelID]?.unavailableMessage(titles: models.titles) else {
                 continue
             }
             messages[domain] = message
         }
-        return messages
+        domainUnavailableMessages = messages
     }
 
     private var showLibraryBinding: Binding<Bool> {
@@ -352,6 +359,9 @@ private struct StudioWorkspaceView: View {
             }
         }
         .overlay(alignment: .bottomLeading) { activityOverlay }
+        .onChange(of: controller.blockedModelsByID, initial: true) { refreshDomainAvailability() }
+        .onChange(of: models.titles) { refreshDomainAvailability() }
+        .onReceive(controller.modelIdentities.objectWillChange) { refreshDomainAvailability() }
         .onReceive(controller.localServer.$phase) { serverPhase = $0 }
         .onReceive(controller.servingMonitor.$runtime) { serverLoadedModel = $0?.loadedTextModels.first?.id }
     }
@@ -771,10 +781,10 @@ private struct StudioWorkspaceView: View {
              .chatChat, .chatCode, .visionRead, .visionFind, .visionSegment, .visionTrack,
              .audioTranscribe:
             promptWorkspace
-        case .imageDatasets, .videoEdit, .videoCosmos, .musicAnalyze, .musicTranscribe, .musicSeparate,
+        case .imageDatasets, .imageDecompose, .videoEdit, .videoCosmos, .musicAccompany, .musicAnalyze, .musicTranscribe, .musicSeparate,
              .soundFoley, .soundScore, .soundLatents, .voiceEdit,
              .threeDFromImage, .visionDocument, .visionDepth, .visionPose, .visionFaces, .visionFlow,
-             .visionGeometry, .audioWhoSpoke, .audioEnhance,
+             .visionGeometry, .audioWhoSpoke, .audioRealtime, .audioEnhance,
              .textEmbeddings, .textAnonymize, .earthFlood, .earthFire, .earthTessera,
              .earthOlmoEarth:
             // One workspace per task: a reused view would keep the previous task's state and
@@ -795,6 +805,10 @@ private struct StudioWorkspaceView: View {
             StudioVoicesView()
         case .visionLive:
             StudioLiveTrackSession(models: models)
+        case .chatConversation:
+            StudioHaruConversation(models: models, jobMonitor: jobMonitor)
+        case .chatVoiceRouter:
+            StudioVoiceRouterView(models: models, localServer: controller.localServer, controller: controller)
         case .audioLive:
             StudioLiveListenSession(models: models)
         case .textDecide:
@@ -844,6 +858,8 @@ private struct StudioWorkspaceView: View {
             StudioWorldServerView(server: controller.worldServer)
         case .runsRuns:
             StudioOperationsView()
+        case .writeDraft:
+            StudioWritePage()
         case .pluginsCatalog:
             StudioPluginsView()
         }
@@ -927,10 +943,14 @@ private struct StudioWorkspaceView: View {
 
     @ViewBuilder
     private var canvas: some View {
-        if showsConversation {
+        if mode == .video, draft.videoWorkflow != .text, !readiness.blocksRun, activePullJob == nil,
+           scopeSource.scope(mode: mode, draft: draft)?.supportsVideoDirection == true,
+           showingVideoInputs || feedCards.isEmpty {
+            StudioVideoSourceCanvas(draft: $prompt.draft)
+        } else if showsConversation {
             StudioConversationView(
                 item: activeConversationItem,
-                liveReply: activeConversationLiveReply,
+                stream: activeConversationStream,
                 isRunning: activeConversationRunning,
                 mode: mode,
                 onNewChat: startNewConversation,
@@ -1054,7 +1074,7 @@ private struct StudioWorkspaceView: View {
     }
 
     private var feedActions: StudioFeedActions {
-        StudioFeedActions(
+        var actions = StudioFeedActions(
             vary: varyLibraryItem,
             rerun: retryLibraryItem,
             saveTo: saveOutput,
@@ -1070,6 +1090,11 @@ private struct StudioWorkspaceView: View {
             runVariations: runLibraryVariations,
             compare: openComparison
         )
+        if mode == .video {
+            actions.retake = { openVideoRetake(source: $0) }
+            actions.reference = useVideoReference
+        }
+        return actions
     }
 
     /// The Converse archetype: thread header, transcript, and readiness in place of the canvas.
@@ -1077,7 +1102,7 @@ private struct StudioWorkspaceView: View {
         StudioConverseView(
             mode: mode,
             item: activeConversationItem,
-            liveReply: activeConversationLiveReply,
+            stream: activeConversationStream,
             isRunning: activeConversationRunning,
             readiness: readiness,
             error: studioError,
@@ -1110,8 +1135,37 @@ private struct StudioWorkspaceView: View {
             onShowModels: { navigation.open(task: .modelsInstalled) },
             onRecallPrompt: prompt.recallPrompt,
             onRunVariations: prompt.offersVariations ? { runComposerVariations($0) } : nil,
-            showsScopeNote: !showsInspectorColumn && !showsCommandColumn
+            showsScopeNote: !showsInspectorColumn && !showsCommandColumn,
+            onRetake: { openVideoRetake() },
+            videoInputs: mode == .video && !feedCards.isEmpty && !readiness.blocksRun ? $showingVideoInputs : nil
         )
+        .environment(\.studioScopeSource, scopeSource.preparing(mode: mode, draft: draft))
+    }
+
+    private func useVideoReference(_ url: URL) {
+        if scopeSource.scope(mode: mode, draft: draft)?.supportsVideoDirection != true {
+            draft.model = StudioDraft.fullVideoModel
+            draft.videoQuality = .final
+        }
+        draft.selectVideo(.reference, fullAvailable: true)
+        draft.videoReferencePath = url.path
+        showingVideoInputs = true
+    }
+
+    private func openVideoRetake(source: URL? = nil) {
+        let sessions = controller.taskSessions
+        var edit = sessions.taskDraft(for: .videoEdit) ?? StudioTaskDraft(templateID: .videoRetake)
+        edit.switchTemplate(to: .videoRetake)
+        if let source {
+            edit.batchInputPaths = []
+            edit.form["--source"] = .text(source.path)
+        } else if draft.videoWorkflow == .reference, !draft.videoReferencePath.isBlank, edit.text("--source").isBlank {
+            edit.form["--source"] = .text(draft.videoReferencePath)
+        }
+        sessions.setTaskDraft(edit, for: .videoEdit)
+        sessions.setFocus(nil, for: .videoEdit)
+        sessions.setComparison(nil, for: .videoEdit)
+        navigation.open(task: .videoEdit)
     }
 
     // MARK: - Presentation
@@ -1298,6 +1352,9 @@ private struct StudioWorkspaceView: View {
             }
             studioError = nil
             refreshReadiness()
+        }
+        .onChange(of: draft.chatCheckpointFolder) { _, _ in
+            studioError = nil
         }
         .onChange(of: draft.inputPath) { _, _ in
             studioError = nil
@@ -1578,6 +1635,7 @@ private struct StudioWorkspaceView: View {
 
     private func runStudioCommand() {
         studioError = nil
+        showingVideoInputs = false
         do {
             if let taskDraft = taskDraftBinding {
                 // The task workspace's Run and the Command view's Run submit the same draft.
@@ -2019,7 +2077,7 @@ private struct StudioWorkspaceView: View {
             studioError = message
             return
         case .managedModel(let required):
-            if let message = controller.modelCapabilitiesByID[required]?.unavailableMessage(titles: models.titles) {
+            if let message = controller.blockedModelsByID[required]?.unavailableMessage(titles: models.titles) {
                 studioError = message
                 return
             }

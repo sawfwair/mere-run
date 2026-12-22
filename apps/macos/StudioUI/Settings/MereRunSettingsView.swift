@@ -51,7 +51,11 @@ package struct MereRunSettingsView: View {
             settingsTab { generalTab }
                 .tabItem { Label("General", systemImage: "gearshape") }
                 .tag(Tab.general)
-            settingsTab { modelsTab }
+            settingsTab {
+                ScrollView {
+                    VStack(alignment: .leading, spacing: 18) { modelsTab }
+                }
+            }
                 .tabItem { Label("Models", systemImage: "shippingbox") }
                 .tag(Tab.models)
             settingsTab { serverTab }
@@ -155,6 +159,13 @@ package struct MereRunSettingsView: View {
         }
         .task {
             hfEndpoint = await controller.loadHuggingFaceEndpoint()
+        }
+        EditorSection("Memory") {
+            Toggle("Allow models above this Mac’s memory limit (experimental)", isOn: $controller.allowInsufficientMemory)
+            Text("You can download and run models that need more memory than this Mac has. Your Mac may slow down, or the run may fail.")
+                .font(MereRunTheme.captionFont)
+                .foregroundStyle(MereRunTheme.textMuted)
+                .fixedSize(horizontal: false, vertical: true)
         }
         EditorSection("Model payload storage") {
             PathField(label: "model payload storage", path: $controller.hubCache, placeholder: "Default: Application Support", mode: .openDirectory)

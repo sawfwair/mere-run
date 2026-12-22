@@ -44,6 +44,32 @@ final class EmbeddingGemma2MediaTests: MLXTestCase {
         XCTAssertEqual(result.shape, [2, 8])
         for (a, b) in zip(result.asArray(Float.self), f.vision.expected.flatMap({ $0 })) { XCTAssertEqual(a, b, accuracy: 0.00002) }
     }
+    func testGemma4VisionTowerMatchesReferenceWithNeutralClippingAndStandardization() throws {
+        let f = try fixture()
+        let base = f.visionConfig
+        let config = EmbeddingGemma2VisionConfig(
+            modelType: base.modelType, hiddenSize: base.hiddenSize, intermediateSize: base.intermediateSize,
+            numHiddenLayers: base.numHiddenLayers, numAttentionHeads: base.numAttentionHeads,
+            numKeyValueHeads: base.numKeyValueHeads, headDim: base.headDim, patchSize: base.patchSize,
+            poolingKernelSize: base.poolingKernelSize, positionEmbeddingSize: base.positionEmbeddingSize, rmsNormEps: base.rmsNormEps,
+            standardize: true, useClippedLinears: true, hiddenActivation: base.hiddenActivation,
+            ropeParameters: .init(ropeTheta: base.ropeParameters.ropeTheta, ropeType: "default")
+        )
+        var weights = arrays(f.vision.weights)
+        for key in EmbeddingGemma2VisionModel.tensorShapes(config: config, textHiddenSize: f.textHiddenSize).keys {
+            if key.hasSuffix("_min") { weights[key] = MLXArray(-Float.infinity) }
+            if key.hasSuffix("_max") { weights[key] = MLXArray(Float.infinity) }
+        }
+        weights["vision_tower.std_bias"] = MLXArray.zeros([base.hiddenSize])
+        weights["vision_tower.std_scale"] = MLXArray.ones([base.hiddenSize])
+        let model = try EmbeddingGemma2VisionModel(towerConfig: config, textHiddenSize: f.textHiddenSize,
+            tensors: weights, dtype: .float32)
+        let result = try model(pixels: MLXArray(f.vision.pixels.flatMap { $0.flatMap { $0 } }, [1, 16, 12]), positions: f.vision.positions)
+        eval(result)
+        XCTAssertEqual(result.shape, [2, 8])
+        for (a, b) in zip(result.asArray(Float.self), f.vision.expected.flatMap({ $0 })) { XCTAssertEqual(a, b, accuracy: 0.00002) }
+    }
+
     func testAudioMatchesUpstreamWithClippingPartialChunksAndCausalConvolution() throws {
         let f = try fixture()
         let model = try EmbeddingGemma2AudioModel(config: f.audioConfig, textHiddenSize: f.textHiddenSize,

@@ -365,6 +365,26 @@ public enum ToolCallPolicy {
     }
 }
 
+/// Pre-projected float32 audio soft-token embeddings for one user audio clip,
+/// shaped `[1, tokenCount, hiddenSize]` when materialized for multimodal prefill.
+public struct ChatAudioSoftTokenClip: Sendable, Hashable {
+    public let tokenCount: Int
+    public let hiddenSize: Int
+    public let float32Data: Data
+
+    public init(tokenCount: Int, hiddenSize: Int, float32Data: Data) {
+        self.tokenCount = tokenCount
+        self.hiddenSize = hiddenSize
+        self.float32Data = float32Data
+    }
+
+    public init(tokenCount: Int, hiddenSize: Int, float32Values: [Float]) {
+        self.tokenCount = tokenCount
+        self.hiddenSize = hiddenSize
+        self.float32Data = float32Values.withUnsafeBufferPointer { Data(buffer: $0) }
+    }
+}
+
 public struct ChatRequest: Sendable, Hashable {
     public var prefixCachePolicy: ChatPrefixCachePolicy?
     public var cacheWarmOnly: Bool
@@ -390,6 +410,7 @@ public struct ChatRequest: Sendable, Hashable {
     public var reasoningEffort: Double?
     public var showThinking: Bool
     public var lora: LoRA?
+    public var outputConstraint: ChatOutputConstraint?
     public var requiresJSON: Bool
     public var toolSearch: ChatToolSearch?
     public var tools: [ToolDefinition]?
@@ -409,6 +430,10 @@ public struct ChatRequest: Sendable, Hashable {
     public var logprobRegionHint: ChatLogprobRegion?
     /// Emit revision-aware masked-diffusion drafts through `ChatProgress`.
     public var showUnmasking: Bool
+    /// Optional pre-projected acoustic soft-token clips aligned with user messages that carry `audioUrl`.
+    public var audioSoftTokens: [ChatAudioSoftTokenClip]
+    /// Sibling continuations of a raw prompt. Only base checkpoints accept them.
+    public var rawCompletion: RawCompletionOptions?
 
     public init(
         messages: [ChatMessage],
@@ -455,6 +480,7 @@ public struct ChatRequest: Sendable, Hashable {
         self.reasoningEffort = reasoningEffort
         self.showThinking = showThinking
         self.lora = lora
+        self.outputConstraint = nil
         self.requiresJSON = requiresJSON
         self.toolSearch = nil
         self.tools = tools
@@ -468,6 +494,8 @@ public struct ChatRequest: Sendable, Hashable {
         self.logprobCapture = logprobCapture
         self.logprobRegionHint = logprobRegionHint
         self.showUnmasking = showUnmasking
+        self.audioSoftTokens = []
+        self.rawCompletion = nil
     }
 }
 
@@ -542,6 +570,19 @@ public struct ChatAccelerationDiagnostics: Codable, Sendable, Hashable {
     public let rounds: Int?
     public let draftedTokens: Int?
     public let acceptedDraftTokens: Int?
+    /// Target-only advances after speculative decoding stops paying for itself.
+    public let targetOnlyRounds: Int?
+    /// Frozen calibration costs, starting with zero proposals (target-only).
+    public let roundSecondsByDraftDepth: [Double]?
+    /// Frozen rejected-prefix prices for opt-in width-aware selection.
+    public let rejectedRoundSecondsByDraftDepth: [Double]?
+    /// Counts by proposed depth; index zero is a target-only forward.
+    public let draftRoundsByDepth: [Int]?
+    /// Parent-indexed tree rounds, separate from linear proposal depths.
+    public let treeRounds: Int?
+    public let treeRoundsByNodeCount: [Int]?
+    /// Rolling online prices for tree widths; unobserved widths are null.
+    public let treeRoundSecondsByNodeCount: [Double?]?
     public let acceptanceRate: Double?
     /// Target-confirmed prompt transitions available to the drafter before decode.
     public let draftHistoryTokens: Int?
@@ -554,6 +595,13 @@ public struct ChatAccelerationDiagnostics: Codable, Sendable, Hashable {
         rounds: Int? = nil,
         draftedTokens: Int? = nil,
         acceptedDraftTokens: Int? = nil,
+        targetOnlyRounds: Int? = nil,
+        roundSecondsByDraftDepth: [Double]? = nil,
+        rejectedRoundSecondsByDraftDepth: [Double]? = nil,
+        draftRoundsByDepth: [Int]? = nil,
+        treeRounds: Int? = nil,
+        treeRoundsByNodeCount: [Int]? = nil,
+        treeRoundSecondsByNodeCount: [Double?]? = nil,
         draftHistoryTokens: Int? = nil,
         speculationProfile: ChatSpeculationProfile? = nil
     ) {
@@ -562,6 +610,13 @@ public struct ChatAccelerationDiagnostics: Codable, Sendable, Hashable {
         self.rounds = rounds
         self.draftedTokens = draftedTokens
         self.acceptedDraftTokens = acceptedDraftTokens
+        self.targetOnlyRounds = targetOnlyRounds
+        self.roundSecondsByDraftDepth = roundSecondsByDraftDepth
+        self.rejectedRoundSecondsByDraftDepth = rejectedRoundSecondsByDraftDepth
+        self.draftRoundsByDepth = draftRoundsByDepth
+        self.treeRounds = treeRounds
+        self.treeRoundsByNodeCount = treeRoundsByNodeCount
+        self.treeRoundSecondsByNodeCount = treeRoundSecondsByNodeCount
         self.draftHistoryTokens = draftHistoryTokens
         self.speculationProfile = speculationProfile
         if let draftedTokens, let acceptedDraftTokens, draftedTokens > 0 {
@@ -590,6 +645,8 @@ public struct ChatResponse: Sendable, Hashable {
     public var logprobs: ChatLogprobDiagnostics?
     public var acceleration: ChatAccelerationDiagnostics?
     public var diffusion: ChatDiffusionDiagnostics?
+    /// Every continuation of a raw completion request, in index order. `response` holds the first.
+    public var rawCompletionChoices: [RawCompletionChoice]?
 
     public init(
         response: String,
@@ -852,19 +909,23 @@ public struct ChatProgress: Sendable, Hashable {
     public let event: ChatGenerationEvent?
     /// Cumulative native decoding, before channel and tool markup is removed.
     public let decodedText: String?
+    /// One decoded token of a raw completion that asked for streamed tokens.
+    public let rawCompletionToken: RawCompletionToken?
 
     public init(
         stage: ChatStage,
         message: String? = nil,
         diffusion: ChatDiffusionProgress? = nil,
         event: ChatGenerationEvent? = nil,
-        decodedText: String? = nil
+        decodedText: String? = nil,
+        rawCompletionToken: RawCompletionToken? = nil
     ) {
         self.stage = stage
         self.message = message
         self.diffusion = diffusion
         self.event = event
         self.decodedText = decodedText
+        self.rawCompletionToken = rawCompletionToken
     }
 }
 

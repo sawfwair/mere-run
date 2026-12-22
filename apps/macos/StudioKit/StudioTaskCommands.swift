@@ -4,14 +4,16 @@ extension CommandTemplateID {
     /// The one owning task; secondary entry points can share a command without changing its history identity.
     package var studioTask: StudioTask {
         switch self {
-        case .imageGenerate: return .imageGenerate
+        case .imageGenerate, .imageUpscale: return .imageGenerate
+        case .imageDecompose: return .imageDecompose
         case .imageValidate, .imageDatasetDiscover, .imageRunPlan: return .imageDatasets
         case .imageTrainLoRA, .imageVisualizeRun: return .imageTrain
         case .videoGenerate: return .videoGenerate
         case .videoRetake, .videoDubIt: return .videoEdit
         case .videoCosmos3: return .videoCosmos
         case .videoAnimate, .videoPrepareMasks, .videoExportLatents, .videoSession: return .videoSubjects
-        case .musicGenerate, .musicYue2Plan, .musicYue2Semantic, .musicYue2Synthesize, .musicYue2Decode, .musicYue2Inspect, .musicYue2Validate, .musicYue2Instrumentalize, .musicYue2Cover, .musicYue2Export, .musicYue2Batch: return .musicCompose
+        case .musicGenerate, .musicACE, .musicACEExamples, .musicYue2Plan, .musicYue2Semantic, .musicYue2Synthesize, .musicYue2Decode, .musicYue2Inspect, .musicYue2Validate, .musicYue2Instrumentalize, .musicYue2Cover, .musicYue2Export, .musicYue2Batch: return .musicCompose
+        case .musicAccompany: return .musicAccompany
         case .musicRealtime: return .musicRealtime
         case .musicAnalyze: return .musicAnalyze
         case .musicTranscribe, .musicYue2Transcribe: return .musicTranscribe
@@ -23,11 +25,13 @@ extension CommandTemplateID {
         case .sfxClapScore: return .soundScore
         case .speechSynthesize: return .voiceSpeak
         case .speechProfileList, .speechProfileCreate, .speechProfileDelete: return .voiceVoices
-        case .imageReconstruct3D, .imageReconstruct3DTrellis2, .imageReconstruct3DMultiview, .visionImageTo3DIdol: return .threeDFromImage
+        case .imageReconstruct3D, .imageReconstruct3DTrellis2, .imageReconstruct3DMultiview,
+             .visionImageTo3DIdol, .visionImageTo3DFLiTo: return .threeDFromImage
         case .textChat: return .chatChat
+        case .speechConverse: return .chatConversation
         case .textCode: return .chatCode
         case .textTrainLoRA: return .chatTrain
-        case .visionInspect, .visionEmbed, .visionCaption: return .visionRead
+        case .visionInspect, .visionEmbed, .visionCaption, .visionVectorize, .visionWatch: return .visionRead
         case .visionOCR: return .visionDocument
         case .visionGround: return .visionFind
         case .visionSegment: return .visionSegment
@@ -38,8 +42,9 @@ extension CommandTemplateID {
         case .visionFlow: return .visionFlow
         case .visionGeometry, .visionGeometryMultiview: return .visionGeometry
         case .visionTrackLive: return .visionLive
-        case .speechTranscribe: return .audioTranscribe
+        case .speechTranscribe, .speechDecide, .speechRoute: return .audioTranscribe
         case .speechDiarize: return .audioWhoSpoke
+        case .speechRealtime: return .audioRealtime
         case .speechDiarizeLive: return .audioLive
         case .audioEnhance: return .audioEnhance
         case .audioEdit: return .voiceEdit
@@ -68,7 +73,7 @@ extension CommandTemplateID {
              .statusSnapshot, .agentOnboard, .agentStatus, .agentInstallPi,
              .agentStart, .setup, .graphStudio, .nodeConsole,
              .custom: return .serverServing
-        case .musicServe, .musicYue2Serve: return .serverMusic
+        case .musicServe, .musicYue2Serve, .musicACEServe: return .serverMusic
         case .visionServe: return .serverVision
         case .runList, .runInspect, .runWatch, .runFetch,
              .runCancel, .runRetry, .evaluationPackValidate, .evaluationRun,
@@ -95,7 +100,7 @@ extension CommandTemplateID {
     /// The commands that run until stopped and that Studio starts in the `.service` lane.
     package var isResidentServer: Bool {
         switch self {
-        case .apiServe, .visionServe, .musicServe, .musicYue2Serve, .worldServe: return true
+        case .apiServe, .visionServe, .musicServe, .musicYue2Serve, .musicACEServe, .worldServe: return true
         default: return false
         }
     }

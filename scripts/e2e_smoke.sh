@@ -163,50 +163,50 @@ SWIFT
 }
 
 core_suite() {
-  local speech_tts_wav="$OUT_DIR/speech-tts-qwen3-nano.wav"
+  local speech_tts_wav="$OUT_DIR/speech-tts-qwen3-1.7b-voicedesign.wav"
 
-  if require_model "speech-tts-qwen3-nano"; then
+  if require_model "speech-tts-qwen3-1.7b-voicedesign"; then
     run_step "speech_synthesize_qwen3_nano" 240 \
-      "$MERERUN_BIN" speech synthesize "local inference smoke test one two three" --output "$speech_tts_wav" --model speech-tts-qwen3-nano --quiet
+      "$MERERUN_BIN" speech synthesize "local inference smoke test one two three" --output "$speech_tts_wav" --model speech-tts-qwen3-1.7b-voicedesign --quiet
     assert_file_nonempty "speech_synthesize_qwen3_nano_artifact" "$speech_tts_wav"
   fi
 
-  if require_model "speech-asr-parakeet" && [[ -f "$speech_tts_wav" ]]; then
+  if require_model "speech-asr-parakeet-tdt-0.6b-v3" && [[ -f "$speech_tts_wav" ]]; then
     run_step "speech_transcribe_parakeet" 240 \
-      "$MERERUN_BIN" speech transcribe "$speech_tts_wav" --backend parakeet --model speech-asr-parakeet --no-timestamps --quiet
+      "$MERERUN_BIN" speech transcribe "$speech_tts_wav" --backend parakeet --model speech-asr-parakeet-tdt-0.6b-v3 --no-timestamps --quiet
     assert_contains "speech_transcribe_parakeet_output" "$OUT_DIR/speech_transcribe_parakeet.stdout" "local inference.*smoke.*test"
   fi
 
-  if require_model "speech-asr-qwen3" && [[ -f "$speech_tts_wav" ]]; then
+  if require_model "speech-asr-qwen3-1.7b-8bit" && [[ -f "$speech_tts_wav" ]]; then
     run_step "speech_transcribe_qwen3" 300 \
-      "$MERERUN_BIN" speech transcribe "$speech_tts_wav" --backend qwen --model speech-asr-qwen3 --no-timestamps --quiet
+      "$MERERUN_BIN" speech transcribe "$speech_tts_wav" --backend qwen --model speech-asr-qwen3-1.7b-8bit --no-timestamps --quiet
     assert_contains "speech_transcribe_qwen3_output" "$OUT_DIR/speech_transcribe_qwen3.stdout" \
       "local inference[^[:alnum:]]+smoke[^[:alnum:]]+test"
   fi
 
-  if require_model "text-chat-q36-nano"; then
+  if require_model "text-chat-qwen36-35b-a3b-optiq-4bit"; then
     run_step "text_chat_q36_nano" 300 \
-      "$MERERUN_BIN" text chat --prompt "Reply with exactly READY." --model text-chat-q36-nano --max-tokens 8 --temperature 0 --top-p 1 --quiet
+      "$MERERUN_BIN" text chat --prompt "Reply with exactly READY." --model text-chat-qwen36-35b-a3b-optiq-4bit --max-tokens 8 --temperature 0 --top-p 1 --quiet
     assert_contains "text_chat_q36_nano_output" "$OUT_DIR/text_chat_q36_nano.stdout" "^READY[.!]?$"
   fi
 
-  if require_model "image-zimage-max"; then
+  if require_model "image-zimage-turbo"; then
     run_step "image_generate_zimage_max" 300 \
-      "$MERERUN_BIN" image generate --prompt "a red cube on a white background" --model "$MODELS_ROOT/image-zimage-max" --width 256 --height 256 --steps 1 --output "$OUT_DIR/image-zimage-max.png" --quiet
-    assert_file_nonempty "image_generate_zimage_max_artifact" "$OUT_DIR/image-zimage-max.png"
+      "$MERERUN_BIN" image generate --prompt "a red cube on a white background" --model "$MODELS_ROOT/image-zimage-turbo" --width 256 --height 256 --steps 1 --output "$OUT_DIR/image-zimage-turbo.png" --quiet
+    assert_file_nonempty "image_generate_zimage_max_artifact" "$OUT_DIR/image-zimage-turbo.png"
   fi
 
-  if require_model "music-acestep"; then
+  if require_model "music-acestep-1.5-turbo"; then
     run_step "music_generate" 300 \
-      "$MERERUN_BIN" music generate "soft ambient synth pulse" --checkpoints-root "$MODELS_ROOT/music-acestep" --duration 2 --steps 2 --output "$OUT_DIR/music-acestep.wav" --quiet
-    assert_file_nonempty "music_generate_artifact" "$OUT_DIR/music-acestep.wav"
+      "$MERERUN_BIN" music generate "soft ambient synth pulse" --checkpoints-root "$MODELS_ROOT/music-acestep-1.5-turbo" --duration 2 --steps 2 --output "$OUT_DIR/music-acestep-1.5-turbo.wav" --quiet
+    assert_file_nonempty "music_generate_artifact" "$OUT_DIR/music-acestep-1.5-turbo.wav"
   fi
 }
 
 installed_suite() {
-  if require_model "text-chat-q36-nano"; then
+  if require_model "text-chat-qwen36-35b-a3b-optiq-4bit"; then
     run_step "text_chat_q36_nano_installed" 600 \
-      "$MERERUN_BIN" text chat --prompt "Reply with exactly READY and nothing else." --model text-chat-q36-nano --max-tokens 64 --temperature 0 --top-p 1 --quiet
+      "$MERERUN_BIN" text chat --prompt "Reply with exactly READY and nothing else." --model text-chat-qwen36-35b-a3b-optiq-4bit --max-tokens 64 --temperature 0 --top-p 1 --quiet
     if [[ -s "$OUT_DIR/text_chat_q36_nano_installed.stdout" ]]; then
       record_pass "text_chat_q36_nano_installed_output"
     else
@@ -214,29 +214,29 @@ installed_suite() {
     fi
   fi
 
-  if require_model "vision-ocr-lighton"; then
+  if require_model "vision-ocr-lighton-3-1b"; then
     make_ocr_fixture "$OUT_DIR/ocr-fixture.png"
     run_step "vision_ocr_lighton" 60 \
-      "$MERERUN_BIN" vision ocr "$OUT_DIR/ocr-fixture.png" --backend lighton --model "$MODELS_ROOT/vision-ocr-lighton" --max-tokens 128 --quiet
+      "$MERERUN_BIN" vision ocr "$OUT_DIR/ocr-fixture.png" --backend lighton --model "$MODELS_ROOT/vision-ocr-lighton-3-1b" --max-tokens 128 --quiet
     assert_contains "vision_ocr_lighton_output" "$OUT_DIR/vision_ocr_lighton.stdout" "mere|run|ocr|123"
   fi
 
-  if require_model "image-klein-nano"; then
+  if require_model "image-flux2-klein-4b-4bit"; then
     run_step "image_generate_klein_nano" 180 \
-      "$MERERUN_BIN" image generate --prompt "a red cube on a white background" --model "$MODELS_ROOT/image-klein-nano" --width 256 --height 256 --steps 1 --output "$OUT_DIR/image-klein-nano.png" --quiet
-    assert_file_nonempty "image_generate_klein_nano_artifact" "$OUT_DIR/image-klein-nano.png"
+      "$MERERUN_BIN" image generate --prompt "a red cube on a white background" --model "$MODELS_ROOT/image-flux2-klein-4b-4bit" --width 256 --height 256 --steps 1 --output "$OUT_DIR/image-flux2-klein-4b-4bit.png" --quiet
+    assert_file_nonempty "image_generate_klein_nano_artifact" "$OUT_DIR/image-flux2-klein-4b-4bit.png"
   fi
 
-  if require_model "image-klein-max"; then
+  if require_model "image-flux2-klein-4b-bf16"; then
     run_step "image_generate_klein_max" 180 \
-      "$MERERUN_BIN" image generate --prompt "a red cube on a white background" --model "$MODELS_ROOT/image-klein-max" --width 256 --height 256 --steps 1 --output "$OUT_DIR/image-klein-max.png" --quiet
-    assert_file_nonempty "image_generate_klein_max_artifact" "$OUT_DIR/image-klein-max.png"
+      "$MERERUN_BIN" image generate --prompt "a red cube on a white background" --model "$MODELS_ROOT/image-flux2-klein-4b-bf16" --width 256 --height 256 --steps 1 --output "$OUT_DIR/image-flux2-klein-4b-bf16.png" --quiet
+    assert_file_nonempty "image_generate_klein_max_artifact" "$OUT_DIR/image-flux2-klein-4b-bf16.png"
   fi
 
-  if require_model "video-ltx-av"; then
+  if require_model "video-ltx2-distilled-bf16"; then
     run_step "video_generate_ltx_av" 900 \
-      "$MERERUN_BIN" video generate "a red cube rotating slowly" --variant unified-av --model-root "$MODELS_ROOT/video-ltx-av" --width 256 --height 256 --num-frames 9 --fps 8 --output "$OUT_DIR/video-ltx-av.mp4" --quiet
-    assert_file_nonempty "video_generate_ltx_av_artifact" "$OUT_DIR/video-ltx-av.mp4"
+      "$MERERUN_BIN" video generate "a red cube rotating slowly" --variant unified-av --model-root "$MODELS_ROOT/video-ltx2-distilled-bf16" --width 256 --height 256 --num-frames 9 --fps 8 --output "$OUT_DIR/video-ltx2-distilled-bf16.mp4" --quiet
+    assert_file_nonempty "video_generate_ltx_av_artifact" "$OUT_DIR/video-ltx2-distilled-bf16.mp4"
   fi
 
   if [[ "${MERERUN_E2E_HIDREAM:-}" == "1" ]] && require_model "image-hidream-o1-dev"; then

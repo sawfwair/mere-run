@@ -21,10 +21,34 @@ final class PluginCommandTests: XCTestCase {
         XCTAssertTrue(commandNames.contains("plugin"))
     }
 
+    func testPluginChildCanUseTheCoreExecutableOutsideOfPath() throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let helpers = root.appendingPathComponent("Mere Run.app/Contents/Helpers")
+        try FileManager.default.createDirectory(at: helpers, withIntermediateDirectories: true)
+        let executable = helpers.appendingPathComponent("mere.run")
+        try Data().write(to: executable)
+        let symlink = root.appendingPathComponent("mere.run")
+        try FileManager.default.createSymbolicLink(at: symlink, withDestinationURL: executable)
+
+        let result = PluginProcess.childEnvironment(coreExecutable: symlink, inherited: ["PATH": "/usr/bin:/bin"])
+        let resolved = executable.resolvingSymlinksInPath()
+        XCTAssertEqual(result["MERE_RUN_EXECUTABLE"], resolved.path)
+        XCTAssertEqual(result["PATH"], "\(resolved.deletingLastPathComponent().path):/usr/bin:/bin")
+        XCTAssertEqual(
+            PluginProcess.childEnvironment(coreExecutable: executable, inherited: ["MERE_RUN_EXECUTABLE": "/custom/core"]),
+            ["MERE_RUN_EXECUTABLE": "/custom/core", "PATH": "\(resolved.deletingLastPathComponent().path):/usr/bin:/bin"]
+        )
+        XCTAssertEqual(
+            PluginProcess.childEnvironment(coreExecutable: root.appendingPathComponent("other"), inherited: ["PATH": "/bin"]),
+            ["PATH": "/bin"]
+        )
+    }
+
     func testPluginCommandExposesCatalogSubcommands() {
         let commandNames = Set(Plugin.configuration.subcommands.map { $0.configuration.commandName })
 
-        XCTAssertEqual(commandNames, Set(["list", "info", "install", "doctor", "run", "rollback"]))
+        XCTAssertEqual(commandNames, Set(["list", "info", "install", "doctor", "run", "rollback", "uninstall"]))
     }
 
     func testDefaultCatalogTargetsPublicPluginRepository() {
@@ -221,8 +245,11 @@ final class PluginCommandTests: XCTestCase {
         XCTAssertTrue(sourcePlan.contains("  \(PluginInstallCommand.render(install: install))"))
         XCTAssertTrue(sourcePlan.contains("  mere-computer-use setup --yes"))
 
-        XCTAssertTrue(PluginInfo.summary(plugin: plugin, install: install, channel: "main")
-            .contains("  mere-computer-use setup --yes"))
+        let supportsBundle = install.bundles?[PluginBundleInstaller.platform] != nil
+        let summary = PluginInfo.summary(plugin: plugin, install: install, channel: "main")
+        XCTAssertTrue(summary.contains(supportsBundle ? "  \(managedSetup)" : "  mere-computer-use setup --yes"))
+        XCTAssertTrue(summary.contains { $0.contains("plugin install mere-computer-use") && $0.contains("--yes") })
+        XCTAssertEqual(summary.contains { $0.contains("--source") }, !supportsBundle)
 
         var withoutSetup = install
         withoutSetup.setup = nil

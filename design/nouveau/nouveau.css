@@ -1,0 +1,75 @@
+/* Nouveau. Generated from tokens.json in mere-run/design/nouveau. Do not edit.
+   Keep the three OFL files with the fonts. */
+@font-face {
+  font-family: 'Caveat';
+  src: url('./fonts/mark.woff2') format('woff2');
+  font-weight: 500;
+  font-display: swap;
+}
+@font-face {
+  font-family: 'Instrument Serif';
+  src: url('./fonts/display.woff2') format('woff2');
+  font-weight: 400;
+  font-display: swap;
+}
+@font-face {
+  font-family: 'Inter';
+  src: url('./fonts/body.woff2') format('woff2');
+  font-weight: 100 900;
+  font-display: swap;
+}
+
+:root {
+  --paper: #faf8f3;
+  --sheet: #fffdf9;
+  --surface: #f4f1e9;
+  --raised: #eeebe2;
+  --inset: #ebe7dc;
+  --ink: #211c13;
+  --soft: #514e45;
+  --faint: #676155;
+  --line: #d7d1c4;
+  --line-strong: #aea797;
+  --accent: #185e43;
+  --accent-hover: #103f2e;
+  --on-accent: #faf8f3;
+  --warning: #805819;
+  --danger: #a84e2c;
+  --focus: #1c7373;
+  --mark: 'Caveat', cursive;
+  --display: 'Instrument Serif', Georgia, serif;
+  --sans: 'Inter', system-ui, sans-serif;
+  --accent-on-dark: #8dd7ac;
+  --mono: ui-monospace, 'SFMono-Regular', Menlo, monospace;
+  --measure: min(90%, 1344px);
+}
+
+.dark {
+  --paper: #1c1d19;
+  --sheet: #242620;
+  --surface: #292b25;
+  --raised: #30332b;
+  --inset: #363930;
+  --ink: #faf6ea;
+  --soft: #d4cfc2;
+  --faint: #b4b1a4;
+  --line: #464941;
+  --line-strong: #77796e;
+  --accent: #8dd7ac;
+  --accent-hover: #b8edcc;
+  --on-accent: #14241a;
+  --warning: #dfad6d;
+  --danger: #eb8373;
+  --focus: #62c0ba;
+}
+
+.wordmark {
+  display: inline-flex;
+  font: 500 51px/.98 var(--mark);
+  letter-spacing: -.05em;
+  transform: rotate(-3deg) translateY(-3px);
+  color: var(--ink);
+}
+.wordmark span {
+  color: var(--accent);
+}

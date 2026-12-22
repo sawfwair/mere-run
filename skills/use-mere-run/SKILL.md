@@ -65,7 +65,7 @@ Load both the command cookbook and the selected model handbook:
 mere.run catalog image.generate --json
 mere.run image generate --help
 mere.run guide image generate
-mere.run guide --model image-zimage-nano
+mere.run guide --model image-zimage-turbo-4bit
 ```
 
 `guide --model` without a command path selects the model handbook. Its provider

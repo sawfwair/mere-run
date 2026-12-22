@@ -1,7 +1,95 @@
 import Foundation
 
 extension ManagedModelCatalog {
+    private static func nemotronImageManifest(
+        precision: MereRunModelManifest.Precision,
+        quantization: MereRunModelManifest.Quantization? = nil,
+        decoderPath: String
+    ) -> ManagedModelManifestTemplate {
+        .init(
+            engine: .nemotronImage, family: .nemotronImage, tier: .latest, variant: .base,
+            precision: precision, quantization: quantization,
+            defaults: .init(steps: 1, cfg: 1), supports: [.txt2img],
+            components: .init(
+                tokenizer: .local(path: "."), textEncoder: .local(path: "."),
+                transformer: .local(path: "."), vae: .local(path: decoderPath), scheduler: nil
+            )
+        )
+    }
+
+    private static func nemotronPack(_ id: ManagedModelID, _ variant: NemotronImageCommunityPack.Variant,
+                                     bytes: Int64, capability: ManagedModelCapabilityMetadata) -> ManagedModelSpec {
+        ManagedModelSpec(
+            id: id.rawValue, category: .image, installShape: .directoryRoot,
+            hubFallback: HubFallbackConfig(repoId: variant.repository, revision: variant.revision,
+                patterns: NemotronImageCommunityPack.files + ["LICENSE", "NOTICE", "README.md"]),
+            upstreamRepoId: variant.repository, upstreamRevision: variant.revision,
+            usageRestriction: usageRestriction(summary: "Licensed for non-commercial research and evaluation.",
+                license: "NVIDIA License", sourceRepoId: NemotronImageResources.repository, sourceRevision: NemotronImageResources.revision,
+                licenseURL: "https://huggingface.co/\(NemotronImageResources.repository)/blob/\(NemotronImageResources.revision)/LICENSE"),
+            validationKind: .nemotronImage, runtimeAutoDownloadAllowed: false,
+            estimatedDownloadBytes: bytes, defaultCLICommands: ["image generate"],
+            manifestTemplate: nemotronImageManifest(
+                precision: variant == .mixed ? .int6 : .int8,
+                quantization: .init(bits: variant.rawValue, groupSize: 64, scheme: variant.scheme),
+                decoderPath: "vq"
+            ),
+            capability: capability)
+    }
+
     static let imageSpecs: [ManagedModelSpec] = [
+        ManagedModelSpec(
+            id: ManagedModelID.kandinskyImageSR.rawValue, category: .image, installShape: .directoryRoot,
+            hubFallback: HubFallbackConfig(
+                repoId: KandinskyImageSRResources.repository, revision: KandinskyImageSRResources.revision,
+                patterns: KandinskyImageSRResources.files + ["README.md", "SOURCE.json"]
+            ),
+            upstreamRepoId: KandinskyImageSRResources.repository, upstreamRevision: KandinskyImageSRResources.revision,
+            validationKind: .kandinskyImageSR, runtimeAutoDownloadAllowed: false,
+            estimatedDownloadBytes: 8_097_610_000, defaultCLICommands: ["image upscale"], apiAvailability: .cliOnly,
+            manifestTemplate: .init(
+                engine: .kandinskyImageSR, family: .kandinskyImageSR, tier: .latest, variant: .distilled, precision: .bf16,
+                defaults: .init(steps: 1, cfg: 1), supports: [.imageSuperResolution],
+                components: .init(transformer: .local(path: "transformer"), vae: .local(path: "vae"))
+            ),
+            capability: .init(
+                "Kandinsky ImageSR 2.0",
+                "Enhances at native resolution or upscales by 2× or 4× using the baked BF16 checkpoint. Memory estimates are unqualified.",
+                minimum: 16, recommended: 24
+            )
+        ),
+        MingDesignLayerResources.spec,
+        nemotronPack(.nemotronImageQ6, .mixed, bytes: 30_751_843_293, capability: .init(
+            "Nemotron Labs Image 30B-A3B Q6",
+            "Recommended Nemotron Image checkpoint with 6-bit routed experts and 8-bit dense projections. The 36 GB fit is estimated.",
+            minimum: 36,
+            recommended: 36
+        )),
+        nemotronPack(.nemotronImageQ8, .q8, bytes: 40_317_799_235, capability: .init(
+            "Nemotron Labs Image 30B-A3B Q8",
+            "Native raster generation with 8-bit routed experts. Memory requirements are estimates.",
+            minimum: 48,
+            recommended: 64
+        )),
+        ManagedModelSpec(
+            id: ManagedModelID.nemotronImage.rawValue, category: .image, installShape: .directoryRoot,
+            hubFallback: HubFallbackConfig(repoId: NemotronImageResources.repository, revision: NemotronImageResources.revision,
+                patterns: NemotronImageResources.files + ["LICENSE", "NOTICE", "README.md"]),
+            upstreamRepoId: NemotronImageResources.repository, upstreamRevision: NemotronImageResources.revision,
+            usageRestriction: usageRestriction(summary: "Licensed for non-commercial research and evaluation.",
+                license: "NVIDIA License", sourceRepoId: NemotronImageResources.repository, sourceRevision: NemotronImageResources.revision,
+                licenseURL: "https://huggingface.co/\(NemotronImageResources.repository)/blob/\(NemotronImageResources.revision)/LICENSE"),
+            validationKind: .nemotronImage, runtimeAutoDownloadAllowed: false,
+            estimatedDownloadBytes: 133_127_898_754, defaultCLICommands: ["image generate"],
+            manifestTemplate: nemotronImageManifest(
+                precision: .bf16, decoderPath: NemotronImageResources.decoderDirectory
+            ),
+            capability: .init(
+                "Nemotron Labs Image 30B-A3B",
+                "Samples raster images as visual tokens with native BF16 inference. Memory requirements are estimates.",
+                minimum: 80,
+                recommended: 96
+            )),
         ManagedModelSpec(
             id: MiniMaxH3ImageResources.modelID, category: .image, installShape: .directoryRoot,
             hubFallback: HubFallbackConfig(repoId: MiniMaxH3ImageResources.repository,
@@ -13,7 +101,24 @@ extension ManagedModelCatalog {
                 sourceRepoId: MiniMaxH3ImageResources.repository, sourceRevision: MiniMaxH3ImageResources.revision,
                 licenseURL: "https://huggingface.co/\(MiniMaxH3ImageResources.repository)/blob/\(MiniMaxH3ImageResources.revision)/LICENSE"),
             validationKind: .miniMaxH3Image, runtimeAutoDownloadAllowed: false,
-            estimatedDownloadBytes: 135_400_000_000, defaultCLICommands: ["image generate"]),
+            estimatedDownloadBytes: 135_400_000_000, defaultCLICommands: ["image generate"],
+            manifestTemplate: .init(
+                engine: .miniMaxH3Image,
+                family: .h3Image,
+                tier: .latest,
+                variant: .distilled,
+                precision: .bf16,
+                defaults: .init(steps: 6, cfg: 1.0),
+                supports: [.txt2img, .referenceEdit],
+                components: .init(tokenizer: .local(path: "tokenizer"), textEncoder: .local(path: "text_encoder"), transformer: .local(path: "transformer"), vae: .local(path: "vae"))
+            ),
+            capability: .init(
+                "MiniMax-H3-Image",
+                "Runs native BF16 six-step generation and up to 16 reference images; checkpoint quality and peak memory remain unqualified.",
+                minimum: 96,
+                recommended: 128
+            )
+        ),
         ManagedModelSpec(
             id: Cosmos3Resources.superTextToImageModelID,
             category: .image,
@@ -28,8 +133,24 @@ extension ManagedModelCatalog {
             validationKind: .cosmos3SuperTextToImage,
             runtimeAutoDownloadAllowed: false,
             estimatedDownloadBytes: 37_032_673_013,
-            defaultCLICommands: ["video cosmos3 --mode text-to-image"],
-            apiAvailability: .cliOnly
+            defaultCLICommands: ["image generate", "video cosmos3 --mode text-to-image"],
+            manifestTemplate: .init(
+                engine: .cosmos3Super,
+                family: .cosmos,
+                tier: .max,
+                variant: .distilled,
+                precision: .int4,
+                quantization: .init(bits: 4, groupSize: 64, scheme: "mlx-affine"),
+                defaults: .init(steps: 4, cfg: 1.0),
+                supports: [.txt2img],
+                components: .init(tokenizer: .local(path: "text_tokenizer"), textEncoder: .local(path: "."), transformer: .local(path: "transformer"), vae: .local(path: "vae"), scheduler: .local(path: "scheduler"))
+            ),
+            capability: .init(
+                "Cosmos3-Super 4-Step MLX 4-bit",
+                "Generates images with the distilled four-step Cosmos3-Super export through video cosmos3 text-to-image mode.",
+                minimum: 64,
+                recommended: 128
+            )
         ),
         ManagedModelSpec(
             id: Flux3Resources.modelID, category: .image, installShape: .directoryRoot,
@@ -42,9 +163,26 @@ extension ManagedModelCatalog {
                 sourceRevision: Flux3Resources.revision,
                 licenseURL: "https://huggingface.co/\(Flux3Resources.repoID)/blob/\(Flux3Resources.revision)/LICENSE.md"),
             validationKind: .flux3, runtimeAutoDownloadAllowed: false,
-            estimatedDownloadBytes: 20_320_953_181, defaultCLICommands: ["image generate"]),
+            estimatedDownloadBytes: 20_320_953_181, defaultCLICommands: ["image generate"],
+            manifestTemplate: .init(
+                engine: .flux3,
+                family: .flux3,
+                tier: .latest,
+                variant: .distilled,
+                precision: .bf16,
+                defaults: .init(steps: 16, cfg: 1.0),
+                supports: [.txt2img, .referenceEdit],
+                components: .init(tokenizer: .local(path: "text_encoder"), textEncoder: .local(path: "text_encoder"), transformer: .local(path: "."), vae: .local(path: "."))
+            ),
+            capability: .init(
+                "FLUX 3 Klein",
+                "Installs experimental native BF16 FLUX 3 Klein generation and reference editing; released-checkpoint quality and memory remain unqualified.",
+                minimum: 32,
+                recommended: 48
+            )
+        ),
         ManagedModelSpec(
-            id: "image-klein-nano",
+            id: ManagedModelID.kleinNano.rawValue,
             category: .image,
             installShape: .directoryRoot,
             hubFallback: HubFallbackConfig(
@@ -55,10 +193,28 @@ extension ManagedModelCatalog {
             validationKind: .flux2Klein,
             runtimeAutoDownloadAllowed: false,
             estimatedDownloadBytes: 4_627_979_498,
-            defaultCLICommands: ["image generate"]
+            defaultCLICommands: ["image generate"],
+            manifestTemplate: .init(
+                engine: .flux2Klein,
+                family: .klein,
+                tier: .nano,
+                variant: .distilled,
+                precision: .int4,
+                quantization: .init(bits: 4, groupSize: 64, scheme: "mlx-quantized-linear"),
+                defaults: .init(steps: 4, cfg: 1.0),
+                supports: [.txt2img, .referenceEdit, .loraInference],
+                components: .diffusers
+            ),
+            capability: .init(
+                "FLUX.2 Klein 4B 4-bit",
+                "Creates fast FLUX.2 Klein images for prompts, drafts, and lightweight image workflows.",
+                minimum: 8,
+                recommended: 16,
+                setup: true
+            )
         ),
         ManagedModelSpec(
-            id: "image-klein-max",
+            id: ManagedModelID.kleinMax.rawValue,
             category: .image,
             installShape: .directoryRoot,
             hubFallback: HubFallbackConfig(
@@ -69,7 +225,23 @@ extension ManagedModelCatalog {
             validationKind: .flux2Klein,
             runtimeAutoDownloadAllowed: false,
             estimatedDownloadBytes: 15_980_131_745,
-            defaultCLICommands: ["image generate"]
+            defaultCLICommands: ["image generate"],
+            manifestTemplate: .init(
+                engine: .flux2Klein,
+                family: .klein,
+                tier: .max,
+                variant: .distilled,
+                precision: .bf16,
+                defaults: .init(steps: 4, cfg: 1.0),
+                supports: [.txt2img, .referenceEdit, .loraInference],
+                components: .kleinHybrid
+            ),
+            capability: .init(
+                "FLUX.2 Klein 4B BF16",
+                "Creates higher-fidelity FLUX.2 Klein images when the machine has enough memory for the larger stack.",
+                minimum: 24,
+                recommended: 32
+            )
         ),
         ManagedModelSpec(
             // FLUX.2 [klein] 9B — 9B flow + 8B Qwen3 text embedder, step-distilled to 4 steps,
@@ -77,7 +249,7 @@ extension ManagedModelCatalog {
             // klein-max). Pulled from the mlx-community mirror, which is UNGATED (gated:false) —
             // no HF token required — unlike black-forest-labs/FLUX.2-klein-9B which is gated.
             // diffusersImageSnapshotPatterns skips the redundant single-file root checkpoint.
-            id: "image-klein-9b",
+            id: ManagedModelID.klein9B.rawValue,
             category: .image,
             installShape: .directoryRoot,
             hubFallback: HubFallbackConfig(
@@ -94,10 +266,27 @@ extension ManagedModelCatalog {
             validationKind: .flux2Klein,
             runtimeAutoDownloadAllowed: false,
             estimatedDownloadBytes: 34_722_771_551,
-            defaultCLICommands: ["image generate"]
+            defaultCLICommands: ["image generate"],
+            manifestTemplate: .init(
+                engine: .flux2Klein,
+                family: .klein,
+                tier: .max,
+                variant: .distilled,
+                precision: .bf16,
+                defaults: .init(steps: 4, cfg: 1.0),
+                supports: [.txt2img, .referenceEdit, .loraInference],
+                components: .kleinHybrid,
+                upstream: .explicit("black-forest-labs/FLUX.2-klein-9B")
+            ),
+            capability: .init(
+                "FLUX.2 Klein 9B BF16",
+                "Installs the license-restricted FLUX.2 Klein 9B image model for higher-capacity prompt and reference-image workflows.",
+                minimum: 48,
+                recommended: 64
+            )
         ),
         ManagedModelSpec(
-            id: "image-klein-base",
+            id: ManagedModelID.kleinBase.rawValue,
             category: .image,
             installShape: .directoryRoot,
             hubFallback: HubFallbackConfig(
@@ -108,7 +297,23 @@ extension ManagedModelCatalog {
             validationKind: .flux2Klein,
             runtimeAutoDownloadAllowed: false,
             estimatedDownloadBytes: 15_980_131_711,
-            defaultCLICommands: ["image generate", "image train-lora"]
+            defaultCLICommands: ["image generate", "image train-lora"],
+            manifestTemplate: .init(
+                engine: .flux2Klein,
+                family: .klein,
+                tier: .base,
+                variant: .base,
+                precision: .unknown,
+                defaults: .init(steps: 50, cfg: 1.0),
+                supports: [.txt2img, .referenceEdit, .loraInference, .loraTraining],
+                components: .kleinHybrid
+            ),
+            capability: .init(
+                "FLUX.2 Klein Base 4B",
+                "Installs the FLUX.2 Klein base layout used by image-training and compatibility workflows.",
+                minimum: 24,
+                recommended: 32
+            )
         ),
         ManagedModelSpec(
             // FLUX.2 [klein] Base 9B — undistilled bf16 9B transformer for LoRA/fine-tuning.
@@ -116,7 +321,7 @@ extension ManagedModelCatalog {
             // components in common training recipes, so mount the shared components from the
             // ungated mlx-community mirror while keeping the gated Base 9B transformer source
             // explicit.
-            id: "image-klein-base-9b",
+            id: ManagedModelID.kleinBase9B.rawValue,
             category: .image,
             installShape: .directoryRoot,
             hubFallback: HubFallbackConfig(
@@ -178,14 +383,44 @@ extension ManagedModelCatalog {
             validationKind: .flux2Klein,
             runtimeAutoDownloadAllowed: false,
             estimatedDownloadBytes: 48 * 1_073_741_824,
-            defaultCLICommands: ["image generate", "image train-lora"]
+            defaultCLICommands: ["image generate", "image train-lora"],
+            manifestTemplate: .init(
+                engine: .flux2Klein,
+                family: .klein,
+                tier: .max,
+                variant: .base,
+                precision: .bf16,
+                defaults: .init(steps: 50, cfg: 1.0),
+                supports: [.txt2img, .referenceEdit, .loraInference, .loraTraining],
+                components: .kleinHybrid,
+                upstream: .spec
+            ),
+            capability: .init(
+                "FLUX.2 Klein Base 9B",
+                "Installs the undistilled FLUX.2 Klein Base 9B checkpoint for higher-capacity LoRA training and research workflows.",
+                minimum: 64,
+                recommended: 96
+            )
         ),
         ManagedModelSpec(
-            id: "image-klein-shared",
+            id: ManagedModelID.kleinShared.rawValue,
             category: .image,
             installShape: .directoryRoot,
             validationKind: .flux2Klein,
-            runtimeAutoDownloadAllowed: false
+            runtimeAutoDownloadAllowed: false,
+            manifestTemplate: .init(
+                engine: .flux2Klein,
+                family: .klein,
+                precision: .unknown,
+                supports: [.txt2img, .referenceEdit, .loraInference],
+                components: .kleinShared
+            ),
+            capability: .init(
+                "FLUX.2 Klein shared components",
+                "Represents shared FLUX.2 Klein components resolved from another installed Klein image model.",
+                minimum: 8,
+                recommended: 16
+            )
         ),
         ManagedModelSpec(
             // Keep the gated, LoRA-compatible FLUX.2-dev image stack authoritative while
@@ -221,7 +456,24 @@ extension ManagedModelCatalog {
             validationKind: .flux2Klein,
             runtimeAutoDownloadAllowed: false,
             estimatedDownloadBytes: 78_100_000_000,
-            defaultCLICommands: ["image generate"]
+            defaultCLICommands: ["image generate"],
+            manifestTemplate: .init(
+                engine: .flux2Klein,
+                family: .klein,
+                tier: .max,
+                variant: .standard,
+                precision: .bf16,
+                defaults: .init(steps: 50, cfg: 4.0),
+                supports: [.txt2img, .referenceEdit, .loraInference],
+                components: .diffusers,
+                upstream: .spec
+            ),
+            capability: .init(
+                "FLUX.2-dev",
+                "Installs gated FLUX.2-dev with a compatible 4-bit Mistral conditioner for high-quality generation and existing Dev LoRAs.",
+                minimum: 96,
+                recommended: 128
+            )
         ),
         ManagedModelSpec(
             id: Flux1Resources.modelID,
@@ -238,7 +490,23 @@ extension ManagedModelCatalog {
             validationKind: .flux1,
             runtimeAutoDownloadAllowed: false,
             estimatedDownloadBytes: Flux1Resources.estimatedDownloadBytes,
-            defaultCLICommands: ["image generate"]
+            defaultCLICommands: ["image generate"],
+            manifestTemplate: .init(
+                engine: .flux1,
+                family: .flux1,
+                tier: .max,
+                variant: .standard,
+                precision: .bf16,
+                defaults: .init(steps: 28, cfg: 3.5),
+                supports: [.txt2img, .loraInference],
+                components: .diffusers
+            ),
+            capability: .init(
+                "FLUX.1-dev",
+                "Installs gated FLUX.1-dev for native text-to-image generation and existing FLUX.1 adapters.",
+                minimum: 48,
+                recommended: 64
+            )
         ),
         ManagedModelSpec(
             id: "image-bonsai-binary",
@@ -261,7 +529,24 @@ extension ManagedModelCatalog {
             validationKind: .bonsaiImage,
             runtimeAutoDownloadAllowed: false,
             estimatedDownloadBytes: 3_428_210_775,
-            defaultCLICommands: ["image generate"]
+            defaultCLICommands: ["image generate"],
+            manifestTemplate: .init(
+                engine: .flux2Klein,
+                family: .klein,
+                tier: .nano,
+                variant: .distilled,
+                precision: .int1,
+                quantization: .init(bits: 1, groupSize: 128, scheme: "prism-packed-affine-binary"),
+                defaults: .init(steps: 4, cfg: 1.0, sigmaShift: 3.0),
+                supports: [.txt2img],
+                components: .bonsaiImage
+            ),
+            capability: .init(
+                "Bonsai Image Binary 4B 1-bit",
+                "Runs the Bonsai Image binary FLUX.2 Klein deployment through the native Swift MLX image runtime.",
+                minimum: 16,
+                recommended: 24
+            )
         ),
         ManagedModelSpec(
             id: "image-bonsai-ternary",
@@ -284,10 +569,27 @@ extension ManagedModelCatalog {
             validationKind: .bonsaiImage,
             runtimeAutoDownloadAllowed: false,
             estimatedDownloadBytes: 3_888_274_558,
-            defaultCLICommands: ["image generate"]
+            defaultCLICommands: ["image generate"],
+            manifestTemplate: .init(
+                engine: .flux2Klein,
+                family: .klein,
+                tier: .nano,
+                variant: .distilled,
+                precision: .int2,
+                quantization: .init(bits: 2, groupSize: 128, scheme: "mlx-packed-affine-ternary"),
+                defaults: .init(steps: 4, cfg: 1.0, sigmaShift: 3.0),
+                supports: [.txt2img],
+                components: .bonsaiImage
+            ),
+            capability: .init(
+                "Bonsai Image Ternary 4B 2-bit",
+                "Runs the Bonsai Image ternary FLUX.2 Klein deployment through the native Swift MLX image runtime.",
+                minimum: 12,
+                recommended: 16
+            )
         ),
         ManagedModelSpec(
-            id: "image-zimage-nano",
+            id: ManagedModelID.zetaNano.rawValue,
             category: .image,
             installShape: .directoryRoot,
             hubFallback: HubFallbackConfig(
@@ -300,10 +602,28 @@ extension ManagedModelCatalog {
             validationKind: .zimageTurbo,
             runtimeAutoDownloadAllowed: false,
             estimatedDownloadBytes: 20_538_488_559,
-            defaultCLICommands: ["image generate"]
+            defaultCLICommands: ["image generate"],
+            manifestTemplate: .init(
+                engine: .zimageTurbo,
+                family: .zimage,
+                tier: .nano,
+                variant: .distilled,
+                precision: .int4,
+                quantization: .init(bits: 4, groupSize: 64, scheme: "mlx-quantized-linear"),
+                defaults: .init(steps: 4, cfg: 1.0),
+                supports: [.txt2img, .img2img, .loraInference],
+                components: .diffusers
+            ),
+            capability: .init(
+                "Z-Image Turbo 4-bit",
+                "Creates fast 4-bit Z-Image Turbo outputs for photorealistic and general image generation.",
+                minimum: 12,
+                recommended: 16,
+                setup: true
+            )
         ),
         ManagedModelSpec(
-            id: "image-zimage-max",
+            id: ManagedModelID.zetaMax.rawValue,
             category: .image,
             installShape: .directoryRoot,
             hubFallback: HubFallbackConfig(
@@ -316,7 +636,24 @@ extension ManagedModelCatalog {
             validationKind: .zimageTurbo,
             runtimeAutoDownloadAllowed: false,
             estimatedDownloadBytes: 32_848_305_533,
-            defaultCLICommands: ["image generate"]
+            defaultCLICommands: ["image generate"],
+            manifestTemplate: .init(
+                engine: .zimageTurbo,
+                family: .zimage,
+                tier: .max,
+                variant: .distilled,
+                precision: .unknown,
+                defaults: .init(steps: 4, cfg: 1.0),
+                supports: [.txt2img, .img2img, .loraInference],
+                components: .diffusers,
+                upstream: .spec
+            ),
+            capability: .init(
+                "Z-Image Turbo",
+                "Creates higher-fidelity Z-Image outputs from the larger Z-Image Turbo model.",
+                minimum: 48,
+                recommended: 64
+            )
         ),
         ManagedModelSpec(
             id: "image-zimage-base",
@@ -332,7 +669,22 @@ extension ManagedModelCatalog {
             validationKind: .zimageTurbo,
             runtimeAutoDownloadAllowed: false,
             estimatedDownloadBytes: 5_907_438_792,
-            defaultCLICommands: ["image generate"]
+            defaultCLICommands: ["image generate"],
+            manifestTemplate: .init(
+                engine: .zimageTurbo,
+                family: .zimage,
+                tier: .base,
+                variant: .base,
+                precision: .unknown,
+                supports: [.txt2img, .img2img, .loraInference, .loraTraining],
+                components: .zetaBaseHybrid
+            ),
+            capability: .init(
+                "Z-Image",
+                "Installs the larger Z-Image base layout for advanced image workflows.",
+                minimum: 48,
+                recommended: 64
+            )
         ),
         ManagedModelSpec(
             id: "image-hidream-o1",
@@ -361,7 +713,24 @@ extension ManagedModelCatalog {
             validationKind: .hidreamO1,
             runtimeAutoDownloadAllowed: false,
             estimatedDownloadBytes: 35_231_213_079,
-            defaultCLICommands: ["image generate"]
+            defaultCLICommands: ["image generate"],
+            manifestTemplate: .init(
+                engine: .hidreamO1,
+                family: .hidream,
+                tier: .max,
+                variant: .base,
+                precision: .bf16,
+                defaults: .init(steps: 50, cfg: 5.0),
+                supports: [.txt2img, .referenceEdit, .subjectPersonalization],
+                components: .rootTextTransformer,
+                upstream: .spec
+            ),
+            capability: .init(
+                "HiDream-O1-Image",
+                "Runs the full HiDream O1 image model for high-quality text, reference editing, and personalization workflows.",
+                minimum: 96,
+                recommended: 128
+            )
         ),
         ManagedModelSpec(
             id: "image-hidream-o1-dev",
@@ -390,7 +759,24 @@ extension ManagedModelCatalog {
             validationKind: .hidreamO1,
             runtimeAutoDownloadAllowed: false,
             estimatedDownloadBytes: 35_231_213_079,
-            defaultCLICommands: ["image generate"]
+            defaultCLICommands: ["image generate"],
+            manifestTemplate: .init(
+                engine: .hidreamO1,
+                family: .hidream,
+                tier: .max,
+                variant: .distilled,
+                precision: .bf16,
+                defaults: .init(steps: 28, cfg: 0.0),
+                supports: [.txt2img, .referenceEdit, .subjectPersonalization],
+                components: .rootTextTransformer,
+                upstream: .spec
+            ),
+            capability: .init(
+                "HiDream-O1-Image-Dev",
+                "Runs the distilled HiDream O1 image model for text, reference editing, and subject personalization.",
+                minimum: 48,
+                recommended: 64
+            )
         ),
         ManagedModelSpec(
             id: SenseNovaU15Resources.modelID,
@@ -419,7 +805,24 @@ extension ManagedModelCatalog {
             validationKind: .senseNovaU15,
             runtimeAutoDownloadAllowed: false,
             estimatedDownloadBytes: 50_227_451_138,
-            defaultCLICommands: ["image generate"]
+            defaultCLICommands: ["image generate"],
+            manifestTemplate: .init(
+                engine: .senseNovaU15,
+                family: .senseNova,
+                tier: .latest,
+                variant: .standard,
+                precision: .bf16,
+                defaults: .init(steps: 50, cfg: 4.0, sigmaShift: 3.0),
+                supports: [.txt2img, .img2img, .referenceEdit, .subjectPersonalization],
+                components: .rootTextTransformer,
+                upstream: .explicit("OpenSenseNova/SenseNova-U1")
+            ),
+            capability: .init(
+                "SenseNova U1.5 8B MoT",
+                "Runs the native raw-pixel SenseNova U1.5 model for text-to-image and multi-image editing.",
+                minimum: 64,
+                recommended: 96
+            )
         ),
         ManagedModelSpec(
             id: Krea2RawResources.modelId,
@@ -439,7 +842,23 @@ extension ManagedModelCatalog {
             validationKind: .krea2,
             runtimeAutoDownloadAllowed: false,
             estimatedDownloadBytes: Krea2RawResources.estimatedDownloadBytes,
-            defaultCLICommands: ["image generate", "image train-lora"]
+            defaultCLICommands: ["image generate", "image train-lora"],
+            manifestTemplate: .init(
+                engine: .krea2,
+                family: .krea,
+                tier: .max,
+                variant: .base,
+                precision: .bf16,
+                defaults: .init(steps: 52, cfg: 3.5, sigmaShift: 1.149999976158142),
+                supports: [.txt2img, .loraTraining],
+                components: .diffusers
+            ),
+            capability: .init(
+                "Krea 2 Raw",
+                "Installs the Krea 2 Raw base checkpoint for LoRA training and post-training workflows.",
+                minimum: 96,
+                recommended: 128
+            )
         ),
         ManagedModelSpec(
             id: Krea2Resources.modelId,
@@ -459,7 +878,23 @@ extension ManagedModelCatalog {
             validationKind: .krea2,
             runtimeAutoDownloadAllowed: false,
             estimatedDownloadBytes: Krea2Resources.estimatedDownloadBytes,
-            defaultCLICommands: ["image generate"]
+            defaultCLICommands: ["image generate"],
+            manifestTemplate: .init(
+                engine: .krea2,
+                family: .krea,
+                tier: .turbo,
+                variant: .distilled,
+                precision: .bf16,
+                defaults: .init(steps: 8, cfg: 0.0, sigmaShift: 1.149999976158142),
+                supports: [.txt2img, .loraInference],
+                components: .diffusers
+            ),
+            capability: .init(
+                "Krea 2 Turbo",
+                "Runs the Krea 2 Turbo 8-step text-to-image model and Raw-trained LoRAs through the native Swift MLX image runtime.",
+                minimum: 96,
+                recommended: 128
+            )
         ),
         ManagedModelSpec(
             id: QwenImage21Resources.modelID,
@@ -474,7 +909,23 @@ extension ManagedModelCatalog {
                 licenseURL: "https://huggingface.co/Qwen/Qwen-Image-2.1/blob/b3179ad355be050328e483a9dfdd9e60cd62adfa/LICENSE"
             ),
             validationKind: .qwenImage21, runtimeAutoDownloadAllowed: false,
-            estimatedDownloadBytes: 33_131_616_240, defaultCLICommands: ["image generate"]
+            estimatedDownloadBytes: 33_131_616_240, defaultCLICommands: ["image generate"],
+            manifestTemplate: .init(
+                engine: .qwenImage21,
+                family: .qwen,
+                tier: .latest,
+                variant: .base,
+                precision: .bf16,
+                defaults: .init(steps: 40, cfg: 1.0),
+                supports: [.txt2img, .referenceEdit],
+                components: .init(tokenizer: .local(path: "processor"), textEncoder: .local(path: "text_encoder"), transformer: .local(path: "transformer"), vae: .local(path: "vae"), scheduler: .local(path: "scheduler"))
+            ),
+            capability: .init(
+                "Qwen-Image 2.1",
+                "Experimental native generation and editing with ten references and RGBA output. Bounded qualification used an M4 Max with 128 GiB; memory estimates for smaller hosts remain provisional.",
+                minimum: 48,
+                recommended: 96
+            )
         ),
         ManagedModelSpec(
             id: QwenImage21Resources.turboModelID,
@@ -489,7 +940,23 @@ extension ManagedModelCatalog {
                 licenseURL: "https://huggingface.co/\(QwenImage21Resources.turboRepoID)/blob/\(QwenImage21Resources.turboRevision)/LICENSE"
             ),
             validationKind: .qwenImage21, runtimeAutoDownloadAllowed: false,
-            estimatedDownloadBytes: 32_451_607_098, defaultCLICommands: ["image generate"]
+            estimatedDownloadBytes: 32_451_607_098, defaultCLICommands: ["image generate"],
+            manifestTemplate: .init(
+                engine: .qwenImage21,
+                family: .qwen,
+                tier: .turbo,
+                variant: .distilled,
+                precision: .bf16,
+                defaults: .init(steps: 8, cfg: 1.0),
+                supports: [.txt2img, .referenceEdit],
+                components: .init(tokenizer: .local(path: "processor"), textEncoder: .local(path: "text_encoder"), transformer: .local(path: "transformer"), vae: .local(path: "vae"), scheduler: .local(path: "scheduler"))
+            ),
+            capability: .init(
+                "Qwen-Image 2.1 Turbo",
+                "Experimental native eight-step generation and editing with original BF16 safetensors and the checkpoint's saved schedule. Trained Turbo checkpoint inference and smaller-host memory remain unqualified.",
+                minimum: 48,
+                recommended: 96
+            )
         ),
         ManagedModelSpec(
             id: QwenImageEditRepository.model2511Id,
@@ -501,7 +968,23 @@ extension ManagedModelCatalog {
             validationKind: .qwenImageEdit,
             runtimeAutoDownloadAllowed: false,
             estimatedDownloadBytes: 57_720_463_453,
-            defaultCLICommands: ["image generate"]
+            defaultCLICommands: ["image generate"],
+            manifestTemplate: .init(
+                engine: .qwenImageEdit,
+                family: .qwen,
+                tier: .latest,
+                variant: .base,
+                precision: .bf16,
+                defaults: .init(steps: 40, cfg: 4.0),
+                supports: [.referenceEdit],
+                components: .diffusers
+            ),
+            capability: .init(
+                "Qwen-Image-Edit 2511",
+                "Runs the pinned BF16 Qwen Image Edit 2511 stack for one-to-three-image editing with the 40-step guided recipe.",
+                minimum: 96,
+                recommended: 128
+            )
         ),
         ManagedModelSpec(
             id: QwenImageEditRepository.lightning2511Id,
@@ -519,7 +1002,23 @@ extension ManagedModelCatalog {
             validationKind: .qwenImageEdit,
             runtimeAutoDownloadAllowed: false,
             estimatedDownloadBytes: 58_570_071_749,
-            defaultCLICommands: ["image generate"]
+            defaultCLICommands: ["image generate"],
+            manifestTemplate: .init(
+                engine: .qwenImageEdit,
+                family: .qwen,
+                tier: .turbo,
+                variant: .distilled,
+                precision: .bf16,
+                defaults: .init(steps: 4, cfg: 1.0),
+                supports: [.referenceEdit],
+                components: .diffusers
+            ),
+            capability: .init(
+                "Qwen-Image-Edit 2511 Lightning",
+                "Runs the pinned BF16 Qwen Image Edit 2511 stack with its exact four-step Lightning adapter.",
+                minimum: 96,
+                recommended: 128
+            )
         ),
         ManagedModelSpec(
             id: Ideogram4Resources.modelId,
@@ -542,7 +1041,103 @@ extension ManagedModelCatalog {
             validationKind: .ideogram4SDNQ,
             runtimeAutoDownloadAllowed: false,
             estimatedDownloadBytes: Ideogram4Resources.estimatedDownloadBytes,
-            defaultCLICommands: ["image generate"]
+            defaultCLICommands: ["image generate"],
+            manifestTemplate: .init(
+                engine: .ideogram4,
+                family: .ideogram,
+                tier: .latest,
+                variant: .standard,
+                precision: .int4,
+                quantization: .init(bits: 4, groupSize: 64, scheme: "sdnq-uint4"),
+                defaults: .init(steps: 20, cfg: 7.0),
+                supports: [.txt2img],
+                components: .ideogram4
+            ),
+            capability: .init(
+                "Ideogram 4 SDNQ UInt4",
+                "Installs the SDNQ uint4 Ideogram 4 text-to-image stack with dedicated positive and unconditional transformers.",
+                minimum: 48,
+                recommended: 64
+            )
+        ),
+        ManagedModelSpec(
+            id: Ideogram46Resources.modelID,
+            category: .image,
+            installShape: .directoryRoot,
+            hubFallback: HubFallbackConfig(
+                repoId: Ideogram46Resources.repoID,
+                revision: Ideogram46Resources.revision,
+                patterns: Ideogram46Resources.snapshotPatterns
+            ),
+            upstreamRepoId: Ideogram46Resources.repoID,
+            upstreamRevision: Ideogram46Resources.revision,
+            usageRestriction: usageRestriction(
+                summary: "Ideogram 4.6 Dev weights are subject to the publisher's model agreement.",
+                license: "Ideogram 4.6 Non-Commercial Model Agreement",
+                sourceRepoId: Ideogram46Resources.repoID,
+                sourceRevision: Ideogram46Resources.revision,
+                licenseURL: Ideogram46Resources.licenseURL
+            ),
+            validationKind: .ideogram46,
+            runtimeAutoDownloadAllowed: false,
+            estimatedDownloadBytes: 35_032_704_476,
+            defaultCLICommands: ["image generate"],
+            manifestTemplate: .init(
+                engine: .ideogram4,
+                family: .ideogram,
+                tier: .latest,
+                variant: .distilled,
+                precision: .bf16,
+                defaults: .init(steps: 12, cfg: 1.0),
+                supports: [.txt2img, .img2img, .referenceEdit],
+                components: .diffusers
+            ),
+            capability: .init(
+                "Ideogram 4.6 Dev",
+                "Runs the gated BF16 image generation and multi-reference editing checkpoint.",
+                minimum: 64,
+                recommended: 128
+            )
+        ),
+        ManagedModelSpec(
+            id: Ideogram46Resources.mlx8BitModelID,
+            category: .image,
+            installShape: .directoryRoot,
+            hubFallback: HubFallbackConfig(
+                repoId: Ideogram46Resources.mlx8BitRepoID,
+                revision: Ideogram46Resources.mlx8BitRevision,
+                patterns: Ideogram46Resources.mlx8BitSnapshotPatterns
+            ),
+            upstreamRepoId: Ideogram46Resources.mlx8BitRepoID,
+            upstreamRevision: Ideogram46Resources.mlx8BitRevision,
+            usageRestriction: usageRestriction(
+                summary: "Ideogram 4.6 Dev weights are subject to the publisher's model agreement.",
+                license: "Ideogram 4.6 Non-Commercial Model Agreement",
+                sourceRepoId: Ideogram46Resources.repoID,
+                sourceRevision: Ideogram46Resources.revision,
+                licenseURL: Ideogram46Resources.licenseURL
+            ),
+            validationKind: .ideogram46,
+            runtimeAutoDownloadAllowed: false,
+            estimatedDownloadBytes: 26_910_790_946,
+            defaultCLICommands: ["image generate"],
+            manifestTemplate: .init(
+                engine: .ideogram4, family: .ideogram, tier: .latest, variant: .distilled,
+                precision: .int8, quantization: .init(bits: 8, groupSize: Ideogram46Resources.mlx8BitGroupSize, scheme: "affine"),
+                defaults: .init(steps: 12, cfg: 1), supports: [.txt2img, .img2img, .referenceEdit],
+                components: .init(
+                    tokenizer: .local(path: "tokenizer"),
+                    textEncoder: .local(path: "text_encoder"),
+                    transformer: .local(path: Ideogram46Resources.mlx8BitTransformer),
+                    vae: .local(path: "vae"),
+                    scheduler: .local(path: "scheduler")
+                )
+            ),
+            capability: .init(
+                "Ideogram 4.6 Dev MLX 8-bit",
+                "Runs a smaller affine 8-bit transformer with a BF16 text encoder and VAE.",
+                minimum: 48, recommended: 64
+            )
         ),
     ]
 

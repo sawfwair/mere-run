@@ -3,6 +3,8 @@ import MereRunContract
 import UniformTypeIdentifiers
 
 package enum StudioProductBoundary {
+    package static let aceMusicURL = URL(string: "https://acemusic.ai")!
+    package static let aceMusicLicenseURL = URL(string: "https://huggingface.co/ACE-Music/ACE-Music-V1-Flash/blob/main/LICENSE")!
     package static let dioramaURL = URL(string: "https://diorama.mere.run")!
 }
 
@@ -37,6 +39,8 @@ package enum CommandTemplateID: String, CaseIterable, Codable {
     case modelRepairManifests
     case modelOptimize
     case imageGenerate
+    case imageUpscale
+    case imageDecompose
     case imageTrainLoRA
     case imageValidate
     case imageDatasetDiscover
@@ -46,6 +50,7 @@ package enum CommandTemplateID: String, CaseIterable, Codable {
     case imageReconstruct3DTrellis2
     case imageReconstruct3DMultiview
     case visionImageTo3DIdol
+    case visionImageTo3DFLiTo
     case textChat
     case textCode
     case textEmbed
@@ -58,6 +63,10 @@ package enum CommandTemplateID: String, CaseIterable, Codable {
     case speechTranscribe
     case speechDiarize
     case speechDiarizeLive
+    case speechConverse
+    case speechRealtime
+    case speechDecide
+    case speechRoute
     case speechProfileList
     case speechProfileCreate
     case speechProfileDelete
@@ -65,10 +74,12 @@ package enum CommandTemplateID: String, CaseIterable, Codable {
     case visionEmbed
     case visionCaption
     case visionOCR
+    case visionVectorize
     case visionGround
     case visionSegment
     case visionTrack
     case visionTrackLive
+    case visionWatch
     case visionFaceDetect
     case visionFaceEmbed
     case visionFaceCompare
@@ -83,6 +94,10 @@ package enum CommandTemplateID: String, CaseIterable, Codable {
     case audioEdit
     case audioGenerate
     case musicGenerate
+    case musicAccompany
+    case musicACE
+    case musicACEServe
+    case musicACEExamples
     case musicAnalyze
     case musicTranscribe
     case musicSeparate
@@ -185,6 +200,8 @@ package enum CommandTemplateID: String, CaseIterable, Codable {
         case .modelRepairManifests: return "model.repair-manifests"
         case .modelOptimize: return "model.optimize"
         case .imageGenerate: return "image.generate"
+        case .imageUpscale: return "image.upscale"
+        case .imageDecompose: return "image.decompose"
         case .imageTrainLoRA: return "image.train-lora"
         case .imageValidate: return "image.validate"
         case .imageDatasetDiscover: return "image.dataset.discover"
@@ -194,6 +211,7 @@ package enum CommandTemplateID: String, CaseIterable, Codable {
         case .imageReconstruct3DTrellis2: return "image.reconstruct-3d-trellis2"
         case .imageReconstruct3DMultiview: return "image.reconstruct-3d-multiview"
         case .visionImageTo3DIdol: return "vision.image-to-3d-idol"
+        case .visionImageTo3DFLiTo: return "vision.image-to-3d-flito"
         case .textChat: return "text.chat"
         case .textCode: return "text.code"
         case .textEmbed: return "text.embed"
@@ -206,6 +224,10 @@ package enum CommandTemplateID: String, CaseIterable, Codable {
         case .speechTranscribe: return "speech.transcribe"
         case .speechDiarize: return "speech.diarize"
         case .speechDiarizeLive: return "speech.diarize-live"
+        case .speechConverse: return "speech.converse"
+        case .speechRealtime: return "speech.realtime"
+        case .speechDecide: return "speech.decide"
+        case .speechRoute: return "speech.route"
         case .speechProfileList: return "speech.profile.list"
         case .speechProfileCreate: return "speech.profile.create"
         case .speechProfileDelete: return "speech.profile.delete"
@@ -213,10 +235,12 @@ package enum CommandTemplateID: String, CaseIterable, Codable {
         case .visionEmbed: return "vision.embed"
         case .visionCaption: return "vision.caption"
         case .visionOCR: return "vision.ocr"
+        case .visionVectorize: return "vision.vectorize"
         case .visionGround: return "vision.ground"
         case .visionSegment: return "vision.segment"
         case .visionTrack: return "vision.track"
         case .visionTrackLive: return "vision.track-live"
+        case .visionWatch: return "vision.watch"
         case .visionFaceDetect: return "vision.face.detect"
         case .visionFaceEmbed: return "vision.face.embed"
         case .visionFaceCompare: return "vision.face.compare"
@@ -231,6 +255,10 @@ package enum CommandTemplateID: String, CaseIterable, Codable {
         case .audioEdit: return "audio.edit"
         case .audioGenerate: return "audio.generate"
         case .musicGenerate: return "music.generate"
+        case .musicAccompany: return "music.accompany"
+        case .musicACE: return "music.ace"
+        case .musicACEServe: return "music.ace-serve"
+        case .musicACEExamples: return "music.ace-examples"
         case .musicAnalyze: return "music.analyze"
         case .musicTranscribe: return "music.transcribe"
         case .musicSeparate: return "music.separate"
@@ -406,6 +434,8 @@ package enum CommandOutputKind: Equatable {
     case none
     case file(String)
     case directory
+    /// The command publishes this directory and requires the destination to be absent at launch.
+    case newDirectory
 
     package var isFile: Bool {
         if case .file = self { return true }
@@ -445,7 +475,7 @@ package enum StudioChatDefaults {
         if normalized.isEmpty { return true }
         var replaceable: Set<String> = [
             fallbackModelID,
-            "text-chat-q36-nano",
+            "text-chat-qwen36-35b-a3b-optiq-4bit",
             "text-chat-bonsai-27b-1bit",
             "text-chat-bonsai-27b-2bit",
             "text-chat-gemma4",
@@ -482,7 +512,7 @@ package enum StudioCodeDefaults {
         var replaceable: Set<String> = [
             fallbackModelID,
             "text-agent-qwen35-9b",
-            "text-code-qwen3",
+            "text-code-qwen3-coder-next-q4-k-m",
         ]
         if let oldRecommendation, !oldRecommendation.isBlank {
             replaceable.insert(oldRecommendation)
@@ -505,6 +535,8 @@ package struct CommandDraft: Equatable, Codable {
     package var imageMaskPath: String?
     package var imageOutpaint: String?
     package var imageMaskFeather: Int?
+    package var imageUpscaleScale: Int?
+    package var imageUpscaleCreativity: Int?
     package var outputPath = ""
     package var width = 1024
     package var height = 1024
@@ -616,6 +648,8 @@ package struct CommandDraft: Equatable, Codable {
     package var idolGuidance: Double?
     package var idolTimeShift: Double?
     package var idolGaussianCount: Int?
+    package var flitoFormat: String?
+    package var flitoMesh: Bool?
     package var durationSeconds = 10.0
     // Music production workspace. Empty strings intentionally mean "let the CLI quality
     // preset choose" for optional numeric overrides.
@@ -884,6 +918,7 @@ package struct CommandDraft: Equatable, Codable {
     /// LTX runtime LoRAs as `PATH[=STRENGTH]`, one per line or comma-separated, and
     /// `--enhance-prompt`. Optional preserves older Library rows.
     package var videoLoRAs: String?
+    package var videoDirection: StudioVideoDirection?
     package var videoEnhancePrompt: Bool?
     package var modelRoot = ""
     package var referenceMaskPath = ""
@@ -914,6 +949,7 @@ package struct CommandDraft: Equatable, Codable {
     package var refAudioPath = ""
     package var refText = ""
     package var speechCFGScale: Double?
+    package var speechMaxNewTokens: Int?
     package var saveProfileName = ""
     /// A CustomVoice named speaker (`--speaker`), style mode only. Optional preserves decoding of
     /// Library rows created before speakers were exposed.
@@ -939,6 +975,7 @@ package struct CommandDraft: Equatable, Codable {
     package var speechInstruction: String?
     package var speechDraftModel: String?
     package var speechPackedWeights: String?
+    package var cohereTranscriptMode: String?
     // Vision chat (vision-capable chat models) and the agentic tool loop for `text chat`.
     package var imagePath = ""
     /// The audio and video an omni chat turn carries (`--audio`, `--video`). Optional so Library
@@ -1003,16 +1040,16 @@ package struct CommandDraft: Equatable, Codable {
     package var openWebUIHost = "127.0.0.1"
     package var openWebUIPort = 3_000
     package var openWebUIContainerName = "open-webui-mere-run"
-    package var openWebUIVolumeName = "open-webui-mere-run"
+    package var openWebUIVolumeName = "open-webui-mere-run-auth"
     package var openWebUIImage = "ghcr.io/open-webui/open-webui:main"
     package var openWebUIVisionModel = "vision-chat-gemma4-12b"
     package var openWebUIEmbeddingModel = "text-embed-qwen3-0.6b"
-    package var openWebUIImageModel = "image-zimage-nano"
-    package var openWebUITTSModel = "speech-tts-qwen3-nano"
-    package var openWebUISTTModel = "speech-asr-parakeet"
+    package var openWebUIImageModel = "image-zimage-turbo-4bit"
+    package var openWebUITTSModel = "speech-tts-qwen3-1.7b-voicedesign"
+    package var openWebUISTTModel = "speech-asr-parakeet-tdt-0.6b-v3"
     package var openWebUITTSFormat = "wav"
-    package var openWebUIAdminEmail = "admin@localhost"
-    package var openWebUIAdminPassword = "admin"
+    package var openWebUIAdminEmail = "admin@example.com"
+    package var openWebUIAdminPassword = ""
     package var openWebUIWaitSeconds = 180
     package var openWebUIPull = false
     package var openWebUISkipServer = false
@@ -1129,6 +1166,7 @@ package struct CommandTemplate: Identifiable, Equatable {
             && id != .custom
             && id != .musicRealtime
             && id != .visionEmbed
+            && id != .imageDecompose
             && id != .visionSegment
             && id != .visionTrack
             && draft.prompt.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
@@ -1141,6 +1179,7 @@ package struct CommandTemplate: Identifiable, Equatable {
             .imageTrainLoRA,
             .videoGenerate,
             .musicTranscribe,
+            .musicAccompany,
             .visionEmbed,
             .visionFaceBatch
         ]
@@ -1248,6 +1287,8 @@ extension CommandTemplate {
     package var libraryMode: StudioMode {
         switch id {
         case .imageGenerate,
+             .imageUpscale,
+             .imageDecompose,
              .imageTrainLoRA,
              .imageValidate,
              .imageDatasetDiscover,
@@ -1256,7 +1297,7 @@ extension CommandTemplate {
              .imageReconstruct3D,
              .imageReconstruct3DTrellis2,
              .imageReconstruct3DMultiview,
-             .visionImageTo3DIdol:
+             .visionImageTo3DIdol, .visionImageTo3DFLiTo:
             return .createImage
 
         case .textChat, .textEmbed, .textAnonymize, .textDecide, .textClassify, .textExtract, .textTrainLoRA:
@@ -1271,7 +1312,7 @@ extension CommandTemplate {
             return .speak
         case .speechTranscribe, .speechDiarize, .speechDiarizeLive:
             return .listen
-        case .speechListen:
+        case .speechListen, .speechConverse, .speechRealtime, .speechDecide, .speechRoute:
             return .listen
         case .audioEnhance, .audioEdit, .audioGenerate:
             return .listen
@@ -1285,9 +1326,11 @@ extension CommandTemplate {
         case .visionTrack, .visionTrackLive:
             return .track
         case .visionInspect,
+             .visionWatch,
              .visionEmbed,
              .visionCaption,
              .visionOCR,
+             .visionVectorize,
              .visionFaceDetect,
              .visionFaceEmbed,
              .visionFaceCompare,
@@ -1305,12 +1348,16 @@ extension CommandTemplate {
             return .readImage
 
         case .musicGenerate,
+             .musicAccompany,
+             .musicACE,
+             .musicACEExamples,
              .musicAnalyze,
              .musicTranscribe,
              .musicSeparate,
              .musicRealtime,
              .musicTrainAdapter,
              .musicServe,
+             .musicACEServe,
              .musicYue2Plan,
              .musicYue2Semantic,
              .musicYue2Synthesize,
@@ -1416,7 +1463,7 @@ package enum CommandLaunchEnvironment {
     /// there travels the same way one typed anywhere else in the app does.
     package static func secretFlags(for templateID: CommandTemplateID) -> [String: WritableKeyPath<CommandDraft, String>] {
         switch templateID {
-        case .apiServe, .musicServe, .musicYue2Serve, .worldServe, .visionServe, .statusSnapshot:
+        case .apiServe, .musicServe, .musicYue2Serve, .musicACEServe, .worldServe, .visionServe, .statusSnapshot:
             return ["--api-key": \.apiKey]
         case .openWebui:
             return ["--api-key": \.apiKey, "--admin-password": \.openWebUIAdminPassword]
@@ -1426,10 +1473,14 @@ package enum CommandLaunchEnvironment {
     }
 
     package static func overrides(templateID: CommandTemplateID, draft: CommandDraft) -> [String: String] {
+        if templateID == .speechConverse {
+            return [HaruConversationEvent.environmentKey: "1", HaruConversationEvent.inputTranscriptionEnvironmentKey: "1"]
+        }
         guard templateID == .apiServe
             || templateID == .openWebui
             || templateID == .musicServe
             || templateID == .musicYue2Serve
+            || templateID == .musicACEServe
             || templateID == .worldServe
             || templateID == .visionServe
             || templateID == .statusSnapshot else { return [:] }
@@ -1440,8 +1491,7 @@ package enum CommandLaunchEnvironment {
         }
         if templateID == .openWebui {
             let adminPassword = draft.openWebUIAdminPassword
-                .trimmingCharacters(in: .whitespacesAndNewlines)
-            if !adminPassword.isEmpty {
+            if !adminPassword.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
                 overrides[openWebUIAdminPasswordEnvironmentKey] = adminPassword
             }
         }

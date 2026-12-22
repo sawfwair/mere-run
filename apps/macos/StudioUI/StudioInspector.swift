@@ -38,7 +38,7 @@ struct StudioInspector: View {
     static let width = StudioLayoutPolicy.inspectorWidth
 
     private var operations: [StudioOperationSelection] {
-        StudioOperationSelection.prompt(mode, draft: $draft, source: scopeSource, capabilities: controller.modelCapabilitiesByID)
+        StudioOperationSelection.prompt(mode, draft: $draft, source: scopeSource, capabilities: controller.blockedModelsByID)
     }
 
     private var sections: [StudioContractSection] {

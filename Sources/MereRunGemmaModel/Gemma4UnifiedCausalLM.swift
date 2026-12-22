@@ -205,7 +205,7 @@ public final class Gemma4UnifiedCausalLM: Module, Gemma4CausalModel, @unchecked 
         makeAttentionCache(quantization: quantization)
     }
 
-    private func applyFinalSoftcap(_ logits: MLXArray) -> MLXArray {
+    func applyFinalSoftcap(_ logits: MLXArray) -> MLXArray {
         guard let finalLogitSoftcapping else { return logits }
         let softcap = MLXArray(finalLogitSoftcapping).asType(logits.dtype)
         return tanh(logits / softcap) * softcap

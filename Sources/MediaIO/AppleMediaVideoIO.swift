@@ -17,14 +17,17 @@ enum AppleMediaVideoIO {
         height: Int,
         frameCount: Int,
         fps: Double,
-        to outputURL: URL
+        to outputURL: URL,
+        forPassthrough: Bool = false
     ) throws {
         try writeMP4(
             width: width,
             height: height,
             frameCount: frameCount,
             fps: fps,
-            to: outputURL
+            to: outputURL,
+            useBT709: true,
+            forPassthrough: forPassthrough
         ) { frameIndex, destination, bytesPerRow in
             let frame = try frameProvider(frameIndex)
             let frameStride = width * height * 4
@@ -87,6 +90,8 @@ enum AppleMediaVideoIO {
         to outputURL: URL,
         fileType: AVFileType = .mp4,
         codec: AVVideoCodecType = .h264,
+        useBT709: Bool = false,
+        forPassthrough: Bool = false,
         fillFrame: (_ frameIndex: Int, _ destination: UnsafeMutablePointer<UInt8>, _ bytesPerRow: Int) throws -> Void
     ) throws {
         guard width > 0, height > 0, frameCount > 0 else {
@@ -108,9 +113,22 @@ enum AppleMediaVideoIO {
             AVVideoWidthKey: width,
             AVVideoHeightKey: height,
         ]
+        if useBT709 {
+            settings[AVVideoColorPropertiesKey] = [
+                AVVideoColorPrimariesKey: AVVideoColorPrimaries_ITU_R_709_2,
+                AVVideoTransferFunctionKey: AVVideoTransferFunction_ITU_R_709_2,
+                AVVideoYCbCrMatrixKey: AVVideoYCbCrMatrix_ITU_R_709_2,
+            ]
+        }
         var compressionProperties: AppleVideoSettings = [
             AVVideoExpectedSourceFrameRateKey: integerFPS,
         ]
+        if forPassthrough {
+            // The passthrough exporter adds reorder delay to the final video
+            // sample. Keep this intermediate on the exact presentation clock.
+            writer.movieTimeScale = frameRate.timeScale
+            compressionProperties[AVVideoAllowFrameReorderingKey] = false
+        }
         if codec == .h264 {
             compressionProperties.merge([
                 AVVideoAverageBitRateKey: max(1_000_000, width * height * integerFPS * 4),
@@ -216,6 +234,44 @@ enum AppleMediaVideoIO {
         )
         compositionVideoTrack.preferredTransform = videoTrack.preferredTransform
         try exportComposition(composition, outputURL: outputURL, videoComposition: nil, audioMix: nil)
+    }
+
+    static func muxCopyingAudio(videoURL: URL, audioURL: URL, outputURL: URL) async throws {
+        let options = [AVURLAssetPreferPreciseDurationAndTimingKey: true]
+        let videoAsset = AVURLAsset(url: videoURL, options: options)
+        let audioAsset = AVURLAsset(url: audioURL, options: options)
+        guard let video = try await videoAsset.loadTracks(withMediaType: .video).first else {
+            throw MediaIOError.videoOperationFailed("Video track is missing from the rendered movie.")
+        }
+        guard let audio = try await audioAsset.loadTracks(withMediaType: .audio).first else {
+            throw MediaIOError.videoOperationFailed("Audio track is missing from the source movie.")
+        }
+        let (videoRange, videoScale, transform) = try await video.load(.timeRange, .naturalTimeScale, .preferredTransform)
+        let (audioRange, audioScale) = try await audio.load(.timeRange, .naturalTimeScale)
+        let composition = AVMutableComposition()
+        guard let picture = composition.addMutableTrack(withMediaType: .video, preferredTrackID: kCMPersistentTrackID_Invalid),
+              let sound = composition.addMutableTrack(withMediaType: .audio, preferredTrackID: kCMPersistentTrackID_Invalid) else {
+            throw MediaIOError.videoOperationFailed("Could not create composition tracks.")
+        }
+        // The passthrough exporter uses the video timescale for the movie edit list.
+        // CMTimeAdd picks the least common multiple so a delayed audio start stays sample-accurate.
+        let videoTick = CMTime(value: 1, timescale: videoScale)
+        let audioTick = CMTime(value: 1, timescale: audioScale)
+        picture.naturalTimeScale = CMTimeAdd(videoTick, audioTick).timescale
+        picture.preferredTransform = transform
+        sound.naturalTimeScale = audioScale
+        try picture.insertTimeRange(videoRange, of: video, at: videoRange.start)
+        try sound.insertTimeRange(audioRange, of: audio, at: audioRange.start)
+
+        guard let export = AVAssetExportSession(asset: composition, presetName: AVAssetExportPresetPassthrough) else {
+            throw MediaIOError.videoOperationFailed("Could not create a passthrough export session.")
+        }
+        let type: AVFileType = outputURL.pathExtension.lowercased() == "mov" ? .mov : .mp4
+        try await export.export(to: outputURL, as: type)
+        let result = AVURLAsset(url: outputURL)
+        guard try await !result.loadTracks(withMediaType: .audio).isEmpty else {
+            throw MediaIOError.videoOperationFailed("The exported movie has no audio track.")
+        }
     }
 
     static func extractFrames(

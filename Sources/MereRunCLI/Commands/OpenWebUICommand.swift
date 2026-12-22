@@ -26,8 +26,8 @@ struct OpenWebUIQuickstart: AsyncParsableCommand {
         abstract: "Start mere.run, run the official Open WebUI Docker image, and configure the connection."
     )
 
-    @Option(name: [.long], help: "Host for the local mere.run API server.")
-    var host: String = "0.0.0.0"
+    @Option(name: [.long], help: "API bind address. Non-loopback binds require MERERUN_API_KEY.")
+    var host: String = "127.0.0.1"
 
     @Option(name: [.long], help: "Port for the local mere.run API server.")
     var port: Int = 8080
@@ -35,7 +35,7 @@ struct OpenWebUIQuickstart: AsyncParsableCommand {
     @Option(name: [.long], help: "Serving engine for the text model. Defaults to the managed model's API engine.")
     var engine: APIEngine?
 
-    @Option(name: [.long], help: "Open WebUI host bind and browser host.")
+    @Option(name: [.long], help: "Loopback address for the Open WebUI browser and admin API.")
     var webuiHost: String = "127.0.0.1"
 
     @Option(name: [.long], help: "Open WebUI host port.")
@@ -45,12 +45,12 @@ struct OpenWebUIQuickstart: AsyncParsableCommand {
     var containerName: String = "open-webui-mere-run"
 
     @Option(name: [.long], help: "Open WebUI Docker volume name.")
-    var volumeName: String = "open-webui-mere-run"
+    var volumeName: String = "open-webui-mere-run-auth"
 
     @Option(name: [.long], help: "Open WebUI Docker image.")
     var image: String = "ghcr.io/open-webui/open-webui:main"
 
-    @Option(name: [.long], help: "Bearer API key for the local mere.run API. Defaults to MERERUN_API_KEY or change-me.")
+    @Option(name: [.long], help: "Prefer MERERUN_API_KEY. A new local API and WebUI pair gets a random key if unset.")
     var apiKey: String?
 
     @Option(name: [.long], help: "Installed text chat model to expose as Open WebUI's default chat model.")
@@ -74,12 +74,12 @@ struct OpenWebUIQuickstart: AsyncParsableCommand {
     @Option(name: [.long], help: "OpenAI speech response format for Open WebUI TTS.")
     var ttsFormat: String = "wav"
 
-    @Option(name: [.long], help: "Open WebUI no-auth signin email used while configuring the fresh container.")
-    var adminEmail: String = "admin@localhost"
+    @Option(name: [.long], help: "Admin email for first startup and sign-in.")
+    var adminEmail: String = "admin@example.com"
 
     @Option(
         name: [.long],
-        help: "Open WebUI no-auth signin password. Defaults to MERERUN_OPEN_WEBUI_ADMIN_PASSWORD or admin."
+        help: "Admin password for startup and sign-in. Prefer MERERUN_OPEN_WEBUI_ADMIN_PASSWORD over a command-line value."
     )
     var adminPassword: String?
 
@@ -107,29 +107,34 @@ struct OpenWebUIQuickstart: AsyncParsableCommand {
     @Flag(name: [.long], help: "Remove any existing Open WebUI container and volume before starting Docker.")
     var reset: Bool = false
 
-    @Flag(name: [.long], help: "Print the planned commands without starting anything.")
+    @Flag(name: [.long], help: "Preview the commands without reading or printing credentials or starting services.")
     var dryRun: Bool = false
 
     @Flag(name: [.short, .long], help: "Suppress model pull progress output.")
     var quiet: Bool = false
 
     func run() async throws {
-        let resolvedKey = Self.resolvedAPIKey(explicit: apiKey)
         if dryRun {
-            print(try makePlan(apiKey: resolvedKey).render())
+            print(try makePlan().render())
             return
         }
 
+        // Validate credentials before downloads, starting the server or resetting Docker data.
+        let credentials = try credentials()
         if pull {
             try await pullConfiguredModels()
         }
 
-        let serverProcess: Process?
+        var serverProcess: Process?
+        defer {
+            if let serverProcess, serverProcess.isRunning {
+                serverProcess.terminate()
+            }
+        }
         if skipServer {
-            serverProcess = nil
             CLIStderr.write("[open-webui] Using existing mere.run API at \(localAPIBaseURL.absoluteString)\n")
         } else {
-            let started = try startAPIServer(apiKey: resolvedKey)
+            let started = try startAPIServer(credentials: credentials)
             serverProcess = started.process
             CLIStderr.write("[open-webui] Loading \(textModel). Server log: \(started.logURL.path)\n")
             try await waitForHTTP200(
@@ -138,25 +143,20 @@ struct OpenWebUIQuickstart: AsyncParsableCommand {
                 label: "mere.run API"
             )
         }
-        defer {
-            if let serverProcess, serverProcess.isRunning {
-                serverProcess.terminate()
-            }
-        }
 
         if skipDocker {
             CLIStderr.write("[open-webui] Using existing Open WebUI at \(openWebUIBaseURL.absoluteString)\n")
         } else {
-            try startDockerContainer(apiKey: resolvedKey)
+            try startDockerContainer(credentials: credentials)
         }
 
-        if !skipConfigure {
+        if !skipConfigure, let password = credentials.adminPassword {
             try await waitForHTTP200(
                 url: openWebUIHealthURL,
                 timeoutSeconds: waitSeconds,
                 label: "Open WebUI"
             )
-            let configuredModels = try await configureOpenWebUI(apiKey: resolvedKey)
+            let configuredModels = try await configureOpenWebUI(apiKey: credentials.apiKey, adminPassword: password)
             CLIStderr.write("[open-webui] Configured chat models: \(configuredModels.joined(separator: ", "))\n")
         }
 
@@ -165,43 +165,18 @@ struct OpenWebUIQuickstart: AsyncParsableCommand {
         print("Chat models: \(textModel), \(visionModel)")
         print("RAG embeddings: \(embeddingModel)")
         print("Image/TTS/STT: \(imageModel), \(ttsModel), \(sttModel)")
-        if serverProcess == nil {
-            return
+        if let serverProcess {
+            print("Press Ctrl+C to stop the local mere.run API server.")
+            serverProcess.waitUntilExit()
         }
-        print("Press Ctrl+C to stop the local mere.run API server.")
-        waitForServerProcess()
     }
 
-    static func resolvedAPIKey(explicit: String?, environment: [String: String] = ProcessInfo.processInfo.environment) -> String {
-        if let explicit = normalized(explicit) {
-            return explicit
-        }
-        if let fromEnvironment = normalized(environment["MERERUN_API_KEY"]) {
-            return fromEnvironment
-        }
-        return "change-me"
-    }
-
-    static func resolvedAdminPassword(
-        explicit: String?,
-        environment: [String: String] = ProcessInfo.processInfo.environment
-    ) -> String {
-        if let explicit = normalized(explicit) {
-            return explicit
-        }
-        if let fromEnvironment = normalized(environment[adminPasswordEnvironmentKey]) {
-            return fromEnvironment
-        }
-        return "admin"
-    }
-
-    func makePlan(apiKey: String) throws -> OpenWebUIQuickstartPlan {
-        let engine = try resolvedEngine()
-        return OpenWebUIQuickstartPlan(
-            apiKey: apiKey,
-            apiServeCommand: apiServeDisplayCommand(engine: engine, apiKey: "$MERERUN_API_KEY"),
-            dockerCommand: dockerDisplayCommand(apiKey: "$MERERUN_API_KEY"),
-            configureCommand: CLICommandDisplay.command(
+    // A plan contains public options and environment variable names only.
+    func makePlan() throws -> OpenWebUIQuickstartPlan {
+        OpenWebUIQuickstartPlan(
+            apiServeCommand: skipServer ? nil : try apiServeDisplayCommand(engine: resolvedEngine()),
+            dockerCommand: skipDocker ? nil : dockerDisplayCommand(),
+            configureCommand: skipConfigure ? nil : CLICommandDisplay.command(
                 [
                     "open-webui quickstart",
                     "--skip-server",
@@ -210,9 +185,9 @@ struct OpenWebUIQuickstart: AsyncParsableCommand {
                     "--port \(port)",
                     "--webui-host \(ShellQuote.quote(webuiHost))",
                     "--webui-port \(webuiPort)",
+                    "--admin-email \(ShellQuote.quote(adminEmail))",
                     "--text-model \(ShellQuote.quote(textModel))",
                     "--vision-model \(ShellQuote.quote(visionModel))",
-                    "--api-key \"$MERERUN_API_KEY\"",
                 ].joined(separator: " ")
             )
         )
@@ -230,28 +205,12 @@ struct OpenWebUIQuickstart: AsyncParsableCommand {
         URL(string: "http://\(serverHealthHost):\(port)/health")!
     }
 
-    private var serverHealthHost: String {
-        let normalizedHost = host.trimmingCharacters(in: .whitespacesAndNewlines)
-        if normalizedHost == "0.0.0.0" || normalizedHost == "::" {
-            return "127.0.0.1"
-        }
-        return normalizedHost.isEmpty ? "127.0.0.1" : normalizedHost
-    }
-
     private var openWebUIBaseURL: URL {
-        URL(string: "http://\(browserHost):\(webuiPort)")!
+        URL(string: "http://\(webuiAddress):\(webuiPort)")!
     }
 
     private var openWebUIHealthURL: URL {
         openWebUIBaseURL.appendingPathComponent("health")
-    }
-
-    private var browserHost: String {
-        let normalizedHost = webuiHost.trimmingCharacters(in: .whitespacesAndNewlines)
-        if normalizedHost == "0.0.0.0" || normalizedHost == "::" {
-            return "127.0.0.1"
-        }
-        return normalizedHost.isEmpty ? "127.0.0.1" : normalizedHost
     }
 
     private func resolvedEngine() throws -> APIEngine {
@@ -352,25 +311,13 @@ struct OpenWebUIQuickstart: AsyncParsableCommand {
         """
     }
 
-    private func startAPIServer(apiKey: String) throws -> (process: Process, logURL: URL) {
+    private func startAPIServer(credentials: OpenWebUICredentials) throws -> (process: Process, logURL: URL) {
         let engine = try resolvedEngine()
         let log = try AgentServerLog.makeLogHandle(prefix: "open-webui-api-server")
         let process = Process()
         process.executableURL = CurrentExecutable.url()
-        process.arguments = [
-            "api",
-            "serve",
-            "--engine",
-            engine.rawValue,
-            "--model",
-            textModel,
-            "--host",
-            host,
-            "--port",
-            String(port),
-            "--api-key",
-            apiKey,
-        ]
+        process.arguments = apiServeArguments(engine: engine)
+        process.environment = credentials.serverEnvironment()
         process.standardInput = AgentServerLog.nullInputHandle()
         process.standardOutput = log.handle
         process.standardError = log.handle
@@ -379,64 +326,55 @@ struct OpenWebUIQuickstart: AsyncParsableCommand {
         return (process, log.url)
     }
 
-    private func startDockerContainer(apiKey: String) throws {
+    private func startDockerContainer(credentials: OpenWebUICredentials) throws {
         _ = try runDocker(["--version"])
         if reset {
             _ = try? runDocker(["rm", "-f", containerName])
             _ = try? runDocker(["volume", "rm", volumeName])
         } else if try dockerContainerExists() {
             throw ValidationError(
-                "Docker container \(containerName) already exists. Pass --reset to recreate it or --skip-docker to reuse it."
+                "Docker container \(containerName) already exists. Use --skip-docker with its credentials or choose "
+                    + "a different --container-name. The --reset option deletes the container and selected volume."
             )
         }
-        let result = try runDocker(dockerRunArguments(apiKey: apiKey))
-        CLIStderr.write("[open-webui] Open WebUI container: \(result.stdout.trimmingCharacters(in: .whitespacesAndNewlines))\n")
+        _ = try runDocker(dockerRunArguments(), environment: credentials.dockerEnvironment())
         CLIStderr.write("[open-webui] Starting at \(openWebUIBaseURL.absoluteString)\n")
     }
 
     private func dockerContainerExists() throws -> Bool {
         let result = try runDocker(["ps", "-a", "--format", "{{.Names}}"])
-        return result.stdout
+        return result
             .split(whereSeparator: \.isNewline)
             .contains { $0 == containerName }
     }
 
-    private func dockerRunArguments(apiKey: String) -> [String] {
-        [
-            "run",
-            "-d",
-            "--name",
-            containerName,
-            "--restart",
-            "unless-stopped",
-            "-p",
-            "\(webuiHost):\(webuiPort):8080",
-            "--add-host=host.docker.internal:host-gateway",
-        ] + dockerEnvironmentArguments(apiKey: apiKey)
-            + [
-                "-v",
-                "\(volumeName):/app/backend/data",
-                image,
-            ]
+    func dockerRunArguments() -> [String] {
+        var arguments = [
+            "run", "-d", "--name", containerName, "--restart", "unless-stopped",
+            "-p", "\(webuiAddress):\(webuiPort):8080",
+        ]
+        // Docker Desktop and Colima provide their own route back to the Mac.
+        #if os(Linux)
+        arguments.append("--add-host=host.docker.internal:host-gateway")
+        #endif
+        for setting in dockerSettings {
+            arguments += ["-e", "\(setting.name)=\(setting.value)"]
+        }
+        for name in OpenWebUICredentials.dockerAPIKeyNames + [OpenWebUICredentials.dockerPasswordName] {
+            arguments += ["-e", name]
+        }
+        return arguments + ["-v", "\(volumeName):/app/backend/data", image]
     }
 
-    private func dockerEnvironmentArguments(apiKey: String) -> [String] {
-        dockerEnvironment(apiKey: apiKey)
-            .flatMap { ["-e", "\($0.name)=\($0.value)"] }
-    }
-
-    private func dockerEnvironment(apiKey: String) -> [OpenWebUIEnvironmentValue] {
+    private var dockerSettings: [OpenWebUIEnvironmentValue] {
         [
             OpenWebUIEnvironmentValue("OPENAI_API_BASE_URL", dockerAPIBaseURL.absoluteString),
             OpenWebUIEnvironmentValue("OPENAI_API_BASE_URLS", dockerAPIBaseURL.absoluteString),
-            OpenWebUIEnvironmentValue("OPENAI_API_KEY", apiKey),
-            OpenWebUIEnvironmentValue("OPENAI_API_KEYS", apiKey),
             OpenWebUIEnvironmentValue("DEFAULT_MODELS", textModel),
             OpenWebUIEnvironmentValue("DEFAULT_MODEL_PARAMS", OpenWebUIModelParams.defaultJSONString),
             OpenWebUIEnvironmentValue("DEFAULT_MODEL_METADATA", OpenWebUIModelMetadata.defaultJSONString),
             OpenWebUIEnvironmentValue("RAG_EMBEDDING_ENGINE", "openai"),
             OpenWebUIEnvironmentValue("RAG_OPENAI_API_BASE_URL", dockerAPIBaseURL.absoluteString),
-            OpenWebUIEnvironmentValue("RAG_OPENAI_API_KEY", apiKey),
             OpenWebUIEnvironmentValue("RAG_EMBEDDING_MODEL", embeddingModel),
             OpenWebUIEnvironmentValue("ENABLE_IMAGE_GENERATION", "True"),
             OpenWebUIEnvironmentValue("ENABLE_IMAGE_EDIT", "False"),
@@ -447,30 +385,30 @@ struct OpenWebUIQuickstart: AsyncParsableCommand {
             OpenWebUIEnvironmentValue("IMAGE_EDIT_MODEL", "qwen-image-edit"),
             OpenWebUIEnvironmentValue("IMAGE_EDIT_SIZE", "1024x1024"),
             OpenWebUIEnvironmentValue("IMAGES_OPENAI_API_BASE_URL", dockerAPIBaseURL.absoluteString),
-            OpenWebUIEnvironmentValue("IMAGES_OPENAI_API_KEY", apiKey),
             OpenWebUIEnvironmentValue("IMAGES_EDIT_OPENAI_API_BASE_URL", dockerAPIBaseURL.absoluteString),
-            OpenWebUIEnvironmentValue("IMAGES_EDIT_OPENAI_API_KEY", apiKey),
             OpenWebUIEnvironmentValue("AUDIO_TTS_ENGINE", "openai"),
             OpenWebUIEnvironmentValue("AUDIO_TTS_MODEL", ttsModel),
             OpenWebUIEnvironmentValue("AUDIO_TTS_VOICE", "nova"),
             OpenWebUIEnvironmentValue("AUDIO_TTS_OPENAI_API_BASE_URL", dockerAPIBaseURL.absoluteString),
-            OpenWebUIEnvironmentValue("AUDIO_TTS_OPENAI_API_KEY", apiKey),
             OpenWebUIEnvironmentValue("AUDIO_TTS_OPENAI_PARAMS", "{\"response_format\":\"\(ttsFormat)\"}"),
             OpenWebUIEnvironmentValue("AUDIO_STT_ENGINE", "openai"),
             OpenWebUIEnvironmentValue("AUDIO_STT_MODEL", sttModel),
             OpenWebUIEnvironmentValue("AUDIO_STT_OPENAI_API_BASE_URL", dockerAPIBaseURL.absoluteString),
-            OpenWebUIEnvironmentValue("AUDIO_STT_OPENAI_API_KEY", apiKey),
             OpenWebUIEnvironmentValue("ENABLE_PERSISTENT_CONFIG", "False"),
-            OpenWebUIEnvironmentValue("WEBUI_AUTH", "False"),
+            OpenWebUIEnvironmentValue("WEBUI_AUTH", "True"),
+            OpenWebUIEnvironmentValue("ENABLE_SIGNUP", "False"),
+            OpenWebUIEnvironmentValue("WEBUI_ADMIN_EMAIL", adminEmail),
         ]
     }
 
-    private func configureOpenWebUI(apiKey: String) async throws -> [String] {
+    private func configureOpenWebUI(apiKey: String, adminPassword: String) async throws -> [String] {
+        let config: OpenWebUIServerConfig = try await getOpenWebUIJSON(path: "/api/config", token: nil)
+        try config.requireAuthentication()
         let availableModelIDs = try await fetchMereRunModelIDs(apiKey: apiKey)
         let requestedChatModels = uniqueModelIDs([textModel, visionModel])
         let selectedChatModels = requestedChatModels.filter { availableModelIDs.contains($0) }
         let chatModels = selectedChatModels.isEmpty ? requestedChatModels : selectedChatModels
-        let token = try await fetchOpenWebUIToken()
+        let token = try await fetchOpenWebUIToken(password: adminPassword)
         try await postOpenWebUIJSON(
             path: "/openai/config/update",
             token: token,
@@ -517,11 +455,8 @@ struct OpenWebUIQuickstart: AsyncParsableCommand {
         return Set(payload.data.map(\.id))
     }
 
-    private func fetchOpenWebUIToken() async throws -> String {
-        let payload = OpenWebUIAuthSigninRequest(
-            email: adminEmail,
-            password: Self.resolvedAdminPassword(explicit: adminPassword)
-        )
+    private func fetchOpenWebUIToken(password: String) async throws -> String {
+        let payload = OpenWebUIAuthSigninRequest(email: adminEmail, password: password)
         let response: OpenWebUIAuthSigninResponse = try await postOpenWebUIJSON(
             path: "/api/v1/auths/signin",
             token: nil,
@@ -559,10 +494,12 @@ struct OpenWebUIQuickstart: AsyncParsableCommand {
         return try JSONDecoder().decode(Response.self, from: data)
     }
 
-    private func getOpenWebUIJSON<Response: Decodable>(path: String, token: String) async throws -> Response {
+    private func getOpenWebUIJSON<Response: Decodable>(path: String, token: String?) async throws -> Response {
         let url = try joinedURL(base: openWebUIBaseURL, path: path)
         var request = URLRequest(url: url)
-        request.addValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
+        if let token {
+            request.addValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
+        }
         let data = try await send(request: request, label: "Open WebUI \(path)")
         return try JSONDecoder().decode(Response.self, from: data)
     }
@@ -572,7 +509,7 @@ struct OpenWebUIQuickstart: AsyncParsableCommand {
         while Date() < deadline {
             var request = URLRequest(url: url)
             request.timeoutInterval = 5
-            if let (_, response) = try? await URLSession.shared.data(for: request),
+            if let (_, response) = try? await OpenWebUIHTTP.session.data(for: request),
                let http = response as? HTTPURLResponse,
                http.statusCode == 200 {
                 return
@@ -583,13 +520,13 @@ struct OpenWebUIQuickstart: AsyncParsableCommand {
     }
 
     private func send(request: URLRequest, label: String) async throws -> Data {
-        let (data, response) = try await URLSession.shared.data(for: request)
+        let (data, response) = try await OpenWebUIHTTP.session.data(for: request)
         guard let http = response as? HTTPURLResponse else {
             throw ValidationError("\(label) returned a non-HTTP response.")
         }
         guard (200..<300).contains(http.statusCode) else {
-            let text = String(data: data.prefix(500), encoding: .utf8) ?? ""
-            throw ValidationError("\(label) returned HTTP \(http.statusCode). \(text)")
+            // A service may echo the request, including keys or the sign-in body.
+            throw ValidationError("\(label) returned HTTP \(http.statusCode).")
         }
         return data
     }
@@ -637,7 +574,7 @@ struct OpenWebUIQuickstart: AsyncParsableCommand {
         return ordered
     }
 
-    private static func normalized(_ rawValue: String?) -> String? {
+    static func normalized(_ rawValue: String?) -> String? {
         guard let trimmed = rawValue?.trimmingCharacters(in: .whitespacesAndNewlines),
               !trimmed.isEmpty else {
             return nil
@@ -645,21 +582,16 @@ struct OpenWebUIQuickstart: AsyncParsableCommand {
         return trimmed
     }
 
-    private func apiServeDisplayCommand(engine: APIEngine, apiKey: String) -> String {
-        CLICommandDisplay.command(
-            [
-                "api serve",
-                "--engine \(ShellQuote.quote(engine.rawValue))",
-                "--model \(ShellQuote.quote(textModel))",
-                "--host \(ShellQuote.quote(host))",
-                "--port \(port)",
-                "--api-key \(apiKey)",
-            ].joined(separator: " ")
-        )
+    func apiServeArguments(engine: APIEngine) -> [String] {
+        ["api", "serve", "--engine", engine.rawValue, "--model", textModel, "--host", host, "--port", String(port)]
     }
 
-    private func dockerDisplayCommand(apiKey: String) -> String {
-        let args = dockerRunArguments(apiKey: apiKey)
+    private func apiServeDisplayCommand(engine: APIEngine) -> String {
+        CLICommandDisplay.command(apiServeArguments(engine: engine).map(ShellQuote.quote).joined(separator: " "))
+    }
+
+    private func dockerDisplayCommand() -> String {
+        let args = dockerRunArguments()
         var lines: [String] = ["docker run -d \\"]
         var index = 2
         while index < args.count {
@@ -683,56 +615,54 @@ struct OpenWebUIQuickstart: AsyncParsableCommand {
         return lines.joined(separator: "\n")
     }
 
-    private func runDocker(_ arguments: [String]) throws -> OpenWebUIProcessResult {
+    private func runDocker(
+        _ arguments: [String],
+        environment: [String: String] = OpenWebUICredentials.childEnvironment()
+    ) throws -> String {
         let process = Process()
         process.executableURL = URL(fileURLWithPath: "/usr/bin/env")
         process.arguments = ["docker"] + arguments
+        process.environment = environment
         process.standardInput = AgentServerLog.nullInputHandle()
         let stdout = Pipe()
-        let stderr = Pipe()
         process.standardOutput = stdout
-        process.standardError = stderr
+        // A Docker client or daemon can echo expanded settings in diagnostics.
+        process.standardError = FileHandle.nullDevice
         try process.run()
+        let output = stdout.fileHandleForReading.readDataToEndOfFile()
         process.waitUntilExit()
-        let stdoutText = String(data: stdout.fileHandleForReading.readDataToEndOfFile(), encoding: .utf8) ?? ""
-        let stderrText = String(data: stderr.fileHandleForReading.readDataToEndOfFile(), encoding: .utf8) ?? ""
         guard process.terminationStatus == 0 else {
-            throw ValidationError("docker \(arguments.joined(separator: " ")) failed: \(stderrText)")
+            throw ValidationError(
+                "docker \(arguments[0]) failed (exit \(process.terminationStatus)). Check the Docker daemon, image, port and volume."
+            )
         }
-        return OpenWebUIProcessResult(stdout: stdoutText, stderr: stderrText)
-    }
-
-    private func waitForServerProcess() -> Never {
-        while true {
-            Thread.sleep(forTimeInterval: 3600)
-        }
+        return String(decoding: output, as: UTF8.self)
     }
 }
 
 struct OpenWebUIQuickstartPlan {
-    let apiKey: String
-    let apiServeCommand: String
-    let dockerCommand: String
-    let configureCommand: String
+    let apiServeCommand: String?
+    let dockerCommand: String?
+    let configureCommand: String?
 
     func render() -> String {
-        """
-        mere.run Open WebUI quickstart plan
-
-        1. Export the API key:
-           export MERERUN_API_KEY=\(ShellQuote.quote(apiKey))
-
-        2. Start the local API:
-           \(apiServeCommand)
-
-        3. Start the official Open WebUI container:
-        \(dockerCommand)
-
-        4. Configure an already-running Open WebUI instance:
-           \(configureCommand)
-
-        Run without --dry-run to execute the Docker path.
-        """
+        var steps = [
+            "mere.run Open WebUI quickstart plan",
+            "For manual steps, set MERERUN_API_KEY and MERERUN_OPEN_WEBUI_ADMIN_PASSWORD in the environment.",
+        ]
+        if let apiServeCommand {
+            steps.append(apiServeCommand)
+        }
+        if let dockerCommand {
+            let keys = OpenWebUICredentials.dockerAPIKeyNames.map { "export \($0)=\"${MERERUN_API_KEY:?}\"" }
+            // Scope the exports to Docker so a pasted plan leaves the caller's provider keys intact.
+            let password = "export WEBUI_ADMIN_PASSWORD=\"${MERERUN_OPEN_WEBUI_ADMIN_PASSWORD:?}\""
+            steps.append((["("] + keys + [password, dockerCommand, ")"]).joined(separator: "\n"))
+        }
+        if let configureCommand {
+            steps.append(configureCommand)
+        }
+        return steps.joined(separator: "\n\n")
     }
 }
 
@@ -744,11 +674,6 @@ private struct OpenWebUIEnvironmentValue {
         self.name = name
         self.value = value
     }
-}
-
-private struct OpenWebUIProcessResult {
-    let stdout: String
-    let stderr: String
 }
 
 private struct OpenWebUIModelListPayload: Decodable {
@@ -928,7 +853,7 @@ private func encodeCompact<Value: Encodable>(_ value: Value) -> String {
 
 private extension APIEngine {
     init(runtimeEngine: RuntimeServingEngine) throws {
-        switch runtimeEngine.canonical {
+        switch runtimeEngine.canonical.known {
         case .textCode:
             self = .textCode
         case .textChatKlein:
@@ -939,6 +864,8 @@ private extension APIEngine {
             self = .textChatDiffusionGemma
         case .textChatInkling2:
             self = .textChatInkling2
+        case .textChatNemoChonk:
+            self = .textChatNemoChonk
         case .textChatFlint:
             self = .textChatFlint
         case .textChatKolibri:
@@ -949,6 +876,8 @@ private extension APIEngine {
             self = .textChatQ36
         case .textChatQ35:
             self = .textChatQ36
+        case .textChatLFM3:
+            self = .textChatLFM3
         case .textChatLFM2:
             self = .textChatLFM2
         case .textChatDeepseekV4Flash:
@@ -968,7 +897,7 @@ private enum ShellQuote {
         if value.isEmpty {
             return "''"
         }
-        let safeScalars = CharacterSet(charactersIn: "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789-_./:=@%+,$")
+        let safeScalars = CharacterSet(charactersIn: "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789-_./:=@%+,")
         if value.unicodeScalars.allSatisfy({ safeScalars.contains($0) }) {
             return value
         }

@@ -428,7 +428,11 @@ struct WorkflowRunner: @unchecked Sendable {
                                     message: String(decoding: deltaBytes, as: UTF8.self)
                                 ))
                                 sequence += 1
-                            } : nil
+                            } : nil,
+                            progressHandler: { progress in
+                                try runStore.record(progressEvent(progress, nodeID: nodeID, sequence: sequence))
+                                sequence += 1
+                            }
                         )
                         let result = execution.result
                         if let intrinsicOutputs = execution.outputs {
@@ -769,19 +773,29 @@ struct WorkflowRunner: @unchecked Sendable {
             let queue = OperationQueue()
             queue.maxConcurrentOperationCount = maximumParallelNodes
             let cancellation = WorkflowCancellationSignal()
+            let liveProgress = WorkflowProgressQueue()
             let boxes = prepared.map { item -> WorkflowParallelOutcomeBox in
                 let box = WorkflowParallelOutcomeBox()
                 queue.addOperation {
-                    box.store(runParallelNode(item, cancellation: cancellation))
+                    box.store(runParallelNode(item, cancellation: cancellation, liveProgress: liveProgress))
                 }
                 return box
             }
             // OperationQueue does not inherit Swift task cancellation. Keep the
-            // synchronous caller observing it until every owned child has settled.
+            // synchronous caller observing it until every owned child has settled,
+            // including after a failed write to the event log.
+            var recordingFailure: Error?
             while queue.operationCount > 0 {
-                if Task.isCancelled { cancellation.cancel() }
+                if Task.isCancelled || recordingFailure != nil { cancellation.cancel() }
+                do {
+                    try recordLiveProgress(liveProgress, sequence: &sequence)
+                } catch {
+                    recordingFailure = error
+                }
                 Thread.sleep(forTimeInterval: 0.01)
             }
+            if let recordingFailure { throw recordingFailure }
+            try recordLiveProgress(liveProgress, sequence: &sequence)
 
             var firstFailure: String?
             var wasCancelled = false
@@ -907,9 +921,24 @@ struct WorkflowRunner: @unchecked Sendable {
         }
     }
 
+    private func progressEvent(_ progress: GraphRunProgress, nodeID: String, sequence: Int) -> GraphRunEvent {
+        GraphRunEvent(
+            sequence: sequence, createdAt: now(), type: "node_progress", state: .running,
+            nodeID: nodeID, message: nil, progress: progress
+        )
+    }
+
+    private func recordLiveProgress(_ queue: WorkflowProgressQueue, sequence: inout Int) throws {
+        for entry in queue.drain() {
+            try runStore.record(progressEvent(entry.progress, nodeID: entry.nodeID, sequence: sequence))
+            sequence += 1
+        }
+    }
+
     private func runParallelNode(
         _ prepared: WorkflowPreparedParallelNode,
-        cancellation: WorkflowCancellationSignal
+        cancellation: WorkflowCancellationSignal,
+        liveProgress: WorkflowProgressQueue
     ) -> WorkflowParallelNodeOutcome {
         var attempt = 0
         var exitStatus: Int32?
@@ -943,6 +972,7 @@ struct WorkflowRunner: @unchecked Sendable {
                             events.append(.provider(event))
                         }
                     } : nil,
+                    progressHandler: { liveProgress.append(nodeID: prepared.node.id, progress: $0) },
                     isCancelled: { cancellation.isCancelled }
                 )
                 let result = execution.result
@@ -1051,6 +1081,7 @@ struct WorkflowRunner: @unchecked Sendable {
         timeoutSeconds: Int?,
         stdoutLineHandler: ((String) throws -> Void)?,
         stdoutChunkHandler: ((Data) throws -> Void)? = nil,
+        progressHandler: ((GraphRunProgress) throws -> Void)? = nil,
         isCancelled: () -> Bool = { Task.isCancelled }
     ) throws -> (result: WorkflowProcessResult, outputs: [String: WorkflowValue]?) {
         if let intrinsic = invocation.intrinsic {
@@ -1061,6 +1092,20 @@ struct WorkflowRunner: @unchecked Sendable {
                 as: UTF8.self
             ) + "\n"
             return (WorkflowProcessResult(status: 0, stdout: stdout), outputs)
+        }
+        if invocation.streamsProgress, let progressHandler,
+           let progressRunner = processRunner as? any WorkflowProgressProcessRunning {
+            var throttle = WorkflowProgressThrottle()
+            let result = try progressRunner.run(
+                executable: invocation.executable, arguments: invocation.runArguments,
+                currentDirectory: currentDirectory, timeoutSeconds: timeoutSeconds,
+                progressHandler: { progress in
+                    guard throttle.accepts(progress, at: now()) else { return }
+                    try progressHandler(progress.runProgress)
+                },
+                isCancelled: isCancelled
+            )
+            return (result, nil)
         }
         let result = try runProcess(
             executable: invocation.executable,
@@ -1142,7 +1187,7 @@ struct WorkflowRunner: @unchecked Sendable {
             switch node.kind {
             case "image.train-lora": modelIDs.insert(ImageTrainLoRA.defaultManagedModelID.rawValue)
             case "image.generate": modelIDs.insert(ImageGenerate.defaultManagedModelID.rawValue)
-            case "video.generate": modelIDs.insert(ModelResolver.ModelID.ltxVideo23AVMLX.rawValue)
+            case "video.generate": modelIDs.insert(ModelResolver.ModelID.ltxVideo25DistilledBF16.rawValue)
             default: break
             }
         }

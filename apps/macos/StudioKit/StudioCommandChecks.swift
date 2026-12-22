@@ -14,6 +14,8 @@ package enum StudioCommandChecks {
     package static func message(for capability: MereRunCommandCapability, draft: StudioConsoleDraft) -> String? {
         if let problem = renoiseMessage(for: capability, draft: draft) { return problem }
         switch capability.id {
+        case MereRunCapabilityCatalog.videoRetake.id:
+            return draft.retakeIssue
         case MereRunCapabilityCatalog.imageReconstruct3DMultiview.id:
             return instantMeshMessage(draft: draft)
         case MereRunCapabilityCatalog.visionGeometryMultiview.id:
@@ -22,6 +24,36 @@ package enum StudioCommandChecks {
             return runPlanMessage(draft: draft)
         case MereRunCapabilityCatalog.imageValidate.id:
             return validateMessage(draft: draft)
+        case MereRunCapabilityCatalog.musicAccompany.id:
+            let live = draft["--live"].flag == true
+            let hasInput = !draft.text("--input-audio").isBlank
+            if live == hasInput {
+                return "Choose an audio file or enable Live input."
+            }
+            if !draft.text("--prompt").isBlank && !draft.text("--style-audio").isBlank {
+                return "Use a style prompt or a style recording."
+            }
+            return nil
+        case MereRunCapabilityCatalog.speechConverse.id, MereRunCapabilityCatalog.speechRealtime.id:
+            let isLive = draft["--live"].flag == true
+            let hasInput = !draft.text("--input").isBlank
+            if isLive == hasInput {
+                return "Choose either the microphone or an audio file."
+            }
+            if capability.id == MereRunCapabilityCatalog.speechRealtime.id {
+                let scope = StudioScopeSource.contract.scope(capability: capability, form: draft)
+                if case .family("thinker", _, _) = scope.resolution {
+                    let paced = draft["--paced"].flag == true
+                    if paced && isLive { return "Use real-time replay with a recording." }
+                    if (paced || isLive) && draft.text("--atd-model").isBlank {
+                        return "Select a turn detector for Thinker."
+                    }
+                }
+            }
+            if capability.id == MereRunCapabilityCatalog.speechConverse.id, !isLive, draft.text("--output").isBlank {
+                return "Choose where to save Haru’s reply."
+            }
+            return nil
         default:
             return nil
         }

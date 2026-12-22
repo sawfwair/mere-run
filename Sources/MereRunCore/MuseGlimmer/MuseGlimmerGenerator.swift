@@ -1,4 +1,5 @@
 import Foundation
+import MereRunEnvironment
 import MLX
 
 private struct MuseGlimmerDecodeResult {
@@ -149,15 +150,16 @@ public actor MuseGlimmerGenerator: ChatGenerator {
         let tokenizer = try await MuseGlimmerTokenizerAndTemplate.load(
             from: root,
             generationConfig: generationConfig,
-            maxLengthOverride: min(
-                generationConfig.maxLength ?? MuseGlimmerResources.defaultContextLength,
-                config.textConfig.maxPositionEmbeddings
-            )
+            maxLengthOverride: generationConfig.tokenizerLimit(for: config)
         )
 
         progressHandler?(ChatProgress(stage: .loadingModel, message: "Loading Muse Glimmer weights"))
         let loadedModel = MuseGlimmerModel(config: config)
-        if FileManager.default.fileExists(atPath: resources.modelIndexURL.path) {
+        if config.quantization?.isFractionalQ4 == true {
+            try MuseGlimmerPackedWeights.load(indexURL: resources.modelIndexURL, into: loadedModel) { index, count in
+                progressHandler?(ChatProgress(stage: .loadingModel, message: "Loading Muse Glimmer INT4 shard \(index)/\(count)"))
+            }
+        } else if FileManager.default.fileExists(atPath: resources.modelIndexURL.path) {
             if let quantization = config.quantization {
                 try HFSafetensorsWeightsLoader.applyQuantizedWeights(
                     indexURL: resources.modelIndexURL,
@@ -205,7 +207,7 @@ public actor MuseGlimmerGenerator: ChatGenerator {
         try Task.checkCancellation()
         let densePrefillModules = try loadedModel.installQuantizedPrefill()
         prefillAdapterIdentity = densePrefillModules > 0 ? "affine-dense-prefill-v1" : "native-prefill"
-        let fusedNormalization = ProcessInfo.processInfo.environment["MERERUN_MUSE_GLIMMER_FUSED_NORM"] == "1"
+        let fusedNormalization = MereRunEnvironmentSwitch.isEnabled("MERERUN_MUSE_GLIMMER_FUSED_NORM", default: false)
         loadedModel.configureFusedNormalization(fusedNormalization)
         if fusedNormalization { prefillAdapterIdentity += "/fp32-rms-v1" }
         if let verification = ProcessInfo.processInfo.environment["MERERUN_MUSE_GLIMMER_Q8_VERIFY"], verification != "native" {
@@ -232,7 +234,7 @@ public actor MuseGlimmerGenerator: ChatGenerator {
             throw MuseGlimmerError.modelNotLoaded
         }
         let speculativeTokens = assistantModel.map {
-            MuseGlimmerDFlashPolicy.speculativeTokens(maximum: $0.config.blockSize - 1)
+            MuseGlimmerDFlashPolicy.speculativeTokens(for: $0.config)
         }
         let signature = [
             loadedModelPath,
@@ -275,8 +277,10 @@ public actor MuseGlimmerGenerator: ChatGenerator {
         let token = MLXArray([Int32(0)]).reshaped(1, 1)
         let captureLayers = Set(assistant?.config.targetLayerIds ?? [])
         let targetCache = model.makeCache()
+        // Materialize a full key tile so warm-up exercises packed verification.
+        let prefix = model.config.quantization?.isFractionalQ4 == true ? MLXArray.zeros([1, 32], dtype: .int32) : token
         let output = model.forward(
-            token,
+            prefix,
             cache: targetCache,
             captureLayerIndices: captureLayers
         )
@@ -295,7 +299,7 @@ public actor MuseGlimmerGenerator: ChatGenerator {
         assistant.appendTargetContext(output.capturedHiddenStates, cache: assistantCache)
         evaluateGemma4CacheStorage(assistantCache)
         let speculativeTokens = requestedSpeculativeTokens
-            ?? MuseGlimmerDFlashPolicy.speculativeTokens(maximum: assistant.config.blockSize - 1)
+            ?? MuseGlimmerDFlashPolicy.speculativeTokens(for: assistant.config)
         let generation = GenerationConfig(
             maxTokens: 8,
             temperature: Float(MuseGlimmerResources.recommendedTemperature),
@@ -314,7 +318,7 @@ public actor MuseGlimmerGenerator: ChatGenerator {
             generationConfig: generation,
             eosTokens: [],
             tokenBudget: generation.maxTokens,
-            historySeedTokens: [0],
+            historySeedTokens: Array(repeating: 0, count: prefix.dim(1)),
             speculativeTokens: speculativeTokens,
             assistantModelPath: assistantModelPath,
             checkCancellation: checkCancellation,
@@ -335,7 +339,7 @@ public actor MuseGlimmerGenerator: ChatGenerator {
             )
             return
         }
-        guard let root = resolveAssistantRoot() else {
+        guard let root = resolveAssistantRoot(fractional: targetConfig.quantization?.isFractionalQ4 == true) else {
             lastDFlashStats = MuseGlimmerDFlashStats(
                 enabled: true,
                 reason: "assistant companion is not installed"
@@ -354,11 +358,13 @@ public actor MuseGlimmerGenerator: ChatGenerator {
             MuseGlimmerAssistantConfig.self,
             from: Data(contentsOf: root.appending(path: "config.json"))
         )
-        try validateAssistantCompatibility(config, target: targetConfig.textConfig)
+        try validateAssistantCompatibility(config, target: targetConfig)
         let assistant = MuseGlimmerAssistantModel(config: config)
         let index = root.appending(path: "model.safetensors.index.json")
         let weights = root.appending(path: "model.safetensors")
-        if FileManager.default.fileExists(atPath: index.path) {
+        if config.quantization?.isFractionalQ4 == true {
+            try MuseGlimmerPackedWeights.load(indexURL: index, into: assistant, assistant: true)
+        } else if FileManager.default.fileExists(atPath: index.path) {
             if let quantization = config.quantization {
                 try HFSafetensorsWeightsLoader.applyQuantizedWeights(
                     indexURL: index,
@@ -395,16 +401,17 @@ public actor MuseGlimmerGenerator: ChatGenerator {
             enabled: true,
             active: true,
             assistantModelPath: root.path,
-            speculativeTokens: MuseGlimmerDFlashPolicy.speculativeTokens(
-                maximum: config.blockSize - 1
-            )
+            speculativeTokens: MuseGlimmerDFlashPolicy.speculativeTokens(for: config)
         )
     }
 
-    private func resolveAssistantRoot() -> URL? {
+    private func resolveAssistantRoot(fractional: Bool) -> URL? {
         let environment = ProcessInfo.processInfo.environment
         let configured = environment["MERERUN_MUSE_GLIMMER_DFLASH_PATH"]
             .map { URL(fileURLWithPath: $0).standardizedFileURL }
+        if fractional {
+            return configured ?? ManagedModelResolver.resolveInstalledModel(id: MuseGlimmerResources.glimmer15AssistantId)
+        }
         let quantized = MereRunModelPaths.modelsDir
             .appendingPathComponent(MuseGlimmerResources.assistantQuantizedModelId, isDirectory: true)
             .standardizedFileURL
@@ -419,10 +426,16 @@ public actor MuseGlimmerGenerator: ChatGenerator {
             .first { MuseGlimmerResources.validateAssistant(rootURL: $0).isEmpty }
     }
 
-    private func validateAssistantCompatibility(
+    func validateAssistantCompatibility(
         _ assistant: MuseGlimmerAssistantConfig,
-        target: MuseGlimmerTextConfig
+        target config: MuseGlimmerConfig
     ) throws {
+        let target = config.textConfig
+        let fractional = config.quantization?.isFractionalQ4 == true
+        guard (assistant.quantization?.isFractionalQ4 == true) == fractional,
+              !fractional || assistant.isPackedDFlash2 else {
+            throw MuseGlimmerError.unsupportedConfiguration("Use the matching Muse Glimmer INT4 target and DFlash-2 assistant.")
+        }
         let supportedModelType = assistant.modelType == "muse_glimmer_assistant"
             || (assistant.isDFlash2 && assistant.modelType == "qwen3")
         guard supportedModelType else {
@@ -452,7 +465,7 @@ public actor MuseGlimmerGenerator: ChatGenerator {
                 "Muse DFlash vocabulary size \(vocabularySize) does not match target \(target.vocabSize)."
             )
         }
-        if let dflash2 = assistant.dflash2,
+        if !fractional, let dflash2 = assistant.dflash2,
            dflash2.outputMultiplier != target.outputMultiplier
             || dflash2.finalLogitSoftcapping != target.finalLogitSoftcapping {
             throw MuseGlimmerError.unsupportedConfiguration(
@@ -477,13 +490,13 @@ public actor MuseGlimmerGenerator: ChatGenerator {
         guard request.lora == nil else {
             throw MuseGlimmerError.generationFailed("Muse Glimmer LoRA loading is not yet supported.")
         }
-        guard !request.requiresJSON else {
+        guard !request.requiresJSON || request.outputConstraint != nil else {
             throw MuseGlimmerError.generationFailed(
-                "Muse Glimmer constrained JSON generation is not yet supported; use tool schemas for structured actions."
+                "Muse Glimmer JSON mode requires an explicit output schema; use Messages output_config.format with type json_schema."
             )
         }
         guard request.kvCacheMode == nil || request.kvCacheMode == .default else {
-            throw MuseGlimmerError.generationFailed("Muse Glimmer currently supports the native BF16 KV cache mode.")
+            throw MuseGlimmerError.generationFailed("Muse Glimmer requires the checkpoint’s default KV cache mode.")
         }
         let (prepared, imageBatch) = try preparedInput(request)
         let promptTokens = prepared.tokens
@@ -500,7 +513,7 @@ public actor MuseGlimmerGenerator: ChatGenerator {
             }) : nil
         var cacheWrites = 0
         let minimumDFlashOutput = MuseGlimmerDFlashPolicy.minimumOutputTokens()
-        let useDFlash = assistantModel != nil && tokenBudget >= minimumDFlashOutput
+        let useDFlash = request.outputConstraint == nil && assistantModel != nil && tokenBudget >= minimumDFlashOutput
         let prefillAssistant = useDFlash || !checkpoints.isEmpty ? assistantModel : nil
         let assistantCache = seed?.value.assistantCache?.map { $0.fork() } ?? prefillAssistant?.makeCache()
         let prefillStart = Date()
@@ -540,6 +553,7 @@ public actor MuseGlimmerGenerator: ChatGenerator {
             repetitionContextSize: 64
         )
         progressHandler?(ChatProgress(stage: .generating, message: ""))
+        let cacheFormat = model.config.quantization?.isFractionalQ4 == true ? "global-q4-local-bf16" : "native-bf16"
         let decoded: MuseGlimmerDecodeResult
         var contentStream = MuseGlimmerContentStream(stops: request.stopSequences)
         var contentEvents: [ChatGenerationEvent] = []
@@ -549,12 +563,40 @@ public actor MuseGlimmerGenerator: ChatGenerator {
                 progressHandler?(ChatProgress(stage: .generating, event: event))
             }
         }
+        if request.outputConstraint != nil {
+            lastDFlashStats = MuseGlimmerDFlashStats(enabled: assistantModel != nil, active: false,
+                assistantModelPath: loadedAssistantPath, speculativeTokens: 0, reason: "native constrained output uses final-target decoding")
+            let (result, state) = try museGlimmerConstrainedDecode(request: request, initialLogits: initialLogits,
+                sampling: sampling, budget: tokenBudget, history: promptTokens,
+                decode: { tokenizerAndTemplate.decode(tokens: $0) },
+                tokenBytes: { tokenizerAndTemplate.bytes(token: $0) },
+                forward: { model(MLXArray([Int32($0)]).reshaped(1, 1), cache: cache) }, progress: progressHandler)
+            var final = ChatResponse(response: state.text, tokensGenerated: result.tokens.count,
+                timing: ChatTiming(loadSeconds: 0, prefillSeconds: prefillSeconds, decodeSeconds: result.decodeSeconds,
+                    firstTokenSeconds: result.firstTokenSeconds, kvCacheMode: .default,
+                    prefillKVCache: cacheFormat, decodeKVCache: cacheFormat),
+                toolCalls: state.calls.isEmpty ? nil : state.calls, promptTokens: promptTokens.count, finishReason: .stop,
+                reasoningContent: state.reasoning.isEmpty ? nil : state.reasoning, reasoningBlockCount: state.reasoningBlocks)
+            final.generationEvents = state.events
+            final.cacheReadTokens = seed?.tokens.count ?? 0; final.cacheCreationTokens = cacheWrites
+            return final
+        }
+        let useBytes = model.config.quantization?.isFractionalQ4 == true
+            && tokenizerAndTemplate.constrainedBytes?.byteLevel == true
+        var byteStream = MuseGlimmerByteStream()
+        let decodeToken: (Int) -> String = { token in
+            useBytes
+                ? byteStream.append(tokenizerAndTemplate.bytes(token: token))
+                : tokenizerAndTemplate.decode(token: token)
+        }
+        let decodeTokens: (([Int]) -> String)?
+        if useBytes {
+            decodeTokens = nil
+        } else {
+            decodeTokens = { tokenizerAndTemplate.decode(tokens: $0) }
+        }
         if let assistant = useDFlash ? assistantModel : nil,
            let assistantCache {
-            progressHandler?(ChatProgress(
-                stage: .generating,
-                message: "Muse DFlash active"
-            ))
             let dflash = try MuseGlimmerDFlashDecoder.decode(
                 initialLogits: initialLogits,
                 target: model,
@@ -565,15 +607,14 @@ public actor MuseGlimmerGenerator: ChatGenerator {
                 eosTokens: Set(tokenizerAndTemplate.eosTokenIds),
                 tokenBudget: tokenBudget,
                 historySeedTokens: promptTokens,
-                speculativeTokens: MuseGlimmerDFlashPolicy.speculativeTokens(
-                    maximum: assistant.config.blockSize - 1
-                ),
+                speculativeTokens: MuseGlimmerDFlashPolicy.speculativeTokens(for: assistant.config),
                 assistantModelPath: loadedAssistantPath,
-                decodeToken: { tokenizerAndTemplate.decode(token: $0) },
+                decodeToken: decodeToken,
                 emitPiece: { _, piece in emit(piece) },
-                decodeTokens: { tokenizerAndTemplate.decode(tokens: $0) },
+                decodeTokens: decodeTokens,
                 shouldContinue: { !contentStream.didStop },
-                checkCancellation: { try Task.checkCancellation() }
+                checkCancellation: { try Task.checkCancellation() },
+                minimumAcceptanceRate: MuseGlimmerDFlashPolicy.minimumAcceptanceRate(packed: assistant.config.isPackedDFlash2)
             )
             lastDFlashStats = dflash.stats
             decoded = MuseGlimmerDecodeResult(
@@ -588,14 +629,16 @@ public actor MuseGlimmerGenerator: ChatGenerator {
                     active: false,
                     assistantModelPath: loadedAssistantPath,
                     speculativeTokens: assistantModel.map {
-                        MuseGlimmerDFlashPolicy.speculativeTokens(maximum: $0.config.blockSize - 1)
+                        MuseGlimmerDFlashPolicy.speculativeTokens(for: $0.config)
                     } ?? 0,
                     reason: "output budget is below \(minimumDFlashOutput) tokens"
                 )
             }
             decoded = try decode(
                 model: model,
-                tokenizer: tokenizerAndTemplate,
+                eosTokens: Set(tokenizerAndTemplate.eosTokenIds),
+                decodeToken: decodeToken,
+                decodeTokens: decodeTokens,
                 initialLogits: initialLogits,
                 cache: cache,
                 sampling: sampling,
@@ -605,11 +648,11 @@ public actor MuseGlimmerGenerator: ChatGenerator {
                 shouldContinue: { !contentStream.didStop }
             )
         }
-        for event in contentStream.append("", final: true) {
+        for event in contentStream.append(byteStream.append([], final: true), final: true) {
             contentEvents.append(event)
             progressHandler?(ChatProgress(stage: .generating, event: event))
         }
-        var rawText = tokenizerAndTemplate.decode(tokens: decoded.tokens)
+        var rawText = useBytes ? byteStream.text : tokenizerAndTemplate.decode(tokens: decoded.tokens)
         let matchedStop = TextGenerationStopSequences.firstMatch(in: rawText, sequences: request.stopSequences)?.sequence
         rawText = Self.truncate(rawText, at: request.stopSequences)
         let parsed = MuseGlimmerOutputParser.parse(rawText)
@@ -624,8 +667,8 @@ public actor MuseGlimmerGenerator: ChatGenerator {
         }
         let trimmedResponse = response.trimmingCharacters(in: .whitespacesAndNewlines)
         if !trimmedResponse.isEmpty {
-            // Muse's recipient protocol emits private reasoning before the user-facing
-            // answer. Buffer decoding so streaming never leaks that hidden channel.
+            // Legacy message consumers receive one parsed response. Channel-aware
+            // clients already received the incremental events above.
             progressHandler?(ChatProgress(stage: .generating, message: trimmedResponse))
         }
         var final = ChatResponse(
@@ -637,8 +680,8 @@ public actor MuseGlimmerGenerator: ChatGenerator {
                 decodeSeconds: decoded.decodeSeconds,
                 firstTokenSeconds: decoded.firstTokenSeconds,
                 kvCacheMode: .default,
-                prefillKVCache: "native-bf16",
-                decodeKVCache: "native-bf16"
+                prefillKVCache: cacheFormat,
+                decodeKVCache: cacheFormat
             ),
             toolCalls: validatedCalls.isEmpty ? nil : validatedCalls,
             promptTokens: promptTokens.count,
@@ -647,6 +690,15 @@ public actor MuseGlimmerGenerator: ChatGenerator {
             reasoningBlockCount: parsed.reasoning == nil ? 0 : 1
         )
         final.generationEvents = contentEvents
+        if useDFlash, assistantModel?.config.isPackedDFlash2 == true {
+            final.acceleration = ChatAccelerationDiagnostics(
+                route: "dflash2-speculative",
+                rounds: lastDFlashStats.rounds,
+                draftedTokens: lastDFlashStats.draftedTokens,
+                acceptedDraftTokens: lastDFlashStats.acceptedTokens,
+                targetOnlyRounds: lastDFlashStats.targetFallbackForwards
+            )
+        }
         final.matchedStopSequence = matchedStop
         final.cacheReadTokens = seed?.tokens.count ?? 0; final.cacheCreationTokens = cacheWrites
         return final
@@ -654,6 +706,12 @@ public actor MuseGlimmerGenerator: ChatGenerator {
 
     private func preparedInput(_ request: ChatRequest) throws -> (ChatPreparedPrompt, MuseGlimmerImageBatch?) {
         guard let tokenizerAndTemplate, let loadedConfig else { throw MuseGlimmerError.modelNotLoaded }
+        if request.outputConstraint != nil {
+            guard tokenizerAndTemplate.constrainedBytes != nil else {
+                throw ChatRequestIssue("output_schema", "native Glimmer constraints require a ByteLevel or Fuse tokenizer decoder")
+            }
+            _ = try MuseGlimmerConstraint(request: request)
+        }
         let requestedContext = request.maxContextTokens ?? MuseGlimmerResources.defaultContextLength
         guard requestedContext > 0 else {
             throw MuseGlimmerError.generationFailed("maxContextTokens must be greater than zero.")
@@ -665,7 +723,13 @@ public actor MuseGlimmerGenerator: ChatGenerator {
         )
         let imageReferences = request.messages.flatMap { message -> [String] in
             if let blocks = message.contentBlocks {
-                return blocks.compactMap { if case .image(let reference, _) = $0 { return reference }; return nil }
+                return blocks.flatMap { block -> [String] in
+                    switch block {
+                    case .image(let reference, _): return [reference]
+                    case .document(let document): return document.pageImages ?? []
+                    default: return []
+                    }
+                }
             }
             return message.imageUrl.map { [$0] } ?? []
         }
@@ -681,8 +745,8 @@ public actor MuseGlimmerGenerator: ChatGenerator {
         formatter.dateFormat = "yyyy-MM-dd"
         var promptTokens = try tokenizerAndTemplate.encodeForGeneration(
             messages: MuseGlimmerTokenizerAndTemplate.requestMessages(request),
-            tools: request.tools,
-            reasoningStrength: Self.reasoningStrength(request.reasoningEffort),
+            tools: NativeChatToolPolicy.templateTools(request),
+            reasoningStrength: resolvedReasoningStrength(request.reasoningEffort),
             currentDate: formatter.string(from: Date()),
             maxLength: effectiveContext,
             truncate: false
@@ -776,7 +840,9 @@ public actor MuseGlimmerGenerator: ChatGenerator {
 
     private func decode(
         model: MuseGlimmerModel,
-        tokenizer: MuseGlimmerTokenizerAndTemplate,
+        eosTokens: Set<Int>,
+        decodeToken: @escaping (Int) -> String,
+        decodeTokens: (([Int]) -> String)?,
         initialLogits: MLXArray,
         cache: [Gemma4AttentionCache],
         sampling: GenerationConfig,
@@ -789,13 +855,13 @@ public actor MuseGlimmerGenerator: ChatGenerator {
             AutoregressiveDecodeRequest(
                 initialLogits: initialLogits,
                 generationConfig: sampling,
-                eosTokens: Set(tokenizer.eosTokenIds),
+                eosTokens: eosTokens,
                 tokenBudget: tokenBudget,
                 historySeedTokens: promptTokens
             ),
             stepForward: { token in model(token, cache: cache) },
-            decodeToken: { tokenizer.decode(token: $0) },
-            decodeTokens: { tokenizer.decode(tokens: $0) },
+            decodeToken: decodeToken,
+            decodeTokens: decodeTokens,
             emitPiece: { _, piece in emitPiece(piece) },
             shouldContinue: { _, _ in shouldContinue() },
             checkCancellation: { try Task.checkCancellation() }
@@ -841,6 +907,11 @@ public actor MuseGlimmerGenerator: ChatGenerator {
         } catch let error as ManagedModelResolver.ResolverError {
             throw MuseGlimmerError.downloadFailed(error.localizedDescription)
         }
+    }
+
+    func resolvedReasoningStrength(_ effort: Double?) -> String {
+        if effort == nil, loadedConfig?.quantization?.isFractionalQ4 == true { return "xhigh" }
+        return Self.reasoningStrength(effort)
     }
 
     static func reasoningStrength(_ effort: Double?) -> String {

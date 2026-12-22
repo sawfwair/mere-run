@@ -26,8 +26,8 @@ without SwiftUI and the views can be rendered without the app's scenes:
   unit-testable without hosting a view.
 - `StudioUI/` — library, SwiftUI: the shell, `NavigationModel`, the
   boards (feed, inspector, Command view, analyze, converse, session, project,
-  manage), `ContractForm`, the theme (which owns the bundled Caveat wordmark
-  font), the controls, and the result renderers.
+  manage), `ContractForm`, the theme (the shared Nouveau colors, with the bundled
+  wordmark and display fonts), the controls, and the result renderers.
 - `MereRunStudio/` — the `mere.run.app` executable:
   `MereRunApp`, the app delegate, the menu bar commands, the menu bar extra, the
   Settings scene, and the Sparkle wiring. Everything else it does, it does by composing the two
@@ -44,7 +44,7 @@ which nothing that ships depends on.
 
 ## Shape of the app
 
-The window is one `NavigationSplitView`. The sidebar lists fifteen **domains**;
+The window is one `NavigationSplitView`. The sidebar lists sixteen **domains**;
 each domain has **tasks** in a segmented control at the top of the content
 column. `StudioDestination` — one domain and one of its tasks — is the whole
 navigation state. Three sheets remain, each a true task: the image mask editor,
@@ -52,8 +52,8 @@ Models ▸ Installed's Download… catalog, and the Guide. Everything else that
 interrupts is an alert or a confirmation dialog — third-party model terms,
 removals, thread rename, Library delete, and a bad `mererun://` link.
 
-The 59 tasks use six surface archetypes: 10 Generate, 2 Converse, 28 Analyze,
-7 Session, 4 Project, and 8 Manage.
+The 62 tasks use six surface archetypes: 10 Generate, 2 Converse, 28 Analyze,
+9 Session, 5 Project, and 8 Manage.
 
 - Twelve **prompt tasks** back a `StudioMode` and render the composer, a canvas,
   and the Library column: Image ▸ Generate, Video ▸ Generate, Music ▸ Compose,
@@ -73,8 +73,23 @@ The 59 tasks use six surface archetypes: 10 Generate, 2 Converse, 28 Analyze,
 - Text ▸ Decide, Classify, and Extract are Analyze tasks that keep their own
   request editors and result panes.
 - The remaining tasks use their own Session, Project, or Manage surface: the
-  three Train projects, Video ▸ Animate, Music ▸ Realtime, Audio ▸ Live,
-  Vision ▸ Live, Voice ▸ Voices, Models, Server, Runs, and Plugins.
+  three Train projects, Video ▸ Animate, Write ▸ Draft, Music ▸ Realtime,
+  Chat ▸ Conversation, Chat ▸ Voice Router, Audio ▸ Live, Vision ▸ Live, Voice ▸ Voices, Models,
+  Server, Runs, and Plugins.
+- Chat ▸ Voice Router drives an interactive hands-free local voice assistant over
+  `mere.run speech route`: continuous `AVAudioEngine` mic capture with adaptive VAD
+  and barge-in, Parakeet ASR, on-device `SoundAnalysis`/prosody acoustic notes,
+  Gemma 4 26B-A4B (with optional SOV Mixed escalation), linked built-in and custom
+  function tools (supporting `VoiceToolSession` safe confirmation or direct execution),
+  and local `/v1/audio/speech` neural TTS with system-voice fallback. Its model layer
+  lives in `StudioKit/VoiceRouter/` (`Application Support/MereRun/VoiceRouter`) and
+  its views live in `StudioUI/VoiceRouter/`.
+- Write ▸ Draft is a branching writer for Inkling 2 Mini Base. It talks to the
+  local server's `/v1/completions` rather than launching a CLI job per branch,
+  so the model stays loaded and sibling continuations share a prefix. Its model
+  layer is `StudioKit/Write/`: the tree document and its operations, the JSON
+  store in `Application Support/MereRun/Writing`, the SSE client, and
+  `StudioWritingSession`, which streams a batch into the tree and registers undo.
 
 Operation, Engine, and Backend selectors have visible labels above the composer's
 setting chips and at the top of the inspector. Choose the operation first, then
@@ -84,6 +99,13 @@ without a model argument show no model menu. The readiness card's **Change opera
 or model** menu offers both selectors together, so a missing model never hides
 other operations. Changing an operation keeps compatible model choices; an
 incompatible managed model returns to the new operation's default.
+
+In Chat, choose **Choose checkpoint folder…** from the model menu, then select a
+runtime profile that matches the checkpoint. **Clear checkpoint folder** returns
+Chat to the model selected in that menu. To serve a local checkpoint, select an
+engine under **Server > Configuration > Runtime defaults**, then choose
+**Choose checkpoint folder…**. Both flows use the folder directly, outside the
+model catalog.
 
 Every task has an editable **Command** panel. A separate **Command Console**
 window provides the complete command catalog. Both are
@@ -193,6 +215,12 @@ Audio Tools, Utility Lab, 3D Creation, and Geo Lab pages they replaced are gone.
 Text ▸ Decide, Classify, and Extract keep their request editors. Video ▸ Animate,
 Music ▸ Realtime, Models, Server, Runs, and Plugins keep task-specific surfaces.
 
+Music ▸ Accompany uses Magenta RealTime 3. Attach audio or enable Live input
+to use the default macOS microphone or interface. Choose an instrument role
+and optionally add a style prompt or reference recording. Studio saves the
+generated track in the Music library.
+
+
 To open the offline handbook, in **Help**, select **mere.run Guide**. The
 **Models** collection contains original recipes for 139 managed IDs, grouped
 into 59 families. Use the search field to find a family or exact model ID.
@@ -213,8 +241,8 @@ imported row. External launchers must never edit `library.json` directly.
 
 ## Shell
 
-The sidebar lists the fifteen domains in four sections — Create (Image, Video,
-Music, Sound, Voice, 3D), Converse (Chat), Understand (Vision, Audio, Text,
+The sidebar lists the sixteen domains in four sections — Create (Image, Video,
+Music, Sound, Voice, 3D, Write), Converse (Chat), Understand (Vision, Audio, Text,
 Earth), System (Models, Server, Runs, Plugins) — with the machine status cluster
 as its only footer. The sidebar header is the wordmark (`mere` and a green
 period in Caveat Medium, bundled under `Resources/Fonts` and registered at
@@ -762,6 +790,12 @@ reader is at the bottom; scrolling up stops the following and a **Jump to
 latest** pill brings it back. Deleting a thread from its context menu asks
 first, naming the thread.
 
+**Chat ▸ Conversation** runs Haru-4B as a spoken session. Use the default
+microphone or choose an audio file in **Conversation setup**. The live workspace
+shows microphone and Haru audio activity and streams Haru's words. **End
+conversation** interrupts the CLI so it can finalize its WAV and transcript.
+Saved conversations can be replayed or exported from the workspace.
+
 ## Inspector, Command view, and Command Console
 
 The **inspector** (⌥⌘I, the header's Inspector toggle, remembered per task under
@@ -834,7 +868,7 @@ the CLI can place, its last answer for the same model and routing flags. A
 folder with no answer yet shows every option, and a run started before the
 answer is refused with "Run it again in a moment". Pickers list the models the
 command runs: its families' models, the ones whose family depends on the
-checkpoint installed (`video-ltx-av`), and its defaults. A model the command
+checkpoint installed (`video-ltx2-distilled-bf16`), and its defaults. A model the command
 excludes is never listed, and one named anyway blocks the run with the CLI
 gate's reason. A Library row replayed with Run again or Vary is scoped the same
 way, and a note says what it left out. `StudioModelScopeGoldenTests` checks
@@ -917,9 +951,8 @@ hosted without it offers the disk alone.
 Library rows and tiles, feed output tiles, result rows, and Foley's audio all
 drag through one modifier, `studioFileDrag`. It provides the file's own type,
 so Finder copies the file, and its file URL, so a Studio drop target reads the
-original path. Wells, the composer, and the task workspace's canvas take the
-drop through their existing `dropDestination(for: URL.self)`, which routes the
-file to the first slot that accepts it and refuses anything else.
+original path. Dropping on an attachment slot uses that slot. Dropping on a
+workspace canvas routes the file to the first slot that accepts it.
 
 ## Send to and Share
 
@@ -1283,9 +1316,9 @@ reference recording to keep its voice.
 
 **3D** ▸ From image is a Generate task on the shared task workspace for
 TripoSR, native TRELLIS.2 PBR reconstruction, ordered 4- and 6-view
-InstantMesh, and IDOL Gaussian splats. The labeled Engine chip picks the template;
+InstantMesh, and IDOL or FLiTo Gaussian splats. The labeled Engine chip picks the template;
 the Model chip chooses checkpoints for that engine. When a model is missing,
-**Change operation or model** offers all four engines, including IDOL, along with
+**Change operation or model** offers all five engines along with
 models for the selected engine. Choosing IDOL
 opens the inspector for its three local checkpoint folders. The
 well takes one picture (or InstantMesh's ordered views), the inspector shows
@@ -1308,11 +1341,20 @@ splat activations and reads a file larger than 300,000 Gaussians at a stride.
 `StudioUI/Renderers/StudioGaussianSplatRenderer.swift` draws each Gaussian as a
 screen-space ellipse with Gaussian falloff, blended back to front after a
 depth sort that runs off the main thread whenever the camera moves.
-`StudioUI/Renderers/StudioGaussianSplatView.swift` hosts it. The view stands
-the file upright, since 3DGS and IDOL PLY files put +y down, and starts from
-the input camera in `camera.json`. Drag to orbit, pinch to zoom, Shift-drag to
+`StudioUI/Renderers/StudioGaussianSplatView.swift` hosts it. For IDOL the
+viewer stands the Y-down file upright and starts from the input camera in
+`camera.json`. Drag to orbit, pinch to zoom, Shift-drag to
 pan, and double-click to reset. In the feed, a plain scroll scrolls the page
 and Command-scroll zooms. With Reduce Motion on, reset jumps instead of easing.
+
+FLiTo (`vision image-to-3d-flito`) offers a one-step research checkpoint
+and two four-step variants. The inspector selects PLY, SPZ v3 or both and can
+request a vertex-colored GLB. Studio prefers the full-precision PLY when
+both are present. `StudioKit/StudioSPZ.swift` streams the compressed attribute
+planes at the viewer's sampling stride. Both encodings preserve the Y-up
+frame, and the Metal shader evaluates the third-degree spherical harmonics
+as the camera moves. The card reports both Gaussian and optional mesh counts.
+
 InstantMesh's ordered views are reordered in the inspector, and its optional
 calibrated cameras are edited per view there
 (`StudioUI/StudioInstantMeshCameraEditor.swift`,
@@ -1612,6 +1654,12 @@ process boundary through environment variables (`MERERUN_API_KEY` and its
 siblings) instead of appearing in argv, in both the typed surfaces and the
 console; the command preview and Library rows show argv only, so the value
 never appears there either.
+
+The **Open WebUI** card asks for an admin password in a secure field and
+clears it after submission or cancellation. Sign in as `admin@example.com`
+on the new installation. To connect to a running server, configure its API
+key first. See the [Open WebUI guide](../../docs/runtime/api-server.md#open-webui-companion)
+for credentials, loopback access, and older data volumes.
 
 ## Product boundaries
 

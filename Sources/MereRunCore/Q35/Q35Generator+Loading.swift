@@ -1,4 +1,5 @@
 import Foundation
+import MereRunEnvironment
 import MediaIO
 import MLX
 import MLXNN
@@ -34,18 +35,41 @@ extension Q35Generator {
 
     func ensureLoaded(
         rootURL: URL,
+        lora requestedLoRA: LoRA? = nil,
         progressHandler: (@Sendable (ChatProgress) -> Void)?
-    ) async throws {
+    ) throws {
+        #if os(macOS) && arch(arm64)
+        nativeTextSession = nil
+        #endif
         let normalizedRoot = Q35Resources.normalizedRootURL(rootURL)
-        if loadedModelPath == normalizedRoot.path, model != nil, tokenizerAndTemplate != nil {
+        let lora = Q35Resources.isQ38ModelId(modelId) ? requestedLoRA : nil
+        if loadedModelPath == normalizedRoot.path, loadedLoRA == lora, model != nil, tokenizerAndTemplate != nil {
             return
         }
-        resetPrefixKVCache()
+        if lora != nil || loadedLoRA != nil {
+            guard activeModelUsers == 0 else {
+                throw Q35Error.generationFailed("Wait for active Qwen requests to finish before changing the LoRA or model.")
+            }
+            if let lora {
+                guard modelId == Q35Resources.q38TwentySevenBModelId
+                        || modelId == Q35Resources.q38TwentySevenB4BitModelId else {
+                    throw Q35Error.generationFailed("Qwen PEFT LoRA requires a Qwen3.8-27B base model.")
+                }
+                guard case .local = lora else {
+                    throw Q35Error.generationFailed("Use a local Qwen LoRA with adapter_config.json next to its weights.")
+                }
+            }
+            unload()
+        } else {
+            resetPrefixKVCache()
+        }
 
         progressHandler?(ChatProgress(stage: .loadingModel, message: "Loading Qwen-family config"))
         let configData = try Data(contentsOf: normalizedRoot.appendingPathComponent("config.json"))
         let config = try JSONDecoder().decode(Q35Config.self, from: configData)
-        let dflash2 = try dflash2Configuration(target: config, targetRoot: normalizedRoot)
+        let allowsDFlash2 = lora == nil
+            || (modelId == Q35Resources.q38TwentySevenB4BitModelId && Self.dflash2LoRAEnabled())
+        let dflash2 = allowsDFlash2 ? try dflash2Configuration(target: config, targetRoot: normalizedRoot) : nil
         let generationConfigURL = normalizedRoot.appendingPathComponent("generation_config.json")
         let generationEOSTokenIds: [Int]
         if FileManager.default.fileExists(atPath: generationConfigURL.path) {
@@ -58,17 +82,21 @@ extension Q35Generator {
         }
 
         progressHandler?(ChatProgress(stage: .loadingModel, message: "Loading Qwen-family tokenizer"))
-        let tokenizer = try Q35TokenizerAndTemplate.load(
-            from: normalizedRoot,
-            maxLengthOverride: config.textConfig.maxPositionEmbeddings
-        )
+        let maxPositionEmbeddings = config.textConfig.maxPositionEmbeddings
+        let tokenizer = if config.modelType == "qwen4_moe" {
+            try Q35TokenizerAndTemplate.loadQwen4(from: normalizedRoot, maxLengthOverride: maxPositionEmbeddings)
+        } else {
+            try Q35TokenizerAndTemplate.load(from: normalizedRoot, maxLengthOverride: maxPositionEmbeddings)
+        }
 
         progressHandler?(ChatProgress(stage: .loadingModel, message: "Loading Qwen-family weights"))
+        let resources = Q35Resources(rootURL: normalizedRoot)
+        let usesMLXLMLayout = try Self.usesQwen4MLXLMLayout(config: config, resources: resources)
         let q35Model = Q35Model(
             config: config,
-            asynchronousDecodeBlocks: Q35RuntimeTuning.isEnabled(.asynchronousDecode, modelID: modelId)
+            asynchronousDecodeBlocks: Q35RuntimeTuning.isEnabled(.asynchronousDecode, modelID: modelId),
+            mergedQwen4Residuals: usesMLXLMLayout
         )
-        let resources = Q35Resources(rootURL: normalizedRoot)
 
         let groupSize = config.quantization?.groupSize ?? 64
         let bits = config.quantization?.bits ?? 4
@@ -77,35 +105,43 @@ extension Q35Generator {
             into: q35Model,
             from: resources,
             groupSize: groupSize,
-            bits: bits
+            bits: bits,
+            usesMLXLMLayout: usesMLXLMLayout
         )
-        if config.textConfig.isQwen4Exp {
+        if case .local(let path, let scale) = lora {
+            progressHandler?(ChatProgress(stage: .loadingModel, message: "Loading Qwen3.8 LoRA"))
+            try Q35PEFTLoRA.apply(from: URL(fileURLWithPath: path), scale: scale, to: q35Model)
+        }
+        if config.textConfig.usesQwen4Architecture {
             progressHandler?(ChatProgress(
                 stage: .loadingModel,
-                message: "Loading Qwen4Exp n-gram embedding shards"
+                message: "Loading Qwen n-gram embedding shards"
             ))
             try loadQ38NGramEmbeddings(
                 into: q35Model,
                 from: resources,
+                usesMLXLMLayout: usesMLXLMLayout,
                 progressHandler: progressHandler
             )
         }
         #if DEBUG
         try checkpointTransformForTesting?(q35Model)
         #endif
-        if Self.shouldUseM5Verification(modelID: modelId, draftAvailable: dflash2 != nil) {
+        // The native verifier expects bare packed projections. Verify LoRA
+        // proposals through the same MLX modules as the adapted target.
+        if !(lora != nil && dflash2 != nil),
+           Self.shouldUseM5Verification(modelID: modelId, draftAvailable: dflash2 != nil) {
             for (path, module) in q35Model.leafModules().flattened() where Self.shouldUseM5Projection(path: path) {
                 (module as? PortableQuantizedLinear)?.verificationBackend = .m5Matrix
             }
         }
-        if Q35FusedSwitchGLUPolicy.enabled, config.textConfig.usesMoE {
+        if !config.usesReleasedQwen4, Q35FusedSwitchGLUPolicy.enabled, config.textConfig.usesMoE {
             progressHandler?(ChatProgress(
                 stage: .loadingModel,
                 message: "Preparing Qwen-family fused MoE weights"
             ))
             _ = q35Model.prepareFusedSwitchGLU()
         }
-
         let primaryResources = Q35Resources(rootURL: normalizedRoot)
         let visionConfigAndResources: (Q35Config, Q35Resources)?
         if config.visionConfig != nil {
@@ -135,24 +171,31 @@ extension Q35Generator {
         // by the model-specific policy in Self.shouldSpeculate. BF16 Qwen3.8
         // remains opt-in, Q4 Qwen3.8 and Ornith use their short-context
         // paths, and Qwen3.6 hybrid MoE retains the measured long-context threshold.
-        let mtpPolicy = ProcessInfo.processInfo.environment["MERERUN_Q35_MTP_SPECULATION"]?
-            .trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
-        let mtpExplicitlyDisabled = mtpPolicy == "0" || mtpPolicy == "false" || mtpPolicy == "no"
-        let mtpExplicitlyEnabled = mtpPolicy == "1" || mtpPolicy == "true"
-            || mtpPolicy == "yes" || mtpPolicy == "on"
+        let mtpPolicy = MereRunEnvironmentSwitch.value("MERERUN_Q35_MTP_SPECULATION")
+        let mtpExplicitlyDisabled = mtpPolicy == false
+        let mtpExplicitlyEnabled = mtpPolicy == true
         let q38Q4 = modelId == Q35Resources.q38TwentySevenB4BitModelId
-        let shouldLoadMTP = dflash2 == nil && !mtpExplicitlyDisabled
+        // Qualify batched verification against the released Qwen4 arithmetic
+        // before loading its draft weights.
+        let shouldLoadMTP = !config.usesReleasedQwen4 && lora == nil && dflash2 == nil && !mtpExplicitlyDisabled
             && (config.textConfig.usesMoE || q38Q4 || mtpExplicitlyEnabled)
         let loadedMTP: (any Q35MTPDraftModel)?
         let ornithMTPCompanionRoot = Q35Resources.isOrnith35BMLXModelId(modelId)
             ? ManagedModelResolver.resolveInstalledModel(id: Q35Resources.ornith35BMTPModelId)
             : nil
-        if shouldLoadMTP,
+        let bonsaiMTPWeights = normalizedRoot.appendingPathComponent(Q35Resources.bonsai25MTPWeightsPath)
+        if shouldLoadMTP, modelId == Q35Resources.bonsai25ModelId,
+           FileManager.default.fileExists(atPath: bonsaiMTPWeights.path) {
+            progressHandler?(ChatProgress(stage: .loadingModel, message: "Loading Bonsai 2.5 MTP v2 weights"))
+            let mtp = Q35MTPModel(config: config)
+            try Self.loadBonsai25MTPWeights(into: mtp, from: bonsaiMTPWeights)
+            loadedMTP = mtp
+        } else if shouldLoadMTP,
            let mtpResources = Self.mtpResources(
                primary: resources,
                companionRootURL: ornithMTPCompanionRoot
            ) {
-            if config.textConfig.isQwen4Exp {
+            if config.textConfig.usesQwen4Architecture {
                 guard config.textConfig.mtp?.numHiddenLayers == 1 else {
                     throw Q35Error.generationFailed(
                         "Qwen4Exp MTP requires the published one-layer draft configuration."
@@ -192,7 +235,24 @@ extension Q35Generator {
             loadedMTP = nil
         }
 
-        let loadedDFlash2 = try loadDFlash2(configuration: dflash2, progressHandler: progressHandler)
+        let loadedDFlash2 = try loadDFlash2(configuration: dflash2, target: config, progressHandler: progressHandler)
+        if let draft = loadedDFlash2, Self.dflash2CalibrationEnabled() {
+            progressHandler?(ChatProgress(stage: .loadingModel, message: "Measuring Qwen DFlash 2 round costs"))
+            let caches = makeLayerCaches(config: config)
+            try QuantizedVerificationContext.$suppressM5.withValue(false) {
+                let context = draft.makeCache()
+                let prompt = MLXArray([Int32](repeating: 0, count: 32)).reshaped(1, 32)
+                let output = q35Model.forwardPrefill(
+                    prompt, cache: caches, captureLayerIndices: Set(draft.config.dflash.targetLayerIDs)
+                )
+                draft.appendTargetContext(output.capturedHiddenStates, cache: context)
+                MLX.eval([output.logits] + context.flatMap(\.state))
+                draft.decodeCosts = try Q35DFlash2Calibration.measure(
+                    model: q35Model, draft: draft, initialLogits: output.logits,
+                    layerCaches: caches, draftCache: context, checkCancellation: { try Task.checkCancellation() }
+                )
+            }
+        }
         model = q35Model
         tokenizerAndTemplate = tokenizer
         visionTower = tower
@@ -203,6 +263,7 @@ extension Q35Generator {
         loadedResources = resources
         loadedVisionResources = visionConfigAndResources?.1
         loadedModelPath = normalizedRoot.path
+        loadedLoRA = lora
     }
     func resolveModelRoot(
         modelPath: String?,
@@ -242,7 +303,7 @@ extension Q35Generator {
         }
     }
 
-    func makeLayerCaches(
+    package nonisolated func makeLayerCaches(
         config: Q35Config,
         kvCacheMode: RuntimeKVCacheMode = .default
     ) -> [Q35LayerCache?] {
@@ -264,7 +325,7 @@ extension Q35Generator {
                 } else {
                     attention = KVCacheSimple(step: 256)
                 }
-                return .full(text.isQwen4Exp ? Q38QSACache(attention: attention) : attention)
+                return .full(text.usesQwen4Architecture ? Q38QSACache(attention: attention) : attention)
             }
             return .linear(Q35LinearCache())
         }

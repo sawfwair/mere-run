@@ -15,6 +15,22 @@ final class StudioTaskSchemaTests: XCTestCase {
         StudioTask.allCases.filter { $0.mode == nil && [.generate, .analyze].contains($0.archetype) }
     }
 
+    func testImageLayersCarriesBoxGuidanceToTheCommandForm() throws {
+        var draft = try XCTUnwrap(StudioTaskDraft(task: .imageDecompose))
+        let input = URL(fileURLWithPath: "/tmp/poster.png")
+        let slot = try XCTUnwrap(draft.slots(source: .contract).first)
+        slot.attach([input], to: &draft)
+        draft.form["--box"] = .text("0,0,99,99,logo\n50,50,450,800,illustration")
+        let argv = draft.arguments(source: .contract)
+        XCTAssertEqual(Array(argv.prefix(3)), ["image", "decompose", input.path])
+        XCTAssertEqual(argv.filter { $0 == "--box" }.count, 2)
+        XCTAssertEqual(StudioTaskSchema.modelID(for: draft, source: .contract), "image-ming-design-layer")
+
+        draft.prompt = "Layer 1: foreground\nLayer 2: background"
+        XCTAssertFalse(draft.arguments(source: .contract).contains("--box"))
+        XCTAssertTrue(draft.arguments(source: .contract).contains(draft.prompt))
+    }
+
     // MARK: Identity
 
     /// A fresh task draft runs the template's own default command (the same option/value pairs
@@ -90,6 +106,7 @@ final class StudioTaskSchemaTests: XCTestCase {
             CommandTemplateID.imageReconstruct3D.rawValue,
             CommandTemplateID.imageReconstruct3DMultiview.rawValue,
             CommandTemplateID.visionImageTo3DIdol.rawValue,
+            CommandTemplateID.visionImageTo3DFLiTo.rawValue,
         ])
         var draft = StudioTaskDraft(templateID: .imageReconstruct3DTrellis2)
         draft.setArgument(0, "/tmp/object.png")
@@ -189,6 +206,24 @@ final class StudioTaskSchemaTests: XCTestCase {
         XCTAssertEqual(StudioTaskSchema.slots(for: .textTrainLoRA).map(\.id), ["--data", "--resume-from", "--eval"])
         XCTAssertEqual(StudioTaskSchema.primarySlot(for: .textTrainLoRA)?.isRequired, true)
         XCTAssertEqual(StudioTaskSchema.slots(for: .imageTrainLoRA).map(\.id), ["--data", "--resume-from"])
+    }
+
+    func testMagentaAccompanimentAcceptsFileOrLiveInput() {
+        let capability = MereRunCapabilityCatalog.musicAccompany
+        var draft = StudioTaskDraft(templateID: .musicAccompany)
+        let slots = draft.slots(source: .contract)
+        XCTAssertEqual(slots.map(\.id), ["--input-audio", "--style-audio"])
+        XCTAssertTrue(slots.allSatisfy { $0.acceptedTypes == [.audio] })
+        XCTAssertNotNil(StudioCommandChecks.message(for: capability, draft: draft.form))
+
+        slots[0].attach([URL(fileURLWithPath: "/tmp/session.wav")], to: &draft)
+        XCTAssertNil(StudioCommandChecks.message(for: capability, draft: draft.form))
+        XCTAssertTrue(draft.arguments(source: .contract).contains("--input-audio"))
+        draft.form["--live"] = .flag(true)
+        XCTAssertNotNil(StudioCommandChecks.message(for: capability, draft: draft.form))
+        slots[0].clear(in: &draft)
+        XCTAssertNil(StudioCommandChecks.message(for: capability, draft: draft.form))
+        XCTAssertTrue(draft.arguments(source: .contract).contains("--live"))
     }
 
     func testSlotsWriteTheTaskDraft() throws {
@@ -438,8 +473,8 @@ final class StudioTaskSchemaTests: XCTestCase {
         var draft = StudioTaskDraft(templateID: .imageTrainLoRA)
         draft.model = ""
         draft.form["--recipe"] = .text("klein-fast-style")
-        XCTAssertEqual(StudioTaskSchema.modelID(for: draft, source: .contract), "image-klein-base-9b")
-        XCTAssertEqual(StudioTaskSchema.requiredModelID(for: draft, source: .contract), "image-klein-base-9b")
+        XCTAssertEqual(StudioTaskSchema.modelID(for: draft, source: .contract), "image-flux2-klein-base-9b")
+        XCTAssertEqual(StudioTaskSchema.requiredModelID(for: draft, source: .contract), "image-flux2-klein-base-9b")
         draft.form["--recipe"] = .text("krea-cinematic-style")
         XCTAssertEqual(StudioTaskSchema.modelID(for: draft, source: .contract), "image-krea2-raw")
         draft.model = "image-klein-base-9b-8bit"

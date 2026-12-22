@@ -41,9 +41,11 @@ package final class Drama3Backbone: Module {
     @ModuleInfo private var layers: [Drama3BackboneLayer]
     @ModuleInfo private var norm: Q35RMSNorm
     private let config: Q35Config
+    private let realtime: Bool
 
-    package init(config: Q35Config) {
+    package init(config: Q35Config, realtime: Bool = false) {
         self.config = config
+        self.realtime = realtime
         let text = config.textConfig
         _embedding.wrappedValue = Embedding(embeddingCount: text.vocabSize, dimensions: text.hiddenSize)
         _layers.wrappedValue = (0..<text.numHiddenLayers).map { Drama3BackboneLayer(config: config, index: $0) }
@@ -65,12 +67,19 @@ package final class Drama3Backbone: Module {
 
     package func callAsFunction(_ embeddings: MLXArray, cache: [Q35LayerCache]) -> MLXArray {
         var hidden = embeddings
-        for (layer, state) in zip(layers, cache) {
+        for (index, pair) in zip(layers, cache).enumerated() {
+            let (layer, state) = pair
             hidden = layer(hidden, cache: state)
-            MLX.eval(hidden)
-            // A prompt crosses every expert bank before the outer chunk ends.
-            // Release completed layer temporaries within that pass as well.
-            Memory.clearCache()
+            if realtime {
+                // Fish has three linear layers followed by one full attention
+                // layer. Bound each submission to one hybrid block and reuse
+                // buffers instead of flushing the other stream's allocator.
+                if (index + 1).isMultiple(of: 4) { MLX.eval(hidden) }
+            } else {
+                MLX.eval(hidden)
+                // Bound the lifetime of materialized DRAMA-3 expert banks.
+                Memory.clearCache()
+            }
         }
         return norm(hidden)
     }

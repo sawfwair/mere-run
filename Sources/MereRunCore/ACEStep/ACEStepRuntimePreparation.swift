@@ -392,21 +392,11 @@ public enum ACEStepRuntimePreparation {
             candidates.append(URL(fileURLWithPath: envRoot).standardizedFileURL)
         }
 
-        let managedModelID = explicitModel.lowercased()
-        if !managedModelID.isEmpty && !modelPathExists {
-            let requestedRoot = MereRunModelPaths.modelsDir
-                .appendingPathComponent(managedModelID, isDirectory: true)
-                .standardizedFileURL
-            candidates.append(requestedRoot)
-            candidates.append(requestedRoot.appendingPathComponent("checkpoints", isDirectory: true))
-        }
-
-        if managedModelID.isEmpty {
-            let localModelRoot = MereRunModelPaths.modelsDir
-                .appendingPathComponent(ModelResolver.ModelID.aceStep.rawValue, isDirectory: true)
-                .standardizedFileURL
-            candidates.append(localModelRoot)
-            candidates.append(localModelRoot.appendingPathComponent("checkpoints", isDirectory: true))
+        if !modelPathExists {
+            let id = explicitModel.isEmpty ? ManagedModelID.aceStep.rawValue : explicitModel.lowercased()
+            let root = MereRunModelPaths.modelDir(id).standardizedFileURL
+            candidates.append(root)
+            candidates.append(root.appendingPathComponent("checkpoints", isDirectory: true))
         }
 
         return candidates

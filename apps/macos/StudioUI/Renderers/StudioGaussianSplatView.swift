@@ -16,6 +16,7 @@ import simd
 final class StudioGaussianSplatScene: @unchecked Sendable {
     let renderer: StudioGaussianSplatRenderer
     let sphere: (center: SIMD3<Float>, radius: Float)
+    let yUp: Bool
     let camera: StudioGaussianSplatCamera?
     let count: Int
     let fileCount: Int
@@ -23,6 +24,7 @@ final class StudioGaussianSplatScene: @unchecked Sendable {
     init(renderer: StudioGaussianSplatRenderer, splat: StudioGaussianSplat, camera: StudioGaussianSplatCamera?) {
         self.renderer = renderer
         sphere = splat.framingSphere
+        yUp = splat.yUp
         self.camera = camera
         count = splat.count
         fileCount = splat.fileCount
@@ -225,7 +227,7 @@ final class StudioGaussianSplatMetalView: NSView {
     private func frameIfNeeded() {
         guard framed == nil, bounds.width > 0, bounds.height > 0 else { return }
         let start = StudioGaussianSplatOrbit.framing(
-            sphere: scene.sphere, camera: scene.camera, aspect: Float(bounds.width / bounds.height)
+            sphere: scene.sphere, camera: scene.camera, aspect: Float(bounds.width / bounds.height), yUp: scene.yUp
         )
         framed = start
         setOrbit(start)
@@ -253,7 +255,8 @@ final class StudioGaussianSplatMetalView: NSView {
     override func draw(_ dirtyRect: NSRect) {
         guard let context = NSGraphicsContext.current?.cgContext else { return }
         let start = orbit ?? StudioGaussianSplatOrbit.framing(
-            sphere: scene.sphere, camera: scene.camera, aspect: Float(max(bounds.width, 1) / max(bounds.height, 1))
+            sphere: scene.sphere, camera: scene.camera, aspect: Float(max(bounds.width, 1) / max(bounds.height, 1)),
+            yUp: scene.yUp
         )
         let size = pixelSize
         guard let image = scene.renderer.image(orbit: start, width: Int(size.width), height: Int(size.height), order: order) else {
@@ -370,7 +373,7 @@ struct StudioGaussianSplatCard: View {
                         .background(MereRunTheme.surfaceRaised)
                         .clipShape(RoundedRectangle(cornerRadius: MereRunTheme.Radius.base))
                         .studioFileDrag(input)
-                        .help("The picture IDOL reconstructed from")
+                        .help("The prepared image used for reconstruction")
                         .accessibilityLabel("Prepared input \(input.lastPathComponent)")
                 }
             }

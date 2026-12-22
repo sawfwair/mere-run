@@ -1,10 +1,11 @@
 # Model management
 
-Use the model-management commands to download, locate, inspect, and remove
-models. `mere.run` keeps one writable model store, resolves every model by a
-canonical ID, and checks whether the machine can run a model before it
-downloads it. Storage reports count shared payloads once and identify data
-that's safe to delete.
+Run `mere.run model capabilities --recommended` to find models that fit
+your Mac. Before a download, mere.run checks your hardware against the
+model's requirements.
+
+Each model has a canonical ID. Downloads go to one writable store. Storage
+reports count shared files once and identify what you can remove.
 
 ## Commands
 
@@ -26,6 +27,54 @@ that's safe to delete.
 | `mere.run adapter pull` | Download and verify a cataloged LoRA adapter. |
 | `mere.run status` | Show local server, loaded model, and installed model status. |
 | `mere.run setup` | Choose a guided, BYOA, or manual setup path. |
+
+## Model ID aliases
+
+Use the canonical ID in new commands. If your installed CLI predates a
+rename, it might recognize only the **Previous ID** in the table below.
+Run `mere.run model list` to check. If neither ID appears, check for an
+update or [build the current source](../getting-started.md#build-the-package).
+
+Current builds accept the old IDs. For example, `image-klein-max` and `image-flux2-klein-4b-bf16` both
+select FLUX.2 Klein 4B BF16. Check `mere.run model capabilities --all --json`
+for each listed model's `id`, display `title`, and optional `aliases`.
+
+The catalog lists each model once. New installations use the canonical ID.
+If you already have a model, leave its directory and manifest in place.
+Within each model store, mere.run looks for the canonical directory first,
+then the old name. Registered locations and saved runtime settings work
+with either spelling.
+
+`text-chat-gemma4` remains the automatic selector. Use a specific checkpoint
+ID to pin a size and precision. `text-chat-glm-4.7-flash` still requires a
+locally supplied checkpoint.
+
+| Previous ID (still accepted) | Canonical ID |
+| --- | --- |
+| `image-klein-nano` | `image-flux2-klein-4b-4bit` |
+| `image-klein-max` | `image-flux2-klein-4b-bf16` |
+| `image-klein-9b` | `image-flux2-klein-9b-bf16` |
+| `image-klein-base` | `image-flux2-klein-base-4b` |
+| `image-klein-base-9b` | `image-flux2-klein-base-9b` |
+| `image-klein-shared` | `image-flux2-klein-shared` |
+| `image-zimage-nano` | `image-zimage-turbo-4bit` |
+| `image-zimage-max` | `image-zimage-turbo` |
+| `text-chat-psi-agent` | `text-chat-glm-4.7-flash` |
+| `text-chat-gemma4-nano` | `text-chat-gemma4-e4b-bf16` |
+| `text-chat-gemma4-max` | `text-chat-gemma4-31b-bf16` |
+| `text-chat-gemma4-turbo` | `text-chat-gemma4-26b-a4b-nvfp4` |
+| `text-chat-gemma4-turbo-acoustic-projector` | `text-chat-gemma4-26b-a4b-nvfp4-acoustic-projector` |
+| `text-chat-q36-nano` | `text-chat-qwen36-35b-a3b-optiq-4bit` |
+| `text-chat-q36-nano-gguf` | `text-chat-qwen36-35b-a3b-ud-q4-k-m-gguf` |
+| `speech-tts-qwen3-nano` | `speech-tts-qwen3-1.7b-voicedesign` |
+| `speech-tts-qwen3-customvoice` | `speech-tts-qwen3-1.7b-customvoice` |
+| `speech-asr-qwen3` | `speech-asr-qwen3-1.7b-8bit` |
+| `speech-asr-parakeet` | `speech-asr-parakeet-tdt-0.6b-v3` |
+| `speech-diarization-sortformer` | `speech-diarization-sortformer-4spk-v2.1` |
+| `text-code-qwen3` | `text-code-qwen3-coder-next-q4-k-m` |
+| `vision-ocr-lighton` | `vision-ocr-lighton-3-1b` |
+| `music-acestep` | `music-acestep-1.5-turbo` |
+| `video-ltx-av` | `video-ltx2-distilled-bf16` |
 
 ## Default model store
 
@@ -92,15 +141,14 @@ that ID. Both commands preserve every payload byte.
 
 ## macOS Studio
 
-Open **Models ▸ Installed** and use **Download…** to choose any model that isn't
-installed and download it directly. Studio streams the underlying
-`model pull` output, keeps canceled partial downloads resumable, and refreshes
-the inventory after a successful install. Models with restricted third-party
-terms show their source links and require an explicit acceptance
-(**Accept and Download**, here or when a download starts from a
-composer's readiness card) before transfer. Continuing confirms that you
-reviewed and accept the listed terms and agree to comply. **Open model store in
-Finder** opens the configured store; it does not start a download.
+1. Open **Models > Installed** and choose **Download…**.
+2. Choose a model. If the model has additional terms, follow the links to
+   review them. Choose **Accept and Download** only if you agree to comply.
+   The same terms apply when you start a download from the composer.
+3. Follow the progress of `model pull` in Studio. If you cancel the download,
+   you can resume it later. Studio refreshes the list after installation.
+
+Choose **Open model store in Finder** to see where Studio saves your models.
 
 ## Canonical model IDs
 
@@ -108,14 +156,14 @@ The following list shows representative canonical IDs by modality. For the
 complete catalog, run `mere.run model list` or see
 [Canonical managed model IDs](../model-sources.md#canonical-managed-model-ids).
 
-- images: `image-flux1-dev`, `image-flux2-dev`, `image-klein-nano`, `image-bonsai-binary`, `image-bonsai-ternary`, `image-zimage-nano`, `image-klein-max`, `image-zimage-max`
-- text, chat, and embeddings: `text-chat-gemma4`, `text-chat-laguna-s-2-1`, `text-chat-laguna-xs-2-1`, `text-chat-nemotron-35-lightning`, `vision-chat-nemotron-35-bolt-24gb`, `omni-chat-nemotron3-nano-30b-a3b-bf16`, `text-chat-q36-nano`, `vision-chat-q38-27b`, `vision-chat-q38-27b-4bit`, `vision-chat-q38-flash-next-mixed`, `vision-chat-q38-flash-next-3bit`, `vision-chat-q38-flash-next-3bit-native-ple`, `vision-chat-q38-flash-next-4bit`, `text-chat-bonsai-27b-1bit`, `text-chat-bonsai-27b-2bit`, `text-chat-lfm25-1.2b-bf16`, `text-chat-lfm25-1.2b-qad-4bit`, `text-chat-lfm25-2.6b-4bit`, `text-chat-lfm25-2.6b-bf16`, `text-chat-lfm25-2.6b-qad-4bit`, `text-chat-lfm25-a1b-8bit`, `text-chat-lfm25-a1b-bf16`, `text-chat-lfm25-24b-a2b-bf16`, `vision-chat-lfm25-3b-8bit`, `vision-chat-lfm25-3b-bf16`, `text-agent-deepseek-v4-flash`, `text-agent-qwen35-9b`, `text-agent-ornith-9b`, `text-agent-ornith-35b-mlx-4bit`, `text-agent-ornith-35b-mlx-6bit`, `text-agent-ornith-35b-mlx-8bit`, `text-agent-ornith-35b-mlx`, `vision-chat-ornith-35b`, `text-agent-ornith-35b`, `text-code-north-mini`, `text-code-qwen3`, `text-embed-qwen3-0.6b`, `vision-embed-qwen3-vl-2b`
-- speech: `speech-tts-qwen3-nano`, `speech-tts-breeze-2`, `speech-tts-phonon-31m`, `speech-asr-parakeet`, `speech-asr-qwen3`, `speech-asr-nemotron-35-transcribe`, `speech-diarization-nemotron3`
-- vision: `vision-ocr-lighton`, `vision-segment-sam31`, `vision-geometry-moge2-small`, `vision-depth-vda-small`
-- music: `music-acestep`, `music-acestep-xl-turbo`, `music-acestep-xl-turbo-lm4b`, `music-acestep-xl-sft`, `music-acestep-xl-base`, `music-acestep-lm-1.7b`, `music-acestep-lm-4b`, `music-magenta-rt2-small`, `music-magenta-rt2-base`
+- images: `image-flux1-dev`, `image-flux2-dev`, `image-flux2-klein-4b-4bit`, `image-bonsai-binary`, `image-bonsai-ternary`, `image-zimage-turbo-4bit`, `image-flux2-klein-4b-bf16`, `image-zimage-turbo`
+- text, chat, and embeddings: `text-chat-gemma4`, `text-chat-laguna-s-2-1`, `text-chat-laguna-xs-2-1`, `text-chat-nemotron-35-lightning`, `vision-chat-nemotron-35-bolt-24gb`, `omni-chat-nemotron3-nano-30b-a3b-bf16`, `text-chat-qwen36-35b-a3b-optiq-4bit`, `vision-chat-q38-27b`, `vision-chat-q38-27b-4bit`, `vision-chat-q38-flash-next-mixed`, `vision-chat-q38-flash-next-3bit`, `vision-chat-q38-flash-next-3bit-native-ple`, `vision-chat-q38-flash-next-4bit`, `text-chat-bonsai-27b-1bit`, `text-chat-bonsai-27b-2bit`, `text-chat-lfm25-1.2b-bf16`, `text-chat-lfm25-1.2b-qad-4bit`, `text-chat-lfm25-2.6b-4bit`, `text-chat-lfm25-2.6b-bf16`, `text-chat-lfm25-2.6b-qad-4bit`, `text-chat-lfm25-a1b-8bit`, `text-chat-lfm25-a1b-bf16`, `text-chat-lfm25-24b-a2b-bf16`, `vision-chat-lfm25-3b-8bit`, `vision-chat-lfm25-3b-bf16`, `text-agent-deepseek-v4-flash`, `text-agent-qwen35-9b`, `text-agent-ornith-9b`, `text-agent-ornith-35b-mlx-4bit`, `text-agent-ornith-35b-mlx-6bit`, `text-agent-ornith-35b-mlx-8bit`, `text-agent-ornith-35b-mlx`, `vision-chat-ornith-35b`, `text-agent-ornith-35b`, `text-code-north-mini`, `text-code-qwen3-coder-next-q4-k-m`, `text-embed-qwen3-0.6b`, `vision-embed-qwen3-vl-2b`
+- speech: `speech-tts-qwen3-1.7b-voicedesign`, `speech-tts-breeze-2`, `speech-tts-phonon-31m`, `speech-asr-parakeet-tdt-0.6b-v3`, `speech-asr-qwen3-1.7b-8bit`, `speech-asr-nemotron-35-transcribe`, `speech-diarization-nemotron3`
+- vision: `vision-ocr-lighton-3-1b`, `vision-segment-sam31`, `vision-geometry-moge2-small`, `vision-depth-vda-small`
+- music: `music-acestep-1.5-turbo`, `music-acestep-xl-turbo`, `music-acestep-xl-turbo-lm4b`, `music-acestep-xl-sft`, `music-acestep-xl-base`, `music-acestep-lm-1.7b`, `music-acestep-lm-4b`, `music-magenta-rt2-small`, `music-magenta-rt2-base`
 - sfx: `sfx-woosh-dflow`, `sfx-woosh-flow`, `sfx-woosh-clap`, `sfx-woosh-synchformer`, `sfx-woosh-dvflow-8s`, `sfx-woosh-vflow-8s`, `sfx-mmaudio-large-44k-v2`
 - video: `video-minimax-h3-fl2va-mlx`, `video-minimax-h3-fl2va-bf16-mlx`,
-  `video-minimax-h3-ref2va-mlx`, `video-ltx-av`, `video-ltx23-av-mlx`,
+  `video-minimax-h3-ref2va-mlx`, `video-ltx2-distilled-bf16`, `video-ltx23-av-mlx`,
   `video-ltx23-full-mlx`, `video-ltx23-a2vid-mlx`,
   `video-ltx25-distilled-bf16`, `video-ltx25-full-bf16`,
   `video-wan22-ti2v-5b-mlx`, `video-scail2-14b-mlx`
@@ -234,7 +282,14 @@ the primary readout; the model IDs from `/v1/models` are the fallback.
 Summarizes this machine, the managed models it can run, the preferred
 setup-agent tier, chat winners by RAM band, and cross-modality starter coverage.
 Pass `--all` to include models that are blocked by platform or memory
-requirements.
+requirements. With `--json`, each model’s `blockedOnlyByMemory` field indicates
+whether the unified memory estimate is the only reason it is unsupported.
+
+In macOS Studio, **Settings → Models → Memory** lets you try models above the
+catalog minimum. This experimental option is off by default. It applies to
+individual downloads and runs when the CLI reports only a memory shortfall.
+Automatic selection, platform requirements, license checks and runtime resource
+limits still apply. A large model can slow down the Mac or fail during generation.
 
 ### `mere.run model info`
 
@@ -248,6 +303,12 @@ Downloads a managed model from its cataloged Hugging Face source. Pulls are
 checked against the managed capability catalog before download so low-memory
 machines do not fetch models they cannot run. Pass `--allow-unsupported` only
 when you intentionally accept that risk or are using external hardware.
+
+`mere.run model pull --all --preflight --json` reports the catalog-wide
+plan, including components, without installing anything. See
+[restricted downloads](../model-sources.md#restricted-model-downloads)
+for the terms and skip reasons. Dropping `--preflight --json` starts a
+batch download that can require terabytes of storage.
 
 A valid model in a registered location satisfies a normal pull and prevents a
 duplicate download. `--force` always installs or replaces the primary-store
@@ -364,18 +425,38 @@ eight-step FLUX.2-dev recipe and can be combined with repeated local
 `--lora PATH[=SCALE]` values. The default `video animate --profile fast`
 selects the SCAIL adapter ID and its published four-step schedule automatically.
 
+#### Run Pi with the Qwen3.8-27B adapter
+
+Pull the Qwen3.8-27B base and the Harness Hub LoRA, then start Pi.
+
+```bash
+mere.run model pull vision-chat-q38-27b-4bit
+mere.run adapter pull qwen38-27b-pi
+mere.run agent start --model vision-chat-q38-27b-4bit --lora qwen38-27b-pi --inline
+```
+
+For the BF16 base, use `vision-chat-q38-27b` in both model commands. The
+publisher trained the adapter on BF16 and recommends disabling thinking for
+Pi. With the cataloged adapter, mere.run defaults to thinking off, temperature
+`0.8`, and top-p `1.0`.
+[Harness Hub model card](https://huggingface.co/harness-hub/Qwen3.8-27B-pi-adapted)
+
+The adapter also works with `text chat --lora` and `api serve --lora` on either
+base. To use a local PEFT weights file, keep `adapter_config.json` beside it.
+
+<a name="mere-run-setup"></a>
 ### `mere.run setup`
 
 Guided onboarding for the shared model store and first local agent. The command
 offers a Pi-powered Mere agent, a BYOA prompt for Claude/Codex, or manual
 commands. The small local agent model is the tool-capable
-`text-agent-ornith-9b`; hardware-tier setup can select Gemma 4, Qwen3.6 nano on
+`text-agent-ornith-9b`; hardware-tier setup can select Gemma 4, Qwen3.6 35B-A3B GGUF on
 Linux, or DeepSeek V4 Flash. On 96 GB+
 Apple Silicon Macs, `text-agent-deepseek-v4-flash` is the preferred managed
 setup-agent tier; smaller tool-capable native agents are alternatives, not
 upgrades.
 `text-code-north-mini` can be pulled, inspected, and run through the native
-GGUF code runtime for direct coding comparisons against `text-code-qwen3`.
+GGUF code runtime for direct coding comparisons against `text-code-qwen3-coder-next-q4-k-m`.
 The `text-code` API lane rejects tool calls, so these models are not Pi setup
 agents.
 `text-agent-ornith-9b` can be pulled, inspected, and run through the native
@@ -496,7 +577,12 @@ not part of the everyday inference workflow. Lanes:
   exports raw logits.
 - `laguna-dflash`: measures Laguna target-only and DFlash decode in one
   resident process.
-- `parakeet-coreml`: measures the resident Parakeet Core ML pipeline by stage.
+- `asr` measures [prepared transcription](../benchmarking.md#native-asr-timing)
+  on a set of recordings with a chosen backend.
+- `sov` profiles the SOV encoder, projector, and transcription with optional DFlash.
+- `h3-image` compares [cold and warm renders](../benchmarking.md#h3-image-timing)
+  with a fixed prompt and seed.
+- `parakeet-coreml` measures the resident Parakeet Core ML pipeline by stage.
 - `api-workload`: replays a chat workload against a running API server and
   measures runtime cache counters.
 - `vlm`: compares vision-language chat models on synthetic or lmms-eval

@@ -240,6 +240,7 @@ public enum ManagedModelResolver {
                 )
             }
 
+            try await MagentaRuntime.forModel(spec.id)?.installIfNeeded()
             let snapshotURL = try await downloadHubSnapshot(config: hubFallback, progress: progress)
             try normalizeManagedLayoutIfNeeded(for: spec, in: snapshotURL, fileManager: fileManager)
             let normalized = spec.normalizedRootURL(snapshotURL, fileManager: fileManager)
@@ -278,6 +279,7 @@ public enum ManagedModelResolver {
         }
 
         if !force, isManagedInstallComplete(spec: spec, at: modelDir, fileManager: fileManager) {
+            try await MagentaRuntime.forModel(spec.id)?.installIfNeeded()
             let manifest = try? MereRunModelManifest.loadIfPresent(from: modelDir, fileManager: fileManager)
             return InstallResult(spec: spec, installURL: modelDir, manifest: manifest, wasAlreadyInstalled: true)
         }
@@ -291,6 +293,8 @@ public enum ManagedModelResolver {
                 ManagedModelCatalog.missingHubSourceMessage(for: spec.id)
             )
         }
+
+        try await MagentaRuntime.forModel(spec.id)?.installIfNeeded()
 
         let reuseRoots = fileManager.fileExists(atPath: modelDir.path) ? [modelDir] : []
         let snapshotURL = try await downloadHubSnapshotWithByteProgress(
@@ -319,6 +323,21 @@ public enum ManagedModelResolver {
         )
         defer { storageLock.unlock() }
         try normalizeManagedLayoutIfNeeded(for: spec, in: snapshotURL, fileManager: fileManager)
+        return try publishManagedInstall(
+            for: spec, snapshotURL: snapshotURL, mountedSnapshots: mountedSnapshots, modelDir: modelDir,
+            usageTermsAcknowledged: usageTermsAcknowledged, fileManager: fileManager
+        )
+    }
+
+    static func publishManagedInstall(
+        for spec: ManagedModelSpec,
+        snapshotURL: URL,
+        mountedSnapshots: [(MountedHubFallbackConfig, URL)],
+        modelDir: URL,
+        usageTermsAcknowledged: Bool,
+        replaceExisting: Bool = true,
+        fileManager: FileManager
+    ) throws -> InstallResult {
         let parentURL = modelDir.deletingLastPathComponent()
         try fileManager.createDirectory(at: parentURL, withIntermediateDirectories: true)
         let transactionID = UUID().uuidString
@@ -349,6 +368,7 @@ public enum ManagedModelResolver {
         try commitStagedManagedInstall(
             stagingURL: stagingURL,
             modelDir: modelDir,
+            replaceExisting: replaceExisting,
             fileManager: fileManager
         ) { installedURL in
             let normalized = spec.normalizedRootURL(installedURL, fileManager: fileManager)
@@ -389,17 +409,26 @@ public enum ManagedModelResolver {
     static func commitStagedManagedInstall(
         stagingURL: URL,
         modelDir: URL,
+        replaceExisting: Bool = true,
         fileManager: FileManager = .default,
         finalValidation: (URL) throws -> Void
     ) throws {
+        defer { try? fileManager.removeItem(at: stagingURL) }
+        if !replaceExisting {
+            try fileManager.moveItem(at: stagingURL, to: modelDir)
+            do {
+                try finalValidation(modelDir)
+            } catch {
+                try? fileManager.removeItem(at: modelDir)
+                throw error
+            }
+            return
+        }
         let previousURL = modelDir.deletingLastPathComponent().appending(
             path: ".\(modelDir.lastPathComponent).previous.\(UUID().uuidString)",
             directoryHint: .isDirectory
         )
         let hadPreviousInstall = fileManager.fileExists(atPath: modelDir.path)
-        defer {
-            try? fileManager.removeItem(at: stagingURL)
-        }
         if hadPreviousInstall {
             try fileManager.moveItem(at: modelDir, to: previousURL)
         }

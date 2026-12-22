@@ -1,6 +1,9 @@
 import Foundation
+import MereRunTextUtilities
+import MereRunVision
 @preconcurrency import MLX
 import MediaIO
+import MereRun3D
 import MereRunCore
 
 #if canImport(FoundationNetworking)
@@ -189,10 +192,10 @@ enum InstalledModelSmokePlans {
         for spec: ManagedModelSpec,
         installedIDs: Set<String>
     ) -> InstalledModelSmokePlan? {
-        switch spec.validationKind {
-        case .d1:
+        switch spec.validationKind.known {
+        case .d1, .nemotronDecision:
             return direct(spec, route: "text decide") { runner in
-                try await runner.installedD1Check(model: spec.id)
+                try await runner.installedDecisionCheck(model: spec.id)
             }
         case .clef:
             return direct(spec, route: "text decide") { runner in
@@ -202,13 +205,27 @@ enum InstalledModelSmokePlans {
             return direct(spec, route: "text decide") { runner in
                 try await runner.installedLayaCheck(model: spec.id)
             }
+        case .clairic:
+            return direct(spec, route: "text extract") { runner in
+                try await runner.installedClairicCheck(model: spec.id)
+            }
         case .gliner25Decide:
             return direct(spec, route: "text classify and extract") { runner in
                 try await runner.installedGLiNERCheck(model: spec.id)
             }
-        case .miniMaxH3Image, .flux1, .flux2Klein, .flux3, .bonsaiImage, .zimageTurbo, .hidreamO1, .senseNovaU15, .krea2, .ideogram4SDNQ, .qwenImage21:
+        case .nemotronImage, .miniMaxH3Image, .flux1, .flux2Klein, .flux3, .bonsaiImage, .zimageTurbo, .hidreamO1, .senseNovaU15, .krea2, .ideogram4SDNQ, .ideogram46, .qwenImage21:
             return direct(spec, route: "image generate") { runner in
                 try await runner.installedImageCheck(model: spec.id)
+            }
+
+        case .kandinskyImageSR:
+            return direct(spec, route: "image upscale") { runner in
+                try await runner.installedKandinskyImageSRCheck(model: spec.id)
+            }
+
+        case .mingDesignLayer:
+            return direct(spec, route: "image decompose") { runner in
+                try await runner.installedImageLayersCheck(model: spec.id)
             }
 
         case .qwenImageEdit:
@@ -231,7 +248,7 @@ enum InstalledModelSmokePlans {
                 try await runner.installedTextCheck(model: spec.id)
             }
 
-        case .lfm2:
+        case .lfm2, .lfm3:
             if spec.category == .visionChat {
                 return direct(spec, route: "text chat --image") { runner in
                     try await runner.installedVisionChatCheck(model: spec.id)
@@ -241,7 +258,7 @@ enum InstalledModelSmokePlans {
                 try await runner.installedTextCheck(model: spec.id)
             }
 
-        case .inkling2, .flint, .diffusionGemma, .laguna, .inkling, .nemotronH, .codegenGGUF:
+        case .inkling2, .nemoChonk, .flint, .diffusionGemma, .laguna, .inkling, .nemotronH, .codegenGGUF:
             return direct(spec, route: "text chat") { runner in
                 try await runner.installedTextCheck(model: spec.id)
             }
@@ -282,7 +299,7 @@ enum InstalledModelSmokePlans {
                 try await runner.installedTextCheck(model: spec.id)
             }
 
-        case .nemotronOmni:
+        case .nemotronOmni, .sovOmni:
             return direct(spec, route: "text chat through native Omni runtime") { runner in
                 try await runner.installedTextCheck(model: spec.id)
             }
@@ -301,6 +318,18 @@ enum InstalledModelSmokePlans {
                     "text-chat-gemma4-12b",
                 ],
                 route: "consumed by Gemma 4 text chat"
+            ) { runner, primary in
+                try await runner.installedTextCheck(model: primary)
+            }
+
+        case .gemma4AcousticProjector:
+            return companion(
+                spec,
+                installedIDs: installedIDs,
+                candidates: [
+                    Gemma4Resources.turboModelId,
+                ],
+                route: "consumed by Gemma 4 api serve acoustic projector"
             ) { runner, primary in
                 try await runner.installedTextCheck(model: primary)
             }
@@ -334,7 +363,8 @@ enum InstalledModelSmokePlans {
             return companion(
                 spec,
                 installedIDs: installedIDs,
-                candidates: [MuseGlimmerResources.modelId],
+                candidates: [spec.id == MuseGlimmerResources.glimmer15AssistantId
+                    ? MuseGlimmerResources.glimmer15ModelId : MuseGlimmerResources.modelId],
                 route: "consumed by Muse Glimmer text and vision chat"
             ) { runner, primary in
                 try await runner.installedTextCheck(model: primary)
@@ -381,22 +411,37 @@ enum InstalledModelSmokePlans {
                 try await runner.installedTextCheck(model: primary)
             }
 
+        case .fishRealtimeATD, .fishRealtimeThinker:
+            return direct(spec, route: "speech realtime") { runner in
+                try await runner.installedFishCheck(model: spec.id)
+            }
+
+        case .dialogDCN17B, .dialogDCN17BSmall:
+            return direct(spec, route: "speech decide") { runner in
+                try await runner.installedDialogDCNCheck(model: spec.id)
+            }
+
+        case .haru4B:
+            return direct(spec, route: "speech converse") { runner in
+                try await runner.installedHaruCheck(model: spec.id)
+            }
+
         case .qwen3TTS, .breezeTTS, .drama3TTS, .phononTTS:
             return direct(spec, route: "speech synthesize") { runner in
                 try await runner.installedTTSCheck(model: spec.id)
             }
 
         case .sovTranscribeDFlash:
-            guard installedIDs.contains("speech-tts-qwen3-nano") else { return nil }
+            guard installedIDs.contains("speech-tts-qwen3-1.7b-voicedesign") else { return nil }
             return companion(spec, installedIDs: installedIDs, candidates: [SOVTranscribeResources.modelID],
                              route: "SOV DFlash companion") { runner, primary in
-                try await runner.installedASRCheck(model: primary, fixtureModel: "speech-tts-qwen3-nano", draftModel: spec.id)
+                try await runner.installedASRCheck(model: primary, fixtureModel: "speech-tts-qwen3-1.7b-voicedesign", draftModel: spec.id)
             }
-        case .qwen3ASR, .parakeet, .whistle, .nemotronTranscribe, .sovTranscribe:
+        case .qwen3ASR, .parakeet, .whistle, .nemotronTranscribe, .sovTranscribe, .cohereTranscribe:
             return companion(
                 spec,
                 installedIDs: installedIDs,
-                candidates: ["speech-tts-qwen3-nano"],
+                candidates: ["speech-tts-qwen3-1.7b-voicedesign"],
                 route: "speech transcribe of generated speech"
             ) { runner, fixtureModel in
                 try await runner.installedASRCheck(
@@ -436,6 +481,11 @@ enum InstalledModelSmokePlans {
         case .unlimitedOCR:
             return direct(spec, route: "vision ocr --backend unlimited") { runner in
                 try await runner.installedOCRCheck(model: spec.id)
+            }
+
+        case .unlimitedSVG:
+            return direct(spec, route: "vision vectorize") { runner in
+                try await runner.installedVectorizeCheck(model: spec.id)
             }
 
         case .sam31:
@@ -508,6 +558,11 @@ enum InstalledModelSmokePlans {
                 try await runner.installedTrellisCheck(model: spec.id)
             }
 
+        case .flito:
+            return direct(spec, route: "vision image-to-3d-flito") { runner in
+                try await runner.installedFLiToCheck(model: spec.id)
+            }
+
         case .aceStep:
             return direct(spec, route: "music generate") { runner in
                 try await runner.installedACEStepCheck(model: spec.id)
@@ -540,6 +595,11 @@ enum InstalledModelSmokePlans {
                 )
             }
 
+        case .magentaRT3:
+            return direct(spec, route: "music accompany") { runner in
+                try await runner.installedMagentaRT3Check(model: spec.id)
+            }
+
         case .magentaRT2:
             return direct(spec, route: "music generate") { runner in
                 try await runner.installedMagentaCheck(model: spec.id)
@@ -558,7 +618,7 @@ enum InstalledModelSmokePlans {
                 try await runner.installedMusicTranscriptionCheck(model: spec.id)
             }
 
-        case .roFormer:
+        case .roFormer, .deformer:
             return direct(spec, route: "music separate") { runner in
                 try await runner.installedMusicSeparationCheck(model: spec.id)
             }
@@ -778,20 +838,20 @@ extension GateRunner {
         return stdoutObservation(run, label: "model validation")
     }
 
+    static func installedTextArguments(model: String) -> [String] {
+        let isMiniBase = model == Inkling2Resources.miniBaseModelID
+        let prompt = isMiniBase ? "The first sign of spring was" : "Reply with the single word ready."
+        return [
+            "text", "chat",
+            "--model", model,
+            "--prompt", prompt,
+            "--max-tokens", "24",
+            "--temperature", "0",
+        ] + (isMiniBase ? ["--seed", "42"] : ["--thinking"]) + ["--require-installed", "--quiet"]
+    }
+
     func installedTextCheck(model: String) async throws -> GateObservation {
-        let run = try await exec(
-            [
-                "text", "chat",
-                "--model", model,
-                "--prompt", "Reply with the single word ready.",
-                "--max-tokens", "24",
-                "--temperature", "0",
-                "--thinking",
-                "--require-installed",
-                "--quiet",
-            ],
-            timeout: 1_800
-        )
+        let run = try await exec(Self.installedTextArguments(model: model), timeout: 1_800)
         return stdoutObservation(run, label: "text response")
     }
 
@@ -845,22 +905,35 @@ extension GateRunner {
         ]
     }
 
+    static func installedImageArguments(model: String, output: URL) -> [String] {
+        let stepArguments: [String]
+        switch model {
+        case ModelResolver.ModelID.ideogram46Dev.rawValue, ModelResolver.ModelID.ideogram46DevMLX8Bit.rawValue:
+            // Ideogram 4.6 uses the checkpoint's fixed sampling schedule.
+            stepArguments = []
+        case MiniMaxH3ImageResources.modelID:
+            stepArguments = ["--steps", "6"]
+        case QwenImage21Resources.modelID:
+            stepArguments = ["--steps", "2"]
+        default:
+            stepArguments = ["--steps", "1"]
+        }
+        return [
+            "image", "generate",
+            "--model", model,
+            "--prompt", "A red cube on a clean neutral background.",
+            "--width", "512",
+            "--height", "512",
+        ] + stepArguments + [
+            "--seed", "7",
+            "--output", output.path,
+            "--quiet",
+        ]
+    }
+
     func installedImageCheck(model: String) async throws -> GateObservation {
         let output = artifactURL(model, extension: "png")
-        let run = try await exec(
-            [
-                "image", "generate",
-                "--model", model,
-                "--prompt", "A red cube on a clean neutral background.",
-                "--width", "512",
-                "--height", "512",
-                "--steps", model == MiniMaxH3ImageResources.modelID ? "6" : (model == QwenImage21Resources.modelID ? "2" : "1"),
-                "--seed", "7",
-                "--output", output.path,
-                "--quiet",
-            ],
-            timeout: 3_600
-        )
+        let run = try await exec(Self.installedImageArguments(model: model, output: output), timeout: 3_600)
         let image = try MediaImageIO.decode(output)
         let data = try Data(contentsOf: output)
         return GateObservation(
@@ -871,6 +944,25 @@ extension GateRunner {
             semanticFailure: image.width > 0 && image.height > 0 && data.count > 1_024
                 ? nil
                 : "generated image did not decode"
+        )
+    }
+
+    func installedKandinskyImageSRCheck(model: String) async throws -> GateObservation {
+        let input = try fixtureImage(name: "installed-kandinsky-source.png")
+        let output = artifactURL(model, extension: "png")
+        let run = try await exec([
+            "image", "upscale", input.path, "--model", model, "--scale", "2",
+            "--output", output.path, "--quiet",
+        ], timeout: 3_600)
+        let source = try MediaImageIO.size(of: input)
+        let image = try MediaImageIO.decode(output)
+        return GateObservation(
+            hash: Self.sha256(try Data(contentsOf: output)),
+            secondRunHash: nil,
+            wallSeconds: run.wallSeconds,
+            decodeTps: nil,
+            semanticFailure: image.width == source.width * 2 && image.height == source.height * 2
+                ? nil : "upscaled image did not match the requested scale"
         )
     }
 
@@ -905,6 +997,41 @@ extension GateRunner {
                 ? nil
                 : "edited image did not decode"
         )
+    }
+
+    func installedFishCheck(model: String) async throws -> GateObservation {
+        let input = artifactURL("\(model)-input", extension: "wav")
+        try MediaAudioIO.writeFloatWAV(samples: Array(repeating: 0, count: 5360),
+                                       sampleRate: 16000, channels: 1, to: input)
+        var arguments = ["speech", "realtime", "--model", model, "--input", input.path]
+        if model == ManagedModelID.fishRealtimeThinker.rawValue {
+            arguments += ["--max-tokens", "2", "--temperature", "0"]
+        }
+        let run = try await exec(arguments, timeout: 1800)
+        return jsonStdoutObservation(run, label: "Fish Realtime1-Mini")
+    }
+
+    func installedDialogDCNCheck(model: String) async throws -> GateObservation {
+        let input = artifactURL("\(model)-input", extension: "wav")
+        try MediaAudioIO.writeFloatWAV(samples: Array(repeating: 0, count: 8000),
+                                       sampleRate: 16000, channels: 1, to: input)
+        let arguments = ["speech", "decide", input.path, "--model", model, "--voice-turn"]
+        let run = try await exec(arguments, timeout: 600)
+        return jsonStdoutObservation(run, label: "Dialog-DCN-1")
+    }
+
+    func installedHaruCheck(model: String) async throws -> GateObservation {
+        let input = artifactURL("\(model)-input", extension: "wav")
+        let output = artifactURL(model, extension: "wav")
+        try MediaAudioIO.writeFloatWAV(
+            samples: Array(repeating: 0, count: HaruDuplexSession.frameSamples),
+            sampleRate: HaruDuplexSession.sampleRate, channels: 1, to: input
+        )
+        let run = try await exec([
+            "speech", "converse", "--model", model, "--input", input.path,
+            "--output", output.path, "--seed", "42", "--temperature", "0", "--max-frames", "2",
+        ], timeout: 1_800)
+        return try audioArtifactObservation(output, run: run, requireAudible: false).observation
     }
 
     func installedTTSCheck(model: String) async throws -> GateObservation {
@@ -1106,12 +1233,12 @@ extension GateRunner {
         )
     }
 
-    func installedD1Check(model: String) async throws -> GateObservation {
-        let input = workDirectory.appending(path: "d1-request.json")
+    func installedDecisionCheck(model: String) async throws -> GateObservation {
+        let input = workDirectory.appending(path: "decision-request.json")
         let payload = #"{"state":"The parcel arrived on time.","questions":{"delivered":{"type":"noul","instructions":"Did the parcel arrive?"}}}"#
         try Data(payload.utf8).write(to: input, options: .atomic)
         let run = try await exec(["text", "decide", "--model", model, "--input", input.path], timeout: 900)
-        return jsonStdoutObservation(run, label: "D1 decision JSON")
+        return jsonStdoutObservation(run, label: "\(model) decision JSON")
     }
 
     func installedClefCheck(model: String) async throws -> GateObservation {
@@ -1130,6 +1257,18 @@ extension GateRunner {
         try JSONEncoder().encode(request).write(to: input, options: .atomic)
         let run = try await exec(["text", "decide", "--model", model, "--input", input.path], timeout: 900)
         return jsonStdoutObservation(run, label: "Laya decision JSON")
+    }
+
+    func installedClairicCheck(model: String) async throws -> GateObservation {
+        let input = workDirectory.appending(path: "clairic-request.json")
+        let request = #"{"state":"The invoice vendor is Northwind Supply.","fields":{"vendor":{"type":"text","instructions":"The invoice vendor."}}}"#
+        try Data(request.utf8).write(to: input, options: .atomic)
+        let run = try await exec(["text", "extract", "--model", model, "--input", input.path], timeout: 900)
+        let data = Data(run.stdout.utf8)
+        let answer = (try? JSONDecoder().decode(ClairicResponse.self, from: data))?.answers["vendor"]
+        let valid = answer?.complete == true && answer?.valid == true && answer?.value == .string("Northwind Supply")
+        return GateObservation(hash: Self.sha256(data), secondRunHash: nil, wallSeconds: run.wallSeconds, decodeTps: nil,
+                               semanticFailure: valid ? nil : "Clairic did not return the expected invoice vendor.")
     }
 
     func installedGLiNERCheck(model: String) async throws -> GateObservation {
@@ -1192,6 +1331,30 @@ extension GateRunner {
         }
         let run = try await exec(arguments, timeout: 1_800)
         return stdoutObservation(run, label: "OCR output")
+    }
+
+    func installedVectorizeCheck(model: String) async throws -> GateObservation {
+        let image = try fixtureImage()
+        let run = try await exec(
+            ["vision", "vectorize", image.path, "--model", model, "--quiet"],
+            timeout: 1_800
+        )
+        return stdoutObservation(run, label: "SVG output")
+    }
+
+    func installedImageLayersCheck(model: String) async throws -> GateObservation {
+        let image = try fixtureImage()
+        let output = workDirectory.appendingPathComponent("\(safeName(model))-layers-\(UUID())", isDirectory: true)
+        let run = try await exec(
+            [
+                "image", "decompose", image.path, "--model", model, "--output-dir", output.path,
+                "--box", "188,188,812,812,cube", "--steps", "2", "--seed", "7",
+            ],
+            timeout: 3_600
+        )
+        _ = try MediaImageIO.decode(output.appendingPathComponent("composite.png"))
+        _ = try MediaImageIO.decode(output.appendingPathComponent("layer-01.png"))
+        return try jsonFileObservation(output.appendingPathComponent("layers.json"), run: run, label: "Layer manifest")
     }
 
     func installedSegmentationCheck(model: String) async throws -> GateObservation {
@@ -1519,6 +1682,26 @@ extension GateRunner {
         return try directoryObservation(output, run: run, label: "InstantMesh artifacts")
     }
 
+    func installedFLiToCheck(model: String) async throws -> GateObservation {
+        let image = try fixtureImage()
+        let output = workDirectory.appendingPathComponent("\(safeName(model))-splats", isDirectory: true)
+        let run = try await exec([
+            "vision", "image-to-3d-flito", image.path, "--model", model, "--already-framed",
+            "--seed", "7", "--output", output.path, "--json",
+        ], timeout: 3_600)
+        let manifest = try JSONDecoder().decode(FLiToRunManifest.self, from: Data(run.stdout.utf8))
+        guard manifest.status == "completed", manifest.modelID == model, manifest.variant.modelID == model,
+              manifest.steps == manifest.variant.steps, manifest.gaussianCount > 0,
+              let splats = manifest.artifacts.first(where: { $0.filename == "object.ply" }), splats.byteCount > 0 else {
+            throw GateError.invalidArtifact("FLiTo did not produce a populated Gaussian splat for \(model)")
+        }
+        _ = try splats.verify(in: output)
+        return GateObservation(
+            hash: splats.sha256, secondRunHash: nil, wallSeconds: run.wallSeconds,
+            decodeTps: nil, semanticFailure: nil
+        )
+    }
+
     func installedTrellisCheck(model: String) async throws -> GateObservation {
         let image = try fixtureImage()
         let output = workDirectory.appendingPathComponent("\(safeName(model))-mesh", isDirectory: true)
@@ -1564,6 +1747,17 @@ extension GateRunner {
             arguments,
             timeout: 3_600
         )
+        return try audioObservation(output, run: run)
+    }
+
+    func installedMagentaRT3Check(model: String) async throws -> GateObservation {
+        let input = artifactURL(model, extension: "input.wav")
+        try Self.writeSineWaveFixture(to: input)
+        let output = artifactURL(model, extension: "wav")
+        let run = try await exec([
+            "music", "accompany", "--input-audio", input.path, "--model", model,
+            "--prompt", "soft electronic pulse", "--role", "bass", "--output", output.path, "--quiet",
+        ], timeout: 3_600)
         return try audioObservation(output, run: run)
     }
 
@@ -1732,6 +1926,11 @@ extension GateRunner {
             ["noreverb"]
         case ModelResolver.ModelID.melRoFormerDenoise.rawValue:
             ["dry"]
+        case ModelResolver.ModelID.deformerSmall.rawValue,
+             ModelResolver.ModelID.deformerMedium.rawValue,
+             ModelResolver.ModelID.deformerPaper.rawValue,
+             ModelResolver.ModelID.deformerPaperAdv.rawValue:
+            DeFormerConfiguration.defaultSources
         default:
             throw GateError.invalidArtifact(
                 "unsupported music separation model in installed-model gate: \(model)"

@@ -20,41 +20,52 @@ Core retains resource loading and generation for these families.
 - `ChatRequestResolution.swift`: shared chat sampling defaults and numeric
   validation, with explicit CLI and OpenAI compatibility policies.
 - `NativeChatRuntime*.swift` and `ChatGenerationOperation.swift`: shared native
-  chat selection, invocation, diagnostics, and awaited operation cleanup.
+  chat selection, adapter protocol dispatch (`NativeChatRuntime+Adapters.swift`),
+  invocation, diagnostics, and awaited operation cleanup.
+  Add a factory to `NativeChatRuntime` for a new generator. Use
+  `BoundChatRuntimeAdapter` for standard behavior or implement
+  `NativeChatRuntimeAdapter` for a specialized runtime. Keep exhaustive
+  switches over known engines and families inside the package.
 - `ImageGenerationOptions.swift` and `ImageGenerationPlan.swift`: typed image
   inputs, model selection, effective sampling, conditioning, and validation.
 - `ImageGenerationOperation.swift`: image preparation, executor invocation,
   cleanup, typed events, and results. The caller's executor owns admission and
   runtime residency.
 - `ImageMaskEditing.swift`: mask/outpaint preparation and pixel restoration.
-- `VideoGenerationOptions*.swift` and `VideoGenerationPlan*.swift`: shared
-  video selection, option validation, geometry, seeds, and native request
-  construction for LTX, Wan, and MiniMax-H3.
-- `VideoGenerationLTXPreparation.swift`, `VideoGenerationH3Preparation.swift`,
-  and `VideoGenerationLTXRequest.swift`: adapter compatibility, metadata-based
-  preparation, and typed LTX requests. CLI preflight observes the same rules.
-- `VideoGenerationOperation*.swift`: shared CLI/API preparation, native loading,
-  generation, unloading, and media output. Callers retain admission and presentation.
-- `VideoGenerationArgumentParsing.swift` and `VideoGenerationModelResolver.swift`:
-  compound input parsing and checkpoint lookup shared by preflight and execution.
+- `VideoGenerationOptions*.swift` and `VideoGenerationModelResolver.swift`:
+  shared video settings and checkpoint lookup. Plan construction, adapter
+  preparation, and execution live in `MereRunVideo`.
 - `ManagedAdapterArgumentResolver.swift`: installed adapter lookup and base-model
   compatibility shared by image, text, video, and evaluation adapters.
-- `VisionGeometry/MoGe2/MoGe2GenerationOperation.swift`: shared single-image
-  geometry settings, observational plans, execution, and awaited unloading.
-- `MarigoldV2/MarigoldV2GenerationOperation.swift`: the same shape for
-  single-image depth; the command is CLI-only, so no API adapter calls it.
-- Family `*GenerationOperation.swift` files under `TripoSR/`, `InstantMesh/`,
-  `DepthAnything3/`, and `VideoDepth/VDA/`: shared CLI/API settings, preparation,
-  execution, and awaited per-request cleanup. DA3 also owns scene export.
+- 3D reconstruction, geometry, and depth generation operations (`TripoSR`,
+  `InstantMesh`, `Trellis2`, `DepthAnything3`, `MoGe2`, `MarigoldV2`, `VDA`,
+  `Idol`, `FLiTo`) live in `MereRun3D`. Core retains their checkpoint pins
+  and resource metadata.
+- Music, SFX, stem separation, and audio restoration runtimes (`ACEStep`,
+  `MiniMaxMusic3`, `YuE2`, `MagentaRT2`, `MuScriptor`, `RoFormer`, `MMAudio`,
+  `Woosh`, `APBWE`, `UniverSR`) live in `MereRunMusic`; Core retains their
+  resource metadata and bundled configuration definitions.
+- Earth-observation runtimes (`OlmoEarth`, `TESSERA`, `TerraMind`) live in
+  `MereRunGeo`.
+- Vision-specialist runtimes (`SAM3`, `FalconPerception`, `LightOnOCR`,
+  `UnlimitedOCR`, `Clairic`, `FaceAnalysis`, `Pose`, `OpticalFlow`) live in
+  `MereRunVision`.
+- Text-utility and embedding runtimes (`Embeddings`, `PrivacyFilter`, `Clef`,
+  `GLiNER`, `D1`, `Laya`) live in `MereRunTextUtilities`.
+- Video and world generation runtimes (`LTX`, `Wan2`, `MiniMaxH3`, `Cosmos3`,
+  `SCAIL2`, and `VideoGenerationOperation*`) live in `MereRunVideo`.
 - `ManagedModelCatalog.swift`: ordered catalog assembly and model lookup.
-  `ManagedModelCatalog+*.swift` keeps definitions, pinned sources, and usage terms
-  with their model families. Companion models remain discoverable by lookup
-  without appearing in the public inventory.
-- `ManagedModelSpec.swift` and `ManagedModelAPIProfile.swift`: model metadata
-  and API capability profiles. `ManagedModelSpec+Validation.swift` owns installed
-  root normalization, artifact validation, conversion guidance, and runtime lookup.
+  `ManagedModelCatalog+*.swift` keeps definitions, pinned sources, usage terms,
+  manifest templates, and capability descriptors with their model families.
+  Companion models remain discoverable by lookup without appearing in the public
+  inventory.
+- `ManagedModelSpec.swift` and `ManagedModelAPIProfile.swift`: model metadata,
+  manifest template and capability metadata types, and API capability profiles.
+  `ManagedModelSpec+Validation.swift` owns installed root normalization,
+  artifact validation, conversion guidance, and runtime lookup.
 - `ModelResolver.swift`: adapts the catalog and family validators to ModelKit lookup.
-- `MereRunModelManifest+Templates.swift`: runtime-dependent manifest templates.
+- `MereRunModelManifest+Templates.swift`: shared component presets and
+  data-driven manifest materialization from `ManagedModelSpec.manifestTemplate`.
 - Runtime family directories own model-specific loading, inference, and decode
   paths.
 

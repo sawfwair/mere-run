@@ -6,11 +6,11 @@ Run a local chat-style text model for answers, drafting, analysis, or lightweigh
 
 ## Required Models
 
-Supported native managed ids include `text-chat-gemma4`, `text-chat-gemma4-12b`, `text-chat-gemma4-12b-4bit`, `text-chat-gemma4-turbo`, `text-chat-gemma4-nano`, `text-chat-gemma4-max`, `text-chat-laguna-s-2-1`, `text-chat-laguna-xs-2-1`, `text-chat-q36-nano`, `text-chat-bonsai-27b-1bit`, `text-chat-bonsai-27b-2bit`, `text-agent-ornith-9b`, `text-agent-ornith-35b-mlx-4bit`, `text-agent-ornith-35b-mlx-6bit`, `text-agent-ornith-35b-mlx-8bit`, `text-agent-ornith-35b-mlx`, `text-chat-lfm25-1.2b-qad-4bit`, `text-chat-lfm25-2.6b-4bit`, `text-chat-lfm25-2.6b-qad-4bit`, `text-chat-lfm25-a1b-8bit`, `vision-chat-lfm25-3b-8bit`, `vision-chat-lfm25-3b-bf16`, and `text-chat-psi-agent`.
+Supported native managed ids include `text-chat-gemma4`, `text-chat-gemma4-12b`, `text-chat-gemma4-12b-4bit`, `text-chat-gemma4-26b-a4b-nvfp4`, `text-chat-gemma4-e4b-bf16`, `text-chat-gemma4-31b-bf16`, `text-chat-laguna-s-2-1`, `text-chat-laguna-xs-2-1`, `text-chat-qwen36-35b-a3b-optiq-4bit`, `text-chat-bonsai-27b-1bit`, `text-chat-bonsai-27b-2bit`, `text-agent-ornith-9b`, `text-agent-ornith-35b-mlx-4bit`, `text-agent-ornith-35b-mlx-6bit`, `text-agent-ornith-35b-mlx-8bit`, `text-agent-ornith-35b-mlx`, `text-chat-lfm25-1.2b-qad-4bit`, `text-chat-lfm25-2.6b-4bit`, `text-chat-lfm25-2.6b-qad-4bit`, `text-chat-lfm25-a1b-8bit`, `vision-chat-lfm25-3b-8bit`, `vision-chat-lfm25-3b-bf16`, and `text-chat-glm-4.7-flash`.
 `text-chat-gemma4-12b` is the managed dense Google Gemma 4 12B-it checkpoint, routed through the native Swift Gemma 4 runtime for text chat.
 Pulling `text-chat-gemma4-12b` or `vision-chat-gemma4-12b` also installs the managed `text-chat-gemma4-12b-mtp` assistant; greedy serial Gemma 12B decode uses it for verified decode-tail MTP when the prompt is above the configured threshold.
-`text-chat-gemma4-turbo` is the managed MLX NVFP4 Gemma 4 26B-A4B-it MoE tier for 32 GB Apple Silicon Macs.
-`text-chat-q36-nano` is the managed Qwen3.6 35B-A3B OptiQ 4-bit MLX snapshot; its upstream repo includes an MTP head that is used only by the adaptive long-context speculative decode path.
+`text-chat-gemma4-26b-a4b-nvfp4` is the managed MLX NVFP4 Gemma 4 26B-A4B-it MoE tier for 32 GB Apple Silicon Macs.
+`text-chat-qwen36-35b-a3b-optiq-4bit` is the managed Qwen3.6 35B-A3B OptiQ 4-bit MLX snapshot; its upstream repo includes an MTP head that is used only by the adaptive long-context speculative decode path.
 `text-chat-bonsai-27b-1bit` and `text-chat-bonsai-27b-2bit` are Prism ML's
 pinned packed binary (5.13 GB) and ternary (8.52 GB) dense Qwen3.6 27B
 vision/reasoning snapshots. Both use the native Qwen-family runtime, default to
@@ -23,6 +23,12 @@ Ornith 1.5 35B-A3B has official Q4/Q6/Q8 ids ending in `-mlx-4bit`,
 All use the native Qwen-family runtime, require an explicit managed pull, and
 share the pinned base-checkpoint MTP companion installed by that pull. Managed
 Ornith 1.5 enables verified MTP drafting from short prompts.
+LFM3 bundles `text-chat-lfm3-1.7b-qad-4bit` and `vision-chat-lfm3-2b-qad-4bit`
+each include a matching DFlash2 drafter. Review the LFM license before pulling
+with `--accept-model-license`. Use `--no-thinking` for a direct reply and
+`--stats` for verification rounds and accepted proposals. Set
+`MERERUN_LFM3_DFLASH2=0` to compare against the target alone.
+
 `text-chat-lfm25-2.6b-4bit` is the managed LiquidAI LFM2.5 2.6B dense MLX 4-bit snapshot and runs through the native Swift LFM2 runtime.
 The `text-chat-lfm25-1.2b-qad-4bit` and `text-chat-lfm25-2.6b-qad-4bit`
 models are deterministic native-MLX conversions of LiquidAI's QAD-trained
@@ -48,8 +54,8 @@ serialization. It is opt-in and does not use the Laguna S DFlash companion.
 | Unified memory | Winner | Why |
 | --- | --- | --- |
 | 8-15 GB | `text-chat-lfm25-1.2b-qad-4bit` | Memory-first native chat; use the optimized 2.6B MLX model when its larger resident footprint fits. |
-| 16-23 GB | `text-chat-gemma4-12b-4bit` | Best compact first chat pick; `text-chat-gemma4-nano` is the safer smallest fallback. |
-| 24-63 GB | `text-chat-gemma4-12b-4bit` | Default grounded local-assistant tier; `text-chat-gemma4-turbo` is the larger Gemma alternate. |
+| 16-23 GB | `text-chat-gemma4-12b-4bit` | Best compact first chat pick; `text-chat-gemma4-e4b-bf16` is the safer smallest fallback. |
+| 24-63 GB | `text-chat-gemma4-12b-4bit` | Default grounded local-assistant tier; `text-chat-gemma4-26b-a4b-nvfp4` is the larger Gemma alternate. |
 | 64-95 GB | `text-chat-gemma4-12b-4bit` | Keep the proven Gemma assistant lane; spend headroom on context, concurrency, or larger Gemma alternates. |
 | 96+ GB | `text-agent-deepseek-v4-flash` | Premier agent/API tier; keep Gemma 12B 4-bit for normal interactive local chat. |
 
@@ -172,11 +178,12 @@ model and derived adapters.
 - `--min-p`: discard tokens whose probability is below this fraction of the
   most likely token's probability. `0` disables the filter; `0.05` means a
   token must have at least 5% of the leading token's probability.
-- `--kv-bits`, `--kv-quant-scheme`, `--kv-group-size`, `--quantized-kv-start`: KV cache quantization controls. Qwen-family, Inkling-Small, and LFM2.5 models accept affine `--kv-bits 4` or `8`; the runtime chooses group size and start. `text-chat-gemma4-turbo` defaults to the existing 4-bit affine TurboQuant KV cache from token 0; explicit flags override that. `--kv-quant-scheme polar --kv-bits 2` enables the experimental packed PolarKV path for memory-pressure and long-context synthetic decode testing.
+- `--kv-bits`, `--kv-quant-scheme`, `--kv-group-size`, `--quantized-kv-start`: KV cache quantization controls. Qwen-family, Inkling-Small, and LFM2.5 models accept affine `--kv-bits 4` or `8`; the runtime chooses group size and start. `text-chat-gemma4-26b-a4b-nvfp4` defaults to the existing 4-bit affine TurboQuant KV cache from token 0; explicit flags override that. `--kv-quant-scheme polar --kv-bits 2` enables the experimental packed PolarKV path for memory-pressure and long-context synthetic decode testing.
 - `--model-root`, `-m`: explicit local model root. It locates weights; the runtime still comes from `--model` or the default model.
 - `--model`: canonical model id.
-- `--image`: local path or `data:image/...` URL for a vision checkpoint: `vision-chat-gemma4-12b`, Muse Glimmer, Nemotron 3 Nano Omni, LFM2.5-VL, Bonsai 27B, the Ornith 1.5 35B vision ids, and Qwen3.8.
-- `--audio`, `--video`: local media for Nemotron 3 Nano Omni.
+- `--image` accepts a local path or `data:image/...` URL for vision checkpoints, including `vision-chat-gemma4-12b`, Muse Glimmer, Nemotron 3 Nano Omni, LFM2.5-VL, Bonsai 27B, the Ornith 1.5 35B vision IDs, Qwen3.8, and both MedGemma 2 checkpoints.
+- `--audio` accepts a local audio file for SOV-Omni, MedGemma 2 E4B, and Nemotron 3 Nano Omni.
+- `--video` accepts a local video file for both MedGemma 2 checkpoints and Nemotron 3 Nano Omni.
 - `--seed`: request seed for Qwen-family sampling (Qwen3.6, Bonsai, Ornith, and Qwen3.8) and DiffusionGemma canvases.
 - `--reasoning-effort`: 0 through 1 for Qwen3.8 and Muse Glimmer; 0 through 0.99 for Inkling-Small.
 - `--response-format`: `text` (default) or `json_object`. JSON-object mode is
@@ -189,7 +196,7 @@ model and derived adapters.
   and accept/draft counts.
 - `--stream`: stream tokens to stdout.
 - `--lora`: local `.safetensors` adapter path for supported native chat models:
-  Gemma 4, Laguna, Inkling-Small, and, among LFM2.5 checkpoints, only
+  Gemma 4, Laguna, Inkling-Small, Inkling 2 Mini, and, among LFM2.5 checkpoints, only
   `text-chat-lfm25-a1b-8bit`. A blank `--lora`, `--image`, `--audio`, or
   `--video` reads as not passed.
 - `--lora-scale`: adapter scale; defaults to `1.0`.
@@ -256,7 +263,7 @@ mere.run text chat \
 
 ```bash
 mere.run text chat \
-  --model text-chat-q36-nano \
+  --model text-chat-qwen36-35b-a3b-optiq-4bit \
   --response-format json_object \
   --prompt 'Return an object with keys "name", "features", and "stable".'
 ```
@@ -265,7 +272,7 @@ mere.run text chat \
 objects and arrays, strings and escapes, Unicode, numbers, booleans, and null.
 Thinking and the Qwen-family MTP, continuous-batching, and pipelined decode
 paths are disabled so every token is checked before it is streamed. The
-llama.cpp/GGUF Q36 lane (`text-chat-q36-nano-gguf`, used by Linux packages)
+llama.cpp/GGUF Q36 lane (`text-chat-qwen36-35b-a3b-ud-q4-k-m-gguf`, used by Linux packages)
 does not yet have a wired JSON grammar and rejects this option explicitly.
 
 ```bash
@@ -288,7 +295,7 @@ mere.run text chat \
 - Tool calls rejected: `shell_exec` requires `--allow-shell-exec`; absolute writes require `--allow-absolute-tool-paths`.
 - Output includes unwanted reasoning: omit `--thinking`.
 - JSON object mode rejected for a GGUF model: use the native MLX
-  `text-chat-q36-nano` model on Apple Silicon; the llama.cpp grammar is not yet
+  `text-chat-qwen36-35b-a3b-optiq-4bit` model on Apple Silicon; the llama.cpp grammar is not yet
   wired.
 - A model is refused as unable to run `text chat`: DeepSeek V4 Flash runs through
   `api serve` or `agent start`, and drafter or assistant companions such as

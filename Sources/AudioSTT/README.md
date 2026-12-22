@@ -1,7 +1,7 @@
 # AudioSTT
 
 AudioSTT resolves and executes speech-recognition requests over the owned
-Parakeet, Qwen3-ASR, Whistle, Nemotron Transcribe, and SOV-Transcribe-1 runtime targets. AudioCore owns portable requests,
+Parakeet, Qwen3-ASR, Whistle, Nemotron Transcribe, SOV-Transcribe-1, and Cohere Transcribe 2 runtime targets. AudioCore owns portable requests,
 results, routing policy, durable operation contracts, and live event types;
 AudioCodecs owns file decoding and resampling. Neural arithmetic stays in the
 runtime-family targets.
@@ -27,6 +27,13 @@ processing, child-session creation, and native transcription to settle. A flush
 failure closes the event stream with the error and remains observable to later
 finish calls. A child session returned after cancellation is closed without
 receiving audio.
+
+## Cohere Transcribe 2
+
+The file generator uses the published BF16 checkpoints directly. It applies the
+Cohere log-mel frontend, splits long recordings at quiet boundaries, builds the
+decoder prompt, and reports optional word timing from the CTC and word boundary
+heads. Each chunk has its own decoder cache.
 
 ## Whistle ownership and lifecycle
 
@@ -60,6 +67,9 @@ versioned target shards transactionally, and reloads them directly on reuse.
 The caller chooses storage, including external SSDs. Encoder/projector and draft
 loading retain their original sources. Cache validation covers source identity,
 precision, layout version, completeness, and shard metadata.
+Distributed bundles use `sov-bundle.json` instead: the native loader selects
+saved Q8 weights directly and reads original audio tensors from the bundle's
+`model.safetensors`. Portable validation excludes mtimes and source paths.
 Q4/Q6 and calibrated per-layer Q4/Q6/Q8 recipes are benchmark-only policies.
 Typed recipes are validated before weight loading, and packing occurs once
 during preparation. The paired expert benchmark retains a second Q8 Metal

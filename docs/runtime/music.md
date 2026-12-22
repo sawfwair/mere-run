@@ -1,48 +1,137 @@
 # Music runtime
 
-The [YuE2 checkpoint qualification](./yue2-qualification) records native
-released-weight comparisons, stage reuse, six-minute generation, memory,
-listening acceptance, and the limits found on an M5 Max.
+To compose a track, start with a description or lyrics. To work with a
+recording, you can separate the vocals from the instruments, arrange a
+cover in another genre, or transcribe individual parts to Musical Instrument
+Digital Interface (MIDI) files. Transcriptions include tempo, meter, and key.
 
-Use the music runtime to write a track from a text prompt, cover a song in a
-different genre, play a model from a Musical Instrument Digital Interface
-(MIDI) controller, split a mix into vocal and instrumental WAV files, or
-convert it into instrument-separated MIDI with tempo, meter, and key metadata.
-Generation, analysis, adapter training, resident serving, real-time steering,
-source separation, and transcription are native Swift and MLX paths. MiniMax
-Music 3 uses its staged language-model, RVQ, flow-transformer, and stereo
-vocoder stack locally; Magenta RT2 takes CC knobs while it is still generating.
+The music commands run locally in Swift and MLX. For live control, connect a
+MIDI controller and adjust Magenta RT2 as it plays. MiniMax Music 3 uses a
+language model, residual vector quantization (RVQ), a flow transformer, and a
+stereo vocoder.
+
+See the [YuE2 test results](./yue2-qualification) for comparisons with the
+released weights, stage reuse, and measurements from a six-minute track on
+an M5 Max.
 
 ## Commands
 
 | Command | What it does |
 | --- | --- |
+| `mere.run music ace` | Generate music or an ABC score from a local ACE Music V1 Flash checkpoint. |
+| `mere.run music ace-examples` | Browse the 200 built-in song prompts. |
+| `mere.run music ace-serve` | Queue songs and stream audio over a local HTTP API. |
 | `mere.run music generate` | Generate audio from a music prompt. |
+| `mere.run music yue2` | [Plan, inspect, replay, or serve score-conditioned songs](#reuse-a-yue2-stage). |
 | `mere.run music analyze` | Analyze source audio with ACE-Step audio understanding. |
 | `mere.run music serve` | Keep an ACE-Step or MiniMax Music 3 pipeline resident behind a local generation API. |
 | `mere.run music train-adapter` | Train a reloadable ACE-Step LoRA or LoKr adapter. |
+| `mere.run music accompany` | Add Magenta RealTime 3 accompaniment to a file or live input. |
 | `mere.run music realtime` | Run Magenta RealTime 2 music generation with stdin or CoreMIDI steering. |
-| `mere.run music separate` | Separate stems or restore audio with native BS/MelBand RoFormer models. |
+| `mere.run music separate` | Separate stems or restore audio with native BS/MelBand RoFormer and DeFormer models. |
 | `mere.run music transcribe` | Transcribe a full music mix into instrument-separated MIDI with MuScriptor. |
 
-The macOS Studio app exposes its music workflows through the **Music**
-domain, backed by `MereRunContract`. **Music ▸ Compose** covers the production
-loop: create or edit, source or reference audio, quality and language-model (LM)
-planning, ranked candidates, adapter stacks, stems, LRC, recipes, and DAW
-export. **Music ▸ Analyze** provides structured audio analysis and
-**Music ▸ Transcribe** the MuScriptor controls with an embedded MIDI piano roll;
-the resident server's start, stop, and health live under **Server ▸ Music**.
-**Music ▸ Realtime** owns Magenta playback and MIDI steering, with the
-transport, the recording's waveform, and Prompt A/B steering sent over the CLI's
-stdin protocol. **Music ▸ Train** owns LoRA/LoKr dataset inspection, launch,
-metrics, and run comparison. **Music ▸ Separate** runs stem separation and
-restoration and lists every stem with its own player. The Command Console
-remains available for raw command-level control.
-App-to-CLI tests reject any emitted flag absent from `mere.run catalog --json`.
+In Studio, open **Music** and choose a task. To start, stop, or check a
+music server, open **Server > Music**.
+
+| Task | What you can do |
+| --- | --- |
+| **Compose** | Create or edit a song, supply a reference, adjust quality and planning, rank takes, and combine adapters. Export stems, timed lyrics (LRC), a recipe, or a project for a digital audio workstation (DAW). |
+| **Analyze** | Inspect the musical features of a recording. |
+| **Transcribe** | Choose instruments for MuScriptor and inspect the MIDI notes in a piano roll. |
+| **Realtime** | Play Magenta, switch between two prompts, and steer the performance with MIDI. |
+| **Train** | Inspect a dataset, train a LoRA or LoKr adapter, and compare runs and metrics. |
+| **Separate** | Isolate or restore tracks and listen to each stem separately. |
+
+For individual commands, use the Command Console. The Studio tests check
+each CLI option against `mere.run catalog --json`.
+
+## ACE Music V1 Flash
+
+[Carbon Copy](https://mere.run/showcase/#song) started with eight lines of lyrics. Download the
+recording, lyrics, and ABC score to try a new arrangement. To film the
+chorus, use the same WAV file with [LTX 2.5 Full](./video.md#generate-video-from-source-audio).
+
+`mere.run music ace` uses the native Swift/MLX runtime for
+[ACE Music](https://acemusic.ai) V1 Flash. Review the
+[Community License Agreement](https://huggingface.co/ACE-Music/ACE-Music-V1-Flash/blob/main/LICENSE)
+before downloading the checkpoint. Keep the released
+[`lm/`, `dit/`, and `decoder/`](https://huggingface.co/ACE-Music/ACE-Music-V1-Flash/tree/5d871e9)
+subdirectories together. For DSpark, include `drafter/`. Set `--draft-tokens 4`
+for music and `--draft-text-tokens 7` for plans and scores.
+
+```bash
+mere.run music ace "Fingerpicked acoustic guitar with brushed drums" \
+  --model ./ACE-Music-V1-Flash --output ./song.wav \
+  --duration 45 --seed 42 --play --session ./my-song --accept-model-license
+```
+
+On macOS, `--play` starts playback as soon as the first segment is ready. Use `--lyrics-file` for lyrics. `--output` accepts WAV, FLAC, MP3,
+or ABC. FLAC and MP3 export uses FFmpeg. An ABC destination runs only the
+score planner. Studio exposes the generation, examples, and server commands
+in the Command Console.
+
+To [make a video from the song](./video.md#generate-video-from-source-audio),
+pass the WAV file to `mere.run video generate --audio`. LTX 2.5 Full uses
+the section you choose for both the motion and the soundtrack.
+
+| Workflow | Options |
+| --- | --- |
+| Browse or render a built-in prompt | `music ace-examples --language en --json`, or `music ace --example 009 …` |
+| Generate audio and save the score | `--abc --score-output song.abc` |
+| Render a supplied or edited score | `--score-file song.abc` |
+| Cover a recording | `--cover source.wav --transcriber-model music-sheetsage2`. Add `--full-score` to keep its harmony. SheetSage2 and MERT2 have separate noncommercial terms. |
+| Configure inference | `--solver ab3\|euler\|euler50`, `--steps`, `--guidance`, and `--settings settings.json` for per-stage sampling. |
+| Pause and resume | Give a new `--session` directory and a `--pause-file`. Creating the marker pauses at the next safe point. Remove it and pass `--session DIR --resume` without a prompt. |
+| Retake from a completed session | `--retake DIR --at 20 --session NEW-DIR --seed 43`. PCM before the cut stays intact and the following audio crossfades into the new take. |
+
+The settings file accepts `planSampling`, `scoreSampling`, and `musicSampling`.
+Each sampler accepts `temperature`, `topK`, `topP`, `repetitionPenalty`, and
+`repetitionWindow`. For example:
+
+```json
+{
+  "musicSampling": {
+    "temperature": 0.9,
+    "topK": 80,
+    "topP": 0.95,
+    "repetitionPenalty": 1.2,
+    "repetitionWindow": 50
+  },
+  "solver": "ab3",
+  "guidance": 1.3,
+  "redoFrames": 16
+}
+```
+
+To browse prompts without loading a checkpoint, run the first command.
+After reviewing the license and downloading the checkpoint, run the second
+command to start a persistent queue.
+
+```bash
+mere.run music ace-examples --language en --json
+mere.run music ace-serve --model ./ACE-Music-V1-Flash --output ./ace-jobs \
+  --accept-model-license
+```
+
+The service binds to `127.0.0.1:8083` by default.
+Use `POST /v1/jobs` with JSON such as `{"caption":"Warm jazz trio","duration":45}`.
+The optional `options` object takes the same settings as the CLI.
+
+- `GET /v1/jobs` lists jobs and `GET /v1/jobs/{id}` reports status.
+- `POST /v1/jobs/{id}/pause`, `/resume`, and `/cancel` control a job.
+- `POST /v1/jobs/{id}/retake` takes `{"at":20,"seed":43}` and creates a new job.
+- `GET /v1/jobs/{id}/pcm?offset=0` returns up to one second of stable 48 kHz interleaved stereo float32 PCM. Pass the `X-ACE-Next-Frame` response value as the next offset.
+- `GET /v1/jobs/{id}/audio` downloads the completed WAV. `/score` returns ABC when available.
+- `GET /v1/examples` lists the built-in examples.
+
+Jobs and generation stages are saved under the supplied directory. Paused
+jobs reuse confirmed music tokens and saved render windows. The service
+resumes interrupted jobs on request.
 
 ## Model families
 
-- `music-acestep`
+- `music-acestep-1.5-turbo`
 - `music-acestep-xl-turbo`
 - `music-acestep-xl-turbo-lm4b`
 - `music-acestep-xl-sft`
@@ -60,6 +149,10 @@ App-to-CLI tests reject any emitted flag absent from `mere.run catalog --json`.
 - `music-separate-bs-roformer-4stem`
 - `music-separate-mel-roformer-dereverb`
 - `music-separate-mel-roformer-denoise`
+- `music-separate-deformer-s`
+- `music-separate-deformer-m`
+- `music-separate-deformer-paper`
+- `music-separate-deformer-paper-adv`
 
 ## Options each model uses
 
@@ -82,9 +175,9 @@ always runs guidance 1, so another `--guidance-scale` only warns.
 - Magenta RT2 rejects lyrics, `--seed`, `--steps`, and the ACE-Step guidance
   and diffusion controls, and ignores the export, recipe, and ACE-Step
   planning options.
-- Each RoFormer model accepts the `--overlap` values that divide its chunk
-  size: 352,800 samples for ViperX, dereverb, and denoise, and 485,100 for
-  four-stem.
+- Each separation model accepts the `--overlap` values that divide its chunk
+  size: 352,800 samples for ViperX, dereverb, and denoise, 485,100 for
+  four-stem, and 176,400 for DeFormer. DeFormer also accepts `--dtype bfloat16`.
 
 To see the decision without running anything:
 
@@ -98,7 +191,7 @@ Music guidance follows the command/cookbook shape used by the rest of
 `mere.run`: choose the command first, and then focus the guide with a model ID.
 
 ```bash
-mere.run guide music generate --model music-acestep
+mere.run guide music generate --model music-acestep-1.5-turbo
 mere.run guide music generate --model music-acestep-xl-turbo
 mere.run guide music analyze --model music-acestep-xl-turbo-lm4b
 mere.run guide music generate --model music-minimax-music3
@@ -231,24 +324,29 @@ swift run mere.run music separate ./noisy.wav \
 
 ## MiniMax Music 3
 
-MiniMax Music 3 keeps `--flow-strategy sequential` and
-`--seed-strategy legacy` as its released defaults. `--compose` adds a local,
-two-pass constrained-JSON writer before music inference: the first pass plans a
-bar-aware timeline, and the second writes the structured three-part caption and
-lyrics against that timeline. Existing `--lyrics` or `--lyrics-file` content is
-authoritative and is preserved exactly; `--instrumental` produces section-only
-lyrics. Each phase has one bounded validation-guided repair attempt. The writer
-is unloaded before MiniMax weights load. Its typed blueprint,
-finished inputs, model ID, and lyric preflight are saved to
-`<output>.composition.json` and embedded in the generation recipe. Use
-`--require-composer-installed` to prevent implicit composer-model download.
+MiniMax Music 3 defaults to `--flow-strategy sequential` and
+`--seed-strategy legacy`. Use `--compose` to plan the song locally before
+generating the audio.
 
-`--duration` remains an output upper bound: MiniMax may emit EOS earlier. The
-default `--lyrics-preflight warn` reports sparse lyrics, missing long-form
-structure, unsupported tags, and composed section-budget mismatches before the
-checkpoint loads. `strict` rejects every issue, while `off` bypasses the check.
-Supplying a duration floor still masks EOS; preflight does not silently force
-one for sparse lyrics.
+1. The composer plans the timing of each section in bars.
+2. It uses the plan to write a three-part caption and lyrics. If you provide
+   `--lyrics` or `--lyrics-file`, it keeps your words exactly. For an
+   instrumental track, `--instrumental` keeps only the section tags.
+
+The composer writes structured JSON and can make one correction per step
+if validation fails. It unloads before MiniMax loads. Check
+`<output>.composition.json` for the plan, final inputs, model ID, and lyrics
+check. The generation recipe includes the same information.
+To use only a composer you already have, add `--require-composer-installed`.
+
+Use `--duration` to set the maximum length. MiniMax can stop earlier. If
+you set a minimum duration, the model waits until then to emit the
+end-of-sequence token.
+
+Before the checkpoint loads, `--lyrics-preflight warn` flags sparse lyrics,
+missing sections in long songs, unsupported tags, and sections that don't fit
+the plan. The check leaves the minimum duration unchanged. Use `strict` to
+stop on any issue or `off` to skip the check.
 
 The default `--performance-mode optimized` keeps the global language model and
 residual-depth decoder in BF16. `q8-lm` and `q4-lm` quantize only the global
@@ -313,15 +411,91 @@ direct generation. To supply an edited score, use `--abc-file ./score.abc`.
 Generation creates a complete recording; it does not edit regions of an input
 waveform. `--instrumental` transfers the vocal melody into the instrumental
 score voice. `--stages-output` retains reusable score, semantic, and acoustic
-stages. `music yue2` exposes stage continuation, decoder-only replay, inspection,
-offline export, JSONL batches, and a queued local API.
+stages.
 
-For recording covers, install `music-sheetsage2` with license acceptance, then
-use `music yue2 transcribe` or `music yue2 cover`. SheetSage2 runs native MERT2
-and BART inference with overlapping audio windows. Released-weight comparisons,
-a known-note transcription, and a six-minute recording passed bounded checks.
-Broader recording accuracy remains unqualified. See
-`mere.run guide music generate --model music-yue2` for commands.
+### Reuse a YuE2 stage
+
+Save the following request as `request.json`. Run `validate` to check the
+settings and see the defaults before loading any weights.
+
+```json
+{"style":"gentle piano instrumental","instrumental":true,"seed":42}
+```
+
+Use a new directory for each stage. Each command reads the result of the
+previous stage, so you can stop and resume without generating another score.
+
+```bash
+mere.run music yue2 validate request.json
+mere.run music yue2 plan --request request.json --output ./score-stage
+mere.run music yue2 semantic ./score-stage --output ./semantic-stage
+mere.run music yue2 synthesize ./semantic-stage --output ./acoustic-stage
+mere.run music yue2 inspect ./acoustic-stage
+mere.run music yue2 decode ./acoustic-stage --output ./piano.wav
+```
+
+`inspect` checks a saved stage without loading a model. `decode` needs only the
+decoder to render the saved latents. To change notes, copy and edit the ABC
+score, then supply it to a new run with `music generate --abc-file`. Keep
+the original stage files intact so their hashes still match.
+
+### Transcribe or cover a recording
+
+SheetSage2 transcribes audio into a score. Review its terms before running
+the pull command. Use your own recording as `source.wav`. `transcribe` saves
+the analysis and score. `cover` starts from the recording and uses the
+style in `request.json` to generate a new performance.
+
+```bash
+mere.run model pull music-sheetsage2 --accept-model-license
+mere.run music yue2 transcribe ./source.wav --melody-only --output ./transcription
+mere.run music yue2 cover ./source.wav --request request.json --output ./cover
+```
+
+If you already have a two-voice YuE2 score, you can move the vocal melody
+to the instrumental part without transcribing the recording again.
+
+```bash
+mere.run music yue2 instrumentalize ./song.abc --output ./instrumental.abc
+```
+
+SheetSage2 uses overlapping audio windows. The released weights passed checks
+on a known melody and a six-minute recording. Check the resulting notes and
+timing on your material before relying on the transcription.
+
+### Run a batch or serve YuE2
+
+Save one job per line in `requests.jsonl`. Give each job a unique ID.
+
+```jsonl
+{"id":"piano-1","request":{"style":"solo piano","instrumental":true,"seed":42}}
+{"id":"piano-2","request":{"style":"solo piano","instrumental":true,"seed":43}}
+```
+
+```bash
+mere.run music yue2 batch ./requests.jsonl --output ./batch-runs --validate-only
+mere.run music yue2 batch ./requests.jsonl --output ./batch-runs
+```
+
+The first pass checks the input without creating output files. The second
+prints one JSON result per line. Check each result because a failed job
+doesn't stop subsequent jobs.
+
+To copy an installed pipeline for offline use, export it to a new directory.
+On the destination Mac, pass the directory to `--model`. To accept queued
+requests on this Mac, start the local server.
+
+```bash
+mere.run music yue2 export --output ./offline-yue2
+mere.run music yue2 serve --output ./server-runs --port 8082
+```
+
+Send a single request like `request.json` to `POST /v1/jobs`. Use the returned
+ID with `GET /v1/jobs/{id}` to check progress or `POST /v1/jobs/{id}/cancel`
+to stop a job. The server retains stage files on disk. Its job status resets
+when you restart the process.
+
+### Qualification limits
 
 This path is experimental. Local numerical fixtures cover the native math.
 The released checkpoints passed five bounded generation runs, including a
@@ -336,11 +510,24 @@ For controls, duration boundaries, and seed behavior, run
 
 ## Source separation and restoration
 
-`music separate` decodes the source at 44.1 kHz stereo, runs the pinned ViperX
-1297 BS-RoFormer checkpoint, and writes `vocals.wav`, `instrumental.wav`, and
-`separation.json`. The instrumental is computed from the decoded mixture minus
-the vocal estimate, so the two stems close back to the exact working mixture.
-The JSON manifest is also emitted on stdout; progress stays on stderr.
+In [On the air](https://mere.run/showcase/#on-the-air), play
+the original mix, then switch to **Voice** to hear what remains of the piano.
+Download `radio.wav` to try the same recording on your Mac.
+
+```bash
+mere.run model pull music-separate-bs-roformer-viperx-1297
+mere.run music separate radio.wav \
+  --model music-separate-bs-roformer-viperx-1297 --output-dir parts
+```
+
+With ViperX 1297 BS-RoFormer, `music separate` decodes the source at
+44.1 kHz stereo and writes `vocals.wav`, `instrumental.wav`, and
+`separation.json`. The command subtracts the vocal estimate from the
+decoded mix to get the instrumental track. It writes the JSON manifest to
+stdout and progress messages to stderr.
+
+The [RoFormer implementation report](../architecture/music-source-separation-roformer-report.md)
+describes the original two-stem pipeline and its validation.
 
 The `music-separate-bs-roformer-4stem` profile uses the same native
 band-split graph with its separately pinned 384-dimensional, eight-layer
@@ -362,7 +549,32 @@ Inference preserves each profile's published chunk geometry, centered
 default. Use a higher valid `--overlap` for denser chunk blending at additional
 compute cost, or `--dtype float32` for an all-float32 model path.
 
+### Separate 12 parts with DeFormer
+
+For the second mixer in [On the air](https://mere.run/showcase/#on-the-air),
+we used `pocket.wav`, the jazz recording before we added the voice. We ran the
+[Mac source build](https://github.com/sawfwair/mere-run/commit/f52e94ee0cdeface49f23bc342c60970e9bffe9c)
+that includes DeFormer. The change landed after the 0.86.0 release.
+
+Review the [noncommercial terms](https://huggingface.co/facebook/DeFormer/blob/5e8783ca563f997dc697bc10c0241a1e42d63ee7/LICENSE)
+before downloading the weights.
+
+```bash
+mere.run model pull music-separate-deformer-m
+mere.run music separate pocket.wav \
+  --model music-separate-deformer-m --dtype bfloat16 --output-dir band
+```
+
+DeFormer writes a file for each part even if the source has no clear example
+of that instrument. Listen to the bass, drums, and keys first. On this
+recording, the keys measured about 30 dB louder than the pitched percussion.
+The study lists the RMS level of every file.
+
 ## MuScriptor transcription
+
+In the [audio-to-MIDI study](https://mere.run/showcase/#audio-midi), listen to the same passage
+with and without instrument hints. Download both MIDI files and the Python
+player to hear both arrangements.
 
 MuScriptor predicts notes, instruments, and absolute event times. For MIDI
 output, mere.run adds a native musical-context pass that estimates tempo and
@@ -409,6 +621,8 @@ forwards per step as the lane budget allows, keeps an independently forked
 typed cache lane for every beam, and removes ended beams from later forwards.
 
 ## ACE-Step generation
+
+For a short instrumental, try [In the pocket](https://mere.run/showcase/#score). The study includes a 24-second stereo WAV you can also use for transcription.
 
 ACE-Step generation uses the upstream CLI turbo shift default (`--shift 3.0`)
 and the native Haar DCW sampler correction (`double`, low `0.05`, high `0.02`)
@@ -571,12 +785,66 @@ For faithful covers, keep `--audio-cover-strength 1.0` and leave
 `--cover-noise-strength 0.0` while exploring, and use `--reference-audio` for an
 optional target-style/timbre example.
 
+## Magenta RealTime 3 accompaniment
+
+In the [piano study](https://mere.run/showcase/#score), a short electric piano part gives Magenta the timing for a bass line. Download both WAVs to compare them.
+
+MRT3 follows the rhythm and harmony in an input audio stream and generates a
+separate 48 kHz stereo accompaniment. Apple Silicon macOS runs inference
+locally through the Magenta MLX and TensorFlow Lite runtime. Google's live
+streaming table lists M2 Max, M3 Max, M4 Pro, and M5 Max for MRT3.
+
+Pull the model to install its weights and the 158 MB native runtime. The runtime
+is cached with your models. If the weights are already installed, pull the same
+model again to install only the runtime. Review Google's terms before
+installing the managed MLX export.
+
+```bash
+mere.run model pull music-magenta-rt3-base --accept-model-license
+```
+
+Generate a bass part from an existing recording:
+
+```bash
+mere.run music accompany --input-audio guitar.wav \
+  --prompt "warm upright bass" --role bass --output bass.wav
+```
+
+Play along through the default macOS microphone or audio interface:
+
+```bash
+mere.run music accompany --live --duration 30 \
+  --role bass+drums --output accompaniment.wav
+```
+
+Live mode plays the generated track by default. Select the input device in
+macOS Sound settings and use headphones. Press Ctrl-C to finish and save the
+capture early. Playback waits for at least 6,144 samples per channel and uses
+the device-reported round-trip delay to align with the input. For a measured
+offset, route the output to the selected input and pass `--calibrate` to
+play a short timing tone before accompaniment. Live results include inference
+time at p95 and the number of inference steps that take longer than 40 ms.
+On 48 kHz mono and stereo inputs that supply planar float samples, live mode
+reads directly from the audio device callback. If the device supplies capture
+timestamps, results also show when a complete frame reached the runtime and
+when inference began. With playback enabled, the results report playout misses,
+capture-to-playout completion, and the round-trip estimate or measurement.
+
+With `--interactive`, enter commands such as `role drums` or
+`cfg-audio 1.0` while the model is running. The WAV contains the generated
+track alone. Use `--style-audio reference.wav` in place of `--prompt` to guide the
+style with a recording. Use `--model /path/to/export` for a local export that
+preserves Google's `models/` and `resources/` layout.
+
 ## Magenta RT2 real-time steering
 
-Magenta RT2 is a native Apple Silicon macOS runtime. The managed model layout
-contains exported `.mlxfn` models, matching state files, and shared MusicCoCa and
-SpectroStream resources; raw upstream checkpoint files aren't enough for
-`mere.run`.
+On Apple Silicon macOS, pull `music-magenta-rt2-small` or
+`music-magenta-rt2-base` to install the model and its 133 MB native runtime.
+Both models share the runtime in the model store. Pull an existing RT2 model
+again to install its runtime without downloading the weights again.
+
+The managed model layout contains exported `.mlxfn` models, matching state
+files, and shared MusicCoCa and SpectroStream resources.
 
 `--style-conditioning streaming` matches upstream's real-time C++ path by using
 the coarsest MusicCoCa style tokens. `--style-conditioning full` uses all style
@@ -645,19 +913,19 @@ notes and continuous controls.
 
 ### Runtime
 
-- `Sources/MereRunCore/ACEStep/ACEStepPipeline.swift`
-- `Sources/MereRunCore/ACEStep/ACEStepPipeline+Prompting.swift`
-- `Sources/MereRunCore/ACEStep/ACEStepPipeline+Generation.swift`
+- `Sources/MereRunMusic/ACEStep/ACEStepPipeline.swift`
+- `Sources/MereRunMusic/ACEStep/ACEStepPipeline+Prompting.swift`
+- `Sources/MereRunMusic/ACEStep/ACEStepPipeline+Generation.swift`
 - `Sources/MereRunCore/ACEStep/ACEStepTask.swift`
-- `Sources/MereRunCore/ACEStep/ACEStepRepaint.swift`
-- `Sources/MereRunCore/ACEStep/ACEStepFlowEdit.swift`
-- `Sources/MereRunCore/ACEStep/ACEStepGenerationSession.swift`
-- `Sources/MereRunCore/ACEStep/ACEStepAdapter.swift`
-- `Sources/MereRunCore/ACEStep/ACEStepAdapterTrainer.swift`
+- `Sources/MereRunMusic/ACEStep/ACEStepRepaint.swift`
+- `Sources/MereRunMusic/ACEStep/ACEStepFlowEdit.swift`
+- `Sources/MereRunMusic/ACEStep/ACEStepGenerationSession.swift`
+- `Sources/MereRunMusic/ACEStep/ACEStepAdapter.swift`
+- `Sources/MereRunMusic/ACEStep/ACEStepAdapterTrainer.swift`
 - `Sources/MereRunCore/MagentaRT2/MagentaRT2Resources.swift`
-- `Sources/MereRunCore/MagentaRT2/MagentaRT2Renderer.swift`
-- `Sources/MereRunCore/MagentaRT2/MagentaRT2RealtimeSession.swift`
-- `Sources/MereRunCore/MuScriptor/MuScriptorTranscriber.swift`
+- `Sources/MereRunMusic/MagentaRT2/MagentaRT2Renderer.swift`
+- `Sources/MereRunMusic/MagentaRT2/MagentaRT2RealtimeSession.swift`
+- `Sources/MereRunMusic/MuScriptor/MuScriptorTranscriber.swift`
 
 ## Reading order
 
@@ -674,8 +942,13 @@ and measured performance.
 ## Contributor notes
 
 - This is a native Swift/MLX path, not a Python bridge.
-- Magenta RT2 uses a pinned C application binary interface (ABI) bridge built by
-  `scripts/rebuild_magentart_xcframework.sh`; Linux builds keep compiling with
-  an unsupported-runtime error for Magenta.
+- The Magenta runtimes use C bridges built by
+  `scripts/rebuild_magentart_xcframework.sh` and
+  `scripts/rebuild_magentart3_xcframework.sh`. Each uses the MLX version
+  compatible with its published checkpoints. `MagentaRuntime.swift` pins the
+  native library and Metal shader by SHA-256. Pulls cache these files in
+  `.runtimes/magenta` under the active model store.
+  Publish each pinned file under
+  `releases/runtimes/magenta/<runtime>/<sha256>/<path>` in the release bucket.
 - Model resolution and storage follow the same canonical public rules as the
   rest of the repository.

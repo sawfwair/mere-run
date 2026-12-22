@@ -276,6 +276,54 @@ extension CommandFlags {
     }
 }
 
+// MARK: - image upscale
+
+extension CommandFlags {
+    /// `mere.run image upscale` — Upscale an image
+    package enum ImageUpscale: CommandFlagNamespace {
+        package static let command = ["image", "upscale"]
+        package static let defaultValues = [
+            "--model": "image-kandinsky-imagesr-2",
+            "--scale": "4",
+            "--creativity": "4"
+        ]
+
+        package static let model = "--model"
+        package static let modelPath = "--model-path"
+        package static let output = "--output"
+        package static let scale = "--scale"
+        package static let creativity = "--creativity"
+        package static let quiet = "--quiet"
+    }
+}
+
+// MARK: - image decompose
+
+extension CommandFlags {
+    /// `mere.run image decompose` — Decompose an image into layers
+    package enum ImageDecompose: CommandFlagNamespace {
+        package static let command = ["image", "decompose"]
+        package static let defaultValues = [
+            "--resolution": "512",
+            "--seed": "42",
+            "--steps": "12",
+            "--cfg": "2.0"
+        ]
+
+        package static let prompt = "--prompt"
+        package static let box = "--box"
+        package static let numLayers = "--num-layers"
+        package static let resolution = "--resolution"
+        package static let seed = "--seed"
+        package static let steps = "--steps"
+        package static let cfg = "--cfg"
+        package static let model = "--model"
+        package static let outputDir = "--output-dir"
+        package static let progressJSON = "--progress-json"
+        package static let receipt = "--receipt"
+    }
+}
+
 // MARK: - image train-lora
 
 extension CommandFlags {
@@ -486,6 +534,28 @@ extension CommandFlags {
     }
 }
 
+// MARK: - vision image-to-3d-flito
+
+extension CommandFlags {
+    /// `mere.run vision image-to-3d-flito` — FLiTo Gaussian splats
+    package enum VisionImageTo3DFLiTo: CommandFlagNamespace {
+        package static let command = ["vision", "image-to-3d-flito"]
+        package static let defaultValues = [
+            "--format": "ply",
+            "--seed": "42"
+        ]
+
+        package static let output = "--output"
+        package static let model = "--model"
+        package static let format = "--format"
+        package static let mesh = "--mesh"
+        package static let seed = "--seed"
+        package static let alreadyFramed = "--already-framed"
+        package static let dryRun = "--dry-run"
+        package static let json = "--json"
+    }
+}
+
 // MARK: - vision embed
 
 extension CommandFlags {
@@ -562,7 +632,7 @@ extension CommandFlags {
             "--unlimited-model": "vision-ocr-unlimited-2",
             "--unlimited-no-repeat-ngram-size": "35",
             "--unlimited-crop": "auto",
-            "--model": "vision-ocr-lighton",
+            "--model": "vision-ocr-lighton-3-1b",
             "--lighton-mode": "plain",
             "--glmocr-cli": "glmocr",
             "--infinity-runtime": "native",
@@ -604,6 +674,25 @@ extension CommandFlags {
         package static let infinityMinPixels = "--infinity-min-pixels"
         package static let infinityMaxPixels = "--infinity-max-pixels"
         package static let outputDir = "--output-dir"
+        package static let maxTokens = "--max-tokens"
+        package static let temperature = "--temperature"
+        package static let quiet = "--quiet"
+    }
+}
+
+// MARK: - vision vectorize
+
+extension CommandFlags {
+    /// `mere.run vision vectorize` — Vectorize an image
+    package enum VisionVectorize: CommandFlagNamespace {
+        package static let command = ["vision", "vectorize"]
+        package static let defaultValues = [
+            "--max-tokens": "30000",
+            "--temperature": "0.0"
+        ]
+
+        package static let model = "--model"
+        package static let output = "--output"
         package static let maxTokens = "--max-tokens"
         package static let temperature = "--temperature"
         package static let quiet = "--quiet"
@@ -709,6 +798,26 @@ extension CommandFlags {
         package static let resolution = "--resolution"
         package static let showBoxes = "--show-boxes"
         package static let showLabels = "--show-labels"
+    }
+}
+
+// MARK: - vision watch
+
+extension CommandFlags {
+    /// `mere.run vision watch` — Watch video
+    package enum VisionWatch: CommandFlagNamespace {
+        package static let command = ["vision", "watch"]
+        package static let defaultValues = [
+            "--max-new-tokens": "64",
+            "--speak-bias": "0.0"
+        ]
+
+        package static let model = "--model"
+        package static let prompt = "--prompt"
+        package static let at = "--at"
+        package static let forceReply = "--force-reply"
+        package static let maxNewTokens = "--max-new-tokens"
+        package static let speakBias = "--speak-bias"
     }
 }
 
@@ -981,7 +1090,7 @@ extension CommandFlags {
             "--fade-in-ms": "5.0",
             "--fade-out-ms": "20.0",
             "--adapter-kind": "auto",
-            "--model": "music-acestep",
+            "--model": "music-acestep-1.5-turbo",
             "--decoder-subdirectory": "acestep-v15-turbo",
             "--vae-subdirectory": "vae",
             "--audio-cover-strength": "1.0",
@@ -1142,6 +1251,107 @@ extension CommandFlags {
         package static let prefillDuration = "--prefill-duration"
         package static let progressJSON = "--progress-json"
         package static let receipt = "--receipt"
+    }
+}
+
+// MARK: - music accompany
+
+extension CommandFlags {
+    /// `mere.run music accompany` — Music accompaniment
+    package enum MusicAccompany: CommandFlagNamespace {
+        package static let command = ["music", "accompany"]
+
+        package static let inputAudio = "--input-audio"
+        package static let live = "--live"
+        package static let model = "--model"
+        package static let prompt = "--prompt"
+        package static let styleAudio = "--style-audio"
+        package static let role = "--role"
+        package static let duration = "--duration"
+        package static let temperature = "--temperature"
+        package static let topK = "--top-k"
+        package static let cfgMusiccoca = "--cfg-musiccoca"
+        package static let cfgAudio = "--cfg-audio"
+        package static let cfgRole = "--cfg-role"
+        package static let interactive = "--interactive"
+        package static let calibrate = "--calibrate"
+        package static let styleLevels = "--style-levels"
+        package static let play = "--play"
+        package static let noPlay = "--no-play"
+        package static let output = "--output"
+        package static let quiet = "--quiet"
+    }
+}
+
+// MARK: - music ace
+
+extension CommandFlags {
+    /// `mere.run music ace` — ACE Music
+    package enum MusicAce: CommandFlagNamespace {
+        package static let command = ["music", "ace"]
+        package static let defaultValues = [
+            "--seed": "0",
+            "--transcriber-model": "music-sheetsage2"
+        ]
+
+        package static let model = "--model"
+        package static let output = "--output"
+        package static let lyricsFile = "--lyrics-file"
+        package static let duration = "--duration"
+        package static let seed = "--seed"
+        package static let example = "--example"
+        package static let settings = "--settings"
+        package static let abc = "--abc"
+        package static let scoreFile = "--score-file"
+        package static let scoreOutput = "--score-output"
+        package static let cover = "--cover"
+        package static let transcriberModel = "--transcriber-model"
+        package static let fullScore = "--full-score"
+        package static let play = "--play"
+        package static let session = "--session"
+        package static let resume = "--resume"
+        package static let retake = "--retake"
+        package static let at = "--at"
+        package static let pauseFile = "--pause-file"
+        package static let draftTokens = "--draft-tokens"
+        package static let draftTextTokens = "--draft-text-tokens"
+        package static let solver = "--solver"
+        package static let steps = "--steps"
+        package static let guidance = "--guidance"
+        package static let acceptModelLicense = "--accept-model-license"
+    }
+}
+
+// MARK: - music ace-serve
+
+extension CommandFlags {
+    /// `mere.run music ace-serve` — ACE Music server
+    package enum MusicAceServe: CommandFlagNamespace {
+        package static let command = ["music", "ace-serve"]
+        package static let defaultValues = [
+            "--port": "8083",
+            "--max-pending": "16"
+        ]
+
+        package static let model = "--model"
+        package static let output = "--output"
+        package static let port = "--port"
+        package static let maxPending = "--max-pending"
+        package static let apiKey = "--api-key"
+        package static let acceptModelLicense = "--accept-model-license"
+    }
+}
+
+// MARK: - music ace-examples
+
+extension CommandFlags {
+    /// `mere.run music ace-examples` — ACE Music examples
+    package enum MusicAceExamples: CommandFlagNamespace {
+        package static let command = ["music", "ace-examples"]
+
+        package static let language = "--language"
+        package static let family = "--family"
+        package static let json = "--json"
     }
 }
 
@@ -2081,6 +2291,7 @@ extension CommandFlags {
         package static let piPath = "--pi-path"
         package static let prompt = "--prompt"
         package static let model = "--model"
+        package static let lora = "--lora"
         package static let skipServer = "--skip-server"
         package static let allowUnsupported = "--allow-unsupported"
         package static let noBootstrap = "--no-bootstrap"
@@ -2097,6 +2308,7 @@ extension CommandFlags {
 
         package static let measureSizes = "--measure-sizes"
         package static let json = "--json"
+        package static let restoreCache = "--restore-cache"
     }
 }
 
@@ -2179,6 +2391,7 @@ extension CommandFlags {
 
         package static let textEncoderOnly = "--text-encoder-only"
         package static let force = "--force"
+        package static let bits = "--bits"
         package static let output = "--output"
         package static let json = "--json"
     }
@@ -2427,9 +2640,17 @@ extension CommandFlags {
     /// `mere.run model benchmark tool-calls` — Tool-call benchmark
     package enum ModelBenchmarkToolCalls: CommandFlagNamespace {
         package static let command = ["model", "benchmark", "tool-calls"]
+        package static let defaultValues = [
+            "--prompt-profile": "original",
+            "--repetition-penalty": "1.0"
+        ]
 
         package static let models = "--models"
         package static let cases = "--cases"
+        package static let promptProfile = "--prompt-profile"
+        package static let thinking = "--thinking"
+        package static let repetitionPenalty = "--repetition-penalty"
+        package static let seed = "--seed"
         package static let maxTokens = "--max-tokens"
         package static let temperature = "--temperature"
         package static let topP = "--top-p"
@@ -2536,12 +2757,10 @@ extension CommandFlags {
     package enum SpeechSynthesize: CommandFlagNamespace {
         package static let command = ["speech", "synthesize"]
         package static let defaultValues = [
-            "--model": "speech-tts-qwen3-nano",
+            "--model": "speech-tts-qwen3-1.7b-voicedesign",
             "--voice": "A calm female voice with clear pronunciation",
             "--mode": "style",
-            "--language": "auto",
-            "--temperature": "0.6",
-            "--stream-chunk-tokens": "25"
+            "--language": "auto"
         ]
 
         package static let output = "--output"
@@ -2555,6 +2774,7 @@ extension CommandFlags {
         package static let language = "--language"
         package static let saveProfile = "--save-profile"
         package static let temperature = "--temperature"
+        package static let maxNewTokens = "--max-new-tokens"
         package static let seed = "--seed"
         package static let cfgScale = "--cfg-scale"
         package static let stream = "--stream"
@@ -2596,6 +2816,7 @@ extension CommandFlags {
         package static let instruction = "--instruction"
         package static let draftModel = "--draft-model"
         package static let sovPackedWeights = "--sov-packed-weights"
+        package static let cohereMode = "--cohere-mode"
         package static let whistleWeights = "--whistle-weights"
         package static let beamSize = "--beam-size"
         package static let decoderDepth = "--decoder-depth"
@@ -2722,6 +2943,104 @@ extension CommandFlags {
         package static let silenceMs = "--silence-ms"
         package static let quiet = "--quiet"
         package static let jsonl = "--jsonl"
+    }
+}
+
+// MARK: - speech converse
+
+extension CommandFlags {
+    /// `mere.run speech converse` — Full-duplex conversation
+    package enum SpeechConverse: CommandFlagNamespace {
+        package static let command = ["speech", "converse"]
+        package static let defaultValues = [
+            "--model": "speech-haru-4b",
+            "--temperature": "0.7",
+            "--max-frames": "27000"
+        ]
+
+        package static let model = "--model"
+        package static let input = "--input"
+        package static let live = "--live"
+        package static let output = "--output"
+        package static let systemPromptFile = "--system-prompt-file"
+        package static let referenceAudio = "--reference-audio"
+        package static let speakFirst = "--speak-first"
+        package static let seed = "--seed"
+        package static let temperature = "--temperature"
+        package static let maxFrames = "--max-frames"
+    }
+}
+
+// MARK: - speech realtime
+
+extension CommandFlags {
+    /// `mere.run speech realtime` — Fish Realtime1-Mini
+    package enum SpeechRealtime: CommandFlagNamespace {
+        package static let command = ["speech", "realtime"]
+        package static let defaultValues = [
+            "--model": "speech-fish-realtime1-mini-atd"
+        ]
+
+        package static let model = "--model"
+        package static let input = "--input"
+        package static let live = "--live"
+        package static let resident = "--resident"
+        package static let paced = "--paced"
+        package static let expertCache = "--expert-cache"
+        package static let playing = "--playing"
+        package static let atdModel = "--atd-model"
+        package static let system = "--system"
+        package static let maxTokens = "--max-tokens"
+        package static let temperature = "--temperature"
+    }
+}
+
+// MARK: - speech decide
+
+extension CommandFlags {
+    /// `mere.run speech decide` — Audio decision (Dialog-DCN)
+    package enum SpeechDecide: CommandFlagNamespace {
+        package static let command = ["speech", "decide"]
+        package static let defaultValues = [
+            "--model": "speech-dialog-dcn-1-7b-coreml"
+        ]
+
+        package static let model = "--model"
+        package static let variant = "--variant"
+        package static let input = "--input"
+        package static let system = "--system"
+        package static let question = "--question"
+        package static let option = "--option"
+        package static let voiceTurn = "--voice-turn"
+        package static let resident = "--resident"
+        package static let preflight = "--preflight"
+        package static let output = "--output"
+        package static let pretty = "--pretty"
+    }
+}
+
+// MARK: - speech route
+
+extension CommandFlags {
+    /// `mere.run speech route` — Route a recorded conversation
+    package enum SpeechRoute: CommandFlagNamespace {
+        package static let command = ["speech", "route"]
+        package static let defaultValues = [
+            "--compact-endpoint": "http://127.0.0.1:18970",
+            "--fallback-endpoint": "http://127.0.0.1:18971",
+            "--max-tokens": "512",
+            "--timeout": "180"
+        ]
+
+        package static let compactEndpoint = "--compact-endpoint"
+        package static let fallbackEndpoint = "--fallback-endpoint"
+        package static let compactModel = "--compact-model"
+        package static let maxTokens = "--max-tokens"
+        package static let timeout = "--timeout"
+        package static let releaseTranscription = "--release-transcription"
+        package static let verifyBystanders = "--verify-bystanders"
+        package static let attachAudio = "--attach-audio"
+        package static let decisionModel = "--decision-model"
     }
 }
 
@@ -2954,11 +3273,13 @@ extension CommandFlags {
         package static let model = "--model"
         package static let engine = "--engine"
         package static let lora = "--lora"
+        package static let acousticProjector = "--acoustic-projector"
         package static let apiKey = "--api-key"
         package static let rateLimitPerMinute = "--rate-limit-per-minute"
         package static let maxActiveRequests = "--max-active-requests"
         package static let memoryGuard = "--memory-guard"
         package static let memoryGuardCustomCeilingGb = "--memory-guard-custom-ceiling-gb"
+        package static let mlxBufferCacheMib = "--mlx-buffer-cache-mib"
         package static let contextSize = "--context-size"
         package static let kvBits = "--kv-bits"
         package static let kvQuantScheme = "--kv-quant-scheme"

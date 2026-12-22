@@ -30,13 +30,20 @@ public struct EmbeddingGemma2VisionConfig: Decodable, Sendable {
         case hiddenActivation = "hidden_activation", ropeParameters = "rope_parameters"
     }
     public func validate() throws {
-        guard modelType == "gemma4_vision", hiddenActivation == "gelu_pytorch_tanh", !standardize,
-              !useClippedLinears, ropeParameters.ropeType == "axial", ropeParameters.ropeTheta > 0,
+        guard !standardize, !useClippedLinears, ropeParameters.ropeType == "axial" else {
+            throw EmbeddingGemma2Error.invalidConfiguration("Unsupported EmbeddingGemma 2 vision configuration.")
+        }
+        try validateTower()
+    }
+
+    func validateTower() throws {
+        guard modelType == "gemma4_vision", hiddenActivation == "gelu_pytorch_tanh",
+              ["axial", "default"].contains(ropeParameters.ropeType), ropeParameters.ropeTheta > 0,
               [hiddenSize, intermediateSize, numHiddenLayers, numAttentionHeads, numKeyValueHeads,
                headDim, patchSize, poolingKernelSize, positionEmbeddingSize].allSatisfy({ $0 > 0 }),
               headDim.isMultiple(of: 4), numAttentionHeads.isMultiple(of: numKeyValueHeads),
               rmsNormEps.isFinite, rmsNormEps > 0 else {
-            throw EmbeddingGemma2Error.invalidConfiguration("Unsupported EmbeddingGemma 2 vision configuration.")
+            throw EmbeddingGemma2Error.invalidConfiguration("Unsupported Gemma 4 vision tower configuration.")
         }
     }
 }

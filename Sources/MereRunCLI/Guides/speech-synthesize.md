@@ -6,8 +6,8 @@ Generate WAV speech from text with Qwen3-TTS or Breeze TTS 2. Use style mode for
 
 ## Required Models
 
-- `speech-tts-qwen3-nano` for voice design/style.
-- `speech-tts-qwen3-customvoice` for named speakers (`--speaker`) and clone
+- `speech-tts-qwen3-1.7b-voicedesign` for voice design/style.
+- `speech-tts-qwen3-1.7b-customvoice` for named speakers (`--speaker`) and clone
   workflows.
 - `speech-tts-breeze-2` for English and Chinese voice design, cloning, and
   direction. Its checkpoint and self-hosted outputs are restricted to research
@@ -16,7 +16,7 @@ Generate WAV speech from text with Qwen3-TTS or Breeze TTS 2. Use style mode for
 ## Install And Check
 
 ```bash
-mere.run model pull speech-tts-qwen3-nano
+mere.run model pull speech-tts-qwen3-1.7b-voicedesign
 mere.run model pull speech-tts-breeze-2 --accept-model-license
 mere.run speech synthesize --help
 ```
@@ -31,7 +31,7 @@ mere.run speech synthesize --help
   `--speaker` it is an optional delivery instruction, such as "Speak slowly
   and warmly"; the default description is not sent with a speaker.
 - `--speaker`: a named speaker of a CustomVoice checkpoint, style mode only.
-  `speech-tts-qwen3-customvoice` has `aiden`, `dylan`, `eric`, `ono_anna`,
+  `speech-tts-qwen3-1.7b-customvoice` has `aiden`, `dylan`, `eric`, `ono_anna`,
   `ryan`, `serena`, `sohee`, `uncle_fu`, and `vivian`, matched without case. A local CustomVoice checkpoint lists its own in `config.json`
   (`talker_config.spk_id`). An unknown name stops before the weights load and
   lists the checkpoint's speakers. Other checkpoints and clone mode ignore
@@ -52,8 +52,8 @@ mere.run speech synthesize --help
 
 The set of supported languages is defined by the TTS model, not by mere.run, and can change as models are added or updated. Pass `--language auto` (the default) to let the model detect the language, or set an explicit hint when text mixes scripts. For the authoritative, up-to-date language list, see the model card for the model you are running:
 
-- `speech-tts-qwen3-nano`: https://huggingface.co/Qwen/Qwen3-TTS-12Hz-1.7B-VoiceDesign
-- `speech-tts-qwen3-customvoice`: https://huggingface.co/Qwen/Qwen3-TTS-12Hz-1.7B-CustomVoice
+- `speech-tts-qwen3-1.7b-voicedesign`: https://huggingface.co/Qwen/Qwen3-TTS-12Hz-1.7B-VoiceDesign
+- `speech-tts-qwen3-1.7b-customvoice`: https://huggingface.co/Qwen/Qwen3-TTS-12Hz-1.7B-CustomVoice
 - `speech-tts-breeze-2`: https://huggingface.co/BreezeBlue/Breeze-TTS-2
 
 Run `mere.run model list` to see which TTS models are installed locally.
@@ -72,7 +72,7 @@ mere.run speech synthesize \
   --mode clone \
   --ref-audio ./my-reference.wav \
   --ref-text "The quick brown fox jumps over the lazy dog. She sells seashells by the seashore. Please call Stella and ask her to bring these things with her from the store: six spoons of fresh snow peas, five thick slabs of blue cheese, and a snack for her brother Bob." \
-  --model speech-tts-qwen3-customvoice \
+  --model speech-tts-qwen3-1.7b-customvoice \
   --save-profile myvoice \
   --output ./cloned.wav
 ```
@@ -85,13 +85,13 @@ The CustomVoice checkpoint speaks as one of its trained speakers. Pick one with
 ```bash
 mere.run speech synthesize \
   "Thanks for calling. How can I help?" \
-  --model speech-tts-qwen3-customvoice \
+  --model speech-tts-qwen3-1.7b-customvoice \
   --speaker ryan \
   --output ./ryan.wav
 
 mere.run speech synthesize \
   "I can't believe we won!" \
-  --model speech-tts-qwen3-customvoice \
+  --model speech-tts-qwen3-1.7b-customvoice \
   --speaker vivian \
   --voice "Excited and breathless" \
   --output ./vivian.wav
@@ -154,7 +154,7 @@ mere.run speech synthesize \
   "This line uses the saved narrator profile." \
   --mode clone \
   --profile narrator \
-  --model speech-tts-qwen3-customvoice \
+  --model speech-tts-qwen3-1.7b-customvoice \
   --output ./narrator.wav
 ```
 

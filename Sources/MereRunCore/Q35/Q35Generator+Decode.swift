@@ -1,4 +1,5 @@
 import Foundation
+import MereRunEnvironment
 import MediaIO
 import MLX
 import MLXNN
@@ -63,13 +64,11 @@ extension Q35Generator {
         enabledByDefault: Bool = true,
         environment env: [String: String]
     ) -> Bool {
-        let rawPolicy = env["MERERUN_Q35_MTP_SPECULATION"]?
-            .trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
-        if rawPolicy == "0" || rawPolicy == "false" || rawPolicy == "no" {
+        let policy = MereRunEnvironmentSwitch.value("MERERUN_Q35_MTP_SPECULATION", environment: env)
+        if policy == false {
             return false
         }
-        let explicitlyEnabled = rawPolicy == "1" || rawPolicy == "true"
-            || rawPolicy == "yes" || rawPolicy == "on"
+        let explicitlyEnabled = policy == true
         if !enabledByDefault, !explicitlyEnabled {
             return false
         }
@@ -103,11 +102,15 @@ extension Q35Generator {
         modelId: String = Q35Resources.q36NanoModelId,
         environment env: [String: String] = ProcessInfo.processInfo.environment
     ) -> Int {
-        let denseQ38 = modelId == Q35Resources.q38TwentySevenBModelId
-            || modelId == Q35Resources.q38TwentySevenB4BitModelId
-        let modelDefault = denseQ38
-            ? q38MTPBlockSize
-            : defaultMTPBlockSize
+        let modelDefault: Int
+        switch modelId {
+        case Q35Resources.bonsai25ModelId:
+            modelDefault = 2
+        case Q35Resources.q38TwentySevenBModelId, Q35Resources.q38TwentySevenB4BitModelId:
+            modelDefault = q38MTPBlockSize
+        default:
+            modelDefault = defaultMTPBlockSize
+        }
         guard let raw = env["MERERUN_Q35_MTP_BLOCK_SIZE"],
               let value = Int(raw), value >= 2 else {
             return modelDefault
@@ -249,7 +252,7 @@ extension Q35Generator {
                 logprobRegion: logprobRegion
             ),
             stepForward: { token in
-                if model.config.textConfig.isQwen4Exp {
+                if model.config.textConfig.usesQwen4Architecture {
                     clearMLXCacheUnderPressureIfNeeded()
                 }
                 return model(

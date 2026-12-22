@@ -8,17 +8,27 @@ extension ModelFamilyIdentifier {
     /// tower, the answer is the vision-capable family, which takes every option its text-only
     /// sibling does. Anything no runtime claims falls through to the Qwen family, as it always has.
     public static func textChatFamily(matching model: String) -> MereRunCapabilityCatalog.TextChatFamily {
+        if let lfm3 = LFM3Resources.matching(model) { return lfm3.family }
         if let local = lfm2Family(folder: model) { return local }
+        let model = ManagedModelID.canonicalID(model)
         if model == Psi3ChatResources.defaultModelId {
             return .psi
         }
         if model == DiffusionGemmaResources.modelID {
             return .diffusionGemma
         }
+        if SOVOmniResources.handles(modelSpec: model) || SOVOmniResources.localModelRoot(for: model) != nil {
+            return .sovOmni
+        }
+        if Gemma4Resources.isMedGemma2(model), let id = ManagedModelCatalog.spec(for: model)?.id,
+           let family = MereRunCapabilityCatalog.TextChatFamily(managedModel: id) {
+            return family
+        }
         if Gemma4Resources.handles(modelSpec: model) {
             return .gemma4Unified
         }
-        if Inkling2Resources.handles(modelSpec: model) { return .inkling2 }
+        if let inkling = Inkling2Resources.family(for: model) { return inkling }
+        if NemoChonkResources.handles(modelSpec: model) { return .nemoChonk }
         if FlintResources.handles(modelSpec: model) { return .flint }
         if KolibriResources.handles(modelSpec: model) { return .kolibri }
         if LagunaResources.handles(modelSpec: model) {
@@ -46,6 +56,8 @@ extension ModelFamilyIdentifier {
         if LFM2Resources.handles(modelSpec: model) {
             return lfm2Family(folder: model) ?? .lfm2VL
         }
+        if model == Q35Resources.bonsai25ModelId { return .bonsai25 }
+        if model == Q35Resources.qwen4ThirtyFiveB4BitModelId { return .qwen4 }
         return Q35Resources.isQ38ModelId(model) ? .q38 : .q35VL
     }
 
@@ -55,22 +67,27 @@ extension ModelFamilyIdentifier {
     ]
 
     static let textDefaultChoosers: [String: DefaultChooser] = [
-        // Linux picks among Qwen3.6 A3B (GGUF or MLX) and Gemma 4 by memory and accelerator.
-        "text.chat": { _ in TextChatDefaultModel.current }
+        "text.chat": { candidates in
+            let chosen = TextChatDefaultModel.currentID(forAudio: candidates.contains(SOVOmniResources.mixedModelID))
+            return candidates.contains(chosen) ? chosen : candidates.first
+        }
     ]
 
     /// The identifier's `text chat` probe. The Qwen fallthrough runs only a model with a Qwen
     /// profile, so any other id is unidentified and the command reports it.
     static func textChatProbe(model: String, invocation: MereRunCommandInvocation) -> MereRunModelIdentification? {
         let model = model.trimmingCharacters(in: .whitespacesAndNewlines)
-        if Inkling2Resources.localModelRoot(for: model) != nil { return .family("inkling2") }
+        if let inkling = Inkling2Resources.family(for: model) { return .family(inkling.rawValue) }
+        if NemoChonkResources.localModelRoot(for: model) != nil { return .family("nemochonk") }
         if FlintResources.localModelRoot(for: model) != nil { return .family("flint") }
         if KolibriResources.localModelRoot(for: model) != nil { return .family("kolibri") }
+        if SOVOmniResources.localModelRoot(for: model) != nil { return .family("sov-omni") }
+        if let lfm3 = LFM3Resources.matching(model) { return .family(lfm3.family.rawValue) }
         if let local = lfm2Family(folder: model) { return .family(local.rawValue) }
         let normalizedID = model.lowercased()
         let family = textChatFamily(matching: normalizedID)
         switch family {
-        case .q35, .q35VL, .q38:
+        case .q35, .q35VL, .q38, .qwen4, .bonsai25:
             return Q35Resources.profile(for: normalizedID) == nil ? nil : .family(family.rawValue)
         case .lfm2, .lfm2A1B, .lfm2VL:
             return lfm2Family(folder: model).map { .family($0.rawValue) }

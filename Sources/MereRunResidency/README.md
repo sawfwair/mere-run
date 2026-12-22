@@ -3,7 +3,8 @@
 Use this library to keep inference runtimes resident without importing CLI, HTTP,
 or tensor implementations. It depends on `MereRunAdmission`.
 
-- `ResidentRuntimeSlot.swift`: exclusive mutable-runtime reuse, replacement, and idle eviction.
+- `ResidentRuntimeSlot.swift`: exclusive mutable-runtime reuse, replacement, idle eviction,
+  and optional release after a successful request when the runtime is unpinned and the queue is empty.
 - `RuntimeOperationCoordinator.swift`: concurrent warm lanes and exclusive cold operations.
 - `ResidentRuntimeCache.swift`: shared cold preparation, concurrent leases, generation checks, and cleanup.
 - `ScopedResidency.swift`: operation-scoped model lease ownership.

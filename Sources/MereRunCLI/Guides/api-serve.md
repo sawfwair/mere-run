@@ -10,28 +10,31 @@ this when another tool, editor, UI, or agent needs to call mere.run over HTTP.
 
 Supported engines:
 
-- `text-code`: GGUF code models such as `text-code-qwen3`,
+- `text-code`: GGUF code models such as `text-code-qwen3-coder-next-q4-k-m`,
   `text-code-north-mini`, and `text-agent-ornith-35b`.
 - `text-chat-gemma4`: Gemma text chat models, including `text-chat-gemma4-12b`.
 - `text-chat-laguna`: managed Laguna S 2.1 target with automatic DFlash or
   the released Laguna XS 2.1 target without DFlash; defaults to
   `text-chat-laguna-s-2-1`.
 - `vision-chat-gemma4-12b`: Gemma 4 12B vision chat over the Gemma4 API serving engine.
-- `text-chat-q36`: Qwen-family serving engine; defaults to `text-chat-q36-nano`
+- `text-chat-q36`: Qwen-family serving engine; defaults to `text-chat-qwen36-35b-a3b-optiq-4bit`
   and also serves `text-chat-bonsai-27b-1bit`, `text-chat-bonsai-27b-2bit`,
   plus Qwen-family agent experiments such as `text-agent-ornith-9b` and the
   Ornith 1.5 Q4/Q6/Q8/BF16 `text-agent-ornith-35b-mlx*` family.
 - `text-chat-lfm2`: LFM2 serving engine; defaults to `text-chat-lfm25-a1b-8bit`
   and accepts `--model text-chat-lfm25-2.6b-4bit` for the compact dense model.
+- `text-chat-lfm3` defaults to `text-chat-lfm3-1.7b-qad-4bit`. Select
+  `vision-chat-lfm3-2b-qad-4bit` for image inputs. Both models include
+  DFlash2. Use `"reasoning_effort": "none"` to request a direct answer.
 - `text-chat-deepseek-v4-flash`: DeepSeek V4 Flash via the bundled DS4 server.
 - `text-chat-klein`: local Klein/MeBot chat path when installed.
 - `text-embed-qwen3-0.6b`: native Qwen3 embedding model served through
   `/v1/embeddings` for RAG and semantic search.
 - Image generation: any installed `image-*` generation model, such as
-  `image-zimage-nano`.
+  `image-zimage-turbo-4bit`.
 - Image-to-3D: `image-3d-triposr` through a native uploaded-image mesh route.
-- Text-to-speech: `speech-tts-qwen3-nano`.
-- Speech-to-text: `speech-asr-parakeet`, `speech-asr-qwen3`,
+- Text-to-speech: `speech-tts-qwen3-1.7b-voicedesign`.
+- Speech-to-text: `speech-asr-parakeet-tdt-0.6b-v3`, `speech-asr-qwen3-1.7b-8bit`,
   `speech-asr-nemotron-35-transcribe` (or its `-bf16` variant), or
   `speech-asr-whistle`.
 
@@ -40,9 +43,9 @@ Supported engines:
 ```bash
 mere.run model capabilities
 mere.run model pull text-agent-deepseek-v4-flash
-mere.run model pull image-zimage-nano
-mere.run model pull speech-tts-qwen3-nano
-mere.run model pull speech-asr-parakeet
+mere.run model pull image-zimage-turbo-4bit
+mere.run model pull speech-tts-qwen3-1.7b-voicedesign
+mere.run model pull speech-asr-parakeet-tdt-0.6b-v3
 mere.run model runtime get text-chat-gemma4
 mere.run api serve --help
 mere.run status
@@ -53,7 +56,7 @@ mere.run status
 - `--port`, `-p`: listen port, default `8080`.
 - `--host`: bind host, default `127.0.0.1`.
 - `--model`, `-m`, `--model-path`: model path or engine-specific model root.
-- `--engine`: `text-code`, `text-chat-klein`, `text-chat-gemma4`, `text-chat-laguna`, `text-chat-q36`, `text-chat-lfm2`, or `text-chat-deepseek-v4-flash`.
+- `--engine`: `text-code`, `text-chat-klein`, `text-chat-gemma4`, `text-chat-laguna`, `text-chat-q36`, `text-chat-lfm2`, `text-chat-lfm3`, or `text-chat-deepseek-v4-flash`.
 - `--lora`: default LoRA adapter path for all requests.
 - `--api-key`: bearer token, also read from `MERERUN_API_KEY`.
 - `--rate-limit-per-minute`: global OpenAI-compatible request limit.
@@ -66,9 +69,12 @@ mere.run status
   values are `off`, `safe`, `balanced`, `aggressive`, and `custom`.
 - `--memory-guard-custom-ceiling-gb`: custom process-memory ceiling in GiB.
   Requires `--memory-guard custom`.
+- Use `--mlx-buffer-cache-mib` to limit the memory MLX retains for freed
+  buffers. Use `0` to disable buffer reuse. Omitting the option uses
+  MLX's default cache budget.
 - `--context-size`: context limit used for request validation and native prompt truncation.
 - `--kv-bits`, `--kv-quant-scheme`, `--kv-group-size`, `--quantized-kv-start`:
-  Gemma4 KV cache controls. Serving `text-chat-gemma4-turbo` defaults to the
+  Gemma4 KV cache controls. Serving `text-chat-gemma4-26b-a4b-nvfp4` defaults to the
   existing 4-bit affine TurboQuant KV cache from token 0; explicit flags
   override that. `--kv-quant-scheme polar --kv-bits 2` enables the experimental
   packed PolarKV path for memory-pressure and long-context synthetic decode
@@ -110,7 +116,8 @@ download route.
 - For non-loopback hosts, always set `MERERUN_API_KEY` or pass `--api-key`.
 - Use `mere.run api serve --preflight --json` to inspect host/port, auth,
   engine/model availability, LoRA paths, runtime limits, KV settings, companion
-  model ids, and redacted follow-up actions before starting the server.
+  model ids, current machine admission blockers, and redacted follow-up actions
+  before starting the server.
 - Choose the engine first, then the model path/id.
 - Use `mere.run status` as the quick `/health` plus `/v1/models` check.
 - Use `mere.run model runtime set` to configure aliases, pinning, TTL, and
@@ -124,14 +131,14 @@ download route.
   every idle unpinned model. Active requests are never evicted.
 - Test `/v1/chat/completions` after status shows the expected served model.
 - Test `/v1/embeddings` with `text-embed-qwen3-0.6b` when wiring a RAG client.
-- Test `/v1/images/generations` with `image-zimage-nano` when wiring an image client.
+- Test `/v1/images/generations` with `image-zimage-turbo-4bit` when wiring an image client.
 - Test `/v1/images/edits` with multipart `image` uploads when wiring image editing.
 - Test `/v1/vision/image-to-3d` with a multipart `image` upload when wiring
   single-image object reconstruction.
 - Test `/v1/vision/image-to-3d-multiview` with exactly four or six multipart
   `image[]` uploads when wiring InstantMesh reconstruction.
-- Test `/v1/audio/speech` with `speech-tts-qwen3-nano` when wiring TTS.
-- Test `/v1/audio/transcriptions` with `speech-asr-parakeet` when wiring STT.
+- Test `/v1/audio/speech` with `speech-tts-qwen3-1.7b-voicedesign` when wiring TTS.
+- Test `/v1/audio/transcriptions` with `speech-asr-parakeet-tdt-0.6b-v3` when wiring STT.
 - Request `model` resolves by runtime alias, then curated catalog id, then the
   startup default from `--engine`/`--model`.
 - `/v1/models` returns installed API-capable chat catalog ids, aliases, and
@@ -190,6 +197,15 @@ download route.
   conversation prefix before the final message are retained; intermediate
   prefill chunks are not cloned. Checkpoints fork both attention KV and
   short-convolution state.
+- Native NemoChonk Metal reuses matching prefixes of the last text prompt
+  for requests of at least 4,096 tokens. Keep the document in an unchanged
+  message for follow-up questions. Set `MERERUN_NEMOCHONK_PREFIX_KV_CACHE=0`
+  to disable reuse. Image prompts bypass the cache.
+- Inkling 2 chat uses in-memory prefix KV reuse by default; set
+  `MERERUN_INKLING2_PREFIX_KV_CACHE=0` for a baseline. Exact prompts and the
+  stable conversation prefix before the final message are retained, with every
+  looped layer pass and any DSpark draft state. Reuse stops before the first
+  image.
 - Gemma4, Qwen-family, and LFM2 decode batching engages automatically when
   `--max-active-requests` is above `1`. The corresponding
   `MERERUN_GEMMA4_CONTINUOUS_BATCHING`,
@@ -265,7 +281,7 @@ download route.
   at most 32 KiB of UTF-8 text.
 - `/v1/audio/transcriptions` accepts multipart `file`, `model`, `language`,
   `task`, and `response_format`. OpenAI model names such as `whisper-1` map to
-  `speech-asr-parakeet`; response formats are `json`, `text`, `verbose_json`,
+  `speech-asr-parakeet-tdt-0.6b-v3`; response formats are `json`, `text`, `verbose_json`,
   `srt`, and `vtt`; `max_tokens` is limited to 1 through 4,096. Each model keeps
   its CLI limits: Nemotron Transcribe returns no timestamps, and Whistle
   transcribes but doesn't translate.
@@ -277,6 +293,7 @@ download route.
   Query parameters select Nemotron 3 `latency` (`1.04`, `0.64`, or `0.32`) and
   `threshold`; clients read the response while sending audio.
 - `vision-chat-gemma4-12b` accepts one OpenAI image content part per message through `/v1/chat/completions`; use a file path, `file://` URL, or base64 data URL because the local runtime does not fetch remote images.
+- `text-chat-gemma4-12b-4bit` accepts one inline `input_audio` part per message through `/v1/chat/completions`. Use base64 WAV or MP3, with at most 30 seconds per clip.
 - Use `stream_options.include_usage` when a client expects the OpenAI streaming usage chunk.
 
 ## Examples
@@ -320,7 +337,7 @@ mere.run api serve --engine text-chat-q36 --model text-agent-ornith-9b --port 11
 curl http://localhost:11434/v1/chat/completions \
   -H "Content-Type: application/json" \
   --data '{
-    "model": "text-chat-q36-nano",
+    "model": "text-chat-qwen36-35b-a3b-optiq-4bit",
     "messages": [{"role": "user", "content": "Return an object with a name and an array of tags."}],
     "response_format": {"type": "json_object"}
   }'
@@ -330,14 +347,17 @@ The Q36 JSON capability is native-MLX-only in this release. The Linux/GGUF
 Q36 runtime uses llama.cpp and continues to reject structured output until a
 llama.cpp JSON grammar is wired.
 
+For authenticated requests, set the same private `MERERUN_API_KEY` in the
+server and client terminals. The following Bash and Zsh examples pass the
+bearer header to curl through standard input.
+
 ```bash
-export MERERUN_API_KEY=change-me
-mere.run api serve --host 0.0.0.0 --api-key "$MERERUN_API_KEY"
+mere.run api serve --host 127.0.0.1
 ```
 
 ```bash
-curl http://localhost:8080/v1/embeddings \
-  -H "Authorization: Bearer $MERERUN_API_KEY" \
+curl -q http://localhost:8080/v1/embeddings \
+  -H @- <<<"Authorization: Bearer ${MERERUN_API_KEY:?}" \
   -H "Content-Type: application/json" \
   --data '{
     "model": "text-embed-qwen3-0.6b",
@@ -346,11 +366,11 @@ curl http://localhost:8080/v1/embeddings \
 ```
 
 ```bash
-curl http://localhost:8080/v1/images/generations \
-  -H "Authorization: Bearer $MERERUN_API_KEY" \
+curl -q http://localhost:8080/v1/images/generations \
+  -H @- <<<"Authorization: Bearer ${MERERUN_API_KEY:?}" \
   -H "Content-Type: application/json" \
   --data '{
-    "model": "image-zimage-nano",
+    "model": "image-zimage-turbo-4bit",
     "prompt": "a compact local AI workstation in morning light",
     "size": "1024x1024",
     "response_format": "b64_json"
@@ -358,9 +378,9 @@ curl http://localhost:8080/v1/images/generations \
 ```
 
 ```bash
-curl http://localhost:8080/v1/images/edits \
-  -H "Authorization: Bearer $MERERUN_API_KEY" \
-  -F model=image-zimage-nano \
+curl -q http://localhost:8080/v1/images/edits \
+  -H @- <<<"Authorization: Bearer ${MERERUN_API_KEY:?}" \
+  -F model=image-zimage-turbo-4bit \
   -F prompt="make the desk dusk-lit while preserving the layout" \
   -F size=1024x1024 \
   -F response_format=b64_json \
@@ -368,16 +388,16 @@ curl http://localhost:8080/v1/images/edits \
 ```
 
 ```bash
-curl http://localhost:8080/v1/vision/image-to-3d \
-  -H "Authorization: Bearer $MERERUN_API_KEY" \
+curl -q http://localhost:8080/v1/vision/image-to-3d \
+  -H @- <<<"Authorization: Bearer ${MERERUN_API_KEY:?}" \
   -F model=image-3d-triposr \
   -F resolution=256 \
   -F image=@chair.png
 ```
 
 ```bash
-curl http://localhost:8080/v1/vision/image-to-3d-multiview \
-  -H "Authorization: Bearer $MERERUN_API_KEY" \
+curl -q http://localhost:8080/v1/vision/image-to-3d-multiview \
+  -H @- <<<"Authorization: Bearer ${MERERUN_API_KEY:?}" \
   -F model=image-3d-instantmesh-base \
   -F resolution=128 \
   -F 'image[]=@view-0.png' \
@@ -387,12 +407,12 @@ curl http://localhost:8080/v1/vision/image-to-3d-multiview \
 ```
 
 ```bash
-curl http://localhost:8080/v1/audio/speech \
-  -H "Authorization: Bearer $MERERUN_API_KEY" \
+curl -q http://localhost:8080/v1/audio/speech \
+  -H @- <<<"Authorization: Bearer ${MERERUN_API_KEY:?}" \
   -H "Content-Type: application/json" \
   --output speech.wav \
   --data '{
-    "model": "speech-tts-qwen3-nano",
+    "model": "speech-tts-qwen3-1.7b-voicedesign",
     "input": "mere.run is serving native speech.",
     "voice": "nova",
     "response_format": "wav"
@@ -400,9 +420,9 @@ curl http://localhost:8080/v1/audio/speech \
 ```
 
 ```bash
-curl http://localhost:8080/v1/audio/transcriptions \
-  -H "Authorization: Bearer $MERERUN_API_KEY" \
-  -F model=speech-asr-parakeet \
+curl -q http://localhost:8080/v1/audio/transcriptions \
+  -H @- <<<"Authorization: Bearer ${MERERUN_API_KEY:?}" \
+  -F model=speech-asr-parakeet-tdt-0.6b-v3 \
   -F response_format=json \
   -F file=@speech.wav
 ```

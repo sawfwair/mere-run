@@ -65,10 +65,21 @@ func checkBoundary(_ manifest: PackageManifest) -> [String] {
     let modelTargets: Set<String> = [
         "AudioQwen3ASRModel", "AudioQwen3TTSModel", "AudioParakeetModel", "AudioSortformer", "AudioWhistleModel"
     ]
-    let supportTargets: Set<String> = ["MereRunKVCache", "MereRunModelKit"]
+    // The shared environment parser and model ID registry must stay dependency-free.
+    let sharedLeafTargets: Set<String> = ["MereRunEnvironment", "MereRunModelIDs"]
+    let supportTargets: Set<String> = Set(["MereRunKVCache", "MereRunModelKit"]).union(sharedLeafTargets)
     let allowedProducts: Set<String> = ["MLX", "MLXFast", "MLXNN", "MLXRandom", "Crypto"]
     let checked = modelTargets.union(["MereRunKVCache", "MereRunMLXTestSupport", "SpeechRuntimeTests"])
     var failures: [String] = []
+    for leaf in sharedLeafTargets.sorted() {
+        let closure = dependencyClosure([leaf], targets: targets)
+        let extra = closure.local.subtracting([leaf]).union(closure.products)
+        if targets[leaf] == nil {
+            failures.append("Missing shared leaf target: \(leaf)")
+        } else if !extra.isEmpty {
+            failures.append("\(leaf) must stay dependency-free: " + extra.sorted().joined(separator: ", "))
+        }
+    }
     for root in checked.sorted() {
         guard targets[root] != nil else {
             failures.append("Missing speech boundary target: \(root)")
@@ -87,7 +98,7 @@ func checkBoundary(_ manifest: PackageManifest) -> [String] {
             )
         }
     }
-    let runtimeBoundaries: [String: Set<String>] = [
+    var runtimeBoundaries: [String: Set<String>] = [
         "AudioSOVTranscribeModel": ["MereRunGemmaModel", "MereRunTensor", "MereRunModelKit", "MereRunDecode"],
         "SOVTranscribeRuntimeTests": [
             "AudioSOVTranscribeModel", "MereRunGemmaModel", "MereRunTensor", "MereRunModelKit", "MereRunDecode", "MereRunMLXTestSupport"
@@ -138,15 +149,23 @@ func checkBoundary(_ manifest: PackageManifest) -> [String] {
             "MereRunKVCache", "MereRunImageModels", "MereRunMLXTestSupport"
         ]
     ]
+    if targets["MereRunMingModel"] != nil {
+        runtimeBoundaries["MereRunMingModel"] = [
+            "MereRunQwenModel", "MereRunTextEncoder", "MereRunTensor", "MereRunModelKit", "MereRunKVCache"
+        ]
+    }
     for (root, allowedDependencies) in runtimeBoundaries.sorted(by: { $0.key < $1.key }) {
         guard targets[root] != nil else {
             failures.append("Missing runtime boundary target: \(root)")
             continue
         }
         let closure = dependencyClosure([root], targets: targets)
-        let unexpectedLocal = closure.local.subtracting(allowedDependencies.union([root]))
-        let runtimeProducts: Set<String> = root == "MereRunDecode"
-            ? ["MLX", "MLXRandom"] : allowedProducts
+        let unexpectedLocal = closure.local.subtracting(allowedDependencies.union([root]).union(sharedLeafTargets))
+        let runtimeProducts: Set<String> = switch root {
+        case "MereRunDecode": ["MLX", "MLXRandom"]
+        case "MereRunMingModel": allowedProducts.union(["Hub", "Tokenizers"])
+        default: allowedProducts
+        }
         let unexpectedProducts = closure.products.subtracting(runtimeProducts)
         if !unexpectedLocal.isEmpty || !unexpectedProducts.isEmpty {
             failures.append(

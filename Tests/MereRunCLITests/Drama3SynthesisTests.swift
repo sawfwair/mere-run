@@ -5,6 +5,26 @@ import XCTest
 @testable import MereRunCLI
 
 final class Drama3SynthesisTests: XCTestCase {
+    func testNativeChunkDefaultsAndFrameOverrides() throws {
+        let output = URL(fileURLWithPath: "/tmp/speech.wav")
+        let args = ["Hello", "-o", output.path, "--model", "speech-tts-drama-3", "--stream"]
+        let plan = try SpeechSynthesize.parse(args).synthesisPlan(outputURL: output)
+        XCTAssertEqual(plan.request.temperature, 1)
+        XCTAssertEqual(plan.streamingOptions?.chunkTokenInterval, 7)
+        for limit in [1, 4096] {
+            let updated = try SpeechSynthesize.parse(args + ["--max-new-tokens", "\(limit)", "--temperature", "0.6",
+                                                             "--stream-chunk-tokens", "25"]).synthesisPlan(outputURL: output)
+            XCTAssertEqual(updated.request.maxNewTokens, limit)
+            XCTAssertEqual(updated.request.temperature, 0.6)
+            XCTAssertEqual(updated.streamingOptions?.chunkTokenInterval, 25)
+        }
+        for limit in ["0", "4097"] {
+            XCTAssertThrowsError(try SpeechSynthesize.parse(args + ["--max-new-tokens", limit]).synthesisPlan(outputURL: output))
+        }
+        let other = try SpeechSynthesize.parse(["Hello", "-o", output.path, "--max-new-tokens", "50"])
+        XCTAssertThrowsError(try other.synthesisPlan(outputURL: output))
+    }
+
     func testManagedAndLocalRoutingAndLocalOnlyAPI() throws {
         let selection = try SpeechSynthesisModelSelection.resolve("speech-tts-drama-3")
         XCTAssertEqual(selection.backend, .drama3)
@@ -18,13 +38,13 @@ final class Drama3SynthesisTests: XCTestCase {
             XCTAssertThrowsError(try plan.modelSelection())
             let report = try XCTUnwrap(CLICapabilityGate.evaluate(commandLine: [
                 "speech", "synthesize", "<|speaker:0|> [laughs] Hello", "--model", model,
-                "--output", "scene.wav", "--seed", "42", "--stream"
+                "--output", "scene.wav", "--seed", "42", "--stream", "--max-new-tokens", "2048"
             ])).report
             XCTAssertEqual(report.family, "drama3")
             XCTAssertTrue(report.violations.isEmpty)
             let clone = try XCTUnwrap(CLICapabilityGate.evaluate(commandLine: [
                 "speech", "synthesize", "Hello", "--model", model, "--mode", "clone",
-                "--ref-audio", "reference.wav", "--ref-text", "Exact words", "--output", "clone.wav"
+                "--ref-audio", "reference.wav", "--ref-text", "Exact words", "--output", "clone.wav", "--max-new-tokens", "4096"
             ])).report
             XCTAssertEqual(clone.family, "drama3-clone")
             XCTAssertTrue(clone.violations.isEmpty)

@@ -3,7 +3,33 @@
 This library owns Qwen 3.5, 3.6, and 3.8 configurations, attention and expert
 layers, hybrid caches, MTP heads and committed draft history, Flash-Next PLE
 row lookup, and the vision tower. It depends on MLX and the shared tensor,
-attention-cache, and text-encoder libraries.
+attention-cache, and text-encoder libraries. Qwen4 35B-A3B reuses the
+Flash-Next architecture. Its MLX-LM pack stores the residual injection weights
+in the tail of each mix-down projection and partitions the n-gram table by head.
+Qwen4 uses FP32 for the router projection, selected-expert softmax, and routed
+expert sum. The sum returns to the activation dtype before adding the shared
+expert output.
+Its recurrent attention retains the activation dtype when normalizing queries
+and keys and scales the epsilon for MLX RMS normalization.
+
+Released Qwen4 keeps the attention and expert quantized projections separate
+to match the reference Metal tiling. Its graph selects the qualified
+generation-17 affine NAX kernels. The vision tower rounds the inverse square
+root to FP32 after the division, matching MLX-LM.
+
+The experimental `NativeMetal/` decoder implements the dense-context Qwen4
+text path in Swift and Metal Shading Language. Prefill and optional DFlash2
+verification process up to eight positions per command. The CPU looks up PLE
+rows, schedules GPU work and commits the prefix matching the target. See the
+[decoder notes](NativeMetal/README.md) for state ownership and rollback.
+The native path uses the same Safetensors metadata reader
+and hash multipliers as the existing Qwen implementation. See the
+[requirements and qualification gates](../../docs/internals/native-qwen4-metal.md).
+
+MIRAGE uses the Qwen3.5 backbone with one-frame vision patches and parallel
+cross-attention in the full-attention layers. The Gated DeltaNet layers receive
+image tokens, while full-attention layers store only text in their KV caches.
+`MereRunCore/Mirage` owns frame preprocessing, tokenization, and session state.
 
 Core owns managed-model selection, resource resolution, checkpoint policies,
 tokenizers, prompts, generation scheduling, and request cleanup. It re-exports
@@ -150,3 +176,20 @@ The 9B pack uses 4096-element transforms and a separate packed output head.
 embedding rows and checks the three pinned configuration fixtures. The bounded
 upstream check passes every text and vision gate for all three packs; see the
 report above. Performance requires separate evidence for each executable.
+
+Single-request Qwen3.8 27B affine Q4/group-64 text with the installed DFlash2
+companion and default KV uses the tuned Swift path on M5 machines with at least
+64 GiB of unified memory. Prefill uses repaired GDN projections and group-affine
+weights. Greedy verification uses the native adaptive tree and state commits.
+For a single text request using xhigh thinking (the template default), temperature 1,
+top-p 0.95, top-k 20, min-p 0 and no penalties or banned tokens, sampled verification
+uses the vocabulary-indexed native tree. The target verifies the proposed tokens.
+Switching samplers can change the output for a given seed. Set
+`MERERUN_Q38_SAMPLED_TREE=0` to use the previous sampler.
+
+When the requested and available output budgets are both 16,384 tokens, the
+tree limits the open thinking block to 14,336 tokens and reserves the remaining
+2,048 for the transition and answer. Requests with other output budgets let
+the model finish thinking naturally. Set `MERERUN_Q38_THINKING_TOKEN_LIMIT=0`
+to disable the automatic transition, or use a positive integer to specify a limit.
+The cue, closing token and paragraph break count toward the total output budget.

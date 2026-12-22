@@ -229,12 +229,14 @@ struct ModelCapabilitiesSetupAgent: Codable, Equatable {
 
 struct ModelCapabilitiesModel: Codable, Equatable {
     let id: String
+    let aliases: [String]?
     let title: String
     let category: String
     let summary: String
     let minimumUnifiedMemoryGB: Int
     let recommendedUnifiedMemoryGB: Int
     let supported: Bool
+    let blockedOnlyByMemory: Bool
     let reasons: [String]
     let recommendedForSetup: Bool
     let managedDownloadAvailable: Bool
@@ -246,12 +248,15 @@ struct ModelCapabilitiesModel: Codable, Equatable {
 
     init(_ report: ManagedModelSupportReport) {
         id = report.spec.id
+        let previousIDs = report.spec.modelID?.aliases ?? []
+        aliases = previousIDs.isEmpty ? nil : previousIDs
         title = report.descriptor.title
         category = report.spec.category.rawValue
         summary = report.descriptor.summary
         minimumUnifiedMemoryGB = report.descriptor.minimumUnifiedMemoryGB
         recommendedUnifiedMemoryGB = report.descriptor.recommendedUnifiedMemoryGB
         supported = report.isSupported
+        blockedOnlyByMemory = report.blockedOnlyByMemory
         reasons = report.reasons
         recommendedForSetup = report.descriptor.isRecommendedForSetup
         managedDownloadAvailable = report.spec.hasAnyManagedDownloadSource()

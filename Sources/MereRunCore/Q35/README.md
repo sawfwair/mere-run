@@ -34,11 +34,11 @@ automatic for eligible text on Apple10 GPU Macs with macOS 26 or later and at
 least 64 GiB of memory. `MERERUN_Q35_DFLASH2=0` disables it;
 `MERERUN_Q35_DFLASH2_PATH` overrides the component directory. It replaces the MTP head for that generator and uses
 the draft for sampled text, including penalties and bans, or unpenalized greedy
-text. Images, tools, JSON constraints, log-probability capture, and continuous
-batching exclude speculation. Other requests use the target
-decoder. Eligible requests prefill their own target and draft context; prefix
-cache reuse is excluded until snapshots include the draft state. See
-[the configuration instructions](../../../docs/configuration.md#mererun-q35-dflash2).
+text. Images, JSON constraints, log-probability capture, and continuous batching
+use the target decoder. The opt-in LoRA path also accepts text tool requests.
+It reuses matching target and draft prefix snapshots by default when the server
+prefix cache is enabled and the request uses default KV storage. See
+[the configuration instructions](../../../docs/configuration.md#mererun-q35-dflash2-lora).
 Eligible text uses the tiled M5 projections and fused FFN by default. Other
 request types suppress M5 through a task-local scope, preserving the reference
 path without mutating projections shared by concurrent requests. There is no
@@ -58,6 +58,12 @@ managed 4-bit lane pairs the MLX Fast reference target with a matching
 short prompts. `MERERUN_Q35_MTP_SPECULATION=1` enables the BF16 target's opt-in
 path; that precision still requires separate serial-output qualification.
 Qwen3.6 hybrid MoE keeps the existing adaptive long-context threshold.
+
+Bonsai 2.5 uses the signed Hadamard target loader and FP16 vision tower.
+Its optional v2 draft head lives in `mtp/mtp-v2-head.safetensors` and uses
+affine Q4/group-32 projections and direct RMS scales. It shares the target's
+embedding and output projection. `MERERUN_Q35_MTP_SPECULATION=1` loads the
+head and enables it for eligible text, with one proposal per round by default.
 
 Ornith 1.5's official MLX quants omit the MTP tensors advertised by their
 configuration. The managed Q4 bundle contains Shisa's Ornith-distilled BF16 head
@@ -89,6 +95,9 @@ decoder. Bonsai 2 Small (2B, 4B, and 9B) also owns compiled activation graphs pe
 this prevents the first-loaded model's stream from serializing later models in
 a resident API session. Its other scheduling features retain their existing
 defaults. See the [Small throughput comparison](../../../docs/benchmarks/bonsai2-small-throughput-2026-10-16.md).
+Managed Qwen4 35B-A3B Q4 uses asynchronous decode blocks with its packed
+residual projections. The released checkpoint uses target decoding while its
+batched MTP verifier is qualified for the reference arithmetic.
 Other model IDs keep their existing scheduling defaults. Set
 `MERERUN_Q35_SCOPED_COMPILE=0`, `MERERUN_Q35_ASYNC_DECODE_BLOCKS=0`, or
 `MERERUN_Q35_MTP_PIPELINED_FALLBACK=0` to disable an individual change for
@@ -387,3 +396,8 @@ newly generated tokens; repetition penalties cover the prompt and output.
 `SamplingPenalties.swift` applies them before filtering in the shared sampler.
 Active penalties disable MTP so draft verification cannot bypass the history
 transform. Neutral defaults preserve the accelerated path.
+
+Messages constrained output uses the shared schema grammar and final-target
+decoder on switchable-thinking adapters. Prepared prompts include the schema
+instructions. Unsupported constraints fail before generation; strict tools are
+released only after complete typed validation. This route bypasses speculation.

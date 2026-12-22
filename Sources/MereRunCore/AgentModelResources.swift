@@ -56,6 +56,7 @@ public struct Ornith35BCodeResources: Sendable, Hashable {
 public enum MereRunAgentServingEngine: String, Hashable, Sendable {
     case textCode = "text-code"
     case textChatGemma4 = "text-chat-gemma4"
+    case textChatInkling2 = "text-chat-inkling2"
     case textChatQ36 = "text-chat-q36"
     case textChatQ35 = "text-chat-q35"
     case deepseekV4Flash = "text-chat-deepseek-v4-flash"
@@ -186,7 +187,7 @@ public enum MereRunAgentModelCatalog {
     public static func allTierRecommendations(
         on machine: MereRunMachineProfile = .current
     ) -> [MereRunAgentModelRecommendation] {
-        [
+        var recommendations = [
             qwen35NineB(),
             gemma12B4Bit(),
             northMiniCode(),
@@ -202,7 +203,24 @@ public enum MereRunAgentModelCatalog {
             q38TwentySevenB(),
             qwen3CoderNext(),
             deepseekV4Flash(),
-        ].filter { machine.isSupportedRuntime && machine.unifiedMemoryGB >= $0.minimumUnifiedMemoryGB }
+        ]
+        if machine.isAppleSiliconMac {
+            recommendations += [inkling2Mini(), inkling2Mini(q8Head: true)]
+        }
+        return recommendations.filter { machine.isSupportedRuntime && machine.unifiedMemoryGB >= $0.minimumUnifiedMemoryGB }
+    }
+
+    private static func inkling2Mini(q8Head: Bool = false) -> MereRunAgentModelRecommendation {
+        let modelID = q8Head ? Inkling2Resources.miniQ8HeadModelID : Inkling2Resources.miniModelID
+        return MereRunAgentModelRecommendation(
+            id: modelID,
+            displayName: q8Head ? "Inkling 2 Mini Q8 Head" : "Inkling 2 Mini Speed",
+            summary: "Native Metal text and image agent with tool calls and DSpark.",
+            minimumUnifiedMemoryGB: 32,
+            recommendedUnifiedMemoryGB: 32,
+            servingEngine: .textChatInkling2,
+            managedModelID: modelID
+        )
     }
 
     private static func qwen35NineB() -> MereRunAgentModelRecommendation {
@@ -375,7 +393,7 @@ public enum MereRunAgentModelCatalog {
     private static func qwen3CoderNext() -> MereRunAgentModelRecommendation {
         MereRunAgentModelRecommendation(
             id: CodeGenResources.defaultModelId,
-            displayName: "Qwen3-Coder Next",
+            displayName: "Qwen3-Coder-Next Q4_K_M GGUF",
             summary: "Large GGUF coding-agent tier for 64 GB and larger Macs.",
             minimumUnifiedMemoryGB: 64,
             recommendedUnifiedMemoryGB: 96,

@@ -15,12 +15,66 @@ struct ParsedTensor {
     let requiresGradient: Bool
 }
 
+struct ParsedPickleArchive {
+    let tensors: [ParsedTensor]
+    let formatVersion: Int?
+    let config: PyTorchCheckpointMetadata?
+}
+
+public indirect enum PyTorchCheckpointMetadata: Equatable, Sendable, Encodable {
+    case boolean(Bool)
+    case integer(Int)
+    case double(Double)
+    case string(String)
+    case array([PyTorchCheckpointMetadata])
+    case dictionary([String: PyTorchCheckpointMetadata])
+
+    public func encode(to encoder: Encoder) throws {
+        switch self {
+        case .boolean(let value):
+            var container = encoder.singleValueContainer()
+            try container.encode(value)
+        case .integer(let value):
+            var container = encoder.singleValueContainer()
+            try container.encode(value)
+        case .double(let value):
+            var container = encoder.singleValueContainer()
+            try container.encode(value)
+        case .string(let value):
+            var container = encoder.singleValueContainer()
+            try container.encode(value)
+        case .array(let values):
+            var container = encoder.unkeyedContainer()
+            for value in values {
+                try container.encode(value)
+            }
+        case .dictionary(let entries):
+            var container = encoder.container(keyedBy: DynamicCodingKey.self)
+            for (key, value) in entries.sorted(by: { $0.key < $1.key }) {
+                try container.encode(value, forKey: DynamicCodingKey(key))
+            }
+        }
+    }
+
+    private struct DynamicCodingKey: CodingKey {
+        let stringValue: String
+        let intValue: Int? = nil
+
+        init(_ stringValue: String) { self.stringValue = stringValue }
+        init?(stringValue: String) { self.stringValue = stringValue }
+        init?(intValue: Int) { nil }
+    }
+}
+
 private indirect enum PickleValue {
     case boolean(Bool)
     case dictionary([(String, PickleValue)])
+    case double(Double)
     case global(PickleGlobal)
     case integer(Int)
+    case list([PickleValue])
     case marker
+    case lightningNone
     case storage(ParsedStorage)
     case string(String)
     case tensor(ParsedTensorValue)
@@ -43,13 +97,17 @@ private struct ParsedTensorValue {
 
 struct RestrictedStateDictPickle {
     let data: Data
+    private let lightning: Bool
     private var index = 0
     private var stack: [PickleValue] = []
     private var memo: [Int: PickleValue] = [:]
 
-    init(data: Data) { self.data = data }
+    init(data: Data, lightning: Bool = false) {
+        self.data = data
+        self.lightning = lightning
+    }
 
-    mutating func parse() throws -> [ParsedTensor] {
+    mutating func parse() throws -> ParsedPickleArchive {
         guard try readByte() == 0x80 else { throw PyTorchStateDictError.unsupportedPickleProtocol(-1) }
         let protocolVersion = Int(try readByte())
         guard protocolVersion == 2 else {
@@ -60,13 +118,17 @@ struct RestrictedStateDictPickle {
             let opcode = try readByte()
             switch opcode {
             case 0x7D: try push(.dictionary([])) // EMPTY_DICT
+            case 0x5D: try push(.list([])) // EMPTY_LIST
             case 0x29: try push(.tuple([])) // EMPTY_TUPLE
             case 0x28: try push(.marker) // MARK
             case 0x58: try push(.string(readUnicode())) // BINUNICODE
+            case 0x47: try push(.double(readBigEndianDouble())) // BINFLOAT
             case 0x4A: try push(.integer(Int(Int32(bitPattern: readUInt32())))) // BININT
             case 0x4B: try push(.integer(Int(readByte()))) // BININT1
             case 0x4D: try push(.integer(Int(readUInt16()))) // BININT2
+            case 0x88: try push(.boolean(true)) // NEWTRUE
             case 0x89: try push(.boolean(false)) // NEWFALSE
+            case 0x4E where lightning: try push(.lightningNone) // NONE
             case 0x63: try push(.global(readGlobal())) // GLOBAL
             case 0x71: try memoize(Int(readByte())) // BINPUT
             case 0x72: try memoize(Int(readUInt32())) // LONG_BINPUT
@@ -79,6 +141,8 @@ struct RestrictedStateDictPickle {
             case 0x51: try persistentStorage() // BINPERSID
             case 0x52: try reduce() // REDUCE
             case 0x62: try build() // BUILD (OrderedDict metadata only)
+            case 0x61: try appendItem() // APPEND
+            case 0x65: try appendItems() // APPENDS
             case 0x73: try setItem() // SETITEM
             case 0x75: try setItems() // SETITEMS
             case 0x2E: return try finish() // STOP
@@ -149,6 +213,25 @@ struct RestrictedStateDictPickle {
         }
     }
 
+    private mutating func appendItem() throws {
+        let value = try pop()
+        guard case .list(var list) = try pop() else {
+            throw PyTorchStateDictError.malformedPickle("APPEND requires a list")
+        }
+        list.append(value)
+        try push(.list(list))
+    }
+
+    private mutating func appendItems() throws {
+        guard let marker = stack.lastIndex(where: { if case .marker = $0 { true } else { false } }), marker > 0,
+              case .list(var list) = stack[marker - 1] else {
+            throw PyTorchStateDictError.malformedPickle("APPENDS is missing its list marker")
+        }
+        list.append(contentsOf: stack[(marker + 1)...])
+        stack.removeSubrange((marker - 1)...)
+        try push(.list(list))
+    }
+
     private mutating func setItems() throws {
         guard let marker = stack.lastIndex(where: { if case .marker = $0 { true } else { false } }), marker > 0,
               case .dictionary(var dictionary) = stack[marker - 1] else {
@@ -201,13 +284,35 @@ struct RestrictedStateDictPickle {
         }
     }
 
-    private mutating func finish() throws -> [ParsedTensor] {
+    /// Training settings are inert. Neither tensor references nor symbolic
+    /// globals are valid here, and no metadata controls the model graph.
+    private func isLightningMetadata(_ value: PickleValue, depth: Int = 0) -> Bool {
+        guard depth < 16 else { return false }
+        switch value {
+        case .boolean, .integer, .string, .lightningNone: return true
+        case .double(let number): return number.isFinite
+        case .list(let items): return items.allSatisfy { if case .string = $0 { true } else { false } }
+        case .dictionary(let entries): return entries.allSatisfy { isLightningMetadata($0.1, depth: depth + 1) }
+        default: return false
+        }
+    }
+
+    private mutating func finish() throws -> ParsedPickleArchive {
         guard index == data.count, stack.count == 1 else {
             throw PyTorchStateDictError.malformedPickle("STOP did not terminate one state dictionary")
         }
         let stateDictionary: [(String, PickleValue)]
+        var formatVersion: Int?
+        var config: PyTorchCheckpointMetadata?
         switch stack[0] {
-        case .tensor:
+        case .dictionary(let fields) where lightning:
+            guard let state = fields.first(where: { $0.0 == "state_dict" }),
+                  case .dictionary(let tensors) = state.1, !tensors.isEmpty,
+                  fields.allSatisfy({ $0.0 == "state_dict" || isLightningMetadata($0.1) }) else {
+                throw PyTorchStateDictError.malformedPickle("expected a Lightning state_dict and inert metadata")
+            }
+            stateDictionary = tensors
+        case .tensor where !lightning:
             // `torch.save(tensor)` stores a bare tensor rather than a mapping.
             // It is still one rebuilt tensor over one whitelisted storage, so it
             // is admitted under the single reserved name.
@@ -217,13 +322,17 @@ struct RestrictedStateDictPickle {
                dictionary[0].0 == "generator",
                case .dictionary(let generator) = dictionary[0].1 {
                 stateDictionary = generator
+            } else if let wrapped = try extractVersionedModelWrapper(dictionary) {
+                formatVersion = wrapped.formatVersion
+                config = wrapped.config
+                stateDictionary = wrapped.model
             } else {
                 stateDictionary = dictionary
             }
         default:
             throw PyTorchStateDictError.malformedPickle("STOP did not terminate one state dictionary")
         }
-        return try stateDictionary.map { name, value in
+        let tensors = try stateDictionary.map { name, value in
             guard case .tensor(let tensor) = value else {
                 throw PyTorchStateDictError.malformedPickle("state-dict value '\(name)' is not a tensor")
             }
@@ -235,6 +344,48 @@ struct RestrictedStateDictPickle {
                 stride: tensor.stride,
                 requiresGradient: tensor.requiresGradient
             )
+        }
+        return ParsedPickleArchive(tensors: tensors, formatVersion: formatVersion, config: config)
+    }
+
+    private func extractVersionedModelWrapper(
+        _ dictionary: [(String, PickleValue)]
+    ) throws -> (formatVersion: Int, config: PyTorchCheckpointMetadata, model: [(String, PickleValue)])? {
+        guard dictionary.count == 3 else { return nil }
+        let byKey = Dictionary(uniqueKeysWithValues: dictionary)
+        guard case .integer(let version) = byKey["format_version"],
+              let rawConfig = byKey["config"],
+              case .dictionary = rawConfig,
+              case .dictionary(let model) = byKey["model"] else {
+            return nil
+        }
+        let config = try metadataValue(from: rawConfig)
+        return (version, config, model)
+    }
+
+    private func metadataValue(from value: PickleValue) throws -> PyTorchCheckpointMetadata {
+        switch value {
+        case .boolean(let flag):
+            return .boolean(flag)
+        case .integer(let number):
+            return .integer(number)
+        case .double(let number):
+            guard number.isFinite else {
+                throw PyTorchStateDictError.malformedPickle("checkpoint metadata contains a non-finite float")
+            }
+            return .double(number)
+        case .string(let text):
+            return .string(text)
+        case .list(let items), .tuple(let items):
+            return .array(try items.map(metadataValue(from:)))
+        case .dictionary(let entries):
+            var result: [String: PyTorchCheckpointMetadata] = [:]
+            for (key, entryValue) in entries {
+                result[key] = try metadataValue(from: entryValue)
+            }
+            return .dictionary(result)
+        case .global, .marker, .storage, .tensor, .lightningNone:
+            throw PyTorchStateDictError.malformedPickle("checkpoint metadata contains a non-data object")
         }
     }
 
@@ -326,6 +477,14 @@ struct RestrictedStateDictPickle {
     private mutating func readUInt32() throws -> UInt32 {
         let low = UInt32(try readUInt16())
         return low | (UInt32(try readUInt16()) << 16)
+    }
+
+    private mutating func readBigEndianDouble() throws -> Double {
+        var bits: UInt64 = 0
+        for _ in 0..<8 {
+            bits = (bits << 8) | UInt64(try readByte())
+        }
+        return Double(bitPattern: bits)
     }
 
     private func isASCIIDecimal(_ value: String) -> Bool {

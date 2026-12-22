@@ -1,15 +1,15 @@
 # Text runtime
 
-The `mere.run text` commands run language models locally. Use them to stream
-chat, run a sandboxed tool loop, ask about an image, produce a grammar-checked
-JSON object, and fine-tune a LoRA adapter on your own conversations. Separate
-commands generate code from GGUF models, create embeddings for local search,
-answer typed decision questions, classify and extract text, and redact
-personally identifiable information (PII).
+For a conversation, start with [local chat](#run-a-chat). You can stream
+responses, ask about an image, call tools in a sandbox, or constrain the
+response to a JSON grammar.
 
-This page lists the commands and models, then covers chat behavior by model
-family. Models with their own guide are listed in
-[Model guides](#model-guides).
+Use separate commands to generate code from GGUF models, create embeddings for
+search, and train a LoRA adapter on your conversations. You can also classify
+text, extract fields, redact personally identifiable information (PII), or
+score a set of possible answers.
+
+Check the [model guides](#model-guides) for supported inputs and settings.
 
 ## Commands
 
@@ -18,9 +18,9 @@ family. Models with their own guide are listed in
 | `mere.run text chat` | Run local chat, tool loops, image input, and JSON output with chat models. |
 | `mere.run text code` | Generate code with GGUF models through llama.cpp. |
 | `mere.run text embed` | Create Qwen3, [EmbeddingGemma 2](./embeddinggemma2.md), or [PPLX Embed v2](./pplx-embed-v2.md) embeddings for text, code, images, audio, and video. |
-| `mere.run text decide` | Answer typed choice, score, and yes-or-no questions with [Laya](./laya.md), [Clef](./clef.md), or [D1](./d1.md). |
+| `mere.run text decide` | Answer typed choice, score, and yes-or-no questions with [Laya](./laya.md), [Clef](./clef.md), [D1](./d1.md), or [Nemotron Decision](./nemotron-decision.md). |
 | `mere.run text classify` | Classify text against labels you supply with [GLiNER2.5 Decide](./gliner25-decide.md). |
-| `mere.run text extract` | Extract entities, relations, and structured records with [GLiNER2.5 Decide](./gliner25-decide.md). |
+| `mere.run text extract` | Extract entities and relations with [GLiNER2.5 Decide](./gliner25-decide.md), or typed fields from text, images, and PDFs with [Clairic](./clairic.md). |
 | `mere.run text anonymize` | Detect and redact PII with OpenAI Privacy Filter. |
 | `mere.run text train-lora` | Train a text or Gemma 4 image-conditioned LoRA adapter from chat-style SFT JSONL. |
 
@@ -35,15 +35,18 @@ validation results:
 
 | Guide | Model IDs | Use it for |
 | --- | --- | --- |
-| [Inkling 2 Small](./inkling2.md) | `vision-chat-inkling-2-small` | Native text and image chat with disk-streamed original experts |
+| [Inkling 2 Mini and Small](./inkling2.md) | `vision-chat-inkling-2-mini`, `vision-chat-inkling-2-mini-base`, `vision-chat-inkling-2-small` | Native text and image chat. Mini Base continues raw prompts. Mini uses resident packed Metal experts. Small streams selected experts from disk. |
+| [NemoChonk Nano Preview](#nemochonk-nano-preview) | `vision-chat-nemochonk-nano-95b-a7b` | Native text and image chat with MXFP4 experts |
 | [Recursive Flint](./flint.md) | `text-chat-flint-4bit`, `text-chat-flint-bf16` | MoE chat and tools from the published INT4 export or original BF16 weights |
 | [Nemotron 3.5 Bolt](./nemotron-bolt.md) | `vision-chat-nemotron-35-bolt-24gb` | Text and image chat from NVIDIA's original mixed packed checkpoint |
 | [Native Kolibri-1](./kolibri.md) | Converted local checkpoint directories | MoE chat from mixed 2-bit, 8-bit, or BF16 conversions, with paired-logprob tooling |
 | [EmbeddingGemma 2](./embeddinggemma2.md) | `text-embed-embeddinggemma2`, `text-embed-embeddinggemma2-coreml` | Text, code, image, audio, and video embeddings in one space |
 | [PPLX Embed v2](./pplx-embed-v2.md) | `text-embed-pplx-v2-late-*`, `text-embed-pplx-v2-context-9b-preview*` | Late-interaction token vectors and contextual chunk vectors |
 | [GLiNER2.5 Decide](./gliner25-decide.md) | `text-classify-gliner25-decide` | Label classification and schema extraction |
+| [Clairic](./clairic.md) | `text-extract-clairic-flash-bf16`, `text-extract-clairic-bf16` | Typed extraction from documents |
 | [Laya](./laya.md) | `text-decide-laya`, `text-decide-laya-multilingual`, `text-decide-laya-typed-decisions` | Typed decisions over plain text; the `text decide` default |
-| [Clef](./clef.md) | `text-decide-clef-4bit`, `text-decide-clef-flash-4bit`, `text-decide-clef-omni` | Typed decisions over JSON state, images, video, and audio |
+| [Clef](./clef.md) | `text-decide-clef-2`, `text-decide-clef-2-4bit`, `text-decide-clef-4bit`, `text-decide-clef-flash-4bit`, `text-decide-clef-omni` | Typed decisions over JSON state, images, video, and audio |
+| [Nemotron Decision](./nemotron-decision.md) | `text-decide-nemotron-3.5-8b-nvfp4` | Choice, ordinal, and boolean answers over text or JSON |
 | [D1](./d1.md) | `text-decide-d1-3b-bf16`, `text-decide-d1-omni-600m-fp32` | Typed decisions over text, JSON, images, or audio |
 
 For pinned sources, licenses, and sizes of every managed model, see
@@ -52,20 +55,20 @@ For pinned sources, licenses, and sizes of every managed model, see
 ## Choose a chat model
 
 `text chat` defaults to `text-chat-gemma4-12b-4bit` on Apple Silicon and
-`text-chat-q36-nano-gguf` on Linux CUDA. `mere.run model capabilities
+`text-chat-qwen36-35b-a3b-ud-q4-k-m-gguf` on Linux CUDA. `mere.run model capabilities
 --recommended` reports the recommendation for your machine. On Apple Silicon,
 it follows these unified-memory bands:
 
 | Unified memory | Recommended model | Notes |
 | --- | --- | --- |
 | 8–15 GB | `text-chat-lfm25-1.2b-qad-4bit` | Memory-first tier; step up to the 2.6B MLX model when its larger footprint fits. |
-| 16–23 GB | `text-chat-gemma4-12b-4bit` | Compact default; use `text-chat-gemma4-nano` only when the 12B 4-bit model is too large. |
-| 24–63 GB | `text-chat-gemma4-12b-4bit` | Default local assistant; `text-chat-gemma4-turbo` is the larger Gemma alternative. |
-| 64–95 GB | `text-chat-gemma4-12b-4bit` | Keep the Gemma assistant and use the headroom for context, concurrency, or `text-chat-gemma4-max`. |
+| 16–23 GB | `text-chat-gemma4-12b-4bit` | Compact default; use `text-chat-gemma4-e4b-bf16` only when the 12B 4-bit model is too large. |
+| 24–63 GB | `text-chat-gemma4-12b-4bit` | Default local assistant; `text-chat-gemma4-26b-a4b-nvfp4` is the larger Gemma alternative. |
+| 64–95 GB | `text-chat-gemma4-12b-4bit` | Keep the Gemma assistant and use the headroom for context, concurrency, or `text-chat-gemma4-31b-bf16`. |
 | 96 GB and up | `text-agent-deepseek-v4-flash` | Agent and API chat tier; keep Gemma 12B 4-bit for interactive local chat. |
 
 On Linux CUDA, the 24–63 GB and 64–95 GB bands recommend
-`text-chat-q36-nano-gguf` instead of Gemma.
+`text-chat-qwen36-35b-a3b-ud-q4-k-m-gguf` instead of Gemma.
 
 ## Model families
 
@@ -77,27 +80,30 @@ groups the chat model IDs by family:
 
 | Family | Model IDs | Details |
 | --- | --- | --- |
-| Gemma 4 | `text-chat-gemma4-12b-4bit`, `text-chat-gemma4-12b`, `vision-chat-gemma4-12b`, `text-chat-gemma4-nano`, `text-chat-gemma4-turbo`, `text-chat-gemma4-max`, `text-chat-gemma4` | [Gemma 4](#gemma-4). `text-chat-gemma4` is the 31B dense model kept for compatibility. |
+| Gemma 4 | `text-chat-gemma4-12b-4bit`, `text-chat-gemma4-12b`, `vision-chat-gemma4-12b`, `text-chat-gemma4-e4b-bf16`, `text-chat-gemma4-26b-a4b-nvfp4`, `text-chat-gemma4-31b-bf16`, `text-chat-gemma4` | [Gemma 4](#gemma-4). `text-chat-gemma4` is the 31B dense model kept for compatibility. |
 | DiffusionGemma | `text-chat-diffusiongemma-26b-optiq-4bit` | [DiffusionGemma block diffusion](#diffusiongemma-block-diffusion) |
-| Muse Glimmer | `vision-chat-muse-glimmer-30b` | [Muse Glimmer](#muse-glimmer) |
-| Qwen3.6 | `text-chat-q36-nano`, `text-chat-q36-nano-gguf` | MLX on Apple Silicon; the GGUF build runs through llama.cpp and is the Linux CUDA default. |
+| Muse Glimmer | `vision-chat-muse-glimmer-1.5-30b-int4`, `vision-chat-muse-glimmer-30b` | [Muse Glimmer](#muse-glimmer) |
+| Qwen3.6 | `text-chat-qwen36-35b-a3b-optiq-4bit`, `text-chat-qwen36-35b-a3b-ud-q4-k-m-gguf` | MLX on Apple Silicon; the GGUF build runs through llama.cpp and is the Linux CUDA default. |
 | Qwen3.8 | `vision-chat-q38-27b`, `vision-chat-q38-27b-4bit`, `vision-chat-q38-flash-next-mixed`, `vision-chat-q38-flash-next-3bit`, `vision-chat-q38-flash-next-3bit-native-ple`, `vision-chat-q38-flash-next-4bit` | [Qwen3.8](#qwen3-8). The Flash Next builds are described in [Model sources](../model-sources.md). |
-| Bonsai | `text-chat-bonsai-27b-1bit`, `text-chat-bonsai-27b-2bit`, `text-chat-bonsai-2-2b-2bit`, `text-chat-bonsai-2-4b-2bit`, `text-chat-bonsai-2-9b-2bit`, `text-chat-bonsai-2-27b-2bit` | [Bonsai](#bonsai) |
+| Qwen4 | `vision-chat-qwen4-35b-4bit` | [Qwen4 35B-A3B](#qwen4-35b-a3b) runs text and image prompts on the native Metal backend by default on Apple Silicon up to 262,144 tokens. |
+| Bonsai | `text-chat-bonsai-27b-1bit`, `text-chat-bonsai-27b-2bit`, `text-chat-bonsai-2-2b-2bit`, `text-chat-bonsai-2-4b-2bit`, `text-chat-bonsai-2-9b-2bit`, `text-chat-bonsai-2-27b-2bit`, `text-chat-bonsai-2-5-27b-2bit` | [Bonsai](#bonsai) |
 | Ornith | `text-agent-ornith-9b`, `text-agent-ornith-35b-mlx-4bit`, `text-agent-ornith-35b-mlx-6bit`, `text-agent-ornith-35b-mlx-8bit`, `text-agent-ornith-35b-mlx`, `vision-chat-ornith-35b` | [Ornith](#ornith) |
+| LFM3 | `text-chat-lfm3-1.7b-qad-4bit`, `vision-chat-lfm3-2b-qad-4bit` | [LFM3 with DFlash2](#lfm3-with-dflash2) |
 | LFM2.5 | `text-chat-lfm25-1.2b-bf16`, `text-chat-lfm25-1.2b-qad-4bit`, `text-chat-lfm25-2.6b-4bit`, `text-chat-lfm25-2.6b-qad-4bit`, `text-chat-lfm25-2.6b-bf16`, `text-chat-lfm25-a1b-8bit`, `text-chat-lfm25-a1b-bf16`, `text-chat-lfm25-24b-a2b-bf16`, `vision-chat-lfm25-3b-8bit`, `vision-chat-lfm25-3b-bf16` | [LFM2.5](#lfm2-5) |
 | Laguna | `text-chat-laguna-s-2-1`, `text-chat-laguna-xs-2-1` | [Laguna](#laguna) |
 | Nemotron | `text-chat-nemotron-35-lightning`, `vision-chat-nemotron-35-bolt-24gb`, `omni-chat-nemotron3-nano-30b-a3b-bf16` | [Nemotron 3.5 Lightning](#nemotron-3-5-lightning), the [Bolt guide](./nemotron-bolt.md), and [Model sources](../model-sources.md) for Nemotron 3 Nano Omni |
+| SOV-Omni | `omni-chat-sov-omni-1-mini-mixed`, `omni-chat-sov-omni-1-mini` | [SOV-Omni spoken chat and MLX conversion](./sov-omni.md) |
 | Inkling | `text-chat-inkling-small` | [Inkling-Small](#inkling-small) |
 | Recursive Flint | `text-chat-flint-4bit`, `text-chat-flint-bf16` | [Flint guide](./flint.md) |
 | Kolibri | Converted local checkpoints | [Kolibri guide](./kolibri.md) |
 | DeepSeek V4 Flash | `text-agent-deepseek-v4-flash` | API and agent serving; see [DeepSeek V4 Flash](#deepseek-v4-flash). |
-| Other | `text-chat-psi-agent`, `text-chat-mebot` | Psi is local-path-only; MeBot is for API serving and isn't a `text chat` model. |
+| Other | `text-chat-glm-4.7-flash`, `text-chat-mebot` | GLM-4.7-Flash is local-path-only; MeBot is for API serving and isn't a `text chat` model. |
 
 ### Code models
 
 `text code` runs these GGUF models through llama.cpp:
 
-- `text-code-qwen3` (default)
+- `text-code-qwen3-coder-next-q4-k-m` (default)
 - `text-code-north-mini`
 - `text-agent-ornith-35b`
 - `text-agent-qwen35-9b`
@@ -117,8 +123,9 @@ groups the chat model IDs by family:
 
 - Laya: `text-decide-laya` (the `text decide` default),
   `text-decide-laya-multilingual`, and `text-decide-laya-typed-decisions`
-- Clef: `text-decide-clef-4bit`, `text-decide-clef-flash-4bit`, and
+- Clef: `text-decide-clef-2`, `text-decide-clef-2-4bit`, `text-decide-clef-4bit`, `text-decide-clef-flash-4bit`, and
   `text-decide-clef-omni`
+- [Nemotron Decision](./nemotron-decision.md) uses `text-decide-nemotron-3.5-8b-nvfp4`
 - D1: `text-decide-d1-3b-bf16` and `text-decide-d1-omni-600m-fp32`
 - GLiNER2.5 Decide: `text-classify-gliner25-decide`
 
@@ -128,29 +135,28 @@ groups the chat model IDs by family:
 
 ## macOS Studio
 
-The macOS app compiles against the same `MereRunContract` that
-`mere.run catalog --json` emits.
+In Studio, open **Chat > Chat** and choose a model. Use the inspector to
+set the context length, sampling, and key-value (KV) cache quantization. You
+can load a LoRA adapter by catalog ID or from a local file.
 
-- **Chat ▸ Chat** has an inspector for text or constrained `json_object`
-  output; model-default, shown, or disabled reasoning; context and sampling
-  controls; key-value (KV) cache quantization; a catalog adapter ID or local
-  LoRA file; tool permissions; preflight; and installed-model enforcement. The
-  controls render from the contract's own option metadata.
-- **Text ▸ Embed** is a vector explorer with dimensions, norms, previews,
-  and cosine similarity. Select EmbeddingGemma 2 to add image, audio, video, or
-  mixed JSON inputs. Sending media from another Studio page to Embed
-  selects a compatible managed model.
-- **Text ▸ Anonymize** shows the original and protected text with labeled PII
-  spans.
-- **Text ▸ Decide**, **Text ▸ Classify**, and **Text ▸ Extract** build Laya
-  and GLiNER requests; see the [Laya](./laya.md) and
-  [GLiNER2.5 Decide](./gliner25-decide.md) guides.
-- **Chat ▸ Train** opens a text-dataset preview, preflight, live metrics,
-  artifacts, history, and run comparison for native LoRA.
+- Choose plain text or `json_object` for the response.
+- Keep the model’s default reasoning setting, show reasoning, or turn it off.
+- Review tool permissions. You can require an installed model and run a
+  preflight check before sending the prompt.
 
-The Command view and the Command Console keep the raw command surface. The
-repository gate checks every generated flag against the public ArgumentParser
-help.
+For other tasks, choose a page in the sidebar.
+
+| Task | Where to start |
+| --- | --- |
+| Compare embeddings | In **Text > Embed**, inspect dimensions, norms, and cosine similarity. Choose EmbeddingGemma 2 for images, audio, video, or mixed JSON inputs. If you send media from another page, Studio selects a compatible managed model. |
+| Remove personal information | In **Text > Anonymize**, compare the original with the redacted text. Labels identify each span of personal information. |
+| Score choices, classify text, or extract fields | In **Text**, choose **Decide**, **Classify**, or **Extract**. See the [Laya](./laya.md) and [GLiNER2.5 Decide](./gliner25-decide.md) guides. |
+| Train a LoRA adapter | In **Chat > Train**, preview the dataset and check the training settings. Watch live metrics, inspect the saved files, and compare runs in your history. |
+
+Press **Option-Command-C** to see the CLI command for your settings.
+Use **Window > Command Console** to run commands directly. Studio uses
+the same options as `mere.run catalog --json`. The repository checks these
+options against the CLI help.
 
 ## Chat
 
@@ -200,7 +206,7 @@ llama.cpp and rejects JSON-object mode.
 
 ```bash
 swift run mere.run text chat \
-  --model text-chat-q36-nano \
+  --model text-chat-qwen36-35b-a3b-optiq-4bit \
   --response-format json_object \
   --prompt 'Return an object with a name and an array of tags.'
 ```
@@ -240,6 +246,9 @@ swift run mere.run text chat \
 
 ### Image input
 
+Download the [Last Wash image](https://mere.run/showcase/#story) and use the writing prompt in
+the run record. Change the narrator and see which details Glimmer keeps.
+
 `text chat --image` accepts a local file path or a `data:image/...` URI for
 vision-capable chat models such as Bonsai 27B or `vision-chat-gemma4-12b`. The
 image attaches to the user prompt for multimodal prefill. Omni chat models also
@@ -267,13 +276,86 @@ serving, use `mere.run model runtime set <model> --kv-cache-mode` with
 restores the engine, model, or server default. For details, see
 [Model management](./model-management.md).
 
-Interactive `text chat` keeps the memory-oriented Gemma Turbo recipe. `api serve`
+Interactive `text chat` keeps the memory-oriented Gemma 4 26B-A4B NVFP4 recipe. `api serve`
 defaults Turbo to full-precision KV, because long-schema serving showed that
 token-zero TurboQuant could dominate decode latency. To choose that memory
 tradeoff for the API anyway, pass
 `--kv-bits 4 --kv-quant-scheme turboquant --quantized-kv-start 0`.
 
 ## Chat model notes
+
+### NemoChonk Nano Preview
+
+Use the [original Mistral checkpoint](https://huggingface.co/mistralai/NemoChonk-Nano-95B-A7B-Preview/tree/734979ee6f2e51b194a223139ce58b00f7a6dde2)
+under the [Mistral 5 Ecosystem Open-Weight License](https://huggingface.co/mistralai/NemoChonk-Nano-95B-A7B-Preview/blob/734979ee6f2e51b194a223139ce58b00f7a6dde2/LICENSE.md).
+Review the terms before passing the acceptance flag. Allow about 63.4 GB of
+disk space. The model keeps all packed experts resident. The catalog
+estimates an 80 GB memory floor and recommends at least 96 GB.
+
+```bash
+mere.run model pull vision-chat-nemochonk-nano-95b-a7b --accept-model-license
+mere.run text chat --model vision-chat-nemochonk-nano-95b-a7b --prompt "Explain tides." --reasoning-effort 0
+mere.run text chat --model vision-chat-nemochonk-nano-95b-a7b --image photo.jpg --prompt "Describe the scene."
+mere.run api serve --engine text-chat-nemochonk
+```
+
+For a local snapshot, pass the directory with `params.json`, `tekken.json`,
+`consolidated.safetensors.index.json` and all four consolidated shards to
+`--model`. Inference runs locally in Swift with Metal or MLX. Pulling is explicit.
+
+Temperature and top-p default to 1 and min-p to 0.005. The CLI maps
+`--reasoning-effort` below 0.25 to low, 0.25 through values below 0.75 to
+high (default), and 0.75 through 1 to max. The API accepts `low`, `high`
+and `max`. Display controls only affect whether reasoning is shown.
+The CLI context defaults to 8,192 tokens.
+
+The native path uses the target decoder with FP32 recurrent state, BF16
+projections and attention caches, and packed MXFP4 experts. The expert up
+projection retains its original weights and scales. The clamped squared
+ReLU runs in FP32. Constrained JSON and LoRA are unsupported.
+
+#### Native Metal and speculative decoding
+
+Text and image requests on arm64 macOS with Apple GPU family 9 or newer
+use Metal by default for up to 1,048,576 tokens, including image grids and
+the output budget. Set `--context-size 1048576` to allow the full window.
+The attention cache grows with the prompt and requested output. At the
+full window it needs 11.25 GiB with MTP enabled, in addition to weights
+and working memory. After 2,048 tokens each sparse attention layer selects
+2,048 keys from the entire visible prefix. Scoring that prefix for every
+query makes very long prompts expensive to process.
+
+For follow-up questions, keep the server running and send the original
+document as an unchanged message before the new question. By default
+`api serve` reuses matching text prefixes of long prompts on Metal. Changing
+the start of a document, its tool definitions or the reasoning setting can
+require a full prefill. See [prefix reuse](../configuration.md#mererun-nemochonk-prefix-kv-cache)
+for retention and the switch to disable it.
+
+The first image request loads the vision encoder alongside the text decoder.
+Each image contributes one token per 28 × 28 pixel cell after resizing,
+plus one separator per row. The API preserves the order of text and images.
+
+Metal enables speculative decoding by default. The built-in multi-token
+prediction (MTP) head proposes up to two tokens per pass from a shortlist.
+The target sampler checks each proposal against the full vocabulary.
+Speed depends on the prompt and sampling settings.
+
+Set `MERERUN_NEMOCHONK_MTP=0` to keep Metal and disable speculation.
+
+```bash
+MERERUN_NEMOCHONK_MTP=0 \
+  mere.run text chat --model vision-chat-nemochonk-nano-95b-a7b \
+  --prompt "Explain tides." --max-tokens 256 --stats
+```
+
+Set `MERERUN_NEMOCHONK_NATIVE_METAL=0` to force MLX. Older GPUs
+use MLX automatically. Switching backends reloads
+the weights. The loading message identifies the active backend.
+
+Output parity with Mistral’s
+[reference runtime](https://github.com/mistral/Mistral5-NemoChonk-Preview)
+and the minimum memory requirement remain unverified.
 
 ### Gemma 4
 
@@ -338,6 +420,51 @@ but this runtime supports text input only. It rejects `--image`, `--audio`, and
 
 ### Muse Glimmer
 
+<a name="glimmer-1-5-int4"></a>
+#### Glimmer 1.5 INT4
+
+`vision-chat-muse-glimmer-1.5-30b-int4` runs Meta’s official packed checkpoint
+directly in Swift and MLX. One explicit pull installs the 16.05 GB target and
+its 1.75 GB DFlash-2 assistant. Review the [target terms](https://huggingface.co/meta-models/Muse-Glimmer-1.5-30B-INT4/blob/a40eef960bfbb0afd41ced4ba1fc168f46d968bf/USAGE_POLICY.md)
+and [assistant terms](https://huggingface.co/meta-models/Muse-Glimmer-1.5-30B-INT4-assistant/blob/1966a87abdb368b106ae19d1382667ecf6d0b928/USAGE_POLICY.md)
+before using the acceptance flag.
+
+```bash
+mere.run model pull vision-chat-muse-glimmer-1.5-30b-int4 --accept-model-license
+mere.run text chat --model vision-chat-muse-glimmer-1.5-30b-int4 \
+  --reasoning-effort 0.8 --temperature 1 --top-p 0.95 --top-k 64 \
+  --max-tokens 1024 --stats --prompt "Explain why a stable sort is useful."
+mere.run api serve --engine text-chat-muse-glimmer \
+  --model vision-chat-muse-glimmer-1.5-30b-int4 --context-size 131072
+```
+
+Use `--image path/to/image.png` for image questions. The default context is
+131,072 tokens for `text chat` and 32,768 for `api serve`. Both accept an
+explicit `--context-size` up to the model’s 1,048,576 positions, including the
+generation budget. Longer prompts require more memory and time to process.
+The released template defaults to `xhigh`. The CLI maps efforts below 0.34 to `low`, below
+0.67 to `medium`, below 0.9 to `high`, and higher values through 1 to `xhigh`.
+Allow enough generated tokens for reasoning and the visible answer.
+The CLI defaults to 2,048 generated tokens. For longer coding tasks,
+use `--max-tokens 16384`. The OpenAI endpoint defaults to 16,384 generated
+tokens for this model. Both stop when they reach the context limit.
+The OpenAI chat endpoint sends reasoning in `reasoning_content` and the
+answer in `content`. With `stream: true`, read both fields in each delta.
+Requests with tools buffer the response until tool calls pass validation.
+
+`--stats` reports the number of proposals per round and how many the target
+accepted. Use `MERERUN_MUSE_GLIMMER_DFLASH=0` for a serial comparison.
+The default is seven proposals plus one anchor. Set
+`MERERUN_MUSE_GLIMMER_DFLASH_TOKENS` to an integer from 1 to 15 to override it.
+Output budgets below 32 tokens and constrained generation use serial decoding.
+An existing 1.0 assistant cannot substitute for the 1.5 companion.
+
+See [Glimmer 1.5 INT4 on an M5 Max](../benchmarks/glimmer-1.5-m5-max.md)
+for measured throughput, checked answers and instructions for comparing
+the two local servers.
+
+#### Original Glimmer 30B
+
 `vision-chat-muse-glimmer-30b` installs Sawfwair's pinned 21.38 GB selective MLX
 Q4 target plus z-lab's DFlash2 assistant. The target's receipt pins every source
 and output hash and keeps Meta's bundled terms.
@@ -368,6 +495,7 @@ Lazy MLX graph compilation is reported in `loadSeconds`, and a persistent CLI or
 API model session pays that cost once. `--reasoning-effort` accepts 0 through 1
 for this model.
 
+<a name="nemotron-3-5-lightning"></a>
 ### Nemotron 3.5 Lightning
 
 `text-chat-nemotron-35-lightning` runs NVIDIA's 30B-total, 3B-active Nemotron-H
@@ -407,6 +535,76 @@ prefill chunk, and an 8 GiB disk-KV budget. A 128 GB Mac gives additional
 headroom; on a 96 GB machine, close other memory-heavy workloads first. Serve it
 with `mere.run api serve --engine text-chat-deepseek-v4-flash`.
 
+### LFM3 with DFlash2
+
+The native Swift runtime runs LiquidAI's QAD 4-bit text and vision models.
+Each pull includes a matching DFlash2 drafter. Review the
+[LFM Open License](https://huggingface.co/LiquidAI/LFM3-1.7B/blob/main/LICENSE)
+and the [component sources](../model-sources.md) before accepting the terms.
+These models require an explicit pull.
+
+```bash
+mere.run model pull text-chat-lfm3-1.7b-qad-4bit --accept-model-license
+mere.run text chat --model text-chat-lfm3-1.7b-qad-4bit \
+  --prompt "Write a Python merge sort." --no-thinking --seed 42 --stream --stats
+
+mere.run model pull vision-chat-lfm3-2b-qad-4bit --accept-model-license
+mere.run text chat --model vision-chat-lfm3-2b-qad-4bit \
+  --image ./photo.png --prompt "Describe the photo." --no-thinking --stats
+```
+
+Both models support system prompts, thinking, tools and seeded sampling.
+Thinking starts enabled. The sampling defaults are temperature 0.1, top-k 50,
+top-p 1 and a 1.1 repetition penalty over the last 64 tokens. Greedy decoding
+with `--temperature 0` defaults to a repetition penalty of 1. The vision model accepts local still
+images or base64 data URLs. Each resized 32 × 32 pixel region consumes one
+language-model token. Video, audio, constrained JSON, LoRA and quantized KV
+caches are unsupported.
+
+[LiquidAI's DFlash2](https://www.liquid.ai/blog/lfm3-dflash2) proposes a tree
+of up to 15 tokens. A single target pass checks the tree. The runtime streams
+confirmed tokens and keeps only the selected branch in both caches.
+`--stats` reports the decode backend, rounds, proposed nodes and accepted
+tokens on stderr. Compare the same prompt and seed with `MERERUN_LFM3_DFLASH2=0` for
+target-only decoding. Speed depends on how many consecutive tokens match.
+
+On M5 Macs, the confirmed root and 15 proposals fit in one 16-row Metal
+matrix tile. Greedy and top-k sampling through 64 candidates use a native
+Metal loop with the default penalties. Disabling the drafter keeps this
+same target loop for comparison. Other sampling settings, larger contexts
+and older Macs use the MLX implementation. Floating-point rounding can
+change close token choices across backends. See the
+[configuration switches](../configuration.md#mererun-lfm3-metal) for
+the backend and tree size.
+
+By default, the draft head uses the first 49,152 text or 98,304 vision
+vocabulary slots by BPE rank, reserving space for all added tokens. If you
+already have Liquid's [token frequency table](https://github.com/Liquid4All/lfm3-metal/blob/18ba8fc8eec73050854254702af37084de235d28/token_freq_mix.npy),
+set [`MERERUN_LFM3_FREQUENCY_TABLE`](../configuration.md#mererun-lfm3-frequency-table)
+to its local path, or put it at `dflash2/token_freq_mix.npy` in a local
+bundle. Check for `ranking=frequency` in `--stats`. Both rankings affect
+only draft candidates. The target scores all 128,000 tokens.
+
+For tools, describe required syntax in the function definition. Prefer
+separate, typed fields for operations, workspace IDs and filters. The
+model can copy an example label into an argument or omit a required
+preview flag. Keep approval checks in the caller. On turns that need
+confirmation, withhold the tools or send `tool_choice: "none"` to the
+OpenAI-compatible endpoint. Adjacent tool results sharing a nonempty
+call ID render as one response. A tool reference must name a tool
+available on the request. See the [tool-call comparison](../benchmarking.md#tool-calls).
+
+The text model declares a 262,144-token context and the vision model declares
+128,000. The runtime uses the target alone when the prompt and generation
+budget exceed the drafter's 32,768-token window. Large contexts and high
+resolution images require additional unified memory.
+
+For an existing installation, pass the bundle directory as `--model` or pass
+the managed ID with `--model-root /path/to/bundle`. Use `--preflight --json`
+to check the paired files before loading. A standalone GGUF lacks the
+tokenizer and draft components.
+
+<a name="lfm2-5"></a>
 ### LFM2.5
 
 All LFM2.5 models run through the native Swift LFM2 runtime. The LFM Open
@@ -567,13 +765,12 @@ text-chat-laguna-xs-2-1`. Laguna XS also supports
 Thinking Machines Lab's released Inkling-Small checkpoint. The 256 routed
 experts in each sparse layer use MLX affine 2-bit quantization with group size
 128. Attention, embeddings, routers, shared experts, dense MLPs, and norms keep
-the released BF16 precision. The artifact is very large, so inference commands
-never download it; pull it explicitly on a Mac with 128 GB of unified memory.
+the released BF16 precision. On a Mac with 128 GB of unified memory, download
+the 84.56 GB checkpoint with `mere.run model pull` before running inference.
 
 The released model is a 276B-total, 12B-active multimodal MoE with a
-1,048,576-token architecture limit. This runtime loads only the
-`language_model.*` weights in native Swift/MLX and doesn't claim the image and
-audio towers. The operational context defaults to 32,768 tokens to leave room
+1,048,576-token architecture limit. The native Swift/MLX runtime loads only the
+`language_model.*` weights, so you can use this checkpoint for text only. The operational context defaults to 32,768 tokens to leave room
 for weights, KV cache, and macOS on a 128 GB Mac. `--context-size` accepts larger
 values when the host has the additional memory. `--reasoning-effort` accepts 0
 through 0.99.
@@ -596,6 +793,59 @@ swift run mere.run text chat \
   --stats
 ```
 
+### Qwen4 35B-A3B
+
+```bash
+mere.run model pull vision-chat-qwen4-35b-4bit
+mere.run text chat --model vision-chat-qwen4-35b-4bit \
+  --no-thinking --max-tokens 96 --stats \
+  --prompt "Write a four-line song about a Mac running a local model."
+```
+
+Pass `--image photo.jpg` with a prompt to ask about a local image. The managed
+pack uses about 33 GB of disk space (including the pinned DFlash2 speculative
+draft companion under `dflash2/`), with 48 GB of unified memory recommended.
+See [Model sources](../model-sources.md#qwen4-35b-a3b) for the exact revision.
+
+On Apple Silicon, `vision-chat-qwen4-35b-4bit` uses the native Metal backend by
+default across the full Qwen4 feature surface up to the advertised **262,144-token**
+context: dense attention through 2,048 tokens and native QSA sparse attention
+beyond 2,048 tokens; BF16, affine 8-bit (`--kv-bits 8`), and affine 4-bit
+(`--kv-bits 4`) KV caches; multimodal image inputs (`--image` with lazy-loaded
+`Q35VisionTower` and interleaved 3D M-RoPE); local PEFT LoRA adapters
+(`--lora`, `--lora-scale`); GPU-blitted prefix KV/recurrent caching
+(`MERERUN_Q35_PREFIX_KV_CACHE=1` and `cacheWarmOnly`); and cooperative
+multi-client serving (`MERERUN_Q35_CONTINUOUS_BATCHING=1`). Greedy text,
+vision, and tool-calling requests use the fast DFlash2 speculative path when
+the managed `dflash2/` companion is present (verified against its pinned
+SHA-256 checksum on load); sampled, penalized, constrained JSON/schema, and
+logprob requests run through the native Metal FP32 logits readout path. Older
+installs without `dflash2/` run target-only cleanly, or re-run `mere.run model
+pull vision-chat-qwen4-35b-4bit` to fetch the companion (or point
+`MERERUN_QWEN4_NATIVE_DFLASH2_PATH` at a local checkout). A corrupt or
+incompatible draft fails closed.
+
+```bash
+# Default native Metal (with managed DFlash2 if installed)
+mere.run text chat --model vision-chat-qwen4-35b-4bit \
+  --temperature 0 --max-tokens 512 --stats \
+  --prompt "What is the smallest positive multiple of 15 and 24?"
+
+# Opt out to the MLX backend
+MERERUN_QWEN4_NATIVE_METAL=0 mere.run text chat \
+  --model vision-chat-qwen4-35b-4bit --max-tokens 512 --stats \
+  --prompt "What is the smallest positive multiple of 15 and 24?"
+```
+
+Check stderr for `Loading native Qwen4 Metal weights` (or `... with DFlash2`).
+Set `MERERUN_QWEN4_NATIVE_METAL=0` to force the MLX backend (only one runtime
+graph is kept resident at a time). When building from source for performance
+measurements, use `swift build -c release --product mere.run` and run
+`.build/release/mere.run`. See the
+[native Metal qualification results](../internals/native-qwen4-metal.md)
+for the measured speed, accuracy and limits.
+
+<a name="qwen3-8"></a>
 ### Qwen3.8
 
 `vision-chat-q38-27b` is the official dense Qwen3.8 27B BF16 checkpoint. The
@@ -664,18 +914,25 @@ Both thinking and non-thinking requests use it, with Qwen's sampled presets
 and penalties preserved. There is no prose classifier or adaptive routing gate.
 Set [`MERERUN_Q35_DFLASH2=0`](../configuration.md#mererun-q35-dflash2) to opt out.
 
+On the tuned 27B Q4 path, xhigh thinking (including the template default) uses the
+fast sampled tree at temperature 1, top-p 0.95, top-k 20 and min-p 0 with no
+active penalties or banned tokens. For a requested 16,384-token output budget
+that fits in context, the model gets up to 14,336 tokens for thinking. Longer
+requests retain their full reasoning budget. Set `MERERUN_Q38_SAMPLED_TREE=0` to
+restore the previous sampler, or `MERERUN_Q38_THINKING_TOKEN_LIMIT=0` to keep the
+tree and let the model finish thinking naturally.
+
 Without an active DFlash companion, the existing MTP policy applies: greedy
 MTP is enabled for the Q4 target and opt-in for BF16. Set
 `MERERUN_Q35_MTP_SPECULATION=0` to disable MTP. JSON-constrained, tool, image,
 log-probability, and continuous-batched requests retain their existing paths
 and reference projections under the automatic policy.
 
-Sampled DFlash verification has local distribution and cache coverage.
-The [sampled throughput measurements](../benchmarks/qwen38-sampled-dflash2-2026-11-08.md)
-show code gains with both presets and a non-thinking prose regression. The
-default accepts that roughly 4.4 TPS cost in exchange for the other measured
-gains. Broader quality and workload evaluation remain pending. The earlier
-greedy TPS results do not establish sampled speed.
+On the M5 Max, the qualified xhigh profile delivered 82.44 prose and 94.61 code
+tokens/s over 256-token streamed windows. Both previously failing LRU seeds
+produced implementations that passed 1,500 cache operations each. The
+[default-profile qualification](../benchmarks/receipts/qwen38-fast-default-2026-11-19.json)
+records the sampling settings, accuracy results, and comparison with TensorFold.
 
 The Qwen3.8 Flash Next builds (`vision-chat-q38-flash-next-*`) are large
 mixed-precision models for 96 GB and larger Macs. Their sources, quantization,
@@ -709,6 +966,20 @@ On Linux CUDA, the pinned MLX fork runs supported 1-bit affine projections
 directly from packed weights. The runtime keeps its operation-scoped dense
 fallback for unsupported shapes, and 2-bit and wider model dispatch stays
 independent.
+
+`text-chat-bonsai-2-5-27b-2bit` runs Prism ML's Ternary Bonsai 2.5 27B
+through native Swift/MLX on Apple Silicon. It accepts images, supports tool
+calls through the API, and defaults to `xhigh` reasoning. Pass
+`--reasoning-effort 0.5` for `medium` or `--no-thinking` to disable reasoning.
+
+```bash
+mere.run model pull text-chat-bonsai-2-5-27b-2bit
+mere.run text chat --model text-chat-bonsai-2-5-27b-2bit --image ./photo.png \
+  --max-tokens 128 --no-thinking --prompt "Describe the main subject."
+```
+
+See the [Bonsai 2.5 MLX model source](../model-sources.md#bonsai-2-5-mlx) for
+the download contents, sampling defaults, and draft-head controls.
 
 Bonsai 2 packs use Hadamard-transformed affine 2-bit language weights, which the
 native loader applies without expanding the full model:
@@ -777,19 +1048,21 @@ hides the reasoning unless you pass `--thinking`; `--no-thinking` turns off
 reasoning generation entirely. When you don't set sampling options, Ornith uses
 the model's published `generation_config.json` values (temperature 1.0, top-p
 0.95, top-k 20) instead of the generic chat defaults. Other Qwen-family models,
-such as `text-chat-q36-nano`, keep the no-thinking default.
+such as `text-chat-qwen36-35b-a3b-optiq-4bit`, keep the no-thinking default.
 
 The [Ornith MTP promotion report](../benchmarks/ornith-mtp-promotion-2026-09-05.md)
 records the measurements behind the shared MTP head.
 
-### Psi agent
+### GLM-4.7-Flash
 
-The local-path-only `text-chat-psi-agent` runtime has guarded compressed-MLA and
+The local-path-only `text-chat-glm-4.7-flash` runtime has guarded compressed-MLA and
 fused sparse-MoE controls. They stay opt-in until a repeatable public checkpoint
 quality and throughput comparison is available; see the
 [guarded acceleration audit](../internals/guarded-acceleration.md).
 
 ## Code generation
+
+The [Swift study](https://mere.run/showcase/#swift) includes the complete program, its prompt, and the SVG it draws. Inspect generated source before compiling it.
 
 ```bash
 swift run mere.run text code \
@@ -797,7 +1070,7 @@ swift run mere.run text code \
 ```
 
 `text code` runs GGUF weights through the vendored llama.cpp runtime
-(`vendor/llama.xcframework`). It defaults to `text-code-qwen3`, and `--model`
+(`vendor/llama.xcframework`). It defaults to `text-code-qwen3-coder-next-q4-k-m`, and `--model`
 accepts a managed model ID or a path to a GGUF file.
 
 - North Mini Code uses the Unsloth `North-Mini-Code-1.0-UD-Q4_K_M.gguf` quant,
@@ -844,15 +1117,18 @@ and contextual chunk vectors, see [PPLX Embed v2](./pplx-embed-v2.md).
 These commands score answers instead of generating text, and they read a JSON
 request from `--input` or stdin:
 
-- `text decide` answers typed choice, score, and yes-or-no questions. Laya is
-  the default; Clef and D1 add JSON state, images, video, and audio. See
-  [Laya](./laya.md), [Clef](./clef.md), and [D1](./d1.md).
+- `text decide` answers typed choice, score, and yes-or-no questions.
+  [Laya](./laya.md) is the default. [Nemotron Decision](./nemotron-decision.md)
+  reads text or JSON and supports independent and shared state.
+  [Clef](./clef.md) and [D1](./d1.md) also support media inputs.
 - `text classify` and `text extract` label text and extract entities, relations,
   and structures. See [GLiNER2.5 Decide](./gliner25-decide.md).
 
 Each command has `--preflight` to check token budgets without loading weights.
 
 ## PII anonymization
+
+[Box office](https://mere.run/showcase/#box-office) shows how Privacy Filter marked a name, email address, and phone number. The graph retains the input, so check which file you share.
 
 `text anonymize` runs the OpenAI Privacy Filter token-classification model
 through the native MLX runtime. It prints redacted text by default, or
@@ -871,7 +1147,7 @@ swift run mere.run text anonymize \
 
 `text train-lora` trains LoRA adapters for Gemma 4 text models,
 `vision-chat-gemma4-12b`, `text-chat-laguna-xs-2-1`, `text-chat-inkling-small`,
-and `text-chat-lfm25-a1b-8bit` from reviewed chat SFT data. Laguna S and its
+[Inkling 2 Mini](/runtime/inkling2#fine-tune-inkling-2-mini), and `text-chat-lfm25-a1b-8bit` from reviewed chat SFT data. Laguna S and its
 DFlash companion are inference-only. Keep local text fine-tuning in `mere.run`
 so model IDs, manifests, runtime constraints, and evaluation artifacts stay on
 the same command surface.
@@ -959,7 +1235,7 @@ The defaults are tuned for local Gemma 4 SFT. Run
 | `--seed` | Random seed | `42` |
 | `--resume-from` | Optimizer-bearing text LoRA checkpoint to continue | None |
 | `--resume-step` | Verified completed step for a checkpoint without embedded step state | None |
-| `--target-modules` | Comma-separated LoRA target suffixes | Attention for Gemma, Laguna, and LFM2.5; Inkling adds MLP, expert, and `lm_head` targets |
+| `--target-modules` | Comma-separated LoRA target suffixes | Attention for Gemma, Laguna, and LFM2.5; Inkling-Small adds MLP, expert, and `lm_head` targets. Inkling 2 Mini uses `unembed` |
 | `--adapter-name` | Adapter display name | `local-assistant` |
 
 Gemma and Laguna target the q/k/v/o attention projections, and LFM2.5 targets
@@ -1171,12 +1447,12 @@ in owned runtime targets such as `MereRunGemmaModel`, `MereRunQwenModel`,
 Other text features use these directories:
 
 - Code generation: `Sources/MereRunCore/CodeGen/`
-- Embeddings: `Sources/MereRunCore/Embeddings/` and `MereRunCoreMLModel`
-- Decisions: `Sources/MereRunCore/Laya/`, `Clef/`, and `D1/`, with
+- Embeddings: `Sources/MereRunTextUtilities/Embeddings/` and `MereRunCoreMLModel`
+- Decisions: `Sources/MereRunTextUtilities/Laya/`, `Clef/`, `NemotronDecision/`, and `D1/`, with
   `MereRunLayaModel` and `MereRunD1Model`
-- Classification and extraction: `Sources/MereRunCore/GLiNER/` and
+- Classification and extraction: `Sources/MereRunTextUtilities/GLiNER/` and
   `MereRunGLiNERModel`
-- Anonymization: `Sources/MereRunCore/PrivacyFilter/`
+- Anonymization: `Sources/MereRunTextUtilities/PrivacyFilter/`
 
 ## Reading the code
 

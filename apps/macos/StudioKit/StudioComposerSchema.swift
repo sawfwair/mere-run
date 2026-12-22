@@ -306,7 +306,12 @@ extension StudioMode {
     /// the draft, so switching back shows it again, but the run leaves it out.
     package func attachmentSlots(for draft: StudioDraft, source: StudioScopeSource) -> [StudioAttachmentSlot] {
         guard let scope = source.scope(mode: self, draft: draft) else { return attachmentSlots }
-        return attachmentSlots.filter { slot in attachmentFlag(for: slot).map(scope.allows) ?? true }
+        let slots = attachmentSlots.filter { slot in attachmentFlag(for: slot).map(scope.allows) ?? true }
+        if self == .video, scope.supportsVideoDirection, draft.videoDirection != nil,
+           draft.videoWorkflow != .text {
+            return draft.videoInputs(from: slots)
+        }
+        return slots
     }
 
     /// Whether the composer shows the well: any non-transient slot, or a transient one that is filled.
@@ -376,7 +381,12 @@ extension StudioDraft {
     /// needs the audio+video output, and a cloned voice needs clone mode.
     package mutating func didAttach(to slot: StudioAttachmentSlot) {
         switch slot.id {
+        case "startFrame" where videoDirection?.workflow == .text:
+            direction.workflow = .image
+        case "endFrame" where videoDirection?.workflow == .image || videoDirection?.workflow == .text:
+            direction.workflow = .endpoints
         case "audio" where slot.storage == .path(\.audioPath):
+            if videoDirection != nil { direction.workflow = .audio }
             videoQuality = .final
             videoOutputMode = .audioVideo
         case "referenceAudio":
@@ -616,6 +626,10 @@ package struct StudioModelScope: Equatable {
         inventory
             .filter { categories.isEmpty || categories.contains($0.category) }
             .filter { runnableModels?.contains($0.id) ?? true }
+            // Keep legacy commands replayable, but never offer 2.3 as an installed fallback for 2.5.
+            .filter { row in
+                !defaultModelID.hasPrefix("video-ltx25-") || (row.id != "video-ltx2-distilled-bf16" && !row.id.hasPrefix("video-ltx23-"))
+            }
             .sorted { lhs, rhs in
                 if lhs.isInstalled != rhs.isInstalled { return lhs.isInstalled }
                 return lhs.id < rhs.id
@@ -626,6 +640,7 @@ package struct StudioModelScope: Equatable {
     /// Explicit choices stay selected, including local paths and models awaiting download.
     package func selectingInstalledDefault(model: String, from inventory: [StudioModelInventoryRow]) -> String {
         let current = model.trimmingCharacters(in: .whitespacesAndNewlines)
+        if let saved = inventory.first(where: { $0.aliases.contains(current) }) { return saved.id }
         guard current.isEmpty || current == defaultModelID else { return model }
         let installed = choices(from: inventory).filter { $0.isInstalled && $0.supported != false }
         return installed.first(where: { $0.id == defaultModelID })?.id ?? installed.first?.id ?? model
@@ -659,11 +674,11 @@ package struct StudioModelScope: Equatable {
         case .visionTrackLive: return ["vision-segment"]
         case .speechDiarize, .speechDiarizeLive: return ["speech-diarization"]
         case .speechListen: return ["speech-asr"]
-        case .audioEnhance, .audioEdit: return ["audio"]
+        case .audioEnhance, .audioEdit, .speechConverse, .speechRealtime: return ["audio"]
         case .videoRetake, .videoDubIt: return ["video"]
         // Cosmos3 Super's text-to-image checkpoints are filed as image models.
         case .videoCosmos3: return ["video", "image"]
-        case .musicAnalyze, .musicTranscribe, .musicSeparate: return ["music"]
+        case .musicAccompany, .musicAnalyze, .musicTranscribe, .musicSeparate: return ["music"]
         case .sfxVideo, .sfxConditionText, .sfxAEEncode, .sfxAEDecode, .sfxClapScore: return ["sfx"]
         case .textEmbed: return ["text-embed"]
         case .textAnonymize: return ["text-anonymize"]
@@ -689,7 +704,7 @@ package struct StudioModelScope: Equatable {
 
 extension MereRunCapabilityRouting {
     /// The managed models a picker offers for the command: every family's; the ones whose family
-    /// depends on the checkpoint installed (`identified_models`: `video-ltx-av` runs whichever
+    /// depends on the checkpoint installed (`identified_models`: `video-ltx2-distilled-bf16` runs whichever
     /// LTX 2.3 folder is there, so no family lists it); and the ones it runs by default; less the
     /// excluded.
     package var runnableModels: Set<String> {
@@ -715,15 +730,16 @@ package struct StudioAspectPreset: Identifiable, Equatable {
         draft.height = height
     }
 
-    /// Image sizes are the 1024² family; video sizes stay multiples of 32 around LTX's 768×512.
+    /// Image sizes are the 1024² family; LTX two-stage video needs both dimensions divisible by 64.
     package static func presets(for mode: StudioMode) -> [StudioAspectPreset] {
         switch mode {
         case .video:
             return [
-                StudioAspectPreset(label: "3:2", width: 768, height: 512),
-                StudioAspectPreset(label: "16:9", width: 832, height: 480),
+                StudioAspectPreset(label: "3:2", width: 1536, height: 1024),
+                StudioAspectPreset(label: "3:2 small", width: 768, height: 512),
+                StudioAspectPreset(label: "16:9", width: 1024, height: 576),
                 StudioAspectPreset(label: "1:1", width: 512, height: 512),
-                StudioAspectPreset(label: "9:16", width: 480, height: 832),
+                StudioAspectPreset(label: "9:16", width: 576, height: 1024),
                 StudioAspectPreset(label: "2:3", width: 512, height: 768),
             ]
         default:

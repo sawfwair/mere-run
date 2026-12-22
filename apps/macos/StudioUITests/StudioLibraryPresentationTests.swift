@@ -92,7 +92,13 @@ final class StudioLibraryPresentationTests: XCTestCase {
         }
         XCTAssertEqual(ids("Qwen3.6"), [drafted.id], "the display name matches")
         XCTAssertEqual(ids("text-chat-qwen"), [drafted.id], "so does the exact id")
-        XCTAssertEqual(ids("zimage nano"), [legacy.id], "a row from before drafts is found through its --model argument")
+        XCTAssertEqual(ids("z-image nano"), [legacy.id], "a row from before drafts is found through its --model argument")
+        let renamed = StudioModelTitles(rows: [StudioModelInventoryRow(
+            id: "image-zimage-turbo-4bit", category: "image", status: "installed", size: "4 GB",
+            usageTerms: nil, title: "Z-Image Turbo 4-bit", aliases: ["image-zimage-nano"]
+        )])
+        XCTAssertEqual(ids("Z-Image Turbo", titles: renamed), [legacy.id])
+        XCTAssertEqual(ids("image-zimage-nano", titles: renamed), [legacy.id])
         let titled = StudioModelTitles(rows: [StudioModelInventoryRow(
             id: "text-chat-qwen3.6-4b", category: "text-chat", status: "installed", size: "2 GB",
             usageTerms: nil, title: "Little Owl"

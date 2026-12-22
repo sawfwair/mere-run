@@ -115,7 +115,7 @@ public enum VideoGenerationModelResolver {
             do {
                 let resolved = try await ManagedModelResolver.resolveForRuntime(
                     requestedModel: model,
-                    defaultModelID: ModelResolver.ModelID.ltxVideoAV.rawValue,
+                    defaultModelID: ModelResolver.ModelID.ltxVideo25DistilledBF16.rawValue,
                     allowAutoDownload: allowAutoDownload
                 )
                 return resolved.url
@@ -126,7 +126,7 @@ public enum VideoGenerationModelResolver {
     }
 
     /// `--model-root` as given; an installed managed id, through its fallback ids; for
-    /// `video-ltx-av` (or no model) the first valid suggested folder, which for audio-video can be
+    /// an explicit `video-ltx2-distilled-bf16` the first valid suggested folder, which for audio-video can be
     /// an LTX 2.3 Full install; otherwise the model for `ManagedModelResolver`.
     public static func location(
         explicitModelRoot: String?,
@@ -138,18 +138,16 @@ public enum VideoGenerationModelResolver {
             return .root(URL(fileURLWithPath: explicitModelRoot).standardizedFileURL)
         }
 
-        let trimmedModel = requestedModel.trimmingCharacters(in: .whitespacesAndNewlines)
-        if !trimmedModel.isEmpty {
-            let explicitModelURL = URL(fileURLWithPath: trimmedModel).standardizedFileURL
-            if fileManager.fileExists(atPath: explicitModelURL.path)
-                || trimmedModel.lowercased() != ModelResolver.ModelID.ltxVideoAV.rawValue
-            {
-                if let modelID = ModelResolver.ModelID(rawValue: trimmedModel.lowercased()),
-                   let installed = ModelResolver(fileManager: fileManager).resolveIfPresent(modelID) {
-                    return .root(installed.rootURL)
-                }
-                return .managed(trimmedModel)
+        let trimmed = requestedModel.trimmingCharacters(in: .whitespacesAndNewlines)
+        let model = trimmed.isEmpty ? ModelResolver.ModelID.ltxVideo25DistilledBF16.rawValue : trimmed
+        let explicitModelURL = URL(fileURLWithPath: model).standardizedFileURL
+        if fileManager.fileExists(atPath: explicitModelURL.path)
+            || ManagedModelID.canonicalID(model.lowercased()) != ModelResolver.ModelID.ltxVideoAV.rawValue {
+            if let modelID = ModelResolver.ModelID(rawValue: model.lowercased()),
+               let installed = ModelResolver(fileManager: fileManager).resolveIfPresent(modelID) {
+                return .root(installed.rootURL)
             }
+            return .managed(model)
         }
 
         if let suggested = suggestedVideoModelRoot(for: variant) {
@@ -203,10 +201,10 @@ public enum VideoGenerationModelResolver {
                 return [
                     zeroModels.appendingPathComponent("video-ltx23-full-mlx", isDirectory: true).path,
                     zeroModels.appendingPathComponent("video-ltx23-a2vid-mlx", isDirectory: true).path,
-                    zeroModels.appendingPathComponent("video-ltx-av", isDirectory: true).path,
+                    MereRunModelPaths.modelDir(ManagedModelID.ltxVideoAV.rawValue, in: zeroModels).path,
                     zeroModels.appendingPathComponent("video-ltx23-av-mlx", isDirectory: true).path,
                     zeroModels.appendingPathComponent("LTX-2-mlx-av", isDirectory: true).path,
-                    home.appendingPathComponent("models/video-ltx-av", isDirectory: true).path,
+                    MereRunModelPaths.modelDir(ManagedModelID.ltxVideoAV.rawValue, in: home.appendingPathComponent("models")).path,
                     home.appendingPathComponent("models/video-ltx23-full-mlx", isDirectory: true).path,
                     home.appendingPathComponent("models/video-ltx23-a2vid-mlx", isDirectory: true).path,
                     home.appendingPathComponent("models/video-ltx23-av-mlx", isDirectory: true).path,

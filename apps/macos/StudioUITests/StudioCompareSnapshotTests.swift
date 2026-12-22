@@ -59,6 +59,26 @@ final class StudioCompareSnapshotTests: XCTestCase {
                   name: "compare-images-pair-compact-light")
     }
 
+    func testImageLayerResultSnapshots() throws {
+        var item = try imageRow(seed: "42", steps: 12, hue: 0.55, file: "composite.png", group: UUID(), favorite: false)
+        item.templateID = .imageDecompose
+        item.inputURL = root.appendingPathComponent("source.png")
+        try Self.writeHarborPNG(to: XCTUnwrap(item.inputURL), hue: 0.52)
+        let urls = try (1...3).map { index in
+            let url = root.appendingPathComponent("layer-0\(index).png")
+            try Self.writeHarborPNG(to: url, hue: 0.36 + CGFloat(index) * 0.1)
+            return url
+        }
+        item.artifactURLs = urls
+        item.layerOffsets = [urls[0].lastPathComponent: .init(x: 150, y: -72)]
+        item.artifactRoles = Dictionary(uniqueKeysWithValues: urls.map { ($0.standardizedFileURL.path, "layer") })
+        let result = StudioLayerResultView(
+            item: item, selectedURL: try XCTUnwrap(item.outputURL), onClose: {}, onSave: { _ in }, onExport: { _, _ in }
+        )
+        try write(result, size: CGSize(width: 980, height: 630), appearance: .dark, name: "ming-layers-wide")
+        try write(result, size: CGSize(width: 510, height: 640), appearance: .light, name: "ming-layers-compact")
+    }
+
     /// Three sounds from one Sound ▸ Generate prompt: stacked waveforms on one playhead, A
     /// heard, light and dark.
     func testAudioCompareSnapshots() throws {

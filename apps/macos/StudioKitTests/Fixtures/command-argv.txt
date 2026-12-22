@@ -438,7 +438,29 @@ imageDatasetDiscover	videoOutputMode=video-only	image dataset discover --root 1 
 imageDatasetDiscover	videoQuality=draft	image dataset discover --root 1 --max-depth 5 --min-usable-pairs 2 --training-output-root 1 --training-model 1 --training-recipe 1 --exclude-preview-images --json 1
 imageDatasetDiscover	videoQuality=final	image dataset discover --root 1 --max-depth 5 --min-usable-pairs 2 --training-output-root 1 --training-model 1 --training-recipe 1 --exclude-preview-images --json 1
 imageDatasetDiscover	voiceMode=clone	image dataset discover --root 1 --max-depth 5 --min-usable-pairs 2 --training-output-root 1 --training-model 1 --training-recipe 1 --exclude-preview-images --json 1
-imageGenerate	default	image generate --prompt 'a ceramic coffee mug in soft morning light' --output ~/Pictures/mere.run/Image/generate-or-edit-<stamp>.png --width 1024 --height 1024 --model image-zimage-nano
+imageDecompose	default	image decompose '' --model image-ming-design-layer --output-dir ~/Documents/mere.run/Image/decompose-into-layers-<stamp>
+imageDecompose	maximal	image decompose 1 --prompt 1 --model 1 --output-dir 1 1
+imageDecompose	maximal-booleans-off	image decompose 1 --prompt 1 --model 1 --output-dir 1 1
+imageDecompose	modelRoot=video-minimax-h3-ref2va	image decompose 1 --prompt 1 --model 1 --output-dir 1 1
+imageDecompose	modelRoot=video-wan22-ti2v-5b-mlx	image decompose 1 --prompt 1 --model 1 --output-dir 1 1
+imageDecompose	musicLMMode=disable	image decompose 1 --prompt 1 --model 1 --output-dir 1 1
+imageDecompose	musicLMMode=use	image decompose 1 --prompt 1 --model 1 --output-dir 1 1
+imageDecompose	musicMIDINoteOffset=-12	image decompose 1 --prompt 1 --model 1 --output-dir 1 1
+imageDecompose	musicTask=lego	image decompose 1 --prompt 1 --model 1 --output-dir 1 1
+imageDecompose	musicTask=repaint	image decompose 1 --prompt 1 --model 1 --output-dir 1 1
+imageDecompose	musicTrainingKind=lokr	image decompose 1 --prompt 1 --model 1 --output-dir 1 1
+imageDecompose	renderProfile=quality	image decompose 1 --prompt 1 --model 1 --output-dir 1 1
+imageDecompose	responseFormat=json_object	image decompose 1 --prompt 1 --model 1 --output-dir 1 1
+imageDecompose	responseFormat=text	image decompose 1 --prompt 1 --model 1 --output-dir 1 1
+imageDecompose	thinkingMode=automatic	image decompose 1 --prompt 1 --model 1 --output-dir 1 1
+imageDecompose	thinkingMode=hide	image decompose 1 --prompt 1 --model 1 --output-dir 1 1
+imageDecompose	thinkingMode=show	image decompose 1 --prompt 1 --model 1 --output-dir 1 1
+imageDecompose	videoOutputMode=audio-video	image decompose 1 --prompt 1 --model 1 --output-dir 1 1
+imageDecompose	videoOutputMode=video-only	image decompose 1 --prompt 1 --model 1 --output-dir 1 1
+imageDecompose	videoQuality=draft	image decompose 1 --prompt 1 --model 1 --output-dir 1 1
+imageDecompose	videoQuality=final	image decompose 1 --prompt 1 --model 1 --output-dir 1 1
+imageDecompose	voiceMode=clone	image decompose 1 --prompt 1 --model 1 --output-dir 1 1
+imageGenerate	default	image generate --prompt 'a ceramic coffee mug in soft morning light' --output ~/Pictures/mere.run/Image/generate-or-edit-<stamp>.png --width 1024 --height 1024 --model image-zimage-turbo-4bit
 imageGenerate	maximal	image generate --prompt 1 --output 1 --width 1025 --height 1025 --steps 5 --model 1 --negative-prompt 1 --cfg 1.5 --sigma-shift 0.5 --seed 1 --input 1 --strength 1.25 --mask 1 --outpaint 1 --mask-feather 1 --ref-image 1 --keep-original-aspect --max-sequence-length 513 --structured-prompt --structured-prompt-model 1 --structured-prompt-model-root 1 --structured-prompt-max-tokens 2049 --structured-prompt-output 1 --lora 1 --lora-scale 1.5 --krea-conditioning-multiplier 0.5 --krea-conditioning-layer-weights 1 --krea-base-quantization-bits 1 --preflight --json --progress-json --quiet 1
 imageGenerate	maximal-booleans-off	image generate --prompt 1 --output 1 --width 1025 --height 1025 --steps 5 --model 1 --negative-prompt 1 --cfg 1.5 --sigma-shift 0.5 --seed 1 --input 1 --strength 1.25 --mask 1 --outpaint 1 --mask-feather 1 --ref-image 1 --max-sequence-length 513 --lora 1 --lora-scale 1.5 --krea-conditioning-multiplier 0.5 --krea-conditioning-layer-weights 1 --krea-base-quantization-bits 1 1
 imageGenerate	modelRoot=video-minimax-h3-ref2va	image generate --prompt 1 --output 1 --width 1025 --height 1025 --steps 5 --model 1 --negative-prompt 1 --cfg 1.5 --sigma-shift 0.5 --seed 1 --input 1 --strength 1.25 --mask 1 --outpaint 1 --mask-feather 1 --ref-image 1 --keep-original-aspect --max-sequence-length 513 --structured-prompt --structured-prompt-model 1 --structured-prompt-model-root 1 --structured-prompt-max-tokens 2049 --structured-prompt-output 1 --lora 1 --lora-scale 1.5 --krea-conditioning-multiplier 0.5 --krea-conditioning-layer-weights 1 --krea-base-quantization-bits 1 --preflight --json --progress-json --quiet 1
@@ -570,6 +592,28 @@ imageTrainLoRA	videoOutputMode=video-only	image train-lora --output 1 --data 1 -
 imageTrainLoRA	videoQuality=draft	image train-lora --output 1 --data 1 --recipe 1 --width 1025 --height 1025 --training-steps 1001 --model 1 --learning-rate 0.5001 --rank 17 --alpha 0.5 --caption-dropout 0.5 --batch-size 2 --max-text-length 513 --scheduler-steps 1001 --seed 1 --lite --base-quantization-bits 1 --exclude-preview-images --checkpoint-interval 1 --resume-from 1 --max-resolution 1 --progressive --low-ram --no-compile --gradient-checkpointing --benchmark-steps 1 --benchmark-warmup-steps 6 --sample-interval 1 --sample-prompt 1 --sample-model 1 --sample-steps 9 --sample-cfg 1.5 --sample-lora-scale 1.5 --sample-seed 1 --visualize --visualize-port 8788 --preflight --json --lora-target-ranks 1 --lora-rank-preset 1 --lora-target-preset 1 --lora-target-mode 1 --timestep-sampling 1 --timestep-loss-weighting 1 --loss-weighting 1 --timestep-low 1 --timestep-high 1 --lr-warmup-steps 1 --no-cosine-scheduler --lr-min-factor 0.5 --adam-weight-decay 0.5 --synthetic-samples 1 --quiet 1
 imageTrainLoRA	videoQuality=final	image train-lora --output 1 --data 1 --recipe 1 --width 1025 --height 1025 --training-steps 1001 --model 1 --learning-rate 0.5001 --rank 17 --alpha 0.5 --caption-dropout 0.5 --batch-size 2 --max-text-length 513 --scheduler-steps 1001 --seed 1 --lite --base-quantization-bits 1 --exclude-preview-images --checkpoint-interval 1 --resume-from 1 --max-resolution 1 --progressive --low-ram --no-compile --gradient-checkpointing --benchmark-steps 1 --benchmark-warmup-steps 6 --sample-interval 1 --sample-prompt 1 --sample-model 1 --sample-steps 9 --sample-cfg 1.5 --sample-lora-scale 1.5 --sample-seed 1 --visualize --visualize-port 8788 --preflight --json --lora-target-ranks 1 --lora-rank-preset 1 --lora-target-preset 1 --lora-target-mode 1 --timestep-sampling 1 --timestep-loss-weighting 1 --loss-weighting 1 --timestep-low 1 --timestep-high 1 --lr-warmup-steps 1 --no-cosine-scheduler --lr-min-factor 0.5 --adam-weight-decay 0.5 --synthetic-samples 1 --quiet 1
 imageTrainLoRA	voiceMode=clone	image train-lora --output 1 --data 1 --recipe 1 --width 1025 --height 1025 --training-steps 1001 --model 1 --learning-rate 0.5001 --rank 17 --alpha 0.5 --caption-dropout 0.5 --batch-size 2 --max-text-length 513 --scheduler-steps 1001 --seed 1 --lite --base-quantization-bits 1 --exclude-preview-images --checkpoint-interval 1 --resume-from 1 --max-resolution 1 --progressive --low-ram --no-compile --gradient-checkpointing --benchmark-steps 1 --benchmark-warmup-steps 6 --sample-interval 1 --sample-prompt 1 --sample-model 1 --sample-steps 9 --sample-cfg 1.5 --sample-lora-scale 1.5 --sample-seed 1 --visualize --visualize-port 8788 --preflight --json --lora-target-ranks 1 --lora-rank-preset 1 --lora-target-preset 1 --lora-target-mode 1 --timestep-sampling 1 --timestep-loss-weighting 1 --loss-weighting 1 --timestep-low 1 --timestep-high 1 --lr-warmup-steps 1 --no-cosine-scheduler --lr-min-factor 0.5 --adam-weight-decay 0.5 --synthetic-samples 1 --quiet 1
+imageUpscale	default	image upscale '' --model image-kandinsky-imagesr-2 --output ~/Pictures/mere.run/Image/upscale-image-<stamp>.png
+imageUpscale	maximal	image upscale 1 --model 1 --model-path 1 --output 1 --scale 1 --creativity 1 --quiet 1
+imageUpscale	maximal-booleans-off	image upscale 1 --model 1 --model-path 1 --output 1 --scale 1 --creativity 1 1
+imageUpscale	modelRoot=video-minimax-h3-ref2va	image upscale 1 --model 1 --model-path video-minimax-h3-ref2va --output 1 --scale 1 --creativity 1 --quiet 1
+imageUpscale	modelRoot=video-wan22-ti2v-5b-mlx	image upscale 1 --model 1 --model-path video-wan22-ti2v-5b-mlx --output 1 --scale 1 --creativity 1 --quiet 1
+imageUpscale	musicLMMode=disable	image upscale 1 --model 1 --model-path 1 --output 1 --scale 1 --creativity 1 --quiet 1
+imageUpscale	musicLMMode=use	image upscale 1 --model 1 --model-path 1 --output 1 --scale 1 --creativity 1 --quiet 1
+imageUpscale	musicMIDINoteOffset=-12	image upscale 1 --model 1 --model-path 1 --output 1 --scale 1 --creativity 1 --quiet 1
+imageUpscale	musicTask=lego	image upscale 1 --model 1 --model-path 1 --output 1 --scale 1 --creativity 1 --quiet 1
+imageUpscale	musicTask=repaint	image upscale 1 --model 1 --model-path 1 --output 1 --scale 1 --creativity 1 --quiet 1
+imageUpscale	musicTrainingKind=lokr	image upscale 1 --model 1 --model-path 1 --output 1 --scale 1 --creativity 1 --quiet 1
+imageUpscale	renderProfile=quality	image upscale 1 --model 1 --model-path 1 --output 1 --scale 1 --creativity 1 --quiet 1
+imageUpscale	responseFormat=json_object	image upscale 1 --model 1 --model-path 1 --output 1 --scale 1 --creativity 1 --quiet 1
+imageUpscale	responseFormat=text	image upscale 1 --model 1 --model-path 1 --output 1 --scale 1 --creativity 1 --quiet 1
+imageUpscale	thinkingMode=automatic	image upscale 1 --model 1 --model-path 1 --output 1 --scale 1 --creativity 1 --quiet 1
+imageUpscale	thinkingMode=hide	image upscale 1 --model 1 --model-path 1 --output 1 --scale 1 --creativity 1 --quiet 1
+imageUpscale	thinkingMode=show	image upscale 1 --model 1 --model-path 1 --output 1 --scale 1 --creativity 1 --quiet 1
+imageUpscale	videoOutputMode=audio-video	image upscale 1 --model 1 --model-path 1 --output 1 --scale 1 --creativity 1 --quiet 1
+imageUpscale	videoOutputMode=video-only	image upscale 1 --model 1 --model-path 1 --output 1 --scale 1 --creativity 1 --quiet 1
+imageUpscale	videoQuality=draft	image upscale 1 --model 1 --model-path 1 --output 1 --scale 1 --creativity 1 --quiet 1
+imageUpscale	videoQuality=final	image upscale 1 --model 1 --model-path 1 --output 1 --scale 1 --creativity 1 --quiet 1
+imageUpscale	voiceMode=clone	image upscale 1 --model 1 --model-path 1 --output 1 --scale 1 --creativity 1 --quiet 1
 imageValidate	default	image validate --test all --family zimage --output ~/Documents/mere.run/Image/validate-image-stack-<stamp>
 imageValidate	maximal	image validate --test 1 --family 1 --output 1 --save-reference --compare --reference-dir 1 1
 imageValidate	maximal-booleans-off	image validate --test 1 --family 1 --output 1 --reference-dir 1 1
@@ -614,7 +658,7 @@ imageVisualizeRun	videoOutputMode=video-only	image visualize-run 1 --port 8788 1
 imageVisualizeRun	videoQuality=draft	image visualize-run 1 --port 8788 1
 imageVisualizeRun	videoQuality=final	image visualize-run 1 --port 8788 1
 imageVisualizeRun	voiceMode=clone	image visualize-run 1 --port 8788 1
-modelBenchmark	default	model benchmark q36-mtp --model text-chat-q36-nano --prompt-repeat 150 --decode-tokens 32 --temperature 0 --top-p 0.9 --context-size 16384 --forced-mtp-min-prompt-tokens 1
+modelBenchmark	default	model benchmark q36-mtp --model text-chat-qwen36-35b-a3b-optiq-4bit --prompt-repeat 150 --decode-tokens 32 --temperature 0 --top-p 0.9 --context-size 16384 --forced-mtp-min-prompt-tokens 1
 modelBenchmark	maximal	model benchmark q36-mtp --model 1 --model-root 1 --prompt 1 --prompt-file 1 --prompt-repeat 151 --decode-tokens 33 --temperature 0.5 --top-p 1.4 --context-size 16385 --forced-mtp-min-prompt-tokens 2 --prompt-repeat-values 1 --decode-token-values 1 --temperature-values 1 --mtp-block-size 1 --json 1
 modelBenchmark	maximal-booleans-off	model benchmark q36-mtp --model 1 --model-root 1 --prompt 1 --prompt-file 1 --prompt-repeat 151 --decode-tokens 33 --temperature 0.5 --top-p 1.4 --context-size 16385 --forced-mtp-min-prompt-tokens 2 --prompt-repeat-values 1 --decode-token-values 1 --temperature-values 1 --mtp-block-size 1 1
 modelBenchmark	modelRoot=video-minimax-h3-ref2va	model benchmark q36-mtp --model 1 --model-root video-minimax-h3-ref2va --prompt 1 --prompt-file 1 --prompt-repeat 151 --decode-tokens 33 --temperature 0.5 --top-p 1.4 --context-size 16385 --forced-mtp-min-prompt-tokens 2 --prompt-repeat-values 1 --decode-token-values 1 --temperature-values 1 --mtp-block-size 1 --json 1
@@ -966,7 +1010,7 @@ modelGarbageCollect	videoOutputMode=video-only	model gc --force --json 1
 modelGarbageCollect	videoQuality=draft	model gc --force --json 1
 modelGarbageCollect	videoQuality=final	model gc --force --json 1
 modelGarbageCollect	voiceMode=clone	model gc --force --json 1
-modelInfo	default	model info image-zimage-nano
+modelInfo	default	model info image-zimage-turbo-4bit
 modelInfo	maximal	model info 1 --json --components 1
 modelInfo	maximal-booleans-off	model info 1 1
 modelInfo	modelRoot=video-minimax-h3-ref2va	model info 1 --json --components 1
@@ -1142,7 +1186,7 @@ modelOptimize	videoOutputMode=video-only	model optimize 1 --force --json 1
 modelOptimize	videoQuality=draft	model optimize 1 --force --json 1
 modelOptimize	videoQuality=final	model optimize 1 --force --json 1
 modelOptimize	voiceMode=clone	model optimize 1 --force --json 1
-modelPull	default	model pull image-zimage-nano
+modelPull	default	model pull image-zimage-turbo-4bit
 modelPull	maximal	model pull --all --force --allow-unsupported --quiet --accept-model-license --preflight --json 1
 modelPull	maximal-booleans-off	model pull 1 1
 modelPull	modelRoot=video-minimax-h3-ref2va	model pull --all --force --allow-unsupported --quiet --accept-model-license --preflight --json 1
@@ -1164,7 +1208,7 @@ modelPull	videoOutputMode=video-only	model pull --all --force --allow-unsupporte
 modelPull	videoQuality=draft	model pull --all --force --allow-unsupported --quiet --accept-model-license --preflight --json 1
 modelPull	videoQuality=final	model pull --all --force --allow-unsupported --quiet --accept-model-license --preflight --json 1
 modelPull	voiceMode=clone	model pull --all --force --allow-unsupported --quiet --accept-model-license --preflight --json 1
-modelRemove	default	model remove image-zimage-nano
+modelRemove	default	model remove image-zimage-turbo-4bit
 modelRemove	maximal	model remove 1 --force --keep-cache --json 1
 modelRemove	maximal-booleans-off	model remove 1 1
 modelRemove	modelRoot=video-minimax-h3-ref2va	model remove 1 --force --keep-cache --json 1
@@ -1274,7 +1318,95 @@ modelStorage	videoOutputMode=video-only	model storage --json 1
 modelStorage	videoQuality=draft	model storage --json 1
 modelStorage	videoQuality=final	model storage --json 1
 modelStorage	voiceMode=clone	model storage --json 1
-musicAnalyze	default	music analyze '' --model music-acestep --decoder-subdirectory acestep-v15-turbo --vae-subdirectory vae --max-new-tokens 2048 --lm-temperature 0.3 --lm-top-k 0 --lm-top-p 0.9
+musicACE	default	music ace --output ~/Music/mere.run/Music/ace-music-<stamp>.wav
+musicACE	maximal	music ace 1 --model 1 --output 1 --lyrics-file 1 --duration 10.5 --seed 1 --accept-model-license 1
+musicACE	maximal-booleans-off	music ace 1 --model 1 --output 1 --lyrics-file 1 --seed 1 1
+musicACE	modelRoot=video-minimax-h3-ref2va	music ace 1 --model 1 --output 1 --lyrics-file 1 --duration 10.5 --seed 1 --accept-model-license 1
+musicACE	modelRoot=video-wan22-ti2v-5b-mlx	music ace 1 --model 1 --output 1 --lyrics-file 1 --duration 10.5 --seed 1 --accept-model-license 1
+musicACE	musicLMMode=disable	music ace 1 --model 1 --output 1 --lyrics-file 1 --duration 10.5 --seed 1 --accept-model-license 1
+musicACE	musicLMMode=use	music ace 1 --model 1 --output 1 --lyrics-file 1 --duration 10.5 --seed 1 --accept-model-license 1
+musicACE	musicMIDINoteOffset=-12	music ace 1 --model 1 --output 1 --lyrics-file 1 --duration 10.5 --seed 1 --accept-model-license 1
+musicACE	musicTask=lego	music ace 1 --model 1 --output 1 --lyrics-file 1 --duration 10.5 --seed 1 --accept-model-license 1
+musicACE	musicTask=repaint	music ace 1 --model 1 --output 1 --lyrics-file 1 --duration 10.5 --seed 1 --accept-model-license 1
+musicACE	musicTrainingKind=lokr	music ace 1 --model 1 --output 1 --lyrics-file 1 --duration 10.5 --seed 1 --accept-model-license 1
+musicACE	renderProfile=quality	music ace 1 --model 1 --output 1 --lyrics-file 1 --duration 10.5 --seed 1 --accept-model-license 1
+musicACE	responseFormat=json_object	music ace 1 --model 1 --output 1 --lyrics-file 1 --duration 10.5 --seed 1 --accept-model-license 1
+musicACE	responseFormat=text	music ace 1 --model 1 --output 1 --lyrics-file 1 --duration 10.5 --seed 1 --accept-model-license 1
+musicACE	thinkingMode=automatic	music ace 1 --model 1 --output 1 --lyrics-file 1 --duration 10.5 --seed 1 --accept-model-license 1
+musicACE	thinkingMode=hide	music ace 1 --model 1 --output 1 --lyrics-file 1 --duration 10.5 --seed 1 --accept-model-license 1
+musicACE	thinkingMode=show	music ace 1 --model 1 --output 1 --lyrics-file 1 --duration 10.5 --seed 1 --accept-model-license 1
+musicACE	videoOutputMode=audio-video	music ace 1 --model 1 --output 1 --lyrics-file 1 --duration 10.5 --seed 1 --accept-model-license 1
+musicACE	videoOutputMode=video-only	music ace 1 --model 1 --output 1 --lyrics-file 1 --duration 10.5 --seed 1 --accept-model-license 1
+musicACE	videoQuality=draft	music ace 1 --model 1 --output 1 --lyrics-file 1 --duration 10.5 --seed 1 --accept-model-license 1
+musicACE	videoQuality=final	music ace 1 --model 1 --output 1 --lyrics-file 1 --duration 10.5 --seed 1 --accept-model-license 1
+musicACE	voiceMode=clone	music ace 1 --model 1 --output 1 --lyrics-file 1 --duration 10.5 --seed 1 --accept-model-license 1
+musicACEExamples	default	music ace-examples
+musicACEExamples	maximal	music ace-examples --json 1
+musicACEExamples	maximal-booleans-off	music ace-examples 1
+musicACEExamples	modelRoot=video-minimax-h3-ref2va	music ace-examples --json 1
+musicACEExamples	modelRoot=video-wan22-ti2v-5b-mlx	music ace-examples --json 1
+musicACEExamples	musicLMMode=disable	music ace-examples --json 1
+musicACEExamples	musicLMMode=use	music ace-examples --json 1
+musicACEExamples	musicMIDINoteOffset=-12	music ace-examples --json 1
+musicACEExamples	musicTask=lego	music ace-examples --json 1
+musicACEExamples	musicTask=repaint	music ace-examples --json 1
+musicACEExamples	musicTrainingKind=lokr	music ace-examples --json 1
+musicACEExamples	renderProfile=quality	music ace-examples --json 1
+musicACEExamples	responseFormat=json_object	music ace-examples --json 1
+musicACEExamples	responseFormat=text	music ace-examples --json 1
+musicACEExamples	thinkingMode=automatic	music ace-examples --json 1
+musicACEExamples	thinkingMode=hide	music ace-examples --json 1
+musicACEExamples	thinkingMode=show	music ace-examples --json 1
+musicACEExamples	videoOutputMode=audio-video	music ace-examples --json 1
+musicACEExamples	videoOutputMode=video-only	music ace-examples --json 1
+musicACEExamples	videoQuality=draft	music ace-examples --json 1
+musicACEExamples	videoQuality=final	music ace-examples --json 1
+musicACEExamples	voiceMode=clone	music ace-examples --json 1
+musicACEServe	default	music ace-serve --output ~/Documents/mere.run/Server/ace-music-server-<stamp>
+musicACEServe	maximal	music ace-serve --model 1 --output 1 --accept-model-license 1
+musicACEServe	maximal-booleans-off	music ace-serve --model 1 --output 1 1
+musicACEServe	modelRoot=video-minimax-h3-ref2va	music ace-serve --model 1 --output 1 --accept-model-license 1
+musicACEServe	modelRoot=video-wan22-ti2v-5b-mlx	music ace-serve --model 1 --output 1 --accept-model-license 1
+musicACEServe	musicLMMode=disable	music ace-serve --model 1 --output 1 --accept-model-license 1
+musicACEServe	musicLMMode=use	music ace-serve --model 1 --output 1 --accept-model-license 1
+musicACEServe	musicMIDINoteOffset=-12	music ace-serve --model 1 --output 1 --accept-model-license 1
+musicACEServe	musicTask=lego	music ace-serve --model 1 --output 1 --accept-model-license 1
+musicACEServe	musicTask=repaint	music ace-serve --model 1 --output 1 --accept-model-license 1
+musicACEServe	musicTrainingKind=lokr	music ace-serve --model 1 --output 1 --accept-model-license 1
+musicACEServe	renderProfile=quality	music ace-serve --model 1 --output 1 --accept-model-license 1
+musicACEServe	responseFormat=json_object	music ace-serve --model 1 --output 1 --accept-model-license 1
+musicACEServe	responseFormat=text	music ace-serve --model 1 --output 1 --accept-model-license 1
+musicACEServe	thinkingMode=automatic	music ace-serve --model 1 --output 1 --accept-model-license 1
+musicACEServe	thinkingMode=hide	music ace-serve --model 1 --output 1 --accept-model-license 1
+musicACEServe	thinkingMode=show	music ace-serve --model 1 --output 1 --accept-model-license 1
+musicACEServe	videoOutputMode=audio-video	music ace-serve --model 1 --output 1 --accept-model-license 1
+musicACEServe	videoOutputMode=video-only	music ace-serve --model 1 --output 1 --accept-model-license 1
+musicACEServe	videoQuality=draft	music ace-serve --model 1 --output 1 --accept-model-license 1
+musicACEServe	videoQuality=final	music ace-serve --model 1 --output 1 --accept-model-license 1
+musicACEServe	voiceMode=clone	music ace-serve --model 1 --output 1 --accept-model-license 1
+musicAccompany	default	music accompany --model music-magenta-rt3-base --output ~/Music/mere.run/Music/accompany-music-<stamp>.wav
+musicAccompany	maximal	music accompany --input-audio 1 --prompt 1 --model 1 --output 1 --duration 10.5 1
+musicAccompany	maximal-booleans-off	music accompany --input-audio 1 --prompt 1 --model 1 --output 1 1
+musicAccompany	modelRoot=video-minimax-h3-ref2va	music accompany --input-audio 1 --prompt 1 --model 1 --output 1 --duration 10.5 1
+musicAccompany	modelRoot=video-wan22-ti2v-5b-mlx	music accompany --input-audio 1 --prompt 1 --model 1 --output 1 --duration 10.5 1
+musicAccompany	musicLMMode=disable	music accompany --input-audio 1 --prompt 1 --model 1 --output 1 --duration 10.5 1
+musicAccompany	musicLMMode=use	music accompany --input-audio 1 --prompt 1 --model 1 --output 1 --duration 10.5 1
+musicAccompany	musicMIDINoteOffset=-12	music accompany --input-audio 1 --prompt 1 --model 1 --output 1 --duration 10.5 1
+musicAccompany	musicTask=lego	music accompany --input-audio 1 --prompt 1 --model 1 --output 1 --duration 10.5 1
+musicAccompany	musicTask=repaint	music accompany --input-audio 1 --prompt 1 --model 1 --output 1 --duration 10.5 1
+musicAccompany	musicTrainingKind=lokr	music accompany --input-audio 1 --prompt 1 --model 1 --output 1 --duration 10.5 1
+musicAccompany	renderProfile=quality	music accompany --input-audio 1 --prompt 1 --model 1 --output 1 --duration 10.5 1
+musicAccompany	responseFormat=json_object	music accompany --input-audio 1 --prompt 1 --model 1 --output 1 --duration 10.5 1
+musicAccompany	responseFormat=text	music accompany --input-audio 1 --prompt 1 --model 1 --output 1 --duration 10.5 1
+musicAccompany	thinkingMode=automatic	music accompany --input-audio 1 --prompt 1 --model 1 --output 1 --duration 10.5 1
+musicAccompany	thinkingMode=hide	music accompany --input-audio 1 --prompt 1 --model 1 --output 1 --duration 10.5 1
+musicAccompany	thinkingMode=show	music accompany --input-audio 1 --prompt 1 --model 1 --output 1 --duration 10.5 1
+musicAccompany	videoOutputMode=audio-video	music accompany --input-audio 1 --prompt 1 --model 1 --output 1 --duration 10.5 1
+musicAccompany	videoOutputMode=video-only	music accompany --input-audio 1 --prompt 1 --model 1 --output 1 --duration 10.5 1
+musicAccompany	videoQuality=draft	music accompany --input-audio 1 --prompt 1 --model 1 --output 1 --duration 10.5 1
+musicAccompany	videoQuality=final	music accompany --input-audio 1 --prompt 1 --model 1 --output 1 --duration 10.5 1
+musicAccompany	voiceMode=clone	music accompany --input-audio 1 --prompt 1 --model 1 --output 1 --duration 10.5 1
+musicAnalyze	default	music analyze '' --model music-acestep-1.5-turbo --decoder-subdirectory acestep-v15-turbo --vae-subdirectory vae --max-new-tokens 2048 --lm-temperature 0.3 --lm-top-k 0 --lm-top-p 0.9
 musicAnalyze	maximal	music analyze 1 --model 1 --checkpoints-root 1 --decoder-subdirectory 1 --vae-subdirectory 1 --lm-subdirectory 1 --lm-model 1 --duration 10.5 --max-new-tokens 2049 --lm-temperature 0.8 --lm-top-k 1 --lm-top-p 1.4 --include-raw-lm --include-audio-codes --quiet 1
 musicAnalyze	maximal-booleans-off	music analyze 1 --model 1 --checkpoints-root 1 --decoder-subdirectory 1 --vae-subdirectory 1 --lm-subdirectory 1 --lm-model 1 --max-new-tokens 2049 --lm-temperature 0.8 --lm-top-k 1 --lm-top-p 1.4 1
 musicAnalyze	modelRoot=video-minimax-h3-ref2va	music analyze 1 --model 1 --checkpoints-root 1 --decoder-subdirectory 1 --vae-subdirectory 1 --lm-subdirectory 1 --lm-model 1 --duration 10.5 --max-new-tokens 2049 --lm-temperature 0.8 --lm-top-k 1 --lm-top-p 1.4 --include-raw-lm --include-audio-codes --quiet 1
@@ -1296,7 +1428,7 @@ musicAnalyze	videoOutputMode=video-only	music analyze 1 --model 1 --checkpoints-
 musicAnalyze	videoQuality=draft	music analyze 1 --model 1 --checkpoints-root 1 --decoder-subdirectory 1 --vae-subdirectory 1 --lm-subdirectory 1 --lm-model 1 --duration 10.5 --max-new-tokens 2049 --lm-temperature 0.8 --lm-top-k 1 --lm-top-p 1.4 --include-raw-lm --include-audio-codes --quiet 1
 musicAnalyze	videoQuality=final	music analyze 1 --model 1 --checkpoints-root 1 --decoder-subdirectory 1 --vae-subdirectory 1 --lm-subdirectory 1 --lm-model 1 --duration 10.5 --max-new-tokens 2049 --lm-temperature 0.8 --lm-top-k 1 --lm-top-p 1.4 --include-raw-lm --include-audio-codes --quiet 1
 musicAnalyze	voiceMode=clone	music analyze 1 --model 1 --checkpoints-root 1 --decoder-subdirectory 1 --vae-subdirectory 1 --lm-subdirectory 1 --lm-model 1 --duration 10.5 --max-new-tokens 2049 --lm-temperature 0.8 --lm-top-k 1 --lm-top-p 1.4 --include-raw-lm --include-audio-codes --quiet 1
-musicGenerate	default	music generate 'upbeat electronic groove' --output ~/Music/mere.run/Music/generate-music-<stamp>.wav --model music-acestep --export-format pcm24 --normalize peak --target-peak-db=-1 --fade-in-ms 5 --fade-out-ms 20
+musicGenerate	default	music generate 'upbeat electronic groove' --output ~/Music/mere.run/Music/generate-music-<stamp>.wav --model music-acestep-1.5-turbo --export-format pcm24 --normalize peak --target-peak-db=-1 --fade-in-ms 5 --fade-out-ms 20
 musicGenerate	maximal	music generate 1 --output 1 --model 1 --lrc-output 1 --export-format 1 --normalize 1 --target-peak-db 0.5 --fade-in-ms 5.5 --fade-out-ms 20.5 --no-dither --recipe-output 1 --no-recipe --daw-bundle 1 --stems 1 --adapter 1 --adapter-kind 1 --adapter-scale 1 --checkpoints-root 1 --decoder-subdirectory 1 --vae-subdirectory 1 --lm-subdirectory 1 --lm-model 1 --text-subdirectory 1 --analyze-source-audio --duration 10.5 --quality 1 --steps 9 --shift 1 --infer-method 1 --sampler 1 --guidance-scale 1 --guidance-mode 1 --cfg-interval-start 1 --cfg-interval-end 1 --velocity-norm-threshold 1 --velocity-ema-factor 1 --seed 1 --candidates 1 --keep-candidates --audio-cover-strength 1.5 --cover-noise-strength 0.5 --retake-variance 0.5 --vocal-language 1 --instruction 1 --task-type 1 --retake-seed 1 --source-audio 1 --reference-audio 1 --track-name 1 --complete-track-classes 1 --non-cover --flow-edit --flow-edit-n-min 0.5 --flow-edit-n-max 1.5 --flow-edit-n-average 2 --source-caption 1 --source-lyrics 1 --bpm 1 --keyscale 1 --timesignature 1 --lm-temperature 1.35 --lm-top-k 1 --lm-top-p 1.4 --lm-repetition-penalty 1.5 --lm-cfg-scale 2.5 --lm-negative-prompt 1 --instrumental --metadata-duration 1 --metadata-language 1 --no-tiled-vae --vae-chunk-size 513 --vae-overlap 65 --temperature 1.5 --style-conditioning 1 --top-k 101 --cfg-musiccoca 3.5 --cfg-notes 5.5 --cfg-drums 1.5 --unmask-width 1 --seed-rotation 1 --prefill-duration 2.14 --drumless --prefill-silence --quiet 1
 musicGenerate	maximal-booleans-off	music generate 1 --output 1 --model 1 --lyrics 1 --lyrics-file 1 --lrc-file 1 --lrc-output 1 --export-format 1 --normalize 1 --target-peak-db 0.5 --fade-in-ms 5.5 --fade-out-ms 20.5 --recipe-output 1 --daw-bundle 1 --stems 1 --adapter 1 --adapter-kind 1 --adapter-scale 1 --checkpoints-root 1 --decoder-subdirectory 1 --vae-subdirectory 1 --lm-subdirectory 1 --lm-model 1 --text-subdirectory 1 --quality 1 --shift 1 --infer-method 1 --sampler 1 --guidance-scale 1 --guidance-mode 1 --cfg-interval-start 1 --cfg-interval-end 1 --velocity-norm-threshold 1 --velocity-ema-factor 1 --seed 1 --candidates 1 --audio-cover-strength 1.5 --cover-noise-strength 0.5 --retake-variance 0.5 --vocal-language 1 --instruction 1 --task-type 1 --retake-seed 1 --source-audio 1 --reference-audio 1 --track-name 1 --complete-track-classes 1 --bpm 1 --keyscale 1 --timesignature 1 --lm-temperature 1.35 --lm-top-k 1 --lm-top-p 1.4 --lm-repetition-penalty 1.5 --lm-cfg-scale 2.5 --lm-negative-prompt 1 --metadata-duration 1 --metadata-language 1 --vae-chunk-size 513 --vae-overlap 65 --temperature 1.5 --style-conditioning 1 --top-k 101 --cfg-musiccoca 3.5 --cfg-notes 5.5 --cfg-drums 1.5 --unmask-width 1 --seed-rotation 1 --prefill-duration 2.14 1
 musicGenerate	modelRoot=video-minimax-h3-ref2va	music generate 1 --output 1 --model 1 --lrc-output 1 --export-format 1 --normalize 1 --target-peak-db 0.5 --fade-in-ms 5.5 --fade-out-ms 20.5 --no-dither --recipe-output 1 --no-recipe --daw-bundle 1 --stems 1 --adapter 1 --adapter-kind 1 --adapter-scale 1 --checkpoints-root 1 --decoder-subdirectory 1 --vae-subdirectory 1 --lm-subdirectory 1 --lm-model 1 --text-subdirectory 1 --analyze-source-audio --duration 10.5 --quality 1 --steps 9 --shift 1 --infer-method 1 --sampler 1 --guidance-scale 1 --guidance-mode 1 --cfg-interval-start 1 --cfg-interval-end 1 --velocity-norm-threshold 1 --velocity-ema-factor 1 --seed 1 --candidates 1 --keep-candidates --audio-cover-strength 1.5 --cover-noise-strength 0.5 --retake-variance 0.5 --vocal-language 1 --instruction 1 --task-type 1 --retake-seed 1 --source-audio 1 --reference-audio 1 --track-name 1 --complete-track-classes 1 --non-cover --flow-edit --flow-edit-n-min 0.5 --flow-edit-n-max 1.5 --flow-edit-n-average 2 --source-caption 1 --source-lyrics 1 --bpm 1 --keyscale 1 --timesignature 1 --lm-temperature 1.35 --lm-top-k 1 --lm-top-p 1.4 --lm-repetition-penalty 1.5 --lm-cfg-scale 2.5 --lm-negative-prompt 1 --instrumental --metadata-duration 1 --metadata-language 1 --no-tiled-vae --vae-chunk-size 513 --vae-overlap 65 --temperature 1.5 --style-conditioning 1 --top-k 101 --cfg-musiccoca 3.5 --cfg-notes 5.5 --cfg-drums 1.5 --unmask-width 1 --seed-rotation 1 --prefill-duration 2.14 --drumless --prefill-silence --quiet 1
@@ -1362,7 +1494,7 @@ musicSeparate	videoOutputMode=video-only	music separate 1 --model 1 --model-path
 musicSeparate	videoQuality=draft	music separate 1 --model 1 --model-path 1 --output-dir 1 --overlap 1 --dtype 1 --quiet 1
 musicSeparate	videoQuality=final	music separate 1 --model 1 --model-path 1 --output-dir 1 --overlap 1 --dtype 1 --quiet 1
 musicSeparate	voiceMode=clone	music separate 1 --model 1 --model-path 1 --output-dir 1 --overlap 1 --dtype 1 --quiet 1
-musicServe	default	music serve --host 127.0.0.1 --port 8081 --model music-acestep
+musicServe	default	music serve --host 127.0.0.1 --port 8081 --model music-acestep-1.5-turbo
 musicServe	maximal	music serve --host 1 --port 8082 --model 1 --checkpoints-root 1 --decoder-subdirectory 1 --vae-subdirectory 1 --lm-subdirectory 1 --lm-model 1 --text-subdirectory 1 --adapter 1 --adapter-kind 1 --adapter-scale 1 1
 musicServe	maximal-booleans-off	music serve --host 1 --port 8082 --model 1 --checkpoints-root 1 --decoder-subdirectory 1 --vae-subdirectory 1 --lm-subdirectory 1 --lm-model 1 --text-subdirectory 1 --adapter 1 --adapter-kind 1 --adapter-scale 1 1
 musicServe	modelRoot=video-minimax-h3-ref2va	music serve --host 1 --port 8082 --model 1 --checkpoints-root 1 --decoder-subdirectory 1 --vae-subdirectory 1 --lm-subdirectory 1 --lm-model 1 --text-subdirectory 1 --adapter 1 --adapter-kind 1 --adapter-scale 1 1
@@ -1384,7 +1516,7 @@ musicServe	videoOutputMode=video-only	music serve --host 1 --port 8082 --model 1
 musicServe	videoQuality=draft	music serve --host 1 --port 8082 --model 1 --checkpoints-root 1 --decoder-subdirectory 1 --vae-subdirectory 1 --lm-subdirectory 1 --lm-model 1 --text-subdirectory 1 --adapter 1 --adapter-kind 1 --adapter-scale 1 1
 musicServe	videoQuality=final	music serve --host 1 --port 8082 --model 1 --checkpoints-root 1 --decoder-subdirectory 1 --vae-subdirectory 1 --lm-subdirectory 1 --lm-model 1 --text-subdirectory 1 --adapter 1 --adapter-kind 1 --adapter-scale 1 1
 musicServe	voiceMode=clone	music serve --host 1 --port 8082 --model 1 --checkpoints-root 1 --decoder-subdirectory 1 --vae-subdirectory 1 --lm-subdirectory 1 --lm-model 1 --text-subdirectory 1 --adapter 1 --adapter-kind 1 --adapter-scale 1 1
-musicTrainAdapter	default	music train-adapter --dataset '' --output ~/Documents/mere.run/Music/train-music-adapter-<stamp>.safetensors --kind lora --rank 8 --alpha 16 --steps 1000 --learning-rate 0.0001 --weight-decay 0.0001 --seed 42 --max-duration 30 --decoder-subdirectory acestep-v15-turbo --vae-subdirectory vae --log-every 10 --model music-acestep
+musicTrainAdapter	default	music train-adapter --dataset '' --output ~/Documents/mere.run/Music/train-music-adapter-<stamp>.safetensors --kind lora --rank 8 --alpha 16 --steps 1000 --learning-rate 0.0001 --weight-decay 0.0001 --seed 42 --max-duration 30 --decoder-subdirectory acestep-v15-turbo --vae-subdirectory vae --log-every 10 --model music-acestep-1.5-turbo
 musicTrainAdapter	maximal	music train-adapter --dataset 1 --output 1 --kind 1 --rank 9 --alpha 16.5 --steps 1001 --learning-rate 0.5001 --weight-decay 0.5001 --seed 1 --max-duration 30.5 --decoder-subdirectory 1 --vae-subdirectory 1 --log-every 11 --model 1 --checkpoints-root 1 --text-subdirectory 1 1
 musicTrainAdapter	maximal-booleans-off	music train-adapter --dataset 1 --output 1 --kind 1 --rank 9 --alpha 16.5 --steps 1001 --learning-rate 0.5001 --weight-decay 0.5001 --seed 1 --max-duration 30.5 --decoder-subdirectory 1 --vae-subdirectory 1 --log-every 11 --model 1 --checkpoints-root 1 --text-subdirectory 1 1
 musicTrainAdapter	modelRoot=video-minimax-h3-ref2va	music train-adapter --dataset 1 --output 1 --kind 1 --rank 9 --alpha 16.5 --steps 1001 --learning-rate 0.5001 --weight-decay 0.5001 --seed 1 --max-duration 30.5 --decoder-subdirectory 1 --vae-subdirectory 1 --log-every 11 --model 1 --checkpoints-root 1 --text-subdirectory 1 1
@@ -1714,7 +1846,7 @@ nodeConsole	videoOutputMode=video-only
 nodeConsole	videoQuality=draft	
 nodeConsole	videoQuality=final	
 nodeConsole	voiceMode=clone	
-openWebui	default	open-webui quickstart --host 0.0.0.0 --port 8080 --engine text-chat-gemma4 --webui-host 127.0.0.1 --webui-port 3000 --container-name open-webui-mere-run --volume-name open-webui-mere-run --image ghcr.io/open-webui/open-webui:main --text-model text-chat-gemma4-12b-4bit --vision-model vision-chat-gemma4-12b --embedding-model text-embed-qwen3-0.6b --image-model image-zimage-nano --tts-model speech-tts-qwen3-nano --stt-model speech-asr-parakeet --tts-format wav --admin-email admin@localhost --wait-seconds 180
+openWebui	default	open-webui quickstart --host 127.0.0.1 --port 8080 --engine text-chat-gemma4 --webui-host 127.0.0.1 --webui-port 3000 --container-name open-webui-mere-run --volume-name open-webui-mere-run-auth --image ghcr.io/open-webui/open-webui:main --text-model text-chat-gemma4-12b-4bit --vision-model vision-chat-gemma4-12b --embedding-model text-embed-qwen3-0.6b --image-model image-zimage-turbo-4bit --tts-model speech-tts-qwen3-1.7b-voicedesign --stt-model speech-asr-parakeet-tdt-0.6b-v3 --tts-format wav --admin-email admin@example.com --wait-seconds 180
 openWebui	maximal	open-webui quickstart --host 1 --port 8081 --engine 1 --webui-host 1 --webui-port 3001 --container-name 1 --volume-name 1 --image 1 --text-model 1 --vision-model 1 --embedding-model 1 --image-model 1 --tts-model 1 --stt-model 1 --tts-format 1 --admin-email 1 --wait-seconds 181 --pull --accept-model-license --skip-server --skip-docker --skip-configure --reset --dry-run --quiet 1
 openWebui	maximal-booleans-off	open-webui quickstart --host 1 --port 8081 --engine 1 --webui-host 1 --webui-port 3001 --container-name 1 --volume-name 1 --image 1 --text-model 1 --vision-model 1 --embedding-model 1 --image-model 1 --tts-model 1 --stt-model 1 --tts-format 1 --admin-email 1 --wait-seconds 181 1
 openWebui	modelRoot=video-minimax-h3-ref2va	open-webui quickstart --host 1 --port 8081 --engine 1 --webui-host 1 --webui-port 3001 --container-name 1 --volume-name 1 --image 1 --text-model 1 --vision-model 1 --embedding-model 1 --image-model 1 --tts-model 1 --stt-model 1 --tts-format 1 --admin-email 1 --wait-seconds 181 --pull --accept-model-license --skip-server --skip-docker --skip-configure --reset --dry-run --quiet 1
@@ -2176,7 +2308,51 @@ sfxVideo	videoOutputMode=video-only	sfx video generate 1 1 --negative-prompt 1 -
 sfxVideo	videoQuality=draft	sfx video generate 1 1 --negative-prompt 1 --output 1 --model 1 --duration 8.5 --steps 5 --cfg 3.5 --seed 1 --renoise 1 --synchformer-model 1 --sync-batch-size 2 --clip-batch-size 5 --preflight --json --quiet 1
 sfxVideo	videoQuality=final	sfx video generate 1 1 --negative-prompt 1 --output 1 --model 1 --duration 8.5 --steps 5 --cfg 3.5 --seed 1 --renoise 1 --synchformer-model 1 --sync-batch-size 2 --clip-batch-size 5 --preflight --json --quiet 1
 sfxVideo	voiceMode=clone	sfx video generate 1 1 --negative-prompt 1 --output 1 --model 1 --duration 8.5 --steps 5 --cfg 3.5 --seed 1 --renoise 1 --synchformer-model 1 --sync-batch-size 2 --clip-batch-size 5 --preflight --json --quiet 1
-speechDiarize	default	speech diarize '' --model speech-diarization-sortformer --format json --output ~/Documents/mere.run/Audio/diarize-speakers-<stamp>.json --threshold 0.5 --min-duration 0.25 --merge-gap 0.25 --quiet
+speechConverse	default	speech converse --model speech-haru-4b --output ~/Music/mere.run/Chat/haru-conversation-<stamp>.wav
+speechConverse	maximal	speech converse --model 1 --input 1 --output 1 --reference-audio 1 --seed 1 1
+speechConverse	maximal-booleans-off	speech converse --model 1 --input 1 --output 1 --reference-audio 1 --seed 1 1
+speechConverse	modelRoot=video-minimax-h3-ref2va	speech converse --model 1 --input 1 --output 1 --reference-audio 1 --seed 1 1
+speechConverse	modelRoot=video-wan22-ti2v-5b-mlx	speech converse --model 1 --input 1 --output 1 --reference-audio 1 --seed 1 1
+speechConverse	musicLMMode=disable	speech converse --model 1 --input 1 --output 1 --reference-audio 1 --seed 1 1
+speechConverse	musicLMMode=use	speech converse --model 1 --input 1 --output 1 --reference-audio 1 --seed 1 1
+speechConverse	musicMIDINoteOffset=-12	speech converse --model 1 --input 1 --output 1 --reference-audio 1 --seed 1 1
+speechConverse	musicTask=lego	speech converse --model 1 --input 1 --output 1 --reference-audio 1 --seed 1 1
+speechConverse	musicTask=repaint	speech converse --model 1 --input 1 --output 1 --reference-audio 1 --seed 1 1
+speechConverse	musicTrainingKind=lokr	speech converse --model 1 --input 1 --output 1 --reference-audio 1 --seed 1 1
+speechConverse	renderProfile=quality	speech converse --model 1 --input 1 --output 1 --reference-audio 1 --seed 1 1
+speechConverse	responseFormat=json_object	speech converse --model 1 --input 1 --output 1 --reference-audio 1 --seed 1 1
+speechConverse	responseFormat=text	speech converse --model 1 --input 1 --output 1 --reference-audio 1 --seed 1 1
+speechConverse	thinkingMode=automatic	speech converse --model 1 --input 1 --output 1 --reference-audio 1 --seed 1 1
+speechConverse	thinkingMode=hide	speech converse --model 1 --input 1 --output 1 --reference-audio 1 --seed 1 1
+speechConverse	thinkingMode=show	speech converse --model 1 --input 1 --output 1 --reference-audio 1 --seed 1 1
+speechConverse	videoOutputMode=audio-video	speech converse --model 1 --input 1 --output 1 --reference-audio 1 --seed 1 1
+speechConverse	videoOutputMode=video-only	speech converse --model 1 --input 1 --output 1 --reference-audio 1 --seed 1 1
+speechConverse	videoQuality=draft	speech converse --model 1 --input 1 --output 1 --reference-audio 1 --seed 1 1
+speechConverse	videoQuality=final	speech converse --model 1 --input 1 --output 1 --reference-audio 1 --seed 1 1
+speechConverse	voiceMode=clone	speech converse --model 1 --input 1 --output 1 --reference-audio 1 --seed 1 1
+speechDecide	default	speech decide '' --model speech-dialog-dcn-1-7b-coreml
+speechDecide	maximal	speech decide 1 --model 1 1
+speechDecide	maximal-booleans-off	speech decide 1 --model 1 1
+speechDecide	modelRoot=video-minimax-h3-ref2va	speech decide 1 --model 1 1
+speechDecide	modelRoot=video-wan22-ti2v-5b-mlx	speech decide 1 --model 1 1
+speechDecide	musicLMMode=disable	speech decide 1 --model 1 1
+speechDecide	musicLMMode=use	speech decide 1 --model 1 1
+speechDecide	musicMIDINoteOffset=-12	speech decide 1 --model 1 1
+speechDecide	musicTask=lego	speech decide 1 --model 1 1
+speechDecide	musicTask=repaint	speech decide 1 --model 1 1
+speechDecide	musicTrainingKind=lokr	speech decide 1 --model 1 1
+speechDecide	renderProfile=quality	speech decide 1 --model 1 1
+speechDecide	responseFormat=json_object	speech decide 1 --model 1 1
+speechDecide	responseFormat=text	speech decide 1 --model 1 1
+speechDecide	thinkingMode=automatic	speech decide 1 --model 1 1
+speechDecide	thinkingMode=hide	speech decide 1 --model 1 1
+speechDecide	thinkingMode=show	speech decide 1 --model 1 1
+speechDecide	videoOutputMode=audio-video	speech decide 1 --model 1 1
+speechDecide	videoOutputMode=video-only	speech decide 1 --model 1 1
+speechDecide	videoQuality=draft	speech decide 1 --model 1 1
+speechDecide	videoQuality=final	speech decide 1 --model 1 1
+speechDecide	voiceMode=clone	speech decide 1 --model 1 1
+speechDiarize	default	speech diarize '' --model speech-diarization-sortformer-4spk-v2.1 --format json --output ~/Documents/mere.run/Audio/diarize-speakers-<stamp>.json --threshold 0.5 --min-duration 0.25 --merge-gap 0.25 --quiet
 speechDiarize	maximal	speech diarize 1 --model 1 --format 1 --output 1 --threshold 1 --min-duration 0.75 --merge-gap 0.75 --latency 1 --quiet 1
 speechDiarize	maximal-booleans-off	speech diarize 1 --model 1 --format 1 --output 1 --threshold 1 --min-duration 0.75 --merge-gap 0.75 --latency 1 1
 speechDiarize	modelRoot=video-minimax-h3-ref2va	speech diarize 1 --model 1 --format 1 --output 1 --threshold 1 --min-duration 0.75 --merge-gap 0.75 --latency 1 --quiet 1
@@ -2308,50 +2484,94 @@ speechProfileList	videoOutputMode=video-only	speech profile list 1
 speechProfileList	videoQuality=draft	speech profile list 1
 speechProfileList	videoQuality=final	speech profile list 1
 speechProfileList	voiceMode=clone	speech profile list 1
-speechSynthesize	default	speech synthesize 'Hello from mere.run.' --output ~/Music/mere.run/Voice/synthesize-<stamp>.wav --model speech-tts-qwen3-nano --voice 'A calm female voice with clear pronunciation'
-speechSynthesize	maximal	speech synthesize 1 --output 1 --model 1 --speaker 1 --voice 1 --language 1 --temperature 1.2 --seed 1 --cfg-scale 0.5 --stream --stream-chunk-tokens 26 --quiet 1
-speechSynthesize	maximal-booleans-off	speech synthesize 1 --output 1 --model 1 --speaker 1 --voice 1 --language 1 --temperature 1.2 --seed 1 --cfg-scale 0.5 1
-speechSynthesize	modelRoot=video-minimax-h3-ref2va	speech synthesize 1 --output 1 --model 1 --speaker 1 --voice 1 --language 1 --temperature 1.2 --seed 1 --cfg-scale 0.5 --stream --stream-chunk-tokens 26 --quiet 1
-speechSynthesize	modelRoot=video-wan22-ti2v-5b-mlx	speech synthesize 1 --output 1 --model 1 --speaker 1 --voice 1 --language 1 --temperature 1.2 --seed 1 --cfg-scale 0.5 --stream --stream-chunk-tokens 26 --quiet 1
-speechSynthesize	musicLMMode=disable	speech synthesize 1 --output 1 --model 1 --speaker 1 --voice 1 --language 1 --temperature 1.2 --seed 1 --cfg-scale 0.5 --stream --stream-chunk-tokens 26 --quiet 1
-speechSynthesize	musicLMMode=use	speech synthesize 1 --output 1 --model 1 --speaker 1 --voice 1 --language 1 --temperature 1.2 --seed 1 --cfg-scale 0.5 --stream --stream-chunk-tokens 26 --quiet 1
-speechSynthesize	musicMIDINoteOffset=-12	speech synthesize 1 --output 1 --model 1 --speaker 1 --voice 1 --language 1 --temperature 1.2 --seed 1 --cfg-scale 0.5 --stream --stream-chunk-tokens 26 --quiet 1
-speechSynthesize	musicTask=lego	speech synthesize 1 --output 1 --model 1 --speaker 1 --voice 1 --language 1 --temperature 1.2 --seed 1 --cfg-scale 0.5 --stream --stream-chunk-tokens 26 --quiet 1
-speechSynthesize	musicTask=repaint	speech synthesize 1 --output 1 --model 1 --speaker 1 --voice 1 --language 1 --temperature 1.2 --seed 1 --cfg-scale 0.5 --stream --stream-chunk-tokens 26 --quiet 1
-speechSynthesize	musicTrainingKind=lokr	speech synthesize 1 --output 1 --model 1 --speaker 1 --voice 1 --language 1 --temperature 1.2 --seed 1 --cfg-scale 0.5 --stream --stream-chunk-tokens 26 --quiet 1
-speechSynthesize	renderProfile=quality	speech synthesize 1 --output 1 --model 1 --speaker 1 --voice 1 --language 1 --temperature 1.2 --seed 1 --cfg-scale 0.5 --stream --stream-chunk-tokens 26 --quiet 1
-speechSynthesize	responseFormat=json_object	speech synthesize 1 --output 1 --model 1 --speaker 1 --voice 1 --language 1 --temperature 1.2 --seed 1 --cfg-scale 0.5 --stream --stream-chunk-tokens 26 --quiet 1
-speechSynthesize	responseFormat=text	speech synthesize 1 --output 1 --model 1 --speaker 1 --voice 1 --language 1 --temperature 1.2 --seed 1 --cfg-scale 0.5 --stream --stream-chunk-tokens 26 --quiet 1
-speechSynthesize	thinkingMode=automatic	speech synthesize 1 --output 1 --model 1 --speaker 1 --voice 1 --language 1 --temperature 1.2 --seed 1 --cfg-scale 0.5 --stream --stream-chunk-tokens 26 --quiet 1
-speechSynthesize	thinkingMode=hide	speech synthesize 1 --output 1 --model 1 --speaker 1 --voice 1 --language 1 --temperature 1.2 --seed 1 --cfg-scale 0.5 --stream --stream-chunk-tokens 26 --quiet 1
-speechSynthesize	thinkingMode=show	speech synthesize 1 --output 1 --model 1 --speaker 1 --voice 1 --language 1 --temperature 1.2 --seed 1 --cfg-scale 0.5 --stream --stream-chunk-tokens 26 --quiet 1
-speechSynthesize	videoOutputMode=audio-video	speech synthesize 1 --output 1 --model 1 --speaker 1 --voice 1 --language 1 --temperature 1.2 --seed 1 --cfg-scale 0.5 --stream --stream-chunk-tokens 26 --quiet 1
-speechSynthesize	videoOutputMode=video-only	speech synthesize 1 --output 1 --model 1 --speaker 1 --voice 1 --language 1 --temperature 1.2 --seed 1 --cfg-scale 0.5 --stream --stream-chunk-tokens 26 --quiet 1
-speechSynthesize	videoQuality=draft	speech synthesize 1 --output 1 --model 1 --speaker 1 --voice 1 --language 1 --temperature 1.2 --seed 1 --cfg-scale 0.5 --stream --stream-chunk-tokens 26 --quiet 1
-speechSynthesize	videoQuality=final	speech synthesize 1 --output 1 --model 1 --speaker 1 --voice 1 --language 1 --temperature 1.2 --seed 1 --cfg-scale 0.5 --stream --stream-chunk-tokens 26 --quiet 1
-speechSynthesize	voiceMode=clone	speech synthesize 1 --output 1 --model 1 --mode clone --profile 1 --ref-audio 1 --ref-text 1 --save-profile 1 --language 1 --temperature 1.2 --seed 1 --cfg-scale 0.5 --stream --stream-chunk-tokens 26 --quiet 1
+speechRealtime	default	speech realtime --model speech-fish-realtime1-mini-atd
+speechRealtime	maximal	speech realtime --model 1 --input 1 1
+speechRealtime	maximal-booleans-off	speech realtime --model 1 --input 1 1
+speechRealtime	modelRoot=video-minimax-h3-ref2va	speech realtime --model 1 --input 1 1
+speechRealtime	modelRoot=video-wan22-ti2v-5b-mlx	speech realtime --model 1 --input 1 1
+speechRealtime	musicLMMode=disable	speech realtime --model 1 --input 1 1
+speechRealtime	musicLMMode=use	speech realtime --model 1 --input 1 1
+speechRealtime	musicMIDINoteOffset=-12	speech realtime --model 1 --input 1 1
+speechRealtime	musicTask=lego	speech realtime --model 1 --input 1 1
+speechRealtime	musicTask=repaint	speech realtime --model 1 --input 1 1
+speechRealtime	musicTrainingKind=lokr	speech realtime --model 1 --input 1 1
+speechRealtime	renderProfile=quality	speech realtime --model 1 --input 1 1
+speechRealtime	responseFormat=json_object	speech realtime --model 1 --input 1 1
+speechRealtime	responseFormat=text	speech realtime --model 1 --input 1 1
+speechRealtime	thinkingMode=automatic	speech realtime --model 1 --input 1 1
+speechRealtime	thinkingMode=hide	speech realtime --model 1 --input 1 1
+speechRealtime	thinkingMode=show	speech realtime --model 1 --input 1 1
+speechRealtime	videoOutputMode=audio-video	speech realtime --model 1 --input 1 1
+speechRealtime	videoOutputMode=video-only	speech realtime --model 1 --input 1 1
+speechRealtime	videoQuality=draft	speech realtime --model 1 --input 1 1
+speechRealtime	videoQuality=final	speech realtime --model 1 --input 1 1
+speechRealtime	voiceMode=clone	speech realtime --model 1 --input 1 1
+speechRoute	default	speech route ''
+speechRoute	maximal	speech route 1 1
+speechRoute	maximal-booleans-off	speech route 1 1
+speechRoute	modelRoot=video-minimax-h3-ref2va	speech route 1 1
+speechRoute	modelRoot=video-wan22-ti2v-5b-mlx	speech route 1 1
+speechRoute	musicLMMode=disable	speech route 1 1
+speechRoute	musicLMMode=use	speech route 1 1
+speechRoute	musicMIDINoteOffset=-12	speech route 1 1
+speechRoute	musicTask=lego	speech route 1 1
+speechRoute	musicTask=repaint	speech route 1 1
+speechRoute	musicTrainingKind=lokr	speech route 1 1
+speechRoute	renderProfile=quality	speech route 1 1
+speechRoute	responseFormat=json_object	speech route 1 1
+speechRoute	responseFormat=text	speech route 1 1
+speechRoute	thinkingMode=automatic	speech route 1 1
+speechRoute	thinkingMode=hide	speech route 1 1
+speechRoute	thinkingMode=show	speech route 1 1
+speechRoute	videoOutputMode=audio-video	speech route 1 1
+speechRoute	videoOutputMode=video-only	speech route 1 1
+speechRoute	videoQuality=draft	speech route 1 1
+speechRoute	videoQuality=final	speech route 1 1
+speechRoute	voiceMode=clone	speech route 1 1
+speechSynthesize	default	speech synthesize 'Hello from mere.run.' --output ~/Music/mere.run/Voice/synthesize-<stamp>.wav --model speech-tts-qwen3-1.7b-voicedesign --voice 'A calm female voice with clear pronunciation'
+speechSynthesize	maximal	speech synthesize 1 --output 1 --model 1 --speaker 1 --voice 1 --language 1 --temperature 1.2 --seed 1 --max-new-tokens 1 --cfg-scale 0.5 --stream --stream-chunk-tokens 26 --quiet 1
+speechSynthesize	maximal-booleans-off	speech synthesize 1 --output 1 --model 1 --speaker 1 --voice 1 --language 1 --temperature 1.2 --seed 1 --max-new-tokens 1 --cfg-scale 0.5 1
+speechSynthesize	modelRoot=video-minimax-h3-ref2va	speech synthesize 1 --output 1 --model 1 --speaker 1 --voice 1 --language 1 --temperature 1.2 --seed 1 --max-new-tokens 1 --cfg-scale 0.5 --stream --stream-chunk-tokens 26 --quiet 1
+speechSynthesize	modelRoot=video-wan22-ti2v-5b-mlx	speech synthesize 1 --output 1 --model 1 --speaker 1 --voice 1 --language 1 --temperature 1.2 --seed 1 --max-new-tokens 1 --cfg-scale 0.5 --stream --stream-chunk-tokens 26 --quiet 1
+speechSynthesize	musicLMMode=disable	speech synthesize 1 --output 1 --model 1 --speaker 1 --voice 1 --language 1 --temperature 1.2 --seed 1 --max-new-tokens 1 --cfg-scale 0.5 --stream --stream-chunk-tokens 26 --quiet 1
+speechSynthesize	musicLMMode=use	speech synthesize 1 --output 1 --model 1 --speaker 1 --voice 1 --language 1 --temperature 1.2 --seed 1 --max-new-tokens 1 --cfg-scale 0.5 --stream --stream-chunk-tokens 26 --quiet 1
+speechSynthesize	musicMIDINoteOffset=-12	speech synthesize 1 --output 1 --model 1 --speaker 1 --voice 1 --language 1 --temperature 1.2 --seed 1 --max-new-tokens 1 --cfg-scale 0.5 --stream --stream-chunk-tokens 26 --quiet 1
+speechSynthesize	musicTask=lego	speech synthesize 1 --output 1 --model 1 --speaker 1 --voice 1 --language 1 --temperature 1.2 --seed 1 --max-new-tokens 1 --cfg-scale 0.5 --stream --stream-chunk-tokens 26 --quiet 1
+speechSynthesize	musicTask=repaint	speech synthesize 1 --output 1 --model 1 --speaker 1 --voice 1 --language 1 --temperature 1.2 --seed 1 --max-new-tokens 1 --cfg-scale 0.5 --stream --stream-chunk-tokens 26 --quiet 1
+speechSynthesize	musicTrainingKind=lokr	speech synthesize 1 --output 1 --model 1 --speaker 1 --voice 1 --language 1 --temperature 1.2 --seed 1 --max-new-tokens 1 --cfg-scale 0.5 --stream --stream-chunk-tokens 26 --quiet 1
+speechSynthesize	renderProfile=quality	speech synthesize 1 --output 1 --model 1 --speaker 1 --voice 1 --language 1 --temperature 1.2 --seed 1 --max-new-tokens 1 --cfg-scale 0.5 --stream --stream-chunk-tokens 26 --quiet 1
+speechSynthesize	responseFormat=json_object	speech synthesize 1 --output 1 --model 1 --speaker 1 --voice 1 --language 1 --temperature 1.2 --seed 1 --max-new-tokens 1 --cfg-scale 0.5 --stream --stream-chunk-tokens 26 --quiet 1
+speechSynthesize	responseFormat=text	speech synthesize 1 --output 1 --model 1 --speaker 1 --voice 1 --language 1 --temperature 1.2 --seed 1 --max-new-tokens 1 --cfg-scale 0.5 --stream --stream-chunk-tokens 26 --quiet 1
+speechSynthesize	thinkingMode=automatic	speech synthesize 1 --output 1 --model 1 --speaker 1 --voice 1 --language 1 --temperature 1.2 --seed 1 --max-new-tokens 1 --cfg-scale 0.5 --stream --stream-chunk-tokens 26 --quiet 1
+speechSynthesize	thinkingMode=hide	speech synthesize 1 --output 1 --model 1 --speaker 1 --voice 1 --language 1 --temperature 1.2 --seed 1 --max-new-tokens 1 --cfg-scale 0.5 --stream --stream-chunk-tokens 26 --quiet 1
+speechSynthesize	thinkingMode=show	speech synthesize 1 --output 1 --model 1 --speaker 1 --voice 1 --language 1 --temperature 1.2 --seed 1 --max-new-tokens 1 --cfg-scale 0.5 --stream --stream-chunk-tokens 26 --quiet 1
+speechSynthesize	videoOutputMode=audio-video	speech synthesize 1 --output 1 --model 1 --speaker 1 --voice 1 --language 1 --temperature 1.2 --seed 1 --max-new-tokens 1 --cfg-scale 0.5 --stream --stream-chunk-tokens 26 --quiet 1
+speechSynthesize	videoOutputMode=video-only	speech synthesize 1 --output 1 --model 1 --speaker 1 --voice 1 --language 1 --temperature 1.2 --seed 1 --max-new-tokens 1 --cfg-scale 0.5 --stream --stream-chunk-tokens 26 --quiet 1
+speechSynthesize	videoQuality=draft	speech synthesize 1 --output 1 --model 1 --speaker 1 --voice 1 --language 1 --temperature 1.2 --seed 1 --max-new-tokens 1 --cfg-scale 0.5 --stream --stream-chunk-tokens 26 --quiet 1
+speechSynthesize	videoQuality=final	speech synthesize 1 --output 1 --model 1 --speaker 1 --voice 1 --language 1 --temperature 1.2 --seed 1 --max-new-tokens 1 --cfg-scale 0.5 --stream --stream-chunk-tokens 26 --quiet 1
+speechSynthesize	voiceMode=clone	speech synthesize 1 --output 1 --model 1 --mode clone --profile 1 --ref-audio 1 --ref-text 1 --save-profile 1 --language 1 --temperature 1.2 --seed 1 --max-new-tokens 1 --cfg-scale 0.5 --stream --stream-chunk-tokens 26 --quiet 1
 speechTranscribe	default	speech transcribe '' --output ~/Documents/mere.run/Audio/transcribe-<stamp>.txt --backend auto --task transcribe
-speechTranscribe	maximal	speech transcribe 1 --output 1 --model 1 --backend 1 --task 1 --max-tokens 449 --language 1 --provider 1 --beam-size 1 --keyword 1 --instruction 1 --draft-model 1 --sov-packed-weights 1 --stream --stream-chunk-ms 201 --stream-decode-ms 2001 --input-format 1 --sample-rate 16001 --jsonl --quiet 1
-speechTranscribe	maximal-booleans-off	speech transcribe 1 --output 1 --model 1 --backend 1 --task 1 --max-tokens 449 --language 1 --provider 1 --beam-size 1 --keyword 1 --instruction 1 --draft-model 1 --sov-packed-weights 1 --input-format 1 --sample-rate 16001 --no-timestamps 1
-speechTranscribe	modelRoot=video-minimax-h3-ref2va	speech transcribe 1 --output 1 --model 1 --backend 1 --task 1 --max-tokens 449 --language 1 --provider 1 --beam-size 1 --keyword 1 --instruction 1 --draft-model 1 --sov-packed-weights 1 --stream --stream-chunk-ms 201 --stream-decode-ms 2001 --input-format 1 --sample-rate 16001 --jsonl --quiet 1
-speechTranscribe	modelRoot=video-wan22-ti2v-5b-mlx	speech transcribe 1 --output 1 --model 1 --backend 1 --task 1 --max-tokens 449 --language 1 --provider 1 --beam-size 1 --keyword 1 --instruction 1 --draft-model 1 --sov-packed-weights 1 --stream --stream-chunk-ms 201 --stream-decode-ms 2001 --input-format 1 --sample-rate 16001 --jsonl --quiet 1
-speechTranscribe	musicLMMode=disable	speech transcribe 1 --output 1 --model 1 --backend 1 --task 1 --max-tokens 449 --language 1 --provider 1 --beam-size 1 --keyword 1 --instruction 1 --draft-model 1 --sov-packed-weights 1 --stream --stream-chunk-ms 201 --stream-decode-ms 2001 --input-format 1 --sample-rate 16001 --jsonl --quiet 1
-speechTranscribe	musicLMMode=use	speech transcribe 1 --output 1 --model 1 --backend 1 --task 1 --max-tokens 449 --language 1 --provider 1 --beam-size 1 --keyword 1 --instruction 1 --draft-model 1 --sov-packed-weights 1 --stream --stream-chunk-ms 201 --stream-decode-ms 2001 --input-format 1 --sample-rate 16001 --jsonl --quiet 1
-speechTranscribe	musicMIDINoteOffset=-12	speech transcribe 1 --output 1 --model 1 --backend 1 --task 1 --max-tokens 449 --language 1 --provider 1 --beam-size 1 --keyword 1 --instruction 1 --draft-model 1 --sov-packed-weights 1 --stream --stream-chunk-ms 201 --stream-decode-ms 2001 --input-format 1 --sample-rate 16001 --jsonl --quiet 1
-speechTranscribe	musicTask=lego	speech transcribe 1 --output 1 --model 1 --backend 1 --task 1 --max-tokens 449 --language 1 --provider 1 --beam-size 1 --keyword 1 --instruction 1 --draft-model 1 --sov-packed-weights 1 --stream --stream-chunk-ms 201 --stream-decode-ms 2001 --input-format 1 --sample-rate 16001 --jsonl --quiet 1
-speechTranscribe	musicTask=repaint	speech transcribe 1 --output 1 --model 1 --backend 1 --task 1 --max-tokens 449 --language 1 --provider 1 --beam-size 1 --keyword 1 --instruction 1 --draft-model 1 --sov-packed-weights 1 --stream --stream-chunk-ms 201 --stream-decode-ms 2001 --input-format 1 --sample-rate 16001 --jsonl --quiet 1
-speechTranscribe	musicTrainingKind=lokr	speech transcribe 1 --output 1 --model 1 --backend 1 --task 1 --max-tokens 449 --language 1 --provider 1 --beam-size 1 --keyword 1 --instruction 1 --draft-model 1 --sov-packed-weights 1 --stream --stream-chunk-ms 201 --stream-decode-ms 2001 --input-format 1 --sample-rate 16001 --jsonl --quiet 1
-speechTranscribe	renderProfile=quality	speech transcribe 1 --output 1 --model 1 --backend 1 --task 1 --max-tokens 449 --language 1 --provider 1 --beam-size 1 --keyword 1 --instruction 1 --draft-model 1 --sov-packed-weights 1 --stream --stream-chunk-ms 201 --stream-decode-ms 2001 --input-format 1 --sample-rate 16001 --jsonl --quiet 1
-speechTranscribe	responseFormat=json_object	speech transcribe 1 --output 1 --model 1 --backend 1 --task 1 --max-tokens 449 --language 1 --provider 1 --beam-size 1 --keyword 1 --instruction 1 --draft-model 1 --sov-packed-weights 1 --stream --stream-chunk-ms 201 --stream-decode-ms 2001 --input-format 1 --sample-rate 16001 --jsonl --quiet 1
-speechTranscribe	responseFormat=text	speech transcribe 1 --output 1 --model 1 --backend 1 --task 1 --max-tokens 449 --language 1 --provider 1 --beam-size 1 --keyword 1 --instruction 1 --draft-model 1 --sov-packed-weights 1 --stream --stream-chunk-ms 201 --stream-decode-ms 2001 --input-format 1 --sample-rate 16001 --jsonl --quiet 1
-speechTranscribe	thinkingMode=automatic	speech transcribe 1 --output 1 --model 1 --backend 1 --task 1 --max-tokens 449 --language 1 --provider 1 --beam-size 1 --keyword 1 --instruction 1 --draft-model 1 --sov-packed-weights 1 --stream --stream-chunk-ms 201 --stream-decode-ms 2001 --input-format 1 --sample-rate 16001 --jsonl --quiet 1
-speechTranscribe	thinkingMode=hide	speech transcribe 1 --output 1 --model 1 --backend 1 --task 1 --max-tokens 449 --language 1 --provider 1 --beam-size 1 --keyword 1 --instruction 1 --draft-model 1 --sov-packed-weights 1 --stream --stream-chunk-ms 201 --stream-decode-ms 2001 --input-format 1 --sample-rate 16001 --jsonl --quiet 1
-speechTranscribe	thinkingMode=show	speech transcribe 1 --output 1 --model 1 --backend 1 --task 1 --max-tokens 449 --language 1 --provider 1 --beam-size 1 --keyword 1 --instruction 1 --draft-model 1 --sov-packed-weights 1 --stream --stream-chunk-ms 201 --stream-decode-ms 2001 --input-format 1 --sample-rate 16001 --jsonl --quiet 1
-speechTranscribe	videoOutputMode=audio-video	speech transcribe 1 --output 1 --model 1 --backend 1 --task 1 --max-tokens 449 --language 1 --provider 1 --beam-size 1 --keyword 1 --instruction 1 --draft-model 1 --sov-packed-weights 1 --stream --stream-chunk-ms 201 --stream-decode-ms 2001 --input-format 1 --sample-rate 16001 --jsonl --quiet 1
-speechTranscribe	videoOutputMode=video-only	speech transcribe 1 --output 1 --model 1 --backend 1 --task 1 --max-tokens 449 --language 1 --provider 1 --beam-size 1 --keyword 1 --instruction 1 --draft-model 1 --sov-packed-weights 1 --stream --stream-chunk-ms 201 --stream-decode-ms 2001 --input-format 1 --sample-rate 16001 --jsonl --quiet 1
-speechTranscribe	videoQuality=draft	speech transcribe 1 --output 1 --model 1 --backend 1 --task 1 --max-tokens 449 --language 1 --provider 1 --beam-size 1 --keyword 1 --instruction 1 --draft-model 1 --sov-packed-weights 1 --stream --stream-chunk-ms 201 --stream-decode-ms 2001 --input-format 1 --sample-rate 16001 --jsonl --quiet 1
-speechTranscribe	videoQuality=final	speech transcribe 1 --output 1 --model 1 --backend 1 --task 1 --max-tokens 449 --language 1 --provider 1 --beam-size 1 --keyword 1 --instruction 1 --draft-model 1 --sov-packed-weights 1 --stream --stream-chunk-ms 201 --stream-decode-ms 2001 --input-format 1 --sample-rate 16001 --jsonl --quiet 1
-speechTranscribe	voiceMode=clone	speech transcribe 1 --output 1 --model 1 --backend 1 --task 1 --max-tokens 449 --language 1 --provider 1 --beam-size 1 --keyword 1 --instruction 1 --draft-model 1 --sov-packed-weights 1 --stream --stream-chunk-ms 201 --stream-decode-ms 2001 --input-format 1 --sample-rate 16001 --jsonl --quiet 1
+speechTranscribe	maximal	speech transcribe 1 --output 1 --model 1 --backend 1 --task 1 --max-tokens 449 --language 1 --provider 1 --beam-size 1 --keyword 1 --instruction 1 --draft-model 1 --sov-packed-weights 1 --cohere-mode 1 --stream --stream-chunk-ms 201 --stream-decode-ms 2001 --input-format 1 --sample-rate 16001 --jsonl --quiet 1
+speechTranscribe	maximal-booleans-off	speech transcribe 1 --output 1 --model 1 --backend 1 --task 1 --max-tokens 449 --language 1 --provider 1 --beam-size 1 --keyword 1 --instruction 1 --draft-model 1 --sov-packed-weights 1 --cohere-mode 1 --input-format 1 --sample-rate 16001 --no-timestamps 1
+speechTranscribe	modelRoot=video-minimax-h3-ref2va	speech transcribe 1 --output 1 --model 1 --backend 1 --task 1 --max-tokens 449 --language 1 --provider 1 --beam-size 1 --keyword 1 --instruction 1 --draft-model 1 --sov-packed-weights 1 --cohere-mode 1 --stream --stream-chunk-ms 201 --stream-decode-ms 2001 --input-format 1 --sample-rate 16001 --jsonl --quiet 1
+speechTranscribe	modelRoot=video-wan22-ti2v-5b-mlx	speech transcribe 1 --output 1 --model 1 --backend 1 --task 1 --max-tokens 449 --language 1 --provider 1 --beam-size 1 --keyword 1 --instruction 1 --draft-model 1 --sov-packed-weights 1 --cohere-mode 1 --stream --stream-chunk-ms 201 --stream-decode-ms 2001 --input-format 1 --sample-rate 16001 --jsonl --quiet 1
+speechTranscribe	musicLMMode=disable	speech transcribe 1 --output 1 --model 1 --backend 1 --task 1 --max-tokens 449 --language 1 --provider 1 --beam-size 1 --keyword 1 --instruction 1 --draft-model 1 --sov-packed-weights 1 --cohere-mode 1 --stream --stream-chunk-ms 201 --stream-decode-ms 2001 --input-format 1 --sample-rate 16001 --jsonl --quiet 1
+speechTranscribe	musicLMMode=use	speech transcribe 1 --output 1 --model 1 --backend 1 --task 1 --max-tokens 449 --language 1 --provider 1 --beam-size 1 --keyword 1 --instruction 1 --draft-model 1 --sov-packed-weights 1 --cohere-mode 1 --stream --stream-chunk-ms 201 --stream-decode-ms 2001 --input-format 1 --sample-rate 16001 --jsonl --quiet 1
+speechTranscribe	musicMIDINoteOffset=-12	speech transcribe 1 --output 1 --model 1 --backend 1 --task 1 --max-tokens 449 --language 1 --provider 1 --beam-size 1 --keyword 1 --instruction 1 --draft-model 1 --sov-packed-weights 1 --cohere-mode 1 --stream --stream-chunk-ms 201 --stream-decode-ms 2001 --input-format 1 --sample-rate 16001 --jsonl --quiet 1
+speechTranscribe	musicTask=lego	speech transcribe 1 --output 1 --model 1 --backend 1 --task 1 --max-tokens 449 --language 1 --provider 1 --beam-size 1 --keyword 1 --instruction 1 --draft-model 1 --sov-packed-weights 1 --cohere-mode 1 --stream --stream-chunk-ms 201 --stream-decode-ms 2001 --input-format 1 --sample-rate 16001 --jsonl --quiet 1
+speechTranscribe	musicTask=repaint	speech transcribe 1 --output 1 --model 1 --backend 1 --task 1 --max-tokens 449 --language 1 --provider 1 --beam-size 1 --keyword 1 --instruction 1 --draft-model 1 --sov-packed-weights 1 --cohere-mode 1 --stream --stream-chunk-ms 201 --stream-decode-ms 2001 --input-format 1 --sample-rate 16001 --jsonl --quiet 1
+speechTranscribe	musicTrainingKind=lokr	speech transcribe 1 --output 1 --model 1 --backend 1 --task 1 --max-tokens 449 --language 1 --provider 1 --beam-size 1 --keyword 1 --instruction 1 --draft-model 1 --sov-packed-weights 1 --cohere-mode 1 --stream --stream-chunk-ms 201 --stream-decode-ms 2001 --input-format 1 --sample-rate 16001 --jsonl --quiet 1
+speechTranscribe	renderProfile=quality	speech transcribe 1 --output 1 --model 1 --backend 1 --task 1 --max-tokens 449 --language 1 --provider 1 --beam-size 1 --keyword 1 --instruction 1 --draft-model 1 --sov-packed-weights 1 --cohere-mode 1 --stream --stream-chunk-ms 201 --stream-decode-ms 2001 --input-format 1 --sample-rate 16001 --jsonl --quiet 1
+speechTranscribe	responseFormat=json_object	speech transcribe 1 --output 1 --model 1 --backend 1 --task 1 --max-tokens 449 --language 1 --provider 1 --beam-size 1 --keyword 1 --instruction 1 --draft-model 1 --sov-packed-weights 1 --cohere-mode 1 --stream --stream-chunk-ms 201 --stream-decode-ms 2001 --input-format 1 --sample-rate 16001 --jsonl --quiet 1
+speechTranscribe	responseFormat=text	speech transcribe 1 --output 1 --model 1 --backend 1 --task 1 --max-tokens 449 --language 1 --provider 1 --beam-size 1 --keyword 1 --instruction 1 --draft-model 1 --sov-packed-weights 1 --cohere-mode 1 --stream --stream-chunk-ms 201 --stream-decode-ms 2001 --input-format 1 --sample-rate 16001 --jsonl --quiet 1
+speechTranscribe	thinkingMode=automatic	speech transcribe 1 --output 1 --model 1 --backend 1 --task 1 --max-tokens 449 --language 1 --provider 1 --beam-size 1 --keyword 1 --instruction 1 --draft-model 1 --sov-packed-weights 1 --cohere-mode 1 --stream --stream-chunk-ms 201 --stream-decode-ms 2001 --input-format 1 --sample-rate 16001 --jsonl --quiet 1
+speechTranscribe	thinkingMode=hide	speech transcribe 1 --output 1 --model 1 --backend 1 --task 1 --max-tokens 449 --language 1 --provider 1 --beam-size 1 --keyword 1 --instruction 1 --draft-model 1 --sov-packed-weights 1 --cohere-mode 1 --stream --stream-chunk-ms 201 --stream-decode-ms 2001 --input-format 1 --sample-rate 16001 --jsonl --quiet 1
+speechTranscribe	thinkingMode=show	speech transcribe 1 --output 1 --model 1 --backend 1 --task 1 --max-tokens 449 --language 1 --provider 1 --beam-size 1 --keyword 1 --instruction 1 --draft-model 1 --sov-packed-weights 1 --cohere-mode 1 --stream --stream-chunk-ms 201 --stream-decode-ms 2001 --input-format 1 --sample-rate 16001 --jsonl --quiet 1
+speechTranscribe	videoOutputMode=audio-video	speech transcribe 1 --output 1 --model 1 --backend 1 --task 1 --max-tokens 449 --language 1 --provider 1 --beam-size 1 --keyword 1 --instruction 1 --draft-model 1 --sov-packed-weights 1 --cohere-mode 1 --stream --stream-chunk-ms 201 --stream-decode-ms 2001 --input-format 1 --sample-rate 16001 --jsonl --quiet 1
+speechTranscribe	videoOutputMode=video-only	speech transcribe 1 --output 1 --model 1 --backend 1 --task 1 --max-tokens 449 --language 1 --provider 1 --beam-size 1 --keyword 1 --instruction 1 --draft-model 1 --sov-packed-weights 1 --cohere-mode 1 --stream --stream-chunk-ms 201 --stream-decode-ms 2001 --input-format 1 --sample-rate 16001 --jsonl --quiet 1
+speechTranscribe	videoQuality=draft	speech transcribe 1 --output 1 --model 1 --backend 1 --task 1 --max-tokens 449 --language 1 --provider 1 --beam-size 1 --keyword 1 --instruction 1 --draft-model 1 --sov-packed-weights 1 --cohere-mode 1 --stream --stream-chunk-ms 201 --stream-decode-ms 2001 --input-format 1 --sample-rate 16001 --jsonl --quiet 1
+speechTranscribe	videoQuality=final	speech transcribe 1 --output 1 --model 1 --backend 1 --task 1 --max-tokens 449 --language 1 --provider 1 --beam-size 1 --keyword 1 --instruction 1 --draft-model 1 --sov-packed-weights 1 --cohere-mode 1 --stream --stream-chunk-ms 201 --stream-decode-ms 2001 --input-format 1 --sample-rate 16001 --jsonl --quiet 1
+speechTranscribe	voiceMode=clone	speech transcribe 1 --output 1 --model 1 --backend 1 --task 1 --max-tokens 449 --language 1 --provider 1 --beam-size 1 --keyword 1 --instruction 1 --draft-model 1 --sov-packed-weights 1 --cohere-mode 1 --stream --stream-chunk-ms 201 --stream-decode-ms 2001 --input-format 1 --sample-rate 16001 --jsonl --quiet 1
 statusSnapshot	default	status --host 127.0.0.1 --port 8080 --timeout-seconds 1 --json
 statusSnapshot	maximal	status --host 1 --port 8081 --timeout-seconds 1.5 --json 1
 statusSnapshot	maximal-booleans-off	status --host 1 --port 8081 --timeout-seconds 1.5 1
@@ -2616,7 +2836,7 @@ videoDubIt	videoOutputMode=video-only	video dub-it 1 --reference-video 1 --ic-lo
 videoDubIt	videoQuality=draft	video dub-it 1 --reference-video 1 --ic-lora 1 --ic-lora-strength 1.5 --reference-strength 1.25 --width 769 --height 513 --output 1 --model 1 --model-root 1 --seed 1 --quiet 1
 videoDubIt	videoQuality=final	video dub-it 1 --reference-video 1 --ic-lora 1 --ic-lora-strength 1.5 --reference-strength 1.25 --width 769 --height 513 --output 1 --model 1 --model-root 1 --seed 1 --quiet 1
 videoDubIt	voiceMode=clone	video dub-it 1 --reference-video 1 --ic-lora 1 --ic-lora-strength 1.5 --reference-strength 1.25 --width 769 --height 513 --output 1 --model 1 --model-root 1 --seed 1 --quiet 1
-videoExportLatents	default	video export-latents 'a cinematic drone flythrough over snowy mountains' --output ~/Documents/mere.run/Video/export-video-latents-<stamp>.safetensors --model video-ltx-av --width 768 --height 512 --num-frames 65 --seed 42
+videoExportLatents	default	video export-latents 'a cinematic drone flythrough over snowy mountains' --output ~/Documents/mere.run/Video/export-video-latents-<stamp>.safetensors --model video-ltx2-distilled-bf16 --width 768 --height 512 --num-frames 65 --seed 42
 videoExportLatents	maximal	video export-latents 1 --output 1 --model 1 --width 769 --height 513 --num-frames 66 --seed 1 --quiet 1
 videoExportLatents	maximal-booleans-off	video export-latents 1 --output 1 --model 1 --width 769 --height 513 --num-frames 66 --seed 1 1
 videoExportLatents	modelRoot=video-minimax-h3-ref2va	video export-latents 1 --output 1 --model 1 --width 769 --height 513 --num-frames 66 --seed 1 --quiet 1
@@ -2638,28 +2858,28 @@ videoExportLatents	videoOutputMode=video-only	video export-latents 1 --output 1 
 videoExportLatents	videoQuality=draft	video export-latents 1 --output 1 --model 1 --width 769 --height 513 --num-frames 66 --seed 1 --quiet 1
 videoExportLatents	videoQuality=final	video export-latents 1 --output 1 --model 1 --width 769 --height 513 --num-frames 66 --seed 1 --quiet 1
 videoExportLatents	voiceMode=clone	video export-latents 1 --output 1 --model 1 --width 769 --height 513 --num-frames 66 --seed 1 --quiet 1
-videoGenerate	default	video generate 'a cinematic drone flythrough over snowy mountains' --output ~/Pictures/mere.run/Video/generate-video-<stamp>.mp4 --model video-ltx25-full-bf16 --quality final --output-mode video-only --width 768 --height 512 --num-frames 65 --fps 24
-videoGenerate	maximal	video generate 1 --output 1 --model 1 --model-root 1 --quality final --output-mode audio-video --width 769 --height 513 --duration 10.5 --fps 25 --seed 1 --negative-prompt 1 --enhance-prompt --lora 1 --steps 1 --guidance-scale 5.5 --shift 5.5 --h3-weight-mode 1 --h3-acceleration 1 --reference 1 --audio 1 --audio-start-time 0.5 --a2v-guidance-scale 3.5 --video-cfg-guidance-scale 3.5 --audio-cfg-guidance-scale 7.5 --v2a-guidance-scale 3.5 --a2v-steps 31 --audio-max-duration 0.5 --image 1 --image-strength 1.25 --end-image 1 --end-image-strength 1.5 --preflight --json --timings --timings-output 1 --quiet 1
-videoGenerate	maximal-booleans-off	video generate 1 --output 1 --model 1 --model-root 1 --quality final --output-mode audio-video --width 769 --height 513 --num-frames 66 --fps 25 --seed 1 --negative-prompt 1 --lora 1 --steps 1 --guidance-scale 5.5 --shift 5.5 --h3-weight-mode 1 --h3-acceleration 1 --reference 1 --audio 1 --audio-start-time 0.5 --a2v-guidance-scale 3.5 --video-cfg-guidance-scale 3.5 --audio-cfg-guidance-scale 7.5 --v2a-guidance-scale 3.5 --a2v-steps 31 --audio-max-duration 0.5 --image 1 --image-strength 1.25 --end-image 1 --end-image-strength 1.5 --timings-output 1 1
-videoGenerate	modelRoot=video-minimax-h3-ref2va	video generate 1 --output 1 --model 1 --model-root video-minimax-h3-ref2va --quality final --output-mode audio-video --width 769 --height 513 --duration 10.5 --fps 25 --seed 1 --negative-prompt 1 --enhance-prompt --lora 1 --steps 1 --guidance-scale 5.5 --shift 5.5 --h3-weight-mode 1 --h3-acceleration 1 --reference 1 --audio 1 --audio-start-time 0.5 --a2v-guidance-scale 3.5 --video-cfg-guidance-scale 3.5 --audio-cfg-guidance-scale 7.5 --v2a-guidance-scale 3.5 --a2v-steps 31 --audio-max-duration 0.5 --image 1 --image-strength 1.25 --end-image 1 --end-image-strength 1.5 --preflight --json --timings --timings-output 1 --quiet 1
-videoGenerate	modelRoot=video-wan22-ti2v-5b-mlx	video generate 1 --output 1 --model 1 --model-root video-wan22-ti2v-5b-mlx --width 769 --height 513 --duration 10.5 --fps 25 --seed 1 --negative-prompt 1 --steps 41 --guidance-scale 5.5 --shift 5.5 --image 1 --preflight --json --quiet 1
-videoGenerate	musicLMMode=disable	video generate 1 --output 1 --model 1 --model-root 1 --quality final --output-mode audio-video --width 769 --height 513 --duration 10.5 --fps 25 --seed 1 --negative-prompt 1 --enhance-prompt --lora 1 --steps 1 --guidance-scale 5.5 --shift 5.5 --h3-weight-mode 1 --h3-acceleration 1 --reference 1 --audio 1 --audio-start-time 0.5 --a2v-guidance-scale 3.5 --video-cfg-guidance-scale 3.5 --audio-cfg-guidance-scale 7.5 --v2a-guidance-scale 3.5 --a2v-steps 31 --audio-max-duration 0.5 --image 1 --image-strength 1.25 --end-image 1 --end-image-strength 1.5 --preflight --json --timings --timings-output 1 --quiet 1
-videoGenerate	musicLMMode=use	video generate 1 --output 1 --model 1 --model-root 1 --quality final --output-mode audio-video --width 769 --height 513 --duration 10.5 --fps 25 --seed 1 --negative-prompt 1 --enhance-prompt --lora 1 --steps 1 --guidance-scale 5.5 --shift 5.5 --h3-weight-mode 1 --h3-acceleration 1 --reference 1 --audio 1 --audio-start-time 0.5 --a2v-guidance-scale 3.5 --video-cfg-guidance-scale 3.5 --audio-cfg-guidance-scale 7.5 --v2a-guidance-scale 3.5 --a2v-steps 31 --audio-max-duration 0.5 --image 1 --image-strength 1.25 --end-image 1 --end-image-strength 1.5 --preflight --json --timings --timings-output 1 --quiet 1
-videoGenerate	musicMIDINoteOffset=-12	video generate 1 --output 1 --model 1 --model-root 1 --quality final --output-mode audio-video --width 769 --height 513 --duration 10.5 --fps 25 --seed 1 --negative-prompt 1 --enhance-prompt --lora 1 --steps 1 --guidance-scale 5.5 --shift 5.5 --h3-weight-mode 1 --h3-acceleration 1 --reference 1 --audio 1 --audio-start-time 0.5 --a2v-guidance-scale 3.5 --video-cfg-guidance-scale 3.5 --audio-cfg-guidance-scale 7.5 --v2a-guidance-scale 3.5 --a2v-steps 31 --audio-max-duration 0.5 --image 1 --image-strength 1.25 --end-image 1 --end-image-strength 1.5 --preflight --json --timings --timings-output 1 --quiet 1
-videoGenerate	musicTask=lego	video generate 1 --output 1 --model 1 --model-root 1 --quality final --output-mode audio-video --width 769 --height 513 --duration 10.5 --fps 25 --seed 1 --negative-prompt 1 --enhance-prompt --lora 1 --steps 1 --guidance-scale 5.5 --shift 5.5 --h3-weight-mode 1 --h3-acceleration 1 --reference 1 --audio 1 --audio-start-time 0.5 --a2v-guidance-scale 3.5 --video-cfg-guidance-scale 3.5 --audio-cfg-guidance-scale 7.5 --v2a-guidance-scale 3.5 --a2v-steps 31 --audio-max-duration 0.5 --image 1 --image-strength 1.25 --end-image 1 --end-image-strength 1.5 --preflight --json --timings --timings-output 1 --quiet 1
-videoGenerate	musicTask=repaint	video generate 1 --output 1 --model 1 --model-root 1 --quality final --output-mode audio-video --width 769 --height 513 --duration 10.5 --fps 25 --seed 1 --negative-prompt 1 --enhance-prompt --lora 1 --steps 1 --guidance-scale 5.5 --shift 5.5 --h3-weight-mode 1 --h3-acceleration 1 --reference 1 --audio 1 --audio-start-time 0.5 --a2v-guidance-scale 3.5 --video-cfg-guidance-scale 3.5 --audio-cfg-guidance-scale 7.5 --v2a-guidance-scale 3.5 --a2v-steps 31 --audio-max-duration 0.5 --image 1 --image-strength 1.25 --end-image 1 --end-image-strength 1.5 --preflight --json --timings --timings-output 1 --quiet 1
-videoGenerate	musicTrainingKind=lokr	video generate 1 --output 1 --model 1 --model-root 1 --quality final --output-mode audio-video --width 769 --height 513 --duration 10.5 --fps 25 --seed 1 --negative-prompt 1 --enhance-prompt --lora 1 --steps 1 --guidance-scale 5.5 --shift 5.5 --h3-weight-mode 1 --h3-acceleration 1 --reference 1 --audio 1 --audio-start-time 0.5 --a2v-guidance-scale 3.5 --video-cfg-guidance-scale 3.5 --audio-cfg-guidance-scale 7.5 --v2a-guidance-scale 3.5 --a2v-steps 31 --audio-max-duration 0.5 --image 1 --image-strength 1.25 --end-image 1 --end-image-strength 1.5 --preflight --json --timings --timings-output 1 --quiet 1
-videoGenerate	renderProfile=quality	video generate 1 --output 1 --model 1 --model-root 1 --quality final --output-mode audio-video --width 769 --height 513 --duration 10.5 --fps 25 --seed 1 --negative-prompt 1 --enhance-prompt --lora 1 --steps 1 --guidance-scale 5.5 --shift 5.5 --h3-weight-mode 1 --h3-acceleration 1 --reference 1 --audio 1 --audio-start-time 0.5 --a2v-guidance-scale 3.5 --video-cfg-guidance-scale 3.5 --audio-cfg-guidance-scale 7.5 --v2a-guidance-scale 3.5 --a2v-steps 31 --audio-max-duration 0.5 --image 1 --image-strength 1.25 --end-image 1 --end-image-strength 1.5 --preflight --json --timings --timings-output 1 --quiet 1
-videoGenerate	responseFormat=json_object	video generate 1 --output 1 --model 1 --model-root 1 --quality final --output-mode audio-video --width 769 --height 513 --duration 10.5 --fps 25 --seed 1 --negative-prompt 1 --enhance-prompt --lora 1 --steps 1 --guidance-scale 5.5 --shift 5.5 --h3-weight-mode 1 --h3-acceleration 1 --reference 1 --audio 1 --audio-start-time 0.5 --a2v-guidance-scale 3.5 --video-cfg-guidance-scale 3.5 --audio-cfg-guidance-scale 7.5 --v2a-guidance-scale 3.5 --a2v-steps 31 --audio-max-duration 0.5 --image 1 --image-strength 1.25 --end-image 1 --end-image-strength 1.5 --preflight --json --timings --timings-output 1 --quiet 1
-videoGenerate	responseFormat=text	video generate 1 --output 1 --model 1 --model-root 1 --quality final --output-mode audio-video --width 769 --height 513 --duration 10.5 --fps 25 --seed 1 --negative-prompt 1 --enhance-prompt --lora 1 --steps 1 --guidance-scale 5.5 --shift 5.5 --h3-weight-mode 1 --h3-acceleration 1 --reference 1 --audio 1 --audio-start-time 0.5 --a2v-guidance-scale 3.5 --video-cfg-guidance-scale 3.5 --audio-cfg-guidance-scale 7.5 --v2a-guidance-scale 3.5 --a2v-steps 31 --audio-max-duration 0.5 --image 1 --image-strength 1.25 --end-image 1 --end-image-strength 1.5 --preflight --json --timings --timings-output 1 --quiet 1
-videoGenerate	thinkingMode=automatic	video generate 1 --output 1 --model 1 --model-root 1 --quality final --output-mode audio-video --width 769 --height 513 --duration 10.5 --fps 25 --seed 1 --negative-prompt 1 --enhance-prompt --lora 1 --steps 1 --guidance-scale 5.5 --shift 5.5 --h3-weight-mode 1 --h3-acceleration 1 --reference 1 --audio 1 --audio-start-time 0.5 --a2v-guidance-scale 3.5 --video-cfg-guidance-scale 3.5 --audio-cfg-guidance-scale 7.5 --v2a-guidance-scale 3.5 --a2v-steps 31 --audio-max-duration 0.5 --image 1 --image-strength 1.25 --end-image 1 --end-image-strength 1.5 --preflight --json --timings --timings-output 1 --quiet 1
-videoGenerate	thinkingMode=hide	video generate 1 --output 1 --model 1 --model-root 1 --quality final --output-mode audio-video --width 769 --height 513 --duration 10.5 --fps 25 --seed 1 --negative-prompt 1 --enhance-prompt --lora 1 --steps 1 --guidance-scale 5.5 --shift 5.5 --h3-weight-mode 1 --h3-acceleration 1 --reference 1 --audio 1 --audio-start-time 0.5 --a2v-guidance-scale 3.5 --video-cfg-guidance-scale 3.5 --audio-cfg-guidance-scale 7.5 --v2a-guidance-scale 3.5 --a2v-steps 31 --audio-max-duration 0.5 --image 1 --image-strength 1.25 --end-image 1 --end-image-strength 1.5 --preflight --json --timings --timings-output 1 --quiet 1
-videoGenerate	thinkingMode=show	video generate 1 --output 1 --model 1 --model-root 1 --quality final --output-mode audio-video --width 769 --height 513 --duration 10.5 --fps 25 --seed 1 --negative-prompt 1 --enhance-prompt --lora 1 --steps 1 --guidance-scale 5.5 --shift 5.5 --h3-weight-mode 1 --h3-acceleration 1 --reference 1 --audio 1 --audio-start-time 0.5 --a2v-guidance-scale 3.5 --video-cfg-guidance-scale 3.5 --audio-cfg-guidance-scale 7.5 --v2a-guidance-scale 3.5 --a2v-steps 31 --audio-max-duration 0.5 --image 1 --image-strength 1.25 --end-image 1 --end-image-strength 1.5 --preflight --json --timings --timings-output 1 --quiet 1
-videoGenerate	videoOutputMode=audio-video	video generate 1 --output 1 --model 1 --model-root 1 --quality final --output-mode audio-video --width 769 --height 513 --duration 10.5 --fps 25 --seed 1 --negative-prompt 1 --enhance-prompt --lora 1 --steps 1 --guidance-scale 5.5 --shift 5.5 --h3-weight-mode 1 --h3-acceleration 1 --reference 1 --audio 1 --audio-start-time 0.5 --a2v-guidance-scale 3.5 --video-cfg-guidance-scale 3.5 --audio-cfg-guidance-scale 7.5 --v2a-guidance-scale 3.5 --a2v-steps 31 --audio-max-duration 0.5 --image 1 --image-strength 1.25 --end-image 1 --end-image-strength 1.5 --preflight --json --timings --timings-output 1 --quiet 1
-videoGenerate	videoOutputMode=video-only	video generate 1 --output 1 --model 1 --model-root 1 --quality final --output-mode audio-video --width 769 --height 513 --duration 10.5 --fps 25 --seed 1 --negative-prompt 1 --enhance-prompt --lora 1 --steps 1 --guidance-scale 5.5 --shift 5.5 --h3-weight-mode 1 --h3-acceleration 1 --reference 1 --audio 1 --audio-start-time 0.5 --a2v-guidance-scale 3.5 --video-cfg-guidance-scale 3.5 --audio-cfg-guidance-scale 7.5 --v2a-guidance-scale 3.5 --a2v-steps 31 --audio-max-duration 0.5 --image 1 --image-strength 1.25 --end-image 1 --end-image-strength 1.5 --preflight --json --timings --timings-output 1 --quiet 1
-videoGenerate	videoQuality=draft	video generate 1 --output 1 --model 1 --model-root 1 --quality final --output-mode audio-video --width 769 --height 513 --duration 10.5 --fps 25 --seed 1 --negative-prompt 1 --enhance-prompt --lora 1 --steps 1 --guidance-scale 5.5 --shift 5.5 --h3-weight-mode 1 --h3-acceleration 1 --reference 1 --audio 1 --audio-start-time 0.5 --a2v-guidance-scale 3.5 --video-cfg-guidance-scale 3.5 --audio-cfg-guidance-scale 7.5 --v2a-guidance-scale 3.5 --a2v-steps 31 --audio-max-duration 0.5 --image 1 --image-strength 1.25 --end-image 1 --end-image-strength 1.5 --preflight --json --timings --timings-output 1 --quiet 1
-videoGenerate	videoQuality=final	video generate 1 --output 1 --model 1 --model-root 1 --quality final --output-mode audio-video --width 769 --height 513 --duration 10.5 --fps 25 --seed 1 --negative-prompt 1 --enhance-prompt --lora 1 --steps 1 --guidance-scale 5.5 --shift 5.5 --h3-weight-mode 1 --h3-acceleration 1 --reference 1 --audio 1 --audio-start-time 0.5 --a2v-guidance-scale 3.5 --video-cfg-guidance-scale 3.5 --audio-cfg-guidance-scale 7.5 --v2a-guidance-scale 3.5 --a2v-steps 31 --audio-max-duration 0.5 --image 1 --image-strength 1.25 --end-image 1 --end-image-strength 1.5 --preflight --json --timings --timings-output 1 --quiet 1
-videoGenerate	voiceMode=clone	video generate 1 --output 1 --model 1 --model-root 1 --quality final --output-mode audio-video --width 769 --height 513 --duration 10.5 --fps 25 --seed 1 --negative-prompt 1 --enhance-prompt --lora 1 --steps 1 --guidance-scale 5.5 --shift 5.5 --h3-weight-mode 1 --h3-acceleration 1 --reference 1 --audio 1 --audio-start-time 0.5 --a2v-guidance-scale 3.5 --video-cfg-guidance-scale 3.5 --audio-cfg-guidance-scale 7.5 --v2a-guidance-scale 3.5 --a2v-steps 31 --audio-max-duration 0.5 --image 1 --image-strength 1.25 --end-image 1 --end-image-strength 1.5 --preflight --json --timings --timings-output 1 --quiet 1
+videoGenerate	default	video generate 'a cinematic drone flythrough over snowy mountains' --output ~/Pictures/mere.run/Video/generate-video-<stamp>.mp4 --model video-ltx25-full-bf16 --quality final --output-mode video-only --width 1536 --height 1024 --num-frames 65 --fps 24
+videoGenerate	maximal	video generate 1 --output 1 --model 1 --model-root 1 --quality final --output-mode audio-video --width 1537 --height 1025 --duration 10.5 --fps 25 --seed 1 --negative-prompt 1 --enhance-prompt --lora 1 --steps 1 --guidance-scale 5.5 --shift 5.5 --h3-weight-mode 1 --h3-acceleration 1 --reference 1 --audio 1 --audio-start-time 0.5 --a2v-guidance-scale 3.5 --video-cfg-guidance-scale 3.5 --audio-cfg-guidance-scale 7.5 --v2a-guidance-scale 3.5 --a2v-steps 31 --audio-max-duration 0.5 --image 1 --image-strength 1.25 --end-image 1 --end-image-strength 1.5 --preflight --json --timings --timings-output 1 --quiet 1
+videoGenerate	maximal-booleans-off	video generate 1 --output 1 --model 1 --model-root 1 --quality final --output-mode audio-video --width 1537 --height 1025 --num-frames 66 --fps 25 --seed 1 --negative-prompt 1 --lora 1 --steps 1 --guidance-scale 5.5 --shift 5.5 --h3-weight-mode 1 --h3-acceleration 1 --reference 1 --audio 1 --audio-start-time 0.5 --a2v-guidance-scale 3.5 --video-cfg-guidance-scale 3.5 --audio-cfg-guidance-scale 7.5 --v2a-guidance-scale 3.5 --a2v-steps 31 --audio-max-duration 0.5 --image 1 --image-strength 1.25 --end-image 1 --end-image-strength 1.5 --timings-output 1 1
+videoGenerate	modelRoot=video-minimax-h3-ref2va	video generate 1 --output 1 --model 1 --model-root video-minimax-h3-ref2va --quality final --output-mode audio-video --width 1537 --height 1025 --duration 10.5 --fps 25 --seed 1 --negative-prompt 1 --enhance-prompt --lora 1 --steps 1 --guidance-scale 5.5 --shift 5.5 --h3-weight-mode 1 --h3-acceleration 1 --reference 1 --audio 1 --audio-start-time 0.5 --a2v-guidance-scale 3.5 --video-cfg-guidance-scale 3.5 --audio-cfg-guidance-scale 7.5 --v2a-guidance-scale 3.5 --a2v-steps 31 --audio-max-duration 0.5 --image 1 --image-strength 1.25 --end-image 1 --end-image-strength 1.5 --preflight --json --timings --timings-output 1 --quiet 1
+videoGenerate	modelRoot=video-wan22-ti2v-5b-mlx	video generate 1 --output 1 --model 1 --model-root video-wan22-ti2v-5b-mlx --width 1537 --height 1025 --duration 10.5 --fps 25 --seed 1 --negative-prompt 1 --steps 41 --guidance-scale 5.5 --shift 5.5 --image 1 --preflight --json --quiet 1
+videoGenerate	musicLMMode=disable	video generate 1 --output 1 --model 1 --model-root 1 --quality final --output-mode audio-video --width 1537 --height 1025 --duration 10.5 --fps 25 --seed 1 --negative-prompt 1 --enhance-prompt --lora 1 --steps 1 --guidance-scale 5.5 --shift 5.5 --h3-weight-mode 1 --h3-acceleration 1 --reference 1 --audio 1 --audio-start-time 0.5 --a2v-guidance-scale 3.5 --video-cfg-guidance-scale 3.5 --audio-cfg-guidance-scale 7.5 --v2a-guidance-scale 3.5 --a2v-steps 31 --audio-max-duration 0.5 --image 1 --image-strength 1.25 --end-image 1 --end-image-strength 1.5 --preflight --json --timings --timings-output 1 --quiet 1
+videoGenerate	musicLMMode=use	video generate 1 --output 1 --model 1 --model-root 1 --quality final --output-mode audio-video --width 1537 --height 1025 --duration 10.5 --fps 25 --seed 1 --negative-prompt 1 --enhance-prompt --lora 1 --steps 1 --guidance-scale 5.5 --shift 5.5 --h3-weight-mode 1 --h3-acceleration 1 --reference 1 --audio 1 --audio-start-time 0.5 --a2v-guidance-scale 3.5 --video-cfg-guidance-scale 3.5 --audio-cfg-guidance-scale 7.5 --v2a-guidance-scale 3.5 --a2v-steps 31 --audio-max-duration 0.5 --image 1 --image-strength 1.25 --end-image 1 --end-image-strength 1.5 --preflight --json --timings --timings-output 1 --quiet 1
+videoGenerate	musicMIDINoteOffset=-12	video generate 1 --output 1 --model 1 --model-root 1 --quality final --output-mode audio-video --width 1537 --height 1025 --duration 10.5 --fps 25 --seed 1 --negative-prompt 1 --enhance-prompt --lora 1 --steps 1 --guidance-scale 5.5 --shift 5.5 --h3-weight-mode 1 --h3-acceleration 1 --reference 1 --audio 1 --audio-start-time 0.5 --a2v-guidance-scale 3.5 --video-cfg-guidance-scale 3.5 --audio-cfg-guidance-scale 7.5 --v2a-guidance-scale 3.5 --a2v-steps 31 --audio-max-duration 0.5 --image 1 --image-strength 1.25 --end-image 1 --end-image-strength 1.5 --preflight --json --timings --timings-output 1 --quiet 1
+videoGenerate	musicTask=lego	video generate 1 --output 1 --model 1 --model-root 1 --quality final --output-mode audio-video --width 1537 --height 1025 --duration 10.5 --fps 25 --seed 1 --negative-prompt 1 --enhance-prompt --lora 1 --steps 1 --guidance-scale 5.5 --shift 5.5 --h3-weight-mode 1 --h3-acceleration 1 --reference 1 --audio 1 --audio-start-time 0.5 --a2v-guidance-scale 3.5 --video-cfg-guidance-scale 3.5 --audio-cfg-guidance-scale 7.5 --v2a-guidance-scale 3.5 --a2v-steps 31 --audio-max-duration 0.5 --image 1 --image-strength 1.25 --end-image 1 --end-image-strength 1.5 --preflight --json --timings --timings-output 1 --quiet 1
+videoGenerate	musicTask=repaint	video generate 1 --output 1 --model 1 --model-root 1 --quality final --output-mode audio-video --width 1537 --height 1025 --duration 10.5 --fps 25 --seed 1 --negative-prompt 1 --enhance-prompt --lora 1 --steps 1 --guidance-scale 5.5 --shift 5.5 --h3-weight-mode 1 --h3-acceleration 1 --reference 1 --audio 1 --audio-start-time 0.5 --a2v-guidance-scale 3.5 --video-cfg-guidance-scale 3.5 --audio-cfg-guidance-scale 7.5 --v2a-guidance-scale 3.5 --a2v-steps 31 --audio-max-duration 0.5 --image 1 --image-strength 1.25 --end-image 1 --end-image-strength 1.5 --preflight --json --timings --timings-output 1 --quiet 1
+videoGenerate	musicTrainingKind=lokr	video generate 1 --output 1 --model 1 --model-root 1 --quality final --output-mode audio-video --width 1537 --height 1025 --duration 10.5 --fps 25 --seed 1 --negative-prompt 1 --enhance-prompt --lora 1 --steps 1 --guidance-scale 5.5 --shift 5.5 --h3-weight-mode 1 --h3-acceleration 1 --reference 1 --audio 1 --audio-start-time 0.5 --a2v-guidance-scale 3.5 --video-cfg-guidance-scale 3.5 --audio-cfg-guidance-scale 7.5 --v2a-guidance-scale 3.5 --a2v-steps 31 --audio-max-duration 0.5 --image 1 --image-strength 1.25 --end-image 1 --end-image-strength 1.5 --preflight --json --timings --timings-output 1 --quiet 1
+videoGenerate	renderProfile=quality	video generate 1 --output 1 --model 1 --model-root 1 --quality final --output-mode audio-video --width 1537 --height 1025 --duration 10.5 --fps 25 --seed 1 --negative-prompt 1 --enhance-prompt --lora 1 --steps 1 --guidance-scale 5.5 --shift 5.5 --h3-weight-mode 1 --h3-acceleration 1 --reference 1 --audio 1 --audio-start-time 0.5 --a2v-guidance-scale 3.5 --video-cfg-guidance-scale 3.5 --audio-cfg-guidance-scale 7.5 --v2a-guidance-scale 3.5 --a2v-steps 31 --audio-max-duration 0.5 --image 1 --image-strength 1.25 --end-image 1 --end-image-strength 1.5 --preflight --json --timings --timings-output 1 --quiet 1
+videoGenerate	responseFormat=json_object	video generate 1 --output 1 --model 1 --model-root 1 --quality final --output-mode audio-video --width 1537 --height 1025 --duration 10.5 --fps 25 --seed 1 --negative-prompt 1 --enhance-prompt --lora 1 --steps 1 --guidance-scale 5.5 --shift 5.5 --h3-weight-mode 1 --h3-acceleration 1 --reference 1 --audio 1 --audio-start-time 0.5 --a2v-guidance-scale 3.5 --video-cfg-guidance-scale 3.5 --audio-cfg-guidance-scale 7.5 --v2a-guidance-scale 3.5 --a2v-steps 31 --audio-max-duration 0.5 --image 1 --image-strength 1.25 --end-image 1 --end-image-strength 1.5 --preflight --json --timings --timings-output 1 --quiet 1
+videoGenerate	responseFormat=text	video generate 1 --output 1 --model 1 --model-root 1 --quality final --output-mode audio-video --width 1537 --height 1025 --duration 10.5 --fps 25 --seed 1 --negative-prompt 1 --enhance-prompt --lora 1 --steps 1 --guidance-scale 5.5 --shift 5.5 --h3-weight-mode 1 --h3-acceleration 1 --reference 1 --audio 1 --audio-start-time 0.5 --a2v-guidance-scale 3.5 --video-cfg-guidance-scale 3.5 --audio-cfg-guidance-scale 7.5 --v2a-guidance-scale 3.5 --a2v-steps 31 --audio-max-duration 0.5 --image 1 --image-strength 1.25 --end-image 1 --end-image-strength 1.5 --preflight --json --timings --timings-output 1 --quiet 1
+videoGenerate	thinkingMode=automatic	video generate 1 --output 1 --model 1 --model-root 1 --quality final --output-mode audio-video --width 1537 --height 1025 --duration 10.5 --fps 25 --seed 1 --negative-prompt 1 --enhance-prompt --lora 1 --steps 1 --guidance-scale 5.5 --shift 5.5 --h3-weight-mode 1 --h3-acceleration 1 --reference 1 --audio 1 --audio-start-time 0.5 --a2v-guidance-scale 3.5 --video-cfg-guidance-scale 3.5 --audio-cfg-guidance-scale 7.5 --v2a-guidance-scale 3.5 --a2v-steps 31 --audio-max-duration 0.5 --image 1 --image-strength 1.25 --end-image 1 --end-image-strength 1.5 --preflight --json --timings --timings-output 1 --quiet 1
+videoGenerate	thinkingMode=hide	video generate 1 --output 1 --model 1 --model-root 1 --quality final --output-mode audio-video --width 1537 --height 1025 --duration 10.5 --fps 25 --seed 1 --negative-prompt 1 --enhance-prompt --lora 1 --steps 1 --guidance-scale 5.5 --shift 5.5 --h3-weight-mode 1 --h3-acceleration 1 --reference 1 --audio 1 --audio-start-time 0.5 --a2v-guidance-scale 3.5 --video-cfg-guidance-scale 3.5 --audio-cfg-guidance-scale 7.5 --v2a-guidance-scale 3.5 --a2v-steps 31 --audio-max-duration 0.5 --image 1 --image-strength 1.25 --end-image 1 --end-image-strength 1.5 --preflight --json --timings --timings-output 1 --quiet 1
+videoGenerate	thinkingMode=show	video generate 1 --output 1 --model 1 --model-root 1 --quality final --output-mode audio-video --width 1537 --height 1025 --duration 10.5 --fps 25 --seed 1 --negative-prompt 1 --enhance-prompt --lora 1 --steps 1 --guidance-scale 5.5 --shift 5.5 --h3-weight-mode 1 --h3-acceleration 1 --reference 1 --audio 1 --audio-start-time 0.5 --a2v-guidance-scale 3.5 --video-cfg-guidance-scale 3.5 --audio-cfg-guidance-scale 7.5 --v2a-guidance-scale 3.5 --a2v-steps 31 --audio-max-duration 0.5 --image 1 --image-strength 1.25 --end-image 1 --end-image-strength 1.5 --preflight --json --timings --timings-output 1 --quiet 1
+videoGenerate	videoOutputMode=audio-video	video generate 1 --output 1 --model 1 --model-root 1 --quality final --output-mode audio-video --width 1537 --height 1025 --duration 10.5 --fps 25 --seed 1 --negative-prompt 1 --enhance-prompt --lora 1 --steps 1 --guidance-scale 5.5 --shift 5.5 --h3-weight-mode 1 --h3-acceleration 1 --reference 1 --audio 1 --audio-start-time 0.5 --a2v-guidance-scale 3.5 --video-cfg-guidance-scale 3.5 --audio-cfg-guidance-scale 7.5 --v2a-guidance-scale 3.5 --a2v-steps 31 --audio-max-duration 0.5 --image 1 --image-strength 1.25 --end-image 1 --end-image-strength 1.5 --preflight --json --timings --timings-output 1 --quiet 1
+videoGenerate	videoOutputMode=video-only	video generate 1 --output 1 --model 1 --model-root 1 --quality final --output-mode audio-video --width 1537 --height 1025 --duration 10.5 --fps 25 --seed 1 --negative-prompt 1 --enhance-prompt --lora 1 --steps 1 --guidance-scale 5.5 --shift 5.5 --h3-weight-mode 1 --h3-acceleration 1 --reference 1 --audio 1 --audio-start-time 0.5 --a2v-guidance-scale 3.5 --video-cfg-guidance-scale 3.5 --audio-cfg-guidance-scale 7.5 --v2a-guidance-scale 3.5 --a2v-steps 31 --audio-max-duration 0.5 --image 1 --image-strength 1.25 --end-image 1 --end-image-strength 1.5 --preflight --json --timings --timings-output 1 --quiet 1
+videoGenerate	videoQuality=draft	video generate 1 --output 1 --model 1 --model-root 1 --quality final --output-mode audio-video --width 1537 --height 1025 --duration 10.5 --fps 25 --seed 1 --negative-prompt 1 --enhance-prompt --lora 1 --steps 1 --guidance-scale 5.5 --shift 5.5 --h3-weight-mode 1 --h3-acceleration 1 --reference 1 --audio 1 --audio-start-time 0.5 --a2v-guidance-scale 3.5 --video-cfg-guidance-scale 3.5 --audio-cfg-guidance-scale 7.5 --v2a-guidance-scale 3.5 --a2v-steps 31 --audio-max-duration 0.5 --image 1 --image-strength 1.25 --end-image 1 --end-image-strength 1.5 --preflight --json --timings --timings-output 1 --quiet 1
+videoGenerate	videoQuality=final	video generate 1 --output 1 --model 1 --model-root 1 --quality final --output-mode audio-video --width 1537 --height 1025 --duration 10.5 --fps 25 --seed 1 --negative-prompt 1 --enhance-prompt --lora 1 --steps 1 --guidance-scale 5.5 --shift 5.5 --h3-weight-mode 1 --h3-acceleration 1 --reference 1 --audio 1 --audio-start-time 0.5 --a2v-guidance-scale 3.5 --video-cfg-guidance-scale 3.5 --audio-cfg-guidance-scale 7.5 --v2a-guidance-scale 3.5 --a2v-steps 31 --audio-max-duration 0.5 --image 1 --image-strength 1.25 --end-image 1 --end-image-strength 1.5 --preflight --json --timings --timings-output 1 --quiet 1
+videoGenerate	voiceMode=clone	video generate 1 --output 1 --model 1 --model-root 1 --quality final --output-mode audio-video --width 1537 --height 1025 --duration 10.5 --fps 25 --seed 1 --negative-prompt 1 --enhance-prompt --lora 1 --steps 1 --guidance-scale 5.5 --shift 5.5 --h3-weight-mode 1 --h3-acceleration 1 --reference 1 --audio 1 --audio-start-time 0.5 --a2v-guidance-scale 3.5 --video-cfg-guidance-scale 3.5 --audio-cfg-guidance-scale 7.5 --v2a-guidance-scale 3.5 --a2v-steps 31 --audio-max-duration 0.5 --image 1 --image-strength 1.25 --end-image 1 --end-image-strength 1.5 --preflight --json --timings --timings-output 1 --quiet 1
 videoPrepareMasks	default	video prepare-masks --plan '' --output-dir ~/Documents/mere.run/Video/prepare-scail-2-masks-<stamp> --model vision-segment-sam31
 videoPrepareMasks	maximal	video prepare-masks --plan 1 --output-dir 1 --preview-frame 1 --model 1 --preflight --json --quiet 1
 videoPrepareMasks	maximal-booleans-off	video prepare-masks --plan 1 --output-dir 1 --preview-frame 1 --model 1 1
@@ -2704,7 +2924,7 @@ videoRetake	videoOutputMode=video-only	video retake 1 --source 1 --start-time 0.
 videoRetake	videoQuality=draft	video retake 1 --source 1 --start-time 0.5 --end-time 4.5 --output 1 --model 1 --model-root 1 --negative-prompt 1 --steps 31 --seed 1 --preserve-video --preserve-audio --quiet 1
 videoRetake	videoQuality=final	video retake 1 --source 1 --start-time 0.5 --end-time 4.5 --output 1 --model 1 --model-root 1 --negative-prompt 1 --steps 31 --seed 1 --preserve-video --preserve-audio --quiet 1
 videoRetake	voiceMode=clone	video retake 1 --source 1 --start-time 0.5 --end-time 4.5 --output 1 --model 1 --model-root 1 --negative-prompt 1 --steps 31 --seed 1 --preserve-video --preserve-audio --quiet 1
-videoSession	default	video session --model video-ltx23-full-mlx
+videoSession	default	video session --model video-ltx25-full-bf16
 videoSession	maximal	video session --model 1 --model-root 1 --quiet 1
 videoSession	maximal-booleans-off	video session --model 1 --model-root 1 1
 videoSession	modelRoot=video-minimax-h3-ref2va	video session --model 1 --model-root video-minimax-h3-ref2va --quiet 1
@@ -2990,6 +3210,28 @@ visionGround	videoOutputMode=video-only	vision ground 1 --query 1 --model 1 --ou
 visionGround	videoQuality=draft	vision ground 1 --query 1 --model 1 --output 1 --json-output 1 --mask-output-dir 1 1
 visionGround	videoQuality=final	vision ground 1 --query 1 --model 1 --output 1 --json-output 1 --mask-output-dir 1 1
 visionGround	voiceMode=clone	vision ground 1 --query 1 --model 1 --output 1 --json-output 1 --mask-output-dir 1 1
+visionImageTo3DFLiTo	default	vision image-to-3d-flito '' --output ~/Documents/mere.run/3D/flito-gaussian-splats-<stamp> --model image-3d-flito-1step --seed 42
+visionImageTo3DFLiTo	maximal	vision image-to-3d-flito 1 --output 1 --model 1 --format 1 --mesh --seed 1 --already-framed --dry-run --json 1
+visionImageTo3DFLiTo	maximal-booleans-off	vision image-to-3d-flito 1 --output 1 --model 1 --format 1 --seed 1 1
+visionImageTo3DFLiTo	modelRoot=video-minimax-h3-ref2va	vision image-to-3d-flito 1 --output 1 --model 1 --format 1 --mesh --seed 1 --already-framed --dry-run --json 1
+visionImageTo3DFLiTo	modelRoot=video-wan22-ti2v-5b-mlx	vision image-to-3d-flito 1 --output 1 --model 1 --format 1 --mesh --seed 1 --already-framed --dry-run --json 1
+visionImageTo3DFLiTo	musicLMMode=disable	vision image-to-3d-flito 1 --output 1 --model 1 --format 1 --mesh --seed 1 --already-framed --dry-run --json 1
+visionImageTo3DFLiTo	musicLMMode=use	vision image-to-3d-flito 1 --output 1 --model 1 --format 1 --mesh --seed 1 --already-framed --dry-run --json 1
+visionImageTo3DFLiTo	musicMIDINoteOffset=-12	vision image-to-3d-flito 1 --output 1 --model 1 --format 1 --mesh --seed 1 --already-framed --dry-run --json 1
+visionImageTo3DFLiTo	musicTask=lego	vision image-to-3d-flito 1 --output 1 --model 1 --format 1 --mesh --seed 1 --already-framed --dry-run --json 1
+visionImageTo3DFLiTo	musicTask=repaint	vision image-to-3d-flito 1 --output 1 --model 1 --format 1 --mesh --seed 1 --already-framed --dry-run --json 1
+visionImageTo3DFLiTo	musicTrainingKind=lokr	vision image-to-3d-flito 1 --output 1 --model 1 --format 1 --mesh --seed 1 --already-framed --dry-run --json 1
+visionImageTo3DFLiTo	renderProfile=quality	vision image-to-3d-flito 1 --output 1 --model 1 --format 1 --mesh --seed 1 --already-framed --dry-run --json 1
+visionImageTo3DFLiTo	responseFormat=json_object	vision image-to-3d-flito 1 --output 1 --model 1 --format 1 --mesh --seed 1 --already-framed --dry-run --json 1
+visionImageTo3DFLiTo	responseFormat=text	vision image-to-3d-flito 1 --output 1 --model 1 --format 1 --mesh --seed 1 --already-framed --dry-run --json 1
+visionImageTo3DFLiTo	thinkingMode=automatic	vision image-to-3d-flito 1 --output 1 --model 1 --format 1 --mesh --seed 1 --already-framed --dry-run --json 1
+visionImageTo3DFLiTo	thinkingMode=hide	vision image-to-3d-flito 1 --output 1 --model 1 --format 1 --mesh --seed 1 --already-framed --dry-run --json 1
+visionImageTo3DFLiTo	thinkingMode=show	vision image-to-3d-flito 1 --output 1 --model 1 --format 1 --mesh --seed 1 --already-framed --dry-run --json 1
+visionImageTo3DFLiTo	videoOutputMode=audio-video	vision image-to-3d-flito 1 --output 1 --model 1 --format 1 --mesh --seed 1 --already-framed --dry-run --json 1
+visionImageTo3DFLiTo	videoOutputMode=video-only	vision image-to-3d-flito 1 --output 1 --model 1 --format 1 --mesh --seed 1 --already-framed --dry-run --json 1
+visionImageTo3DFLiTo	videoQuality=draft	vision image-to-3d-flito 1 --output 1 --model 1 --format 1 --mesh --seed 1 --already-framed --dry-run --json 1
+visionImageTo3DFLiTo	videoQuality=final	vision image-to-3d-flito 1 --output 1 --model 1 --format 1 --mesh --seed 1 --already-framed --dry-run --json 1
+visionImageTo3DFLiTo	voiceMode=clone	vision image-to-3d-flito 1 --output 1 --model 1 --format 1 --mesh --seed 1 --already-framed --dry-run --json 1
 visionImageTo3DIdol	default	vision image-to-3d-idol '' --output ~/Documents/mere.run/3D/idol-gaussian-splats-<stamp> --seed 42
 visionImageTo3DIdol	maximal	vision image-to-3d-idol 1 --model 1 --dino 1 --vae 1 --output 1 --mode 1 --already-framed --seed 1 --steps 51 --guidance 0.5 --time-shift 0.5 --num-gaussians 1 --dry-run --json 1
 visionImageTo3DIdol	maximal-booleans-off	vision image-to-3d-idol 1 --model 1 --dino 1 --vae 1 --output 1 --mode 1 --seed 1 --steps 51 --guidance 0.5 --time-shift 0.5 --num-gaussians 1 1
@@ -3034,7 +3276,7 @@ visionInspect	videoOutputMode=video-only	vision inspect 1 --prompt 1 --model 1 -
 visionInspect	videoQuality=draft	vision inspect 1 --prompt 1 --model 1 --max-tokens 2049 --temperature 1.2 --top-p 1.4 1
 visionInspect	videoQuality=final	vision inspect 1 --prompt 1 --model 1 --max-tokens 2049 --temperature 1.2 --top-p 1.4 1
 visionInspect	voiceMode=clone	vision inspect 1 --prompt 1 --model 1 --max-tokens 2049 --temperature 1.2 --top-p 1.4 1
-visionOCR	default	vision ocr --backend lighton --model vision-ocr-lighton --output-dir ~/Documents/mere.run/Vision/ocr-<stamp> --max-tokens 4096
+visionOCR	default	vision ocr --backend lighton --model vision-ocr-lighton-3-1b --output-dir ~/Documents/mere.run/Vision/ocr-<stamp> --max-tokens 4096
 visionOCR	maximal	vision ocr 1 1 --backend 1 --model 1 --output-dir 1 --max-tokens 4097 --temperature 0.7 --compare --glmocr-cli 1 --glm-config 1 --infinity-runtime 1 --infinity-parser-cli 1 --infinity-model 1 --infinity-backend 1 --infinity-api-url 1 --infinity-api-key 1 --infinity-task 1 --infinity-output-format 1 --infinity-batch-size 2 --infinity-min-pixels 2049 --infinity-max-pixels 16777217 --infinity-prompt 1 --infinity-model-cache-dir 1 --quiet 1
 visionOCR	maximal-booleans-off	vision ocr 1 1 --backend 1 --model 1 --output-dir 1 --max-tokens 4097 --temperature 0.7 --glmocr-cli 1 --glm-config 1 --infinity-runtime 1 --infinity-parser-cli 1 --infinity-model 1 --infinity-backend 1 --infinity-api-url 1 --infinity-api-key 1 --infinity-task 1 --infinity-output-format 1 --infinity-batch-size 2 --infinity-min-pixels 2049 --infinity-max-pixels 16777217 --infinity-prompt 1 --infinity-model-cache-dir 1 1
 visionOCR	modelRoot=video-minimax-h3-ref2va	vision ocr 1 1 --backend 1 --model 1 --output-dir 1 --max-tokens 4097 --temperature 0.7 --compare --glmocr-cli 1 --glm-config 1 --infinity-runtime 1 --infinity-parser-cli 1 --infinity-model 1 --infinity-backend 1 --infinity-api-url 1 --infinity-api-key 1 --infinity-task 1 --infinity-output-format 1 --infinity-batch-size 2 --infinity-min-pixels 2049 --infinity-max-pixels 16777217 --infinity-prompt 1 --infinity-model-cache-dir 1 --quiet 1
@@ -3166,6 +3408,50 @@ visionTrackLive	videoOutputMode=video-only	vision track-live --prompt 1 --model 
 visionTrackLive	videoQuality=draft	vision track-live --prompt 1 --model 1 --output 1 --json-output 1 --camera 1 --duration-seconds 10.5 --init-frame 1 --seed-search-frames 31 --threshold 0.55 --resolution 1009 --show-boxes --show-labels 1
 visionTrackLive	videoQuality=final	vision track-live --prompt 1 --model 1 --output 1 --json-output 1 --camera 1 --duration-seconds 10.5 --init-frame 1 --seed-search-frames 31 --threshold 0.55 --resolution 1009 --show-boxes --show-labels 1
 visionTrackLive	voiceMode=clone	vision track-live --prompt 1 --model 1 --output 1 --json-output 1 --camera 1 --duration-seconds 10.5 --init-frame 1 --seed-search-frames 31 --threshold 0.55 --resolution 1009 --show-boxes --show-labels 1
+visionVectorize	default	vision vectorize --model vision-vectorize-unlimited-svg --output ~/Pictures/mere.run/Vision/vectorize-image-<stamp>.svg --max-tokens 30000
+visionVectorize	maximal	vision vectorize 1 --model 1 --output 1 --max-tokens 30001 --temperature 0.5 --quiet 1
+visionVectorize	maximal-booleans-off	vision vectorize 1 --model 1 --output 1 --max-tokens 30001 --temperature 0.5 1
+visionVectorize	modelRoot=video-minimax-h3-ref2va	vision vectorize 1 --model 1 --output 1 --max-tokens 30001 --temperature 0.5 --quiet 1
+visionVectorize	modelRoot=video-wan22-ti2v-5b-mlx	vision vectorize 1 --model 1 --output 1 --max-tokens 30001 --temperature 0.5 --quiet 1
+visionVectorize	musicLMMode=disable	vision vectorize 1 --model 1 --output 1 --max-tokens 30001 --temperature 0.5 --quiet 1
+visionVectorize	musicLMMode=use	vision vectorize 1 --model 1 --output 1 --max-tokens 30001 --temperature 0.5 --quiet 1
+visionVectorize	musicMIDINoteOffset=-12	vision vectorize 1 --model 1 --output 1 --max-tokens 30001 --temperature 0.5 --quiet 1
+visionVectorize	musicTask=lego	vision vectorize 1 --model 1 --output 1 --max-tokens 30001 --temperature 0.5 --quiet 1
+visionVectorize	musicTask=repaint	vision vectorize 1 --model 1 --output 1 --max-tokens 30001 --temperature 0.5 --quiet 1
+visionVectorize	musicTrainingKind=lokr	vision vectorize 1 --model 1 --output 1 --max-tokens 30001 --temperature 0.5 --quiet 1
+visionVectorize	renderProfile=quality	vision vectorize 1 --model 1 --output 1 --max-tokens 30001 --temperature 0.5 --quiet 1
+visionVectorize	responseFormat=json_object	vision vectorize 1 --model 1 --output 1 --max-tokens 30001 --temperature 0.5 --quiet 1
+visionVectorize	responseFormat=text	vision vectorize 1 --model 1 --output 1 --max-tokens 30001 --temperature 0.5 --quiet 1
+visionVectorize	thinkingMode=automatic	vision vectorize 1 --model 1 --output 1 --max-tokens 30001 --temperature 0.5 --quiet 1
+visionVectorize	thinkingMode=hide	vision vectorize 1 --model 1 --output 1 --max-tokens 30001 --temperature 0.5 --quiet 1
+visionVectorize	thinkingMode=show	vision vectorize 1 --model 1 --output 1 --max-tokens 30001 --temperature 0.5 --quiet 1
+visionVectorize	videoOutputMode=audio-video	vision vectorize 1 --model 1 --output 1 --max-tokens 30001 --temperature 0.5 --quiet 1
+visionVectorize	videoOutputMode=video-only	vision vectorize 1 --model 1 --output 1 --max-tokens 30001 --temperature 0.5 --quiet 1
+visionVectorize	videoQuality=draft	vision vectorize 1 --model 1 --output 1 --max-tokens 30001 --temperature 0.5 --quiet 1
+visionVectorize	videoQuality=final	vision vectorize 1 --model 1 --output 1 --max-tokens 30001 --temperature 0.5 --quiet 1
+visionVectorize	voiceMode=clone	vision vectorize 1 --model 1 --output 1 --max-tokens 30001 --temperature 0.5 --quiet 1
+visionWatch	default	vision watch ''
+visionWatch	maximal	vision watch 1 --model 1 --prompt 1 1
+visionWatch	maximal-booleans-off	vision watch 1 --model 1 --prompt 1 1
+visionWatch	modelRoot=video-minimax-h3-ref2va	vision watch 1 --model 1 --prompt 1 1
+visionWatch	modelRoot=video-wan22-ti2v-5b-mlx	vision watch 1 --model 1 --prompt 1 1
+visionWatch	musicLMMode=disable	vision watch 1 --model 1 --prompt 1 1
+visionWatch	musicLMMode=use	vision watch 1 --model 1 --prompt 1 1
+visionWatch	musicMIDINoteOffset=-12	vision watch 1 --model 1 --prompt 1 1
+visionWatch	musicTask=lego	vision watch 1 --model 1 --prompt 1 1
+visionWatch	musicTask=repaint	vision watch 1 --model 1 --prompt 1 1
+visionWatch	musicTrainingKind=lokr	vision watch 1 --model 1 --prompt 1 1
+visionWatch	renderProfile=quality	vision watch 1 --model 1 --prompt 1 1
+visionWatch	responseFormat=json_object	vision watch 1 --model 1 --prompt 1 1
+visionWatch	responseFormat=text	vision watch 1 --model 1 --prompt 1 1
+visionWatch	thinkingMode=automatic	vision watch 1 --model 1 --prompt 1 1
+visionWatch	thinkingMode=hide	vision watch 1 --model 1 --prompt 1 1
+visionWatch	thinkingMode=show	vision watch 1 --model 1 --prompt 1 1
+visionWatch	videoOutputMode=audio-video	vision watch 1 --model 1 --prompt 1 1
+visionWatch	videoOutputMode=video-only	vision watch 1 --model 1 --prompt 1 1
+visionWatch	videoQuality=draft	vision watch 1 --model 1 --prompt 1 1
+visionWatch	videoQuality=final	vision watch 1 --model 1 --prompt 1 1
+visionWatch	voiceMode=clone	vision watch 1 --model 1 --prompt 1 1
 worldServe	default	world serve --host 127.0.0.1 --port 8791 --backend dreamx --base-model video-wan22-ti2v-5b-mlx --model video-dreamx-world-5b-ar-mlx
 worldServe	maximal	world serve --host 1 --port 8792 --backend 1 --base-model 1 --model 1 --state-directory 1 --prepare 1
 worldServe	maximal-booleans-off	world serve --host 1 --port 8792 --backend 1 --base-model 1 --model 1 --state-directory 1 1

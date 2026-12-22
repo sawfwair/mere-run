@@ -103,6 +103,8 @@ public struct ManagedModelAPIProfile: Hashable, Sendable {
     public let supportsPenalties: Bool
     public let supportsLogprobs: Bool
     public let supportsProviderThinkingControls: Bool
+    public let requiresInlineAudio: Bool
+    public let supportsTopK: Bool
 
     public var reasoning: Bool {
         !thinkingLevels.isEmpty
@@ -127,7 +129,9 @@ public struct ManagedModelAPIProfile: Hashable, Sendable {
         supportsSeed: Bool = false,
         supportsPenalties: Bool = false,
         supportsLogprobs: Bool = false,
-        supportsProviderThinkingControls: Bool = false
+        supportsProviderThinkingControls: Bool = false,
+        requiresInlineAudio: Bool = false,
+        supportsTopK: Bool = false
     ) {
         self.task = task
         self.servingEngine = servingEngine
@@ -148,6 +152,8 @@ public struct ManagedModelAPIProfile: Hashable, Sendable {
         self.supportsPenalties = supportsPenalties
         self.supportsLogprobs = supportsLogprobs
         self.supportsProviderThinkingControls = supportsProviderThinkingControls
+        self.requiresInlineAudio = requiresInlineAudio
+        self.supportsTopK = supportsTopK
     }
 }
 
@@ -183,7 +189,28 @@ public extension ManagedModelAPIProfile {
             contextWindow: contextWindow,
             maximumOutputTokens: 4_096,
             toolCall: true,
-            structuredOutput: true
+            structuredOutput: true,
+            supportsLogprobs: true
+        )
+    }
+
+    static func gemma4UnifiedAudio() -> ManagedModelAPIProfile {
+        chat(
+            servingEngine: .textChatGemma4, inputModalities: [.text, .audio],
+            contextWindow: Gemma4Resources.defaultContextLength, maximumOutputTokens: 4_096,
+            toolCall: true, structuredOutput: true, supportsLogprobs: true, requiresInlineAudio: true
+        )
+    }
+
+    static func sovOmni() -> ManagedModelAPIProfile {
+        chat(
+            servingEngine: .textChatGemma4, inputModalities: [.text, .audio],
+            contextWindow: Gemma4Resources.defaultContextLength, maximumOutputTokens: 4_096,
+            thinkingLevels: [.off, .high], thinkingLevelMap: [.high: .high],
+            reasoningEffortStrengths: [.high: 1],
+            toolCall: true, structuredOutput: true,
+            compatibility: .init(supportsReasoningEffort: true), supportsLogprobs: true,
+            supportsProviderThinkingControls: true, supportsTopK: true
         )
     }
 
@@ -222,6 +249,7 @@ public extension ManagedModelAPIProfile {
             thinkingLevels: fixedReasoning ? [.high] : [],
             toolCall: true,
             structuredOutput: true,
+            supportsSeed: true,
             supportsPenalties: true,
             supportsLogprobs: true
         )
@@ -233,7 +261,7 @@ public extension ManagedModelAPIProfile {
             inputModalities: [.text, .image],
             contextWindow: contextWindow,
             maximumOutputTokens: 4_096,
-            thinkingLevels: [.low, .medium, .xhigh],
+            thinkingLevels: [.off, .low, .medium, .xhigh],
             thinkingLevelMap: [.minimal: .low, .high: .xhigh, .max: .xhigh],
             reasoningEffortStrengths: [
                 .minimal: 0.2,
@@ -248,8 +276,42 @@ public extension ManagedModelAPIProfile {
             compatibility: ManagedModelOpenAICompatibilityProfile(
                 supportsReasoningEffort: true
             ),
+            supportsSeed: true,
             supportsPenalties: true,
             supportsLogprobs: true
+        )
+    }
+
+    static func qwen4(contextWindow: Int) -> ManagedModelAPIProfile {
+        chat(
+            servingEngine: .textChatQ36,
+            inputModalities: [.text, .image],
+            contextWindow: contextWindow,
+            maximumOutputTokens: 4_096,
+            thinkingLevels: [.off, .low, .high, .xhigh],
+            thinkingLevelMap: [.minimal: .low, .medium: .high, .max: .xhigh],
+            reasoningEffortStrengths: [.minimal: 0.2, .low: 0.2, .medium: 0.5, .high: 0.5, .xhigh: 1, .max: 1],
+            toolCall: true,
+            structuredOutput: true,
+            compatibility: ManagedModelOpenAICompatibilityProfile(supportsReasoningEffort: true),
+            supportsSeed: true,
+            supportsPenalties: true,
+            supportsLogprobs: true
+        )
+    }
+
+    static func lfm3(vision: Bool = false) -> ManagedModelAPIProfile {
+        chat(
+            servingEngine: .textChatLFM3,
+            inputModalities: vision ? [.text, .image] : [.text],
+            contextWindow: (vision ? LFM3Resources.vision : LFM3Resources.text).contextLength,
+            maximumOutputTokens: 32_768,
+            thinkingLevels: [.off, .high],
+            toolCall: true,
+            compatibility: .init(supportsReasoningEffort: true),
+            supportsStopSequences: true,
+            supportsSeed: true,
+            supportsPenalties: true
         )
     }
 
@@ -296,13 +358,14 @@ public extension ManagedModelAPIProfile {
     }
 
     static func museGlimmer(
-        contextWindow: Int = MuseGlimmerResources.defaultContextLength
+        contextWindow: Int = MuseGlimmerResources.defaultContextLength,
+        maximumOutputTokens: Int = 4_096
     ) -> ManagedModelAPIProfile {
         chat(
             servingEngine: .textChatMuseGlimmer,
             inputModalities: [.text, .image],
             contextWindow: contextWindow,
-            maximumOutputTokens: 4_096,
+            maximumOutputTokens: maximumOutputTokens,
             thinkingLevels: [.minimal, .low, .medium, .high, .xhigh, .max],
             thinkingLevelMap: [.minimal: .low, .max: .xhigh],
             reasoningEffortStrengths: [
@@ -357,6 +420,13 @@ public extension ManagedModelAPIProfile {
         )
     }
 
+    static func inkling2MiniBase() -> ManagedModelAPIProfile {
+        .chat(servingEngine: .textChatInkling2, inputModalities: [.text, .image],
+              contextWindow: Inkling2Resources.miniBaseMaximumContextLength, maximumOutputTokens: 131_072,
+              compatibility: .init(supportsDeveloperRole: false),
+              supportsStopSequences: true, supportsSeed: true, supportsPenalties: true, supportsLogprobs: true)
+    }
+
     static func inkling2() -> ManagedModelAPIProfile {
         .chat(servingEngine: .textChatInkling2, inputModalities: [.text, .image],
               contextWindow: Inkling2Resources.maximumContextLength, maximumOutputTokens: 131_072,
@@ -365,6 +435,14 @@ public extension ManagedModelAPIProfile {
               toolCall: true, compatibility: .init(supportsReasoningEffort: true),
               supportsStopSequences: true, supportsSeed: true, supportsPenalties: true, supportsLogprobs: true,
               supportsProviderThinkingControls: true)
+    }
+
+    static func nemoChonk() -> ManagedModelAPIProfile {
+        .chat(servingEngine: .textChatNemoChonk, inputModalities: [.text, .image],
+              contextWindow: NemoChonkResources.maximumContextLength, maximumOutputTokens: 131_072,
+              thinkingLevels: [.low, .high, .max], reasoningEffortStrengths: [.low: 0, .high: 0.5, .max: 1],
+              toolCall: true, compatibility: .init(supportsReasoningEffort: true),
+              supportsStopSequences: true, supportsSeed: true, supportsPenalties: true, supportsLogprobs: true)
     }
 
     static func flint() -> ManagedModelAPIProfile {
@@ -376,7 +454,7 @@ public extension ManagedModelAPIProfile {
     }
 
     static func runtimeFallback(for engine: RuntimeServingEngine) -> ManagedModelAPIProfile {
-        switch engine {
+        switch engine.known {
         case .textCode:
             return .textCode()
         case .textChatKlein:
@@ -387,6 +465,8 @@ public extension ManagedModelAPIProfile {
             return .diffusionGemma()
         case .textChatInkling2:
             return .inkling2()
+        case .textChatNemoChonk:
+            return .nemoChonk()
         case .textChatFlint:
             return .flint()
         case .textChatKolibri:
@@ -397,6 +477,8 @@ public extension ManagedModelAPIProfile {
             return .laguna()
         case .textChatQ36, .textChatQ35:
             return .q36(contextWindow: Q35Resources.defaultContextLength)
+        case .textChatLFM3:
+            return .lfm3()
         case .textChatLFM2:
             return .lfm2()
         case .textChatDeepseekV4Flash:
@@ -499,7 +581,9 @@ public extension ManagedModelAPIProfile {
         supportsSeed: Bool = false,
         supportsPenalties: Bool = false,
         supportsLogprobs: Bool = false,
-        supportsProviderThinkingControls: Bool = false
+        supportsProviderThinkingControls: Bool = false,
+        requiresInlineAudio: Bool = false,
+        supportsTopK: Bool = false
     ) -> ManagedModelAPIProfile {
         ManagedModelAPIProfile(
             task: .chatCompletions,
@@ -520,7 +604,9 @@ public extension ManagedModelAPIProfile {
             supportsSeed: supportsSeed,
             supportsPenalties: supportsPenalties,
             supportsLogprobs: supportsLogprobs,
-            supportsProviderThinkingControls: supportsProviderThinkingControls
+            supportsProviderThinkingControls: supportsProviderThinkingControls,
+            requiresInlineAudio: requiresInlineAudio,
+            supportsTopK: supportsTopK
         )
     }
 }

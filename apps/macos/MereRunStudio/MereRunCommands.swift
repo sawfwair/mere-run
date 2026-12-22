@@ -120,6 +120,16 @@ struct MereRunCommands: Commands {
             .disabled(actions?.canShowLibrary != true)
         }
 
+        CommandGroup(replacing: .appInfo) {
+            Button("About mere.run") {
+                let credits = NSAttributedString(
+                    string: "ACE Music",
+                    attributes: [.link: StudioProductBoundary.aceMusicURL]
+                )
+                NSApplication.shared.orderFrontStandardAboutPanel(options: [.credits: credits])
+            }
+        }
+
         CommandGroup(after: .appInfo) {
             MereRunCheckForUpdatesView(updater: updater)
         }
@@ -196,10 +206,10 @@ struct MereRunCommands: Commands {
             .disabled(pageRun.map { !$0.isEnabled } ?? (actions?.canRun != true))
 
             Button("Stop") {
-                actions?.stop()
+                if let stop = pageRun?.stop { stop() } else { actions?.stop() }
             }
             .studioShortcut(.stop)
-            .disabled(actions?.canStop != true)
+            .disabled(pageRun?.stop == nil && actions?.canStop != true)
 
             Divider()
 
