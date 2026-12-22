@@ -24,7 +24,7 @@ extension MereRunCapabilityCatalog {
             })),
             .init(
                 flag: "--seed", label: "Seed", kind: .integer, group: Group.sampling, tier: .expert
-            ).scoped(Chat.only(.inkling2, .inkling2Mini, .inkling2MiniBase, .nemoChonk, .flint, .kolibri, .diffusionGemma, .q35, .q35VL, .q38, .qwen4, .bonsai25)),
+            ).scoped(Chat.only(.inkling2, .inkling2Mini, .inkling2MiniBase, .nemoChonk, .flint, .kolibri, .diffusionGemma, .lfm3, .lfm3VL, .q35, .q35VL, .q38, .qwen4, .bonsai25)),
             .init(
                 flag: "--show-unmasking", label: "Show canvas drafts", kind: .boolean, group: Group.run, tier: .expert
             ).scoped(Chat.only(.diffusionGemma)),
@@ -32,7 +32,7 @@ extension MereRunCapabilityCatalog {
             .init(flag: "--image", label: "Image", kind: .file, group: Group.inputs, tier: .standard, blankReadsAsOmitted: true)
                 .scoped(Chat.only(
                     .inkling2, .inkling2Mini, .inkling2MiniBase, .nemoChonk, .gemma4Unified, .medGemma2E4B, .medGemma2A4B, .museGlimmer, .nemotronBolt, .nemotronOmni,
-                    .lfm2VL, .q35VL, .q38, .qwen4, .bonsai25,
+                    .lfm2VL, .lfm3VL, .q35VL, .q38, .qwen4, .bonsai25,
                     ignoredBy: [.laguna, .nemotronH, .gguf, .psi]
                 )),
             .init(flag: "--system", aliases: ["-s"], label: "System prompt", kind: .string, group: Group.prompt, tier: .standard)
@@ -48,6 +48,8 @@ extension MereRunCapabilityCatalog {
                 group: Group.sampling, tier: .expert, range: .init(min: 512, max: 1_048_576, step: 1)
             ).scoped(
                 Chat.rule(.inkling2MiniBase, range: .init(min: 512, max: 524_288, step: 1)),
+                .rule(.lfm3, range: .init(min: 512, max: 262_144, step: 1)),
+                .rule(.lfm3VL, range: .init(min: 512, max: 128_000, step: 1)),
                 .rule(.lfm2A2B, range: .init(min: 1, max: 131_072, step: 1), severity: .warning),
                 .rule(.lfm2, range: .init(min: 1, max: 32_768, step: 1), severity: .warning),
                 .rule(.lfm2A1B, range: .init(min: 1, max: 32_768, step: 1), severity: .warning),
@@ -122,6 +124,7 @@ extension MereRunCapabilityCatalog {
                 .rule(.inkling, values: ["text"]), .rule(.museGlimmer, values: ["text"]),
                 .rule(.nemotronBolt, values: ["text"]), .rule(.nemotronH, values: ["text"]), .rule(.nemotronOmni, values: ["text"]),
                 .rule(.lfm2, values: ["text"]), .rule(.lfm2A2B, values: ["text"]), .rule(.lfm2A1B, values: ["text"]), .rule(.lfm2VL, values: ["text"]),
+                .rule(.lfm3, values: ["text"]), .rule(.lfm3VL, values: ["text"]),
                 .rule(.gguf, values: ["text"]), .rule(.psi, values: ["text"])
             ),
             .init(
@@ -141,7 +144,7 @@ extension MereRunCapabilityCatalog {
             ).scoped(Chat.only(
                 .gemma4, .gemma4Unified, .medGemma2E4B, .medGemma2A4B, .laguna, .inkling, .inkling2Mini, .lfm2A1B, .q38, .qwen4,
                 ignoredBy: [
-                    .diffusionGemma, .museGlimmer, .nemotronH, .nemotronBolt, .nemotronOmni, .lfm2, .lfm2A2B, .lfm2VL, .q35, .q35VL, .bonsai25, .gguf, .psi
+                    .diffusionGemma, .museGlimmer, .nemotronH, .nemotronBolt, .nemotronOmni, .lfm2, .lfm2A2B, .lfm2VL, .lfm3, .lfm3VL, .q35, .q35VL, .bonsai25, .gguf, .psi
                 ]
             )),
             .init(flag: "--thinking", aliases: ["--show-thinking"], label: "Show thinking", kind: .boolean, group: Group.sampling, tier: .standard)

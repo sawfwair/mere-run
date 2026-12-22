@@ -100,6 +100,8 @@ package enum KnownModelID: String, CaseIterable, Sendable {
     case lfm25VL3B8Bit = "vision-chat-lfm25-3b-8bit"
     case lfm25VL3BBF16 = "vision-chat-lfm25-3b-bf16"
     case lfm25VL3BDSpark = "vision-chat-lfm25-3b-dspark"
+    case lfm3TextQAD4Bit = "text-chat-lfm3-1.7b-qad-4bit"
+    case lfm3VisionQAD4Bit = "vision-chat-lfm3-2b-qad-4bit"
     case qwen35Agent9B = "text-agent-qwen35-9b"
     case ornith9B = "text-agent-ornith-9b"
     case ornith35B = "text-agent-ornith-35b"

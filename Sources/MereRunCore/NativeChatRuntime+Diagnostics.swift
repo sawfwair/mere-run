@@ -7,6 +7,7 @@ public struct NativeChatDiagnostics: Sendable {
     public var museDFlash: MuseGlimmerDFlashStats?
     public var nemotronDSpark: NemotronHDSparkStats?
     public var lfm2DSpark: LFM2DSparkStats?
+    public var lfm3DFlash2: LFM3DFlash2Stats?
     public var inkling2DSpark: Inkling2DSparkStats?
 }
 

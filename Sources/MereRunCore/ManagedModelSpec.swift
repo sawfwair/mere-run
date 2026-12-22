@@ -70,6 +70,7 @@ public struct ManagedModelValidationKind: RawRepresentable, CaseIterable, Hashab
         case q35MTPAssistant
         case lfm2
         case lfm2DSpark
+        case lfm3
         case inkling
         case museGlimmer
         case museGlimmerAssistant
@@ -204,6 +205,7 @@ public struct ManagedModelValidationKind: RawRepresentable, CaseIterable, Hashab
     public static let q35MTPAssistant = Self(.q35MTPAssistant)
     public static let lfm2 = Self(.lfm2)
     public static let lfm2DSpark = Self(.lfm2DSpark)
+    public static let lfm3 = Self(.lfm3)
     public static let inkling = Self(.inkling)
     public static let museGlimmer = Self(.museGlimmer)
     public static let museGlimmerAssistant = Self(.museGlimmerAssistant)

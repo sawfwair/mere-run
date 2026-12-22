@@ -6,6 +6,16 @@ The format is based on Keep a Changelog.
 
 ## Unreleased
 
+### Added
+
+- Run [LFM3-1.7B and LFM3-VL-2B with DFlash2](./docs/runtime/text.md#lfm3-with-dflash2)
+  through `text chat` or `api serve --engine text-chat-lfm3`. Each explicit
+  model pull includes the matching drafter and requires license acceptance.
+  Use `--stats` to check draft verification and vocabulary selection.
+- Compare [tool calls](./docs/benchmarking.md#tool-calls) with `--thinking`,
+  `--prompt-profile`, `--repetition-penalty`, and `--seed`. The default
+  profile keeps the original tasks and scoring rules.
+
 ## 1.0.0 - 2026-12-21
 
 ### Upgrading from 0.86.0 on Mac

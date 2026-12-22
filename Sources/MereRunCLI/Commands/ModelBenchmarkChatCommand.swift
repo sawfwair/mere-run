@@ -327,6 +327,15 @@ struct ModelBenchmarkChat: AsyncParsableCommand {
             await generator.unload()
             return result
 
+        case .lfm3:
+            let generator = LFM3Generator(modelId: modelID)
+            let result = try await runCases(
+                modelID, engine: "lfm3-dflash2", modelPath: installedURL.path, cases: cases,
+                generate: { try await generator.chat($0, modelPath: installedURL.path) }
+            )
+            await generator.unload()
+            return result
+
         case .lfm2:
             let generator = LFM2Generator(modelId: modelID)
             let result = try await runCases(

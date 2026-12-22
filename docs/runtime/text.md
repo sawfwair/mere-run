@@ -88,6 +88,7 @@ groups the chat model IDs by family:
 | Qwen4 | `vision-chat-qwen4-35b-4bit` | [Qwen4 35B-A3B](#qwen4-35b-a3b) runs text and image prompts on the native Metal backend by default on Apple Silicon up to 262,144 tokens. |
 | Bonsai | `text-chat-bonsai-27b-1bit`, `text-chat-bonsai-27b-2bit`, `text-chat-bonsai-2-2b-2bit`, `text-chat-bonsai-2-4b-2bit`, `text-chat-bonsai-2-9b-2bit`, `text-chat-bonsai-2-27b-2bit`, `text-chat-bonsai-2-5-27b-2bit` | [Bonsai](#bonsai) |
 | Ornith | `text-agent-ornith-9b`, `text-agent-ornith-35b-mlx-4bit`, `text-agent-ornith-35b-mlx-6bit`, `text-agent-ornith-35b-mlx-8bit`, `text-agent-ornith-35b-mlx`, `vision-chat-ornith-35b` | [Ornith](#ornith) |
+| LFM3 | `text-chat-lfm3-1.7b-qad-4bit`, `vision-chat-lfm3-2b-qad-4bit` | [LFM3 with DFlash2](#lfm3-with-dflash2) |
 | LFM2.5 | `text-chat-lfm25-1.2b-bf16`, `text-chat-lfm25-1.2b-qad-4bit`, `text-chat-lfm25-2.6b-4bit`, `text-chat-lfm25-2.6b-qad-4bit`, `text-chat-lfm25-2.6b-bf16`, `text-chat-lfm25-a1b-8bit`, `text-chat-lfm25-a1b-bf16`, `text-chat-lfm25-24b-a2b-bf16`, `vision-chat-lfm25-3b-8bit`, `vision-chat-lfm25-3b-bf16` | [LFM2.5](#lfm2-5) |
 | Laguna | `text-chat-laguna-s-2-1`, `text-chat-laguna-xs-2-1` | [Laguna](#laguna) |
 | Nemotron | `text-chat-nemotron-35-lightning`, `vision-chat-nemotron-35-bolt-24gb`, `omni-chat-nemotron3-nano-30b-a3b-bf16` | [Nemotron 3.5 Lightning](#nemotron-3-5-lightning), the [Bolt guide](./nemotron-bolt.md), and [Model sources](../model-sources.md) for Nemotron 3 Nano Omni |
@@ -533,6 +534,75 @@ persistent DS4 server defaults to a 32K operational context, a 1,024-token
 prefill chunk, and an 8 GiB disk-KV budget. A 128 GB Mac gives additional
 headroom; on a 96 GB machine, close other memory-heavy workloads first. Serve it
 with `mere.run api serve --engine text-chat-deepseek-v4-flash`.
+
+### LFM3 with DFlash2
+
+The native Swift runtime runs LiquidAI's QAD 4-bit text and vision models.
+Each pull includes a matching DFlash2 drafter. Review the
+[LFM Open License](https://huggingface.co/LiquidAI/LFM3-1.7B/blob/main/LICENSE)
+and the [component sources](../model-sources.md) before accepting the terms.
+These models require an explicit pull.
+
+```bash
+mere.run model pull text-chat-lfm3-1.7b-qad-4bit --accept-model-license
+mere.run text chat --model text-chat-lfm3-1.7b-qad-4bit \
+  --prompt "Write a Python merge sort." --no-thinking --seed 42 --stream --stats
+
+mere.run model pull vision-chat-lfm3-2b-qad-4bit --accept-model-license
+mere.run text chat --model vision-chat-lfm3-2b-qad-4bit \
+  --image ./photo.png --prompt "Describe the photo." --no-thinking --stats
+```
+
+Both models support system prompts, thinking, tools and seeded sampling.
+Thinking starts enabled. The sampling defaults are temperature 0.1, top-k 50,
+top-p 1 and a 1.1 repetition penalty over the last 64 tokens. Greedy decoding
+with `--temperature 0` defaults to a repetition penalty of 1. The vision model accepts local still
+images or base64 data URLs. Each resized 32 × 32 pixel region consumes one
+language-model token. Video, audio, constrained JSON, LoRA and quantized KV
+caches are unsupported.
+
+[LiquidAI's DFlash2](https://www.liquid.ai/blog/lfm3-dflash2) proposes a tree
+of up to 15 tokens. A single target pass checks the tree. The runtime streams
+confirmed tokens and keeps only the selected branch in both caches.
+`--stats` reports the decode backend, rounds, proposed nodes and accepted
+tokens on stderr. Compare the same prompt and seed with `MERERUN_LFM3_DFLASH2=0` for
+target-only decoding. Speed depends on how many consecutive tokens match.
+
+On M5 Macs, the confirmed root and 15 proposals fit in one 16-row Metal
+matrix tile. Greedy and top-k sampling through 64 candidates use a native
+Metal loop with the default penalties. Disabling the drafter keeps this
+same target loop for comparison. Other sampling settings, larger contexts
+and older Macs use the MLX implementation. Floating-point rounding can
+change close token choices across backends. See the
+[configuration switches](../configuration.md#mererun-lfm3-metal) for
+the backend and tree size.
+
+By default, the draft head uses the first 49,152 text or 98,304 vision
+vocabulary slots by BPE rank, reserving space for all added tokens. If you
+already have Liquid's [token frequency table](https://github.com/Liquid4All/lfm3-metal/blob/18ba8fc8eec73050854254702af37084de235d28/token_freq_mix.npy),
+set [`MERERUN_LFM3_FREQUENCY_TABLE`](../configuration.md#mererun-lfm3-frequency-table)
+to its local path, or put it at `dflash2/token_freq_mix.npy` in a local
+bundle. Check for `ranking=frequency` in `--stats`. Both rankings affect
+only draft candidates. The target scores all 128,000 tokens.
+
+For tools, describe required syntax in the function definition. Prefer
+separate, typed fields for operations, workspace IDs and filters. The
+model can copy an example label into an argument or omit a required
+preview flag. Keep approval checks in the caller. On turns that need
+confirmation, withhold the tools or send `tool_choice: "none"` to the
+OpenAI-compatible endpoint. Adjacent tool results sharing a nonempty
+call ID render as one response. A tool reference must name a tool
+available on the request. See the [tool-call comparison](../benchmarking.md#tool-calls).
+
+The text model declares a 262,144-token context and the vision model declares
+128,000. The runtime uses the target alone when the prompt and generation
+budget exceed the drafter's 32,768-token window. Large contexts and high
+resolution images require additional unified memory.
+
+For an existing installation, pass the bundle directory as `--model` or pass
+the managed ID with `--model-root /path/to/bundle`. Use `--preflight --json`
+to check the paired files before loading. A standalone GGUF lacks the
+tokenizer and draft components.
 
 <a name="lfm2-5"></a>
 ### LFM2.5

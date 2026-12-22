@@ -23,6 +23,12 @@ Ornith 1.5 35B-A3B has official Q4/Q6/Q8 ids ending in `-mlx-4bit`,
 All use the native Qwen-family runtime, require an explicit managed pull, and
 share the pinned base-checkpoint MTP companion installed by that pull. Managed
 Ornith 1.5 enables verified MTP drafting from short prompts.
+LFM3 bundles `text-chat-lfm3-1.7b-qad-4bit` and `vision-chat-lfm3-2b-qad-4bit`
+each include a matching DFlash2 drafter. Review the LFM license before pulling
+with `--accept-model-license`. Use `--no-thinking` for a direct reply and
+`--stats` for verification rounds and accepted proposals. Set
+`MERERUN_LFM3_DFLASH2=0` to compare against the target alone.
+
 `text-chat-lfm25-2.6b-4bit` is the managed LiquidAI LFM2.5 2.6B dense MLX 4-bit snapshot and runs through the native Swift LFM2 runtime.
 The `text-chat-lfm25-1.2b-qad-4bit` and `text-chat-lfm25-2.6b-qad-4bit`
 models are deterministic native-MLX conversions of LiquidAI's QAD-trained

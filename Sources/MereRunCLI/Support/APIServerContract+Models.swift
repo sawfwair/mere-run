@@ -32,7 +32,7 @@ struct APIEngineCapabilities: Equatable, Sendable {
             supportsRawProxy: profile.supportsRawProxy,
             supportsTools: profile.toolCall,
             usesNativeToolHistory: [.textChatQ36, .textChatLaguna, .textChatGemma4, .textChatInkling2, .textChatNemoChonk, .textChatFlint, .textChatKolibri,
-                                    .textChatLFM2, .textChatMuseGlimmer]
+                                    .textChatLFM2, .textChatLFM3, .textChatMuseGlimmer]
                 .contains(profile.servingEngine),
             supportsToolChoice: profile.supportsToolChoice,
             supportsDeveloperRole: profile.compatibility.supportsDeveloperRole,
@@ -48,11 +48,11 @@ struct APIEngineCapabilities: Equatable, Sendable {
             supportsStopSequences: profile.supportsStopSequences,
             supportsSeed: profile.supportsSeed,
             supportsPenalties: profile.supportsPenalties,
-            supportsTopK: [.textChatQ35, .textChatQ36, .textChatLaguna, .textChatLFM2, .textChatInkling2, .textChatNemoChonk, .textChatFlint, .textChatKolibri,
+            supportsTopK: [.textChatQ35, .textChatQ36, .textChatLaguna, .textChatLFM2, .textChatLFM3, .textChatInkling2, .textChatNemoChonk, .textChatFlint, .textChatKolibri,
                           .textChatMuseGlimmer, .textChatNemotronH, .textChatNemotronOmni,
                           .textChatDiffusionGemma].contains(profile.servingEngine)
                 || profile.supportsTopK,
-            supportsRepetitionPenalty: [.textChatQ35, .textChatQ36, .textChatInkling2, .textChatNemoChonk, .textChatFlint, .textChatKolibri].contains(profile.servingEngine),
+            supportsRepetitionPenalty: [.textChatLFM3, .textChatQ35, .textChatQ36, .textChatInkling2, .textChatNemoChonk, .textChatFlint, .textChatKolibri].contains(profile.servingEngine),
             supportsLogprobs: profile.supportsLogprobs,
             supportsProviderThinkingControls: profile.supportsProviderThinkingControls,
             splitsImagesAcrossMessages: profile.servingEngine == .textChatInkling2

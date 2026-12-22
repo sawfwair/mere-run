@@ -1794,6 +1794,8 @@ extension ManagedModelCatalog {
                 setup: true
             )
         ),
+        LFM3Resources.text.spec,
+        LFM3Resources.vision.spec,
         ManagedModelSpec(
             id: LFM2Resources.defaultModelId,
             category: .textChat,

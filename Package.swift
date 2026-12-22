@@ -211,6 +211,7 @@ mereRunCoreDependencies.append("MereRunKolibriModel")
 mereRunCoreDependencies.append("MereRunFlintModel")
 mereRunCoreDependencies.append("MereRunNemoChonkModel")
 mereRunCoreDependencies.append("MereRunInkling2Model")
+mereRunCoreDependencies.append("MereRunLFM3Model")
 mereRunCoreDependencies.append("MereRunNemotronBoltModel")
 mereRunCoreDependencies.append("MereRunGemmaModel")
 mereRunCoreDependencies.append("MereRunLTXModel")
@@ -544,6 +545,28 @@ targets.append(
     path: "Tests/Inkling2RuntimeTests",
     exclude: ["Fixtures"],
     swiftSettings: commonSwiftSettings
+  )
+)
+
+targets.append(
+  .target(
+    name: "MereRunLFM3Model",
+    dependencies: ["MereRunTensor", "MereRunDecode"] + mlxDependency("MLX"),
+    path: "Sources/MereRunLFM3Model",
+    exclude: ["README.md"],
+    swiftSettings: commonSwiftSettings
+  )
+)
+targets.append(
+  .testTarget(
+    name: "LFM3RuntimeTests",
+    dependencies: [
+      "MereRunLFM3Model", "MereRunMLXTestSupport", "MereRunDecode", "MereRunTensor",
+      .product(name: "Crypto", package: "swift-crypto")
+    ] + mlxDependency("MLX"),
+    path: "Tests/LFM3RuntimeTests",
+    swiftSettings: commonSwiftSettings,
+    linkerSettings: linuxNativeLinkerSettings
   )
 )
 
@@ -1048,6 +1071,7 @@ targets.append(
       "Inkling2/README.md",
       "Krea2/README.md",
       "LFM2/README.md",
+      "LFM3/README.md",
       "LTX/README.md",
       "Laguna/README.md",
       "LoRA/README.md",

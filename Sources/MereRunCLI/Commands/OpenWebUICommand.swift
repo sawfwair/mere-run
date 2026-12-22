@@ -876,6 +876,8 @@ private extension APIEngine {
             self = .textChatQ36
         case .textChatQ35:
             self = .textChatQ36
+        case .textChatLFM3:
+            self = .textChatLFM3
         case .textChatLFM2:
             self = .textChatLFM2
         case .textChatDeepseekV4Flash:

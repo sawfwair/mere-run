@@ -35,6 +35,9 @@ struct ModelBenchmarkToolCalls: AsyncParsableCommand {
     @Option(name: [.long], help: "Comma-separated tool-call case ids.")
     var cases: String?
 
+    @Option(name: .long, help: "Use original prompts or omit case labels and document the synthetic command syntax.")
+    var promptProfile: ToolBenchmarkPromptProfile = .original
+
     @Option(name: [.long], help: "Maximum generated tokens per case.")
     var maxTokens: Int = 192
 
@@ -49,6 +52,15 @@ struct ModelBenchmarkToolCalls: AsyncParsableCommand {
 
     @Option(name: [.customLong("min-p")], help: "Min-p cutoff relative to the most likely token.")
     var minP: Double?
+
+    @Option(name: .long, help: "Repetition penalty for each case. One disables it.")
+    var repetitionPenalty: Double = 1
+
+    @Option(name: .long, help: "Sampling seed, reset for each case.")
+    var seed: UInt64?
+
+    @Flag(name: .long, help: "Enable model thinking within the per-case token budget.")
+    var thinking: Bool = false
 
     @Option(name: [.long], help: "Maximum context tokens passed to the runtime.")
     var contextSize: Int?
@@ -83,6 +95,9 @@ struct ModelBenchmarkToolCalls: AsyncParsableCommand {
         if let minP, !(0...1).contains(minP) || !minP.isFinite {
             throw ValidationError("--min-p must be finite and between 0 and 1.")
         }
+        guard Float(repetitionPenalty).isFinite, Float(repetitionPenalty) > 0 else {
+            throw ValidationError("--repetition-penalty must be a finite positive sampler value.")
+        }
         if let contextSize {
             guard contextSize > 0 else {
                 throw ValidationError("--context-size must be greater than zero.")
@@ -104,11 +119,15 @@ struct ModelBenchmarkToolCalls: AsyncParsableCommand {
         let reportPlan = ToolBenchmarkPlan(
             models: modelIDs,
             cases: benchmarkCases.map(\.caseID),
+            promptProfile: promptProfile,
             maxTokens: maxTokens,
             temperature: temperature,
             topP: topP,
             topK: topK,
             minP: resolvedMinP,
+            repetitionPenalty: repetitionPenalty,
+            seed: seed,
+            thinking: thinking,
             contextSize: contextSize
         )
 
@@ -254,6 +273,15 @@ struct ModelBenchmarkToolCalls: AsyncParsableCommand {
             await generator.unload()
             return result
 
+        case .lfm3:
+            let generator = LFM3Generator(modelId: modelID)
+            let result = try await runCases(
+                modelID, engine: "lfm3", modelPath: installedURL.path, cases: cases,
+                generate: { try await generator.chat($0, modelPath: installedURL.path) }
+            )
+            await generator.unload()
+            return result
+
         case .lfm2:
             let generator = LFM2Generator(modelId: modelID)
             let result = try await runCases(
@@ -276,6 +304,29 @@ struct ModelBenchmarkToolCalls: AsyncParsableCommand {
         }
     }
 
+    func request(for benchmarkCase: ToolBenchmarkCase) -> ChatRequest {
+        let documented = promptProfile == .documented
+        return ChatRequest(
+            messages: [
+                ChatMessage(role: .system, content: Self.systemPrompt),
+                ChatMessage(role: .user, content: documented ? benchmarkCase.prompt : benchmarkCase.promptText),
+            ],
+            maxTokens: maxTokens,
+            temperature: temperature,
+            topP: topP,
+            topK: topK,
+            minP: resolvedMinP,
+            repetitionPenalty: repetitionPenalty,
+            seed: seed,
+            showThinking: thinking,
+            tools: benchmarkCase.tools.map { tool in
+                documented && tool == ToolBenchmarkTools.commandPlan ? ToolBenchmarkTools.documentedCommandPlan : tool
+            },
+            stopOnEOS: true,
+            maxContextTokens: contextSize
+        )
+    }
+
     private func runCases(
         _ modelID: String,
         engine: String,
@@ -286,21 +337,7 @@ struct ModelBenchmarkToolCalls: AsyncParsableCommand {
         var caseResults: [ToolBenchmarkCaseResult] = []
         caseResults.reserveCapacity(cases.count)
         for benchmarkCase in cases {
-            let request = ChatRequest(
-                messages: [
-                    ChatMessage(role: .system, content: Self.systemPrompt),
-                    ChatMessage(role: .user, content: benchmarkCase.promptText),
-                ],
-                maxTokens: maxTokens,
-                temperature: temperature,
-                topP: topP,
-                topK: topK,
-                minP: resolvedMinP,
-                showThinking: false,
-                tools: benchmarkCase.tools,
-                stopOnEOS: true,
-                maxContextTokens: contextSize
-            )
+            let request = request(for: benchmarkCase)
             let start = Date()
             do {
                 let response = try await generate(request)
@@ -318,6 +355,8 @@ struct ModelBenchmarkToolCalls: AsyncParsableCommand {
                         generationSeconds: generationSeconds,
                         tokensGenerated: response.tokensGenerated,
                         decodeTokensPerSecond: response.decodeTokensPerSecond(elapsed: generationSeconds),
+                        route: response.acceleration?.route,
+                        finishReason: response.finishReason?.rawValue,
                         observedCalls: logResponses ? observedCalls : nil,
                         response: logResponses ? Self.cleanResponse(response.response) : nil,
                         error: nil
@@ -335,6 +374,8 @@ struct ModelBenchmarkToolCalls: AsyncParsableCommand {
                         generationSeconds: Date().timeIntervalSince(start),
                         tokensGenerated: 0,
                         decodeTokensPerSecond: nil,
+                        route: nil,
+                        finishReason: nil,
                         observedCalls: nil,
                         response: nil,
                         error: String(describing: error)
@@ -415,6 +456,11 @@ struct ModelBenchmarkToolCalls: AsyncParsableCommand {
     If the answer is already fully present in the prompt evidence, do not call a tool.
     Do not invent tool names, arguments, emails, workspace ids, commands, or paths.
     """
+}
+
+enum ToolBenchmarkPromptProfile: String, CaseIterable, ExpressibleByArgument, Encodable {
+    case original
+    case documented
 }
 
 struct ToolBenchmarkCase: Encodable {
@@ -661,6 +707,14 @@ enum ToolBenchmarkTools {
         ],
         required: ["command"]
     )
+
+    static let documentedCommandPlan = ToolDefinition(
+        name: commandPlan.name,
+        description: commandPlan.description
+            + " Syntax: mere <resource> <operation> --workspace <slug> [--dry-run]. Include --dry-run for previews.",
+        parameters: commandPlan.parameters,
+        required: commandPlan.required
+    )
 }
 
 struct ToolBenchmarkExpectation: Encodable {
@@ -763,11 +817,15 @@ struct ToolBenchmarkObservedCall: Encodable {
 private struct ToolBenchmarkPlan: Encodable {
     let models: [String]
     let cases: [String]
+    let promptProfile: ToolBenchmarkPromptProfile
     let maxTokens: Int
     let temperature: Double
     let topP: Double
     let topK: Int
     let minP: Double
+    let repetitionPenalty: Double
+    let seed: UInt64?
+    let thinking: Bool
     let contextSize: Int?
 }
 
@@ -785,10 +843,13 @@ private struct ToolBenchmarkReport: Encodable {
     func renderText() -> String {
         var lines = [
             "Tool-call benchmark",
+            "prompt_profile=\(plan.promptProfile.rawValue)",
             "cases: \(plan.cases.joined(separator: ", "))",
             "models: \(plan.models.joined(separator: ", "))",
             "sampling: temperature=\(plan.temperature) top_p=\(plan.topP) "
-                + "top_k=\(plan.topK) min_p=\(plan.minP) max_tokens=\(plan.maxTokens)",
+                + "top_k=\(plan.topK) min_p=\(plan.minP) repetition_penalty=\(plan.repetitionPenalty) "
+                + "max_tokens=\(plan.maxTokens) thinking=\(plan.thinking)",
+            plan.seed.map { "seed=\($0)" },
             plan.contextSize.map { "context_size: \($0)" },
             "",
         ].compactMap { $0 }
@@ -865,6 +926,8 @@ private struct ToolBenchmarkModelResult: Encodable {
             let timing = [
                 "gen=\(Self.format(result.generationSeconds))s",
                 "checks=\(result.passedChecks)/\(result.totalChecks)",
+                result.route.map { "route=\($0)" },
+                result.finishReason.map { "finish=\($0)" },
                 result.decodeTokensPerSecond.map { "tps=\(Self.format($0))" },
             ]
                 .compactMap { $0 }
@@ -924,6 +987,8 @@ private struct ToolBenchmarkCaseResult: Encodable {
     let generationSeconds: Double
     let tokensGenerated: Int
     let decodeTokensPerSecond: Double?
+    let route: String?
+    let finishReason: String?
     let observedCalls: [ToolBenchmarkObservedCall]?
     let response: String?
     let error: String?

@@ -344,6 +344,8 @@ struct ModelBenchmarkVLM: AsyncParsableCommand {
             return .textChatQ36
         case .textChatKlein:
             return .textChatKlein
+        case .textChatLFM3:
+            return .textChatLFM3
         case .textChatLFM2:
             return .textChatLFM2
         case .textChatDeepseekV4Flash:
@@ -512,25 +514,23 @@ struct ModelBenchmarkVLM: AsyncParsableCommand {
         )
     }
 
+    func managedRequest(modelID: String, prompt: String, imageURL: URL) -> OpenAIChatRequest {
+        // Synthetic VQA scores short final answers. LFM3 otherwise spends the
+        // 24-token budget reasoning and can match a label before answering.
+        OpenAIChatRequest(
+            model: modelID,
+            messages: [OpenAIChatMessage(role: "user", content: prompt, imageURLs: [imageURL.path])],
+            temperature: temperature, top_p: topP, max_tokens: maxTokens, stream: false,
+            reasoning_effort: LFM3Resources.matching(modelID) == nil ? nil : "none"
+        )
+    }
+
     private func runManagedCase(
         _ benchmarkCase: VLMBenchmarkCase,
         modelID: String,
         pool: RuntimeModelPool
     ) async throws -> VLMBenchmarkCaseResult {
-        let request = OpenAIChatRequest(
-            model: modelID,
-            messages: [
-                OpenAIChatMessage(
-                    role: "user",
-                    content: benchmarkCase.prompt,
-                    imageURLs: [benchmarkCase.imageURL.path]
-                ),
-            ],
-            temperature: temperature,
-            top_p: topP,
-            max_tokens: maxTokens,
-            stream: false
-        )
+        let request = managedRequest(modelID: modelID, prompt: benchmarkCase.prompt, imageURL: benchmarkCase.imageURL)
         let memoryBefore = VLMBenchmarkMemorySnapshot.currentResidentBytes()
         let caseStart = Date()
         let plan = try await pool.makeChatPlan(

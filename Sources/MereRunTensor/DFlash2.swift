@@ -120,6 +120,16 @@ package final class DFlash2CandidateSelector: Module {
         super.init()
     }
 
+    /// Preloaded codebooks avoid allocating two temporary vocabulary-sized
+    /// embeddings when the checkpoint provides them in a packed format.
+    package init(projection: MLXArray, predecessors: MLXArray, successors: MLXArray, topK: Int) {
+        self.topK = topK
+        self._hiddenProjection.wrappedValue = Linear(weight: projection)
+        self._predecessorCodebook.wrappedValue = Embedding(weight: predecessors)
+        self._successorCodebook.wrappedValue = Embedding(weight: successors)
+        super.init()
+    }
+
     package func select(
         hidden: MLXArray,
         logits: MLXArray,

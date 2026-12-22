@@ -2542,7 +2542,7 @@ actor CodeGenServer {
     }
 
     nonisolated static func usesOpenAIChannels(engine: RuntimeServingEngine, modelID: String) -> Bool {
-        engine == .textChatMuseGlimmer || Q35Resources.isQ38ModelId(modelID)
+        engine == .textChatMuseGlimmer || engine == .textChatLFM3 || Q35Resources.isQ38ModelId(modelID)
             || modelID == Q35Resources.qwen4ThirtyFiveB4BitModelId
             || modelID == NemoChonkResources.modelID
     }

@@ -183,6 +183,8 @@ Use `mere.run guide --model text-chat-gemma4-26b-a4b-bf16` for its text workflow
 | `text-code` | `text-agent-ornith-35b` |
 | `text-chat` | `text-chat-qwen36-35b-a3b-ud-q4-k-m-gguf` |
 | `text-chat` | `text-agent-deepseek-v4-flash` |
+| `text-chat` | `text-chat-lfm3-1.7b-qad-4bit` |
+| `vision-chat` | `vision-chat-lfm3-2b-qad-4bit` |
 | `text-chat` | `text-chat-lfm25-a1b-8bit` |
 | `text-chat` | `text-chat-lfm25-a1b-bf16` |
 | `text-chat` | `text-chat-lfm25-24b-a2b-bf16` |
@@ -384,7 +386,7 @@ validates all configured models before downloading any; both accept the same
 | `image-ideogram4-sdnq-uint4` | Ideogram Non-Commercial Model Agreement |
 | `image-ideogram4-6-dev` | Ideogram 4.6 Non-Commercial Model Agreement |
 | `image-ideogram4-6-dev-mlx-8bit` | Ideogram 4.6 Non-Commercial Model Agreement |
-| LFM2.5 text and vision targets plus their DSpark companions | LFM Open License v1.0; commercial use by entities at or above USD 10M annual revenue is excluded |
+| LFM3 and LFM3-VL with DFlash2, LFM2.5 with DSpark | LFM Open License v1.0; commercial use by entities at or above USD 10M annual revenue is excluded |
 | `text-decide-d1-3b-bf16`, `text-decide-d1-omni-600m-fp32` | LFM Open License v1.0 |
 | `omni-chat-nemotron3-nano-30b-a3b-bf16` | NVIDIA Open Model Agreement |
 | `speech-asr-nemotron-35-transcribe`, `speech-asr-nemotron-35-transcribe-bf16`, `speech-diarization-nemotron3` | OpenMDW-1.1; the catalog asks you to acknowledge its use and redistribution terms |
@@ -828,6 +830,17 @@ uses a causal prompt cache plus a bidirectional denoising canvas, and supports
 text and function-tool output with at most 256 generated tokens. The text
 runtime validates the vision sidecar but rejects image input because that path
 has no real-checkpoint qualification.
+
+The [LFM3 chat models](./runtime/text.md#lfm3-with-dflash2) use three pinned
+LiquidAI repositories per installation. The root holds the tokenizer, template,
+generation settings, configuration and license. The `target/` directory holds
+the QAD Q4_0 GGUF and, for VL, the F16 projector. The `dflash2/` directory
+holds the matching Q4_0 drafter. Each component includes its own license.
+
+| Managed ID | Root | Target | Drafter |
+| --- | --- | --- | --- |
+| `text-chat-lfm3-1.7b-qad-4bit` | [LFM3-1.7B](https://huggingface.co/LiquidAI/LFM3-1.7B/tree/f72dfe953f534820b0cbbbff63b003fd2d43ced5) | [GGUF](https://huggingface.co/LiquidAI/LFM3-1.7B-GGUF/tree/cd0c74c575b5c416f3011b5b4c298077f26ca8c2) | [DFlash2](https://huggingface.co/LiquidAI/LFM3-1.7B-DFlash2-GGUF/tree/d061c25fbbc1c516a1e0ff077e0195bf860d2277) |
+| `vision-chat-lfm3-2b-qad-4bit` | [LFM3-VL-2B](https://huggingface.co/LiquidAI/LFM3-VL-2B/tree/f0d0e1df7bbbfad5bee7ea013f07ab1e9045645e) | [GGUF](https://huggingface.co/LiquidAI/LFM3-VL-2B-GGUF/tree/1add221a5ea6c047fcf1eaaf2d247939d7cf8849) | [DFlash2](https://huggingface.co/LiquidAI/LFM3-VL-2B-DFlash2-GGUF/tree/029d22bdaef815fd6ec44e9a6b01521b947a1729) |
 
 `text-chat-lfm25-a1b-8bit` uses the public
 `LiquidAI/LFM2.5-8B-A1B-MLX-8bit` snapshot at the pinned catalog revision. It is

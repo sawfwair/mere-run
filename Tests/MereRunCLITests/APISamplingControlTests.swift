@@ -110,6 +110,70 @@ final class APISamplingControlTests: XCTestCase {
         }
     }
 
+    func testLFM3VisionKeepsMultipleImagesInContentOrder() throws {
+        let data = Data("""
+        {"model":"vision-chat-lfm3-2b-qad-4bit","messages":[{"role":"user","content":[
+          {"type":"text","text":"Compare "},{"type":"image_url","image_url":{"url":"first.png"}},
+          {"type":"text","text":" and "},{"type":"image_url","image_url":{"url":"second.png"}}
+        ]}]}
+        """.utf8)
+        let wire = try JSONDecoder().decode(OpenAIChatRequest.self, from: data)
+        func prepare(_ resource: LFM3Resources) throws -> ChatRequest {
+            let profile = try XCTUnwrap(ManagedModelCatalog.apiProfile(for: resource.id))
+            let configuration = RuntimeChatConfiguration(modelID: resource.id, engine: .textChatLFM3,
+                settings: .init(), profile: profile, contextSize: 8192, fallbackLoraPath: nil)
+            return try RuntimeChatRequest.openAI(wire).prepare(configuration).request
+        }
+        let request = try prepare(.vision)
+        XCTAssertEqual(request.messages.count, 1)
+        XCTAssertEqual(request.messages.first?.contentBlocks, [
+            .text("Compare "), .image(reference: "first.png", identity: "first.png"),
+            .text(" and "), .image(reference: "second.png", identity: "second.png")
+        ])
+        XCTAssertThrowsError(try prepare(.text))
+    }
+
+    func testLFM3ServingProfilesAndSamplingResolveIndependently() throws {
+        let engine = try APIServe.parse(["--engine", "text-chat-lfm3"])
+        XCTAssertEqual(engine.defaultRuntimeModelID(modelPath: nil), LFM3Resources.text.id)
+        XCTAssertTrue(CodeGenServer.usesOpenAIChannels(engine: .textChatLFM3, modelID: "/local/lfm3"))
+        for resource in [LFM3Resources.text, .vision] {
+            let id = resource.id
+            let command = try APIServe.parse(["--engine", "text-chat-lfm3", "--model", id])
+            XCTAssertEqual(command.engine.runtimeServingEngine, .textChatLFM3)
+            XCTAssertTrue(CodeGenServer.usesOpenAIChannels(engine: .textChatLFM3, modelID: id))
+            XCTAssertEqual(command.defaultRuntimeModelID(modelPath: nil), id)
+            let profile = try XCTUnwrap(ManagedModelCatalog.apiProfile(for: id))
+            let configuration = RuntimeChatConfiguration(modelID: id, engine: .textChatLFM3,
+                settings: .init(), profile: profile, contextSize: 8192, fallbackLoraPath: nil)
+            let capabilities = APIEngineCapabilities.catalog(profile)
+            XCTAssertEqual(capabilities.supportsVisionContentParts, id == LFM3Resources.vision.id)
+            XCTAssertTrue(capabilities.usesNativeToolHistory)
+            var wire = OpenAIChatRequest(model: id, messages: [.init(role: "user", content: "hello")], seed: 42)
+            let defaults = try RuntimeChatRequest.openAI(wire).prepare(configuration).request
+            XCTAssertEqual(defaults.temperature, 0.1)
+            XCTAssertEqual(defaults.topK, 50)
+            XCTAssertEqual(defaults.topP, 1)
+            XCTAssertEqual(defaults.repetitionPenalty, 1.1)
+            XCTAssertTrue(defaults.showThinking)
+            wire.reasoning_effort = "none"
+            wire.repetition_penalty = 1
+            wire.top_k = 0
+            wire.chat_template_kwargs = .init(enable_thinking: true)
+            let explicit = try RuntimeChatRequest.openAI(wire).prepare(configuration).request
+            XCTAssertFalse(explicit.showThinking)
+            XCTAssertEqual(explicit.seed, 42)
+            XCTAssertEqual(explicit.topK, 0)
+            XCTAssertEqual(explicit.repetitionPenalty, 1)
+            wire.reasoning_effort = "high"
+            XCTAssertTrue(try RuntimeChatRequest.openAI(wire).prepare(configuration).request.showThinking)
+            wire.chat_template_kwargs = .init(enable_thinking: false)
+            XCTAssertFalse(try RuntimeChatRequest.openAI(wire).prepare(configuration).request.showThinking)
+            wire.reasoning_effort = "low"
+            XCTAssertThrowsError(try RuntimeChatRequest.openAI(wire).prepare(configuration))
+        }
+    }
+
     func testQ38ThinkingOffAliasesDisableGenerationWithoutSelectingLowEffort() throws {
         let id = Q35Resources.q38TwentySevenB4BitModelId
         let profile = try XCTUnwrap(ManagedModelCatalog.apiProfile(for: id))

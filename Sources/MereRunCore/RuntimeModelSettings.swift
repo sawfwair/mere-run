@@ -14,6 +14,7 @@ public struct RuntimeServingEngine: RawRepresentable, Codable, CaseIterable, Has
         case textChatQ36 = "text-chat-q36"
         case textChatQ35 = "text-chat-q35"
         case textChatLFM2 = "text-chat-lfm2"
+        case textChatLFM3 = "text-chat-lfm3"
         case textChatDeepseekV4Flash = "text-chat-deepseek-v4-flash"
         case textChatMuseGlimmer = "text-chat-muse-glimmer"
         case textChatNemotronH = "text-chat-nemotron-h"
@@ -48,6 +49,7 @@ public struct RuntimeServingEngine: RawRepresentable, Codable, CaseIterable, Has
     public static let textChatQ36 = Self(.textChatQ36)
     public static let textChatQ35 = Self(.textChatQ35)
     public static let textChatLFM2 = Self(.textChatLFM2)
+    public static let textChatLFM3 = Self(.textChatLFM3)
     public static let textChatDeepseekV4Flash = Self(.textChatDeepseekV4Flash)
     public static let textChatMuseGlimmer = Self(.textChatMuseGlimmer)
     public static let textChatNemotronH = Self(.textChatNemotronH)

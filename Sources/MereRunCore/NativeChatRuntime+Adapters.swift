@@ -143,6 +143,16 @@ extension Q35Generator: StandardNativeChatGenerator {
     }
 }
 
+extension LFM3Generator: StandardNativeChatGenerator {
+    func runtimePreparePrompt(_ request: ChatRequest, modelPath: String?) async throws -> ChatPreparedPrompt {
+        try await preparePrompt(request, modelPath: modelPath)
+    }
+
+    func runtimeDiagnostics() async -> NativeChatDiagnostics {
+        NativeChatDiagnostics(lfm3DFlash2: dflash2Stats())
+    }
+}
+
 extension LFM2Generator: StandardNativeChatGenerator {
     func runtimePrefixKVCacheStats() async -> PrefixKVCacheStats? { prefixKVCacheStats() }
     func runtimeContinuousBatchingStats() async -> RuntimeDecodeBatchingStats? { continuousBatchingStats() }

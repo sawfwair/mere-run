@@ -180,7 +180,7 @@ The package also defines two executable products.
 Many runtime targets are internal: they build as part of the package but
 aren't products. They include `MereRunCoreMLModel`,
 `MereRunD1Model`, `MereRunFlintModel`, `MereRunInkling2Model`,
-`MereRunGLiNERModel`, `MereRunKolibriModel`, `MereRunLayaModel`,
+`MereRunGLiNERModel`, `MereRunKolibriModel`, `MereRunLayaModel`, `MereRunLFM3Model`,
 `MereRunNemoChonkModel`, `MereRunNemotronBoltModel`, `AudioBreezeTTSModel`, `AudioDrama3Model`, `AudioFishRealtimeModel`,
 `AudioHaruModel`, `AudioNemotronTranscribeModel`, `AudioSOVTranscribeModel`,
 `AudioPhononModel`, and `AudioWhistleModel`. Platform adapters (`llama`,
@@ -301,6 +301,7 @@ family.
 | `MereRunAudioModels` | BigVGAN vocoder layers shared by H3 and MMAudio | [H3 and Laguna runtime boundaries](./internals/h3-laguna-runtime-boundaries.md) |
 | `MereRunSheetSageModel` | MERT2 frontend and encoder, SheetSage2 adapters, BART decoder, and event grammar | [Music runtime](./runtime/music.md) |
 | `MereRunImageModels` | FLUX.2, FLUX 3, and ZImage transformer layers and the shared VAE | [Image runtime boundaries](./internals/image-runtime-boundaries.md) |
+| `MereRunLFM3Model` | LFM3 GGUF loading, hybrid decoder, vision encoder and DFlash2 verification | [LFM3 with DFlash2](./runtime/text.md#lfm3-with-dflash2) |
 | `MereRunKolibriModel` | Kolibri attention, sigmoid expert routing, stacked projections, and decoder arithmetic | [Native Kolibri-1](./runtime/kolibri.md) |
 | `MereRunFlintModel` | Recursive Flint attention, sigmoid routing, and expert projections | [Run Recursive Flint](./runtime/flint.md) |
 | `MereRunInkling2Model` | Inkling 2 text and vision computation, original checkpoint decoding, and disk-streamed experts | [Native Inkling 2](./runtime/inkling2.md) |
@@ -329,7 +330,7 @@ families include:
 - Image generation and editing: `Flux1/`, `Flux2Klein/`, `Flux3/`,
   `ZImageTurbo/`, `ZImageI2L/`, `HiDreamO1/`, `Ideogram4/`, `Krea2/`,
   `QwenImage21/`, `QwenImageEdit/`, and `SenseNovaU15/`.
-- Text and vision-language chat: `Gemma4/`, `Q35/`, `LFM2/`, `Psi/`,
+- Text and vision-language chat: `Gemma4/`, `Q35/`, `LFM2/`, `LFM3/`, `Psi/`,
   `Inkling/`, `Inkling2/`, `Laguna/`, `Kolibri/`, `Flint/`, `NemotronH/`, `NemotronBolt/`,
   `NemotronOmni/`, `MuseGlimmer/`, `DiffusionGemma/`, `DeepseekV4Flash/`, and
   `MeBot/`.

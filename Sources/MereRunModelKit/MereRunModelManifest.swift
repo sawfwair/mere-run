@@ -37,6 +37,7 @@ public struct MereRunModelManifest: Codable, Hashable, Sendable {
             case ideogram4 = "ideogram-4"
             case gemma4 = "gemma-4"
             case lfm2 = "lfm2"
+            case lfm3 = "lfm3"
             case flint
             case nemoChonk
             case laguna = "laguna"
@@ -157,6 +158,8 @@ public struct MereRunModelManifest: Codable, Hashable, Sendable {
         public static let gemma4 = Self(.gemma4)
         /// LiquidAI LFM2 family via the native Swift runtime.
         public static let lfm2 = Self(.lfm2)
+        /// LiquidAI LFM3 text and vision via the native Swift runtime.
+        public static let lfm3 = Self(.lfm3)
         /// Poolside Laguna family via the native Swift runtime.
         public static let flint = Self(.flint)
         public static let nemoChonk = Self(.nemoChonk)

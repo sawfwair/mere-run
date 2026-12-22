@@ -300,6 +300,21 @@ public extension ManagedModelAPIProfile {
         )
     }
 
+    static func lfm3(vision: Bool = false) -> ManagedModelAPIProfile {
+        chat(
+            servingEngine: .textChatLFM3,
+            inputModalities: vision ? [.text, .image] : [.text],
+            contextWindow: (vision ? LFM3Resources.vision : LFM3Resources.text).contextLength,
+            maximumOutputTokens: 32_768,
+            thinkingLevels: [.off, .high],
+            toolCall: true,
+            compatibility: .init(supportsReasoningEffort: true),
+            supportsStopSequences: true,
+            supportsSeed: true,
+            supportsPenalties: true
+        )
+    }
+
     static func lfm2(
         inputModalities: [ManagedModelAPIModality] = [.text],
         contextWindow: Int = LFM2Resources.defaultContextLength,
@@ -462,6 +477,8 @@ public extension ManagedModelAPIProfile {
             return .laguna()
         case .textChatQ36, .textChatQ35:
             return .q36(contextWindow: Q35Resources.defaultContextLength)
+        case .textChatLFM3:
+            return .lfm3()
         case .textChatLFM2:
             return .lfm2()
         case .textChatDeepseekV4Flash:

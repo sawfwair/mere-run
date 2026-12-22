@@ -120,7 +120,7 @@ final class TextChatCommandParsingTests: XCTestCase {
     func testTextChatGateRejectsDiffusionOptionsForOtherModels() throws {
         let report = try gate("--model", Gemma4Resources.nanoModelId, "--seed", "123", "--show-unmasking")
         XCTAssertEqual(report.violations, [
-            "--seed is not supported by Gemma 4. It applies to DiffusionGemma, Recursive Flint, NemoChonk Nano Preview, Inkling 2 Small, Inkling 2 Mini, Inkling 2 Mini Base, Kolibri 1, Qwen3.6 text, Qwen3.6 vision, Qwen3.8, Qwen4 and Bonsai 2.5.",
+            "--seed is not supported by Gemma 4. It applies to DiffusionGemma, Recursive Flint, NemoChonk Nano Preview, Inkling 2 Small, Inkling 2 Mini, Inkling 2 Mini Base, Kolibri 1, LFM3, LFM3-VL, Qwen3.6 text, Qwen3.6 vision, Qwen3.8, Qwen4 and Bonsai 2.5.",
             "--show-unmasking is not supported by Gemma 4. It applies to DiffusionGemma."
         ])
     }
@@ -247,6 +247,32 @@ final class TextChatCommandParsingTests: XCTestCase {
             XCTAssertEqual(report.family, "q35-vl")
             XCTAssertEqual(report.violations, [])
         }
+    }
+
+    func testLFM3RoutesTextAndVisionWithSeedAndThinkingOptions() throws {
+        let text = LFM3Resources.text.id, vision = LFM3Resources.vision.id
+        let report = try gate("--model", vision, "--image", "photo.png", "--seed", "42", "--no-thinking")
+        XCTAssertEqual(report.family, "lfm3-vl")
+        for id in [text, vision] {
+            let preflight = try TextChat.parse(["--model", id, "--prompt", "hi", "--preflight"])
+            let result = preflight.makePreflightReport(modelID: id, installedModelPath: nil)
+            XCTAssertFalse(result.installed)
+            XCTAssertEqual(result.diagnostics.map(\.id), ["text_chat_model_not_installed"])
+            XCTAssertTrue(try XCTUnwrap(result.diagnostics.first).message.contains("--accept-model-license"))
+        }
+        XCTAssertTrue(report.violations.isEmpty)
+        XCTAssertFalse(try gate("--model", text, "--image", "photo.png").violations.isEmpty)
+        XCTAssertFalse(try gate("--model", text, "--kv-bits", "4").violations.isEmpty)
+        XCTAssertFalse(try gate("--model", vision, "--response-format", "json_object").violations.isEmpty)
+        XCTAssertFalse(try gate("--model", text, "--lora", "adapter").violations.isEmpty)
+        let command = try TextChat.parse(["--model", text, "--prompt", "hello", "--no-thinking", "--seed", "42"])
+        let request = try command.resolvedChatRequest(modelID: text, messages: [.init(role: .user, content: "hello")])
+        XCTAssertEqual(request.temperature, 0.1)
+        XCTAssertEqual(request.topP, 1)
+        XCTAssertEqual(request.topK, 50)
+        XCTAssertEqual(request.repetitionPenalty, 1.1)
+        XCTAssertEqual(request.seed, 42)
+        XCTAssertFalse(request.showThinking)
     }
 
     func testDenseLFM2ParsesAsNativeMLX() throws {
@@ -697,7 +723,7 @@ final class TextChatCommandParsingTests: XCTestCase {
         }
         XCTAssertEqual(
             try gate("--model", NemotronHResources.modelID, "--image", "a.png").warnings,
-            ["--image has no effect with Nemotron 3.5 Lightning. It applies to Gemma 4 12B vision, MedGemma 2 E4B, MedGemma 2 26B-A4B, NemoChonk Nano Preview, Inkling 2 Small, Inkling 2 Mini, Inkling 2 Mini Base, Muse Glimmer, Nemotron 3.5 Bolt, Nemotron 3 Nano Omni, LFM2.5-VL, Qwen3.6 vision, Qwen3.8, Qwen4 and Bonsai 2.5."]
+            ["--image has no effect with Nemotron 3.5 Lightning. It applies to Gemma 4 12B vision, MedGemma 2 E4B, MedGemma 2 26B-A4B, NemoChonk Nano Preview, Inkling 2 Small, Inkling 2 Mini, Inkling 2 Mini Base, Muse Glimmer, Nemotron 3.5 Bolt, Nemotron 3 Nano Omni, LFM2.5-VL, LFM3-VL, Qwen3.6 vision, Qwen3.8, Qwen4 and Bonsai 2.5."]
         )
     }
 

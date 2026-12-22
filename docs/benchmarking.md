@@ -161,6 +161,22 @@ mere.run model benchmark chat \
   --log-responses
 ```
 
+### LFM3 DFlash2 throughput
+
+To compare with [Liquid's M5 Max results](https://www.liquid.ai/blog/lfm3-dflash2),
+use the [LFM3 benchmark adapter](https://github.com/sawfwair/mere-run/tree/main/scripts/lfm3-qualification).
+It runs Liquid's SpecForge and MMSpec drivers with either engine and checks
+the upstream frequency table before loading. The full run covers
+2,320 text prompts and 723 turns on 600 images. The top-line rate gives
+equal weight to each text set or vision topic. The report also includes the
+pooled rate, verification counts, and the number of replies that hit the
+output limit.
+
+The [M5 Max comparison](./benchmarks/lfm3-dflash2-m5-max-2026-12-22.md)
+uses the same 148 text prompts and frequency table for both engines.
+It also compares tool calls with drafting on and off and shows how
+thinking and clearer tool descriptions affected the scores.
+
 ### Tool calls
 
 `model benchmark tool-calls` is deliberately separate from the chat benchmark.
@@ -177,6 +193,38 @@ mere.run model benchmark tool-calls \
   --models text-chat-qwen36-35b-a3b-optiq-4bit,text-chat-gemma4-12b-4bit \
   --cases MereTool/0,MereTool/4 \
   --log-responses
+```
+
+The default run uses greedy decoding with thinking off and a 192-token
+limit. To compare LFM3 using [Liquid's general sampling settings](https://huggingface.co/LiquidAI/LFM3-1.7B)
+and a larger reasoning budget, run
+
+```bash
+mere.run model benchmark tool-calls \
+  --models text-chat-lfm3-1.7b-qad-4bit \
+  --thinking --max-tokens 4096 --temperature 0.1 --top-k 50 \
+  --repetition-penalty 1.1 --seed 1 --log-responses --json
+```
+
+Repeat the same command with `MERERUN_LFM3_DFLASH2=0` to check the target
+alone. Compare `observedCalls` and `failedChecks` for each case. The
+`route` field distinguishes target-only decoding from DFlash2. If a case
+ends with `finishReason` set to `length`, check for a truncated answer
+before interpreting an absent call.
+
+For a separate prompt comparison, add `--prompt-profile documented`.
+This removes the case ID, title, and category from the user message and
+describes the synthetic command planner's argument order and preview flag.
+It keeps the task, available functions, parameter schemas, and grading
+rules fixed. The JSON plan records `promptProfile`. Compare results within
+one profile at a time. The default is `original`.
+
+To isolate the effect of the prompt for LFM3, run the following with and
+without `--prompt-profile documented`. Both use greedy decoding.
+
+```sh
+mere.run model benchmark tool-calls --models text-chat-lfm3-1.7b-qad-4bit \
+  --thinking --max-tokens 4096 --prompt-profile documented --log-responses --json
 ```
 
 ### Code

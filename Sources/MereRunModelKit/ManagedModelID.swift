@@ -122,6 +122,8 @@ public struct ManagedModelID: RawRepresentable, CaseIterable, Hashable, Sendable
     public static let lfm25VL3B8Bit = Self(.lfm25VL3B8Bit)
     public static let lfm25VL3BBF16 = Self(.lfm25VL3BBF16)
     public static let lfm25VL3BDSpark = Self(.lfm25VL3BDSpark)
+    public static let lfm3TextQAD4Bit = Self(.lfm3TextQAD4Bit)
+    public static let lfm3VisionQAD4Bit = Self(.lfm3VisionQAD4Bit)
     public static let qwen35Agent9B = Self(.qwen35Agent9B)
     public static let ornith9B = Self(.ornith9B)
     public static let ornith35B = Self(.ornith35B)

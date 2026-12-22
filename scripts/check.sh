@@ -51,6 +51,7 @@ swiftpm() {
 python3 scripts/prepare_mlx.py
 python3 -B -m unittest discover -s scripts/tests -p test_prepare_mlx.py
 python3 -B -m unittest discover -s scripts/tests -p test_benchmark_glimmer15.py
+python3 -B -m unittest discover -s scripts/tests -p test_lfm3_qualification.py
 python3 -B -m unittest discover -s scripts/tests -p 'test_*router.py'
 
 # SwiftPM resolves Metal through Xcode's toolchain list when compiling MLX.

@@ -308,6 +308,22 @@ final class GuideCommandTests: XCTestCase {
         }
     }
 
+    func testLFM3HandbooksAndCommandGuidesCoverBothBundles() throws {
+        let text = LFM3Resources.text.id, vision = LFM3Resources.vision.id
+        XCTAssertNotEqual(try ModelGuideRegistry.guide(for: text), try ModelGuideRegistry.guide(for: vision))
+        for model in [text, vision] {
+            let guide = try ModelGuideRegistry.guide(for: model)
+            let handbook = try GuideRegistry.content(for: guide.entry)
+            XCTAssertTrue(handbook.contains("--accept-model-license"))
+            XCTAssertTrue(handbook.contains("MERERUN_LFM3_DFLASH2=0"))
+            let benchmark = model == vision ? "vlm" : "chat"
+            for path in [["text", "chat"], ["api", "serve"], ["model", "runtime"], ["model", "benchmark", benchmark]] {
+                let entry = try GuideCommand.resolveEntry(commandPath: path, model: model)
+                XCTAssertTrue(try GuideRegistry.content(for: entry).contains(model))
+            }
+        }
+    }
+
     func testTopLevelCommandIncludesGuide() {
         let commandNames = Set(MereRunCLI.configuration.subcommands.map { $0.configuration.commandName })
         XCTAssertTrue(commandNames.contains("guide"))

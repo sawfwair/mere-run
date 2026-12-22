@@ -77,6 +77,7 @@ extension MereRunCapabilityCatalog {
                     "text-chat-q36",
                     "text-chat-q35",
                     "text-chat-lfm2",
+                    "text-chat-lfm3",
                     "text-chat-deepseek-v4-flash",
                     "text-chat-muse-glimmer",
                     "text-chat-nemotron-h",

@@ -107,7 +107,7 @@ Choose a task to find the required models, inputs, and limits. The
 | Task | Commands to start with | What you can do |
 | --- | --- | --- |
 | [Chat and code](./docs/runtime/text.md) | `text chat`, `text code`, `agent` | Stream responses, call tools, use structured output, and connect a coding agent. |
-| [Multimodal chat](./docs/runtime/text.md) | `text chat`, `vision caption`, `vision inspect` | Ask about images with [Muse Glimmer](./docs/runtime/text.md#muse-glimmer) or [NemoChonk](./docs/runtime/text.md#nemochonk-nano-preview). Ask spoken questions with [SOV-Omni](./docs/runtime/sov-omni.md). |
+| [Multimodal chat](./docs/runtime/text.md) | `text chat`, `vision caption`, `vision inspect` | Ask about images with [LFM3-VL and DFlash2](./docs/runtime/text.md#lfm3-with-dflash2), [Muse Glimmer](./docs/runtime/text.md#muse-glimmer), or [NemoChonk](./docs/runtime/text.md#nemochonk-nano-preview). Ask spoken questions with [SOV-Omni](./docs/runtime/sov-omni.md). |
 | [Retrieval](./docs/runtime/embeddinggemma2.md) | `text embed`, `vision embed` | Embed text, images, audio, and video. Use [PPLX Embed](./docs/runtime/pplx-embed-v2.md) for token or contextual chunk vectors. |
 | [Classification and extraction](./docs/runtime/gliner25-decide.md) | `text classify`, `text extract`, `text anonymize` | Classify text, redact personal information, or extract fields from images and PDFs with [Clairic](./docs/runtime/clairic.md). |
 | [Decisions](./docs/runtime/text.md) | `text decide`, `speech decide` | Score choices with [Laya](./docs/runtime/laya.md), [D1](./docs/runtime/d1.md), [Nemotron Decision](./docs/runtime/nemotron-decision.md), [Clef](./docs/runtime/clef.md), or a [speech model](./docs/runtime/speech.md). |

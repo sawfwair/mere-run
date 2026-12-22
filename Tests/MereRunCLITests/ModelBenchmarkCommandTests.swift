@@ -1,3 +1,5 @@
+import Crypto
+import MereRunContract
 import XCTest
 @testable import MereRunCLI
 @testable import MereRunCore
@@ -934,9 +936,56 @@ final class ModelBenchmarkCommandTests: XCTestCase {
         }
     }
 
+    func testToolCallsLFM3PromptsMatchPublishedChatTemplate() async throws {
+        guard let path = ProcessInfo.processInfo.environment["MERERUN_TEST_LFM3_ROOT"] else {
+            throw XCTSkip("Set MERERUN_TEST_LFM3_ROOT for LFM3 tool prompt parity")
+        }
+        let tokenizer = try await LFM2TokenizerAndTemplate.load(from: URL(fileURLWithPath: path))
+        // Transformers apply_chat_template on the same ten messages and ordered schemas.
+        // One comma-separated row of token IDs per case, including the generation prompt.
+        let runs: [([String], Int, String)] = [
+            ([], 2352, "3c4b023dcbdb7d46a86d5df05f926362625b6bb7f89dad5a56f4c2c9cedb3627"),
+            (["--thinking"], 2342, "9ac8ff98545e90ff2ef72ed96a49379749b468d6879ad48e64c7de6237604c48"),
+            (["--thinking", "--prompt-profile", "documented"], 2177,
+             "d9c6be7e5199f3c25a670cd42d30b2f7b4255d14ebd17c0253cb9e6994fa951d")
+        ]
+        for (args, count, digest) in runs {
+            let command = try ModelBenchmarkToolCalls.parse(args)
+            var total = 0
+            var rows = ""
+            for item in try command.selectedCases() {
+                let prompt = try LFM3Prompt(command.request(for: item))
+                let ids = tokenizer.encodeRaw(prompt.text)
+                total += ids.count
+                rows += ids.map(String.init).joined(separator: ",") + "\n"
+            }
+            XCTAssertEqual(total, count, "\(args)")
+            XCTAssertEqual(SHA256.hash(data: Data(rows.utf8)).map { String(format: "%02x", $0) }.joined(), digest, "\(args)")
+        }
+    }
+
+    func testToolCallsCapabilityMatchesParser() throws {
+        let options = MereRunCapabilityCatalog.modelBenchmarkToolCalls.options
+        let profile = try XCTUnwrap(options.first { $0.flag == "--prompt-profile" })
+        XCTAssertEqual(profile.choices, ToolBenchmarkPromptProfile.allCases.map(\.rawValue))
+        let defaults = try ModelBenchmarkToolCalls.parse([])
+        XCTAssertEqual(profile.defaultValue, defaults.promptProfile.rawValue)
+        XCTAssertEqual(options.first { $0.flag == "--thinking" }?.kind, .boolean)
+        let penalty = try XCTUnwrap(options.first { $0.flag == "--repetition-penalty" })
+        XCTAssertEqual(penalty.kind, .number)
+        XCTAssertEqual(penalty.defaultValue, String(defaults.repetitionPenalty))
+        XCTAssertEqual(options.first { $0.flag == "--seed" }?.kind, .integer)
+    }
+
     func testToolCallsBenchmarkParsesDefaults() throws {
         let cmd = try ModelBenchmarkToolCalls.parse([])
 
+        let request = cmd.request(for: ToolBenchmarkCase.mereToolSlice[0])
+        XCTAssertEqual(cmd.promptProfile, .original)
+        XCTAssertEqual(request.messages.last?.content, ToolBenchmarkCase.mereToolSlice[0].promptText)
+        XCTAssertFalse(request.showThinking)
+        XCTAssertNil(request.seed)
+        XCTAssertEqual(request.repetitionPenalty, 1)
         XCTAssertNil(cmd.models)
         XCTAssertNil(cmd.lagunaPath)
         XCTAssertNil(cmd.lagunaDflashPath)
@@ -1042,6 +1091,55 @@ final class ModelBenchmarkCommandTests: XCTestCase {
         XCTAssertTrue(cmd.json)
     }
 
+    func testToolCallsBenchmarkPassesThinkingAndSamplingToEachCase() throws {
+        let cmd = try ModelBenchmarkToolCalls.parse([
+            "--models", LFM3Resources.text.id, "--thinking", "--temperature", "0.1",
+            "--top-k", "50", "--repetition-penalty", "1.1", "--seed", "1", "--max-tokens", "4096",
+        ])
+        let original = try ModelBenchmarkToolCalls.parse([])
+        for task in try cmd.selectedCases() {
+            let request = cmd.request(for: task)
+            XCTAssertTrue(request.showThinking)
+            XCTAssertEqual(request.maxTokens, 4096)
+            XCTAssertEqual(request.seed, 1)
+            XCTAssertEqual(request.temperature, 0.1)
+            XCTAssertEqual(request.topK, 50)
+            XCTAssertEqual(request.repetitionPenalty, 1.1)
+            XCTAssertEqual(request.messages, original.request(for: task).messages)
+            XCTAssertEqual(request.tools, task.tools)
+        }
+    }
+
+    func testToolCallsDocumentedProfileKeepsCasesAndSchemas() throws {
+        let original = try ModelBenchmarkToolCalls.parse([])
+        let documented = try ModelBenchmarkToolCalls.parse(["--prompt-profile", "documented"])
+        XCTAssertEqual(try documented.selectedCases().map(\.caseID), try original.selectedCases().map(\.caseID))
+        for task in try documented.selectedCases() {
+            let request = documented.request(for: task)
+            XCTAssertEqual(request.messages.first, original.request(for: task).messages.first)
+            XCTAssertEqual(request.messages.last?.content, task.prompt)
+            let tools = try XCTUnwrap(request.tools)
+            XCTAssertEqual(tools.map(\.name), task.tools.map(\.name))
+            XCTAssertEqual(tools.map(\.parametersJSONSchema), task.tools.map(\.parametersJSONSchema))
+            for (tool, baseline) in zip(tools, task.tools) {
+                if baseline == ToolBenchmarkTools.commandPlan {
+                    XCTAssertTrue(tool.description.contains("mere <resource> <operation>"))
+                    XCTAssertTrue(tool.description.contains("--dry-run"))
+                } else {
+                    XCTAssertEqual(tool, baseline)
+                }
+            }
+        }
+        XCTAssertThrowsError(try ModelBenchmarkToolCalls.parse(["--prompt-profile", "unknown"]))
+    }
+
+    func testToolCallsBenchmarkRejectsInvalidSamplerValues() {
+        for value in ["0", "-1", "nan", "inf", "1e100", "1e-100"] {
+            XCTAssertThrowsError(try ModelBenchmarkToolCalls.parse(["--repetition-penalty", value]), value)
+        }
+        XCTAssertThrowsError(try ModelBenchmarkToolCalls.parse(["--seed", "-1"]))
+    }
+
     func testToolCallsBenchmarkSuiteHasTenCases() {
         XCTAssertEqual(ToolBenchmarkCase.mereToolSlice.count, 10)
     }
@@ -1091,6 +1189,16 @@ final class ModelBenchmarkCommandTests: XCTestCase {
         let evaluation = benchmarkCase.expectation.evaluate([])
 
         XCTAssertTrue(evaluation.passed, evaluation.failedChecks.joined(separator: "\n"))
+    }
+
+    func testLFM3SyntheticBenchmarkRequestsFinalAnswers() throws {
+        let command = try ModelBenchmarkVLM.parse([])
+        let image = URL(fileURLWithPath: "/tmp/red.png")
+        let request = command.managedRequest(modelID: "vision-chat-lfm3-2b-qad-4bit", prompt: "Color?", imageURL: image)
+        XCTAssertEqual(request.reasoning_effort, "none")
+        XCTAssertEqual(request.max_tokens, 24)
+        XCTAssertEqual(request.messages.first?.imageURLs, [image.path])
+        XCTAssertNil(command.managedRequest(modelID: "vision-chat-gemma4-12b", prompt: "Color?", imageURL: image).reasoning_effort)
     }
 
     func testVLMBenchmarkParsesDefaults() throws {
