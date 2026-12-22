@@ -8,6 +8,7 @@ extension ModelFamilyIdentifier {
     /// tower, the answer is the vision-capable family, which takes every option its text-only
     /// sibling does. Anything no runtime claims falls through to the Qwen family, as it always has.
     public static func textChatFamily(matching model: String) -> MereRunCapabilityCatalog.TextChatFamily {
+        if let lfm3 = LFM3Resources.matching(model) { return lfm3.family }
         if let local = lfm2Family(folder: model) { return local }
         let model = ManagedModelID.canonicalID(model)
         if model == Psi3ChatResources.defaultModelId {
@@ -81,6 +82,7 @@ extension ModelFamilyIdentifier {
         if FlintResources.localModelRoot(for: model) != nil { return .family("flint") }
         if KolibriResources.localModelRoot(for: model) != nil { return .family("kolibri") }
         if SOVOmniResources.localModelRoot(for: model) != nil { return .family("sov-omni") }
+        if let lfm3 = LFM3Resources.matching(model) { return .family(lfm3.family.rawValue) }
         if let local = lfm2Family(folder: model) { return .family(local.rawValue) }
         let normalizedID = model.lowercased()
         let family = textChatFamily(matching: normalizedID)

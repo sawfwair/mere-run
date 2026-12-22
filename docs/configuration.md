@@ -156,6 +156,44 @@ keeps semantic checkpoints ahead of ordinary chunk checkpoints when pruning.
 
 Continuous batching and SSD KV cache are not enabled by this flag.
 
+### `MERERUN_LFM3_METAL`
+
+On a Mac with Apple GPU family 10 and macOS 26 or later, LFM3 uses Metal
+tensor operations for verification. Set this to `0` to use the portable MLX
+implementation while keeping DFlash2 enabled. Older Macs use MLX automatically.
+Restart a resident model to change this setting.
+
+### `MERERUN_LFM3_DFLASH2`
+
+[LFM3 and LFM3-VL](./runtime/text.md#lfm3-with-dflash2) enable DFlash2 by
+default. Set this to `0` to load only the target for a comparison. The
+vision projector still loads on the first image.
+
+### `MERERUN_LFM3_DFLASH2_TREE_NODES`
+
+Choose 1 through 15 proposed nodes per verification round. The default is
+15, in addition to the confirmed root. This changes draft work and the
+number of rows checked together. Restart a resident model to change it.
+
+<a name="mererun-lfm3-frequency-table"></a>
+### `MERERUN_LFM3_FREQUENCY_TABLE`
+
+Set this to the local path of Liquid's
+[`token_freq_mix.npy`](https://github.com/Liquid4All/lfm3-metal/blob/18ba8fc8eec73050854254702af37084de235d28/token_freq_mix.npy)
+to choose the draft vocabulary by frequency for either LFM3 model. With
+`METAL` set to the directory containing the table, run
+
+```sh
+MERERUN_LFM3_FREQUENCY_TABLE="$METAL/token_freq_mix.npy" \
+  mere.run text chat --model text-chat-lfm3-1.7b-qad-4bit \
+  --prompt "Explain binary search with an example." --stats
+```
+
+The override takes precedence over `dflash2/token_freq_mix.npy` in the
+bundle. If neither is present, the drafter uses BPE rank. An explicit missing or invalid table
+fails when the drafter loads. Restart resident models to change the table.
+Check `ranking=frequency`, `ranking=bpe`, or `ranking=off` in `--stats`.
+
 ### `MERERUN_LFM2_PREFIX_KV_CACHE`
 
 In-memory prompt-prefix reuse for the LFM2 chat runtime is enabled by default

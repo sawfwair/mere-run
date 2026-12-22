@@ -53,6 +53,8 @@ struct TextChat: AsyncParsableCommand {
           - vision-chat-nemochonk-nano-95b-a7b (text and image chat, explicit model pull)
           - vision-chat-inkling-2-mini-base (raw text and image completion, explicit model pull)
           - text-chat-inkling-small (Inkling-Small 276B-A12B mixed MLX: routed-expert q2, non-routed BF16)
+          - text-chat-lfm3-1.7b-qad-4bit (LiquidAI LFM3 text chat with DFlash2)
+          - vision-chat-lfm3-2b-qad-4bit (LiquidAI LFM3-VL image and text chat with DFlash2)
           - text-chat-lfm25-1.2b-bf16 (LiquidAI LFM2.5 1.2B Instruct BF16 with DSpark)
           - text-chat-lfm25-1.2b-qad-4bit (LiquidAI LFM2.5 1.2B QAD 4-bit native MLX)
           - text-chat-lfm25-2.6b-bf16 (LiquidAI LFM2.5 2.6B BF16 with DSpark)
@@ -145,6 +147,7 @@ struct TextChat: AsyncParsableCommand {
     }
 
     static func backendDescription(for modelID: String) -> String {
+        if LFM3Resources.matching(modelID) != nil { return "LFM3 native MLX / Metal" }
         let normalizedModelID = modelID.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
         return NativeChatRuntime.commandFamily(modelID: normalizedModelID) == .gguf
             ? "llama.cpp/GGUF" : NativeMLXRuntime.backendDescription
@@ -248,6 +251,9 @@ struct TextChat: AsyncParsableCommand {
         }
         if requireInstalled {
             guard installedModelPath != nil else {
+                if let lfm3 = LFM3Resources.matching(normalizedModelId) {
+                    throw ValidationError(lfm3.installationHint)
+                }
                 throw ValidationError(
                     "Model '\(normalizedModelId)' is not installed. Run "
                         + "'mere.run model pull \(normalizedModelId)' explicitly."
@@ -333,6 +339,7 @@ struct TextChat: AsyncParsableCommand {
         var lastLagunaDFlashStats: LagunaDFlashStats?
         var lastMuseDFlashStats: MuseGlimmerDFlashStats?
         var lastNemotronDSparkStats: NemotronHDSparkStats?
+        var lastLFM3DFlash2Stats: LFM3DFlash2Stats?
         var lastLFM2DSparkStats: LFM2DSparkStats?
         var lastInkling2DSparkStats: Inkling2DSparkStats?
         let runtime: NativeChatRuntime
@@ -356,6 +363,7 @@ struct TextChat: AsyncParsableCommand {
             lastLagunaDFlashStats = diagnostics.lagunaDFlash
             lastMuseDFlashStats = diagnostics.museDFlash
             lastNemotronDSparkStats = diagnostics.nemotronDSpark
+            lastLFM3DFlash2Stats = diagnostics.lfm3DFlash2
             lastLFM2DSparkStats = diagnostics.lfm2DSpark
             lastInkling2DSparkStats = diagnostics.inkling2DSpark
             return response
@@ -411,7 +419,10 @@ struct TextChat: AsyncParsableCommand {
                     loopMessages.append(ChatMessage(
                         role: .assistant,
                         content: result.response,
-                        reasoningContent: result.reasoningContent
+                        reasoningContent: result.reasoningContent,
+                        toolCalls: family == .lfm3 || family == .lfm3VL ? calls.map {
+                            ChatMessageToolCall(name: $0.name, arguments: $0.jsonArguments ?? $0.arguments.mapValues { .string($0) })
+                        } : nil
                     ))
 
                     for call in calls {
@@ -499,6 +510,9 @@ struct TextChat: AsyncParsableCommand {
                         if let dspark = lastNemotronDSparkStats {
                             CLIStderr.write(Self.formatNemotronDSparkStats(dspark) + "\n")
                         }
+                        if let dflash = lastLFM3DFlash2Stats {
+                            CLIStderr.write(Self.formatLFM3DFlash2Stats(dflash) + "\n")
+                        }
                         if let dspark = lastLFM2DSparkStats {
                             CLIStderr.write(Self.formatLFM2DSparkStats(dspark) + "\n")
                         }
@@ -516,6 +530,9 @@ struct TextChat: AsyncParsableCommand {
                         }
                         if let dspark = lastNemotronDSparkStats {
                             CLIStderr.write(Self.formatNemotronDSparkStats(dspark) + "\n")
+                        }
+                        if let dflash = lastLFM3DFlash2Stats {
+                            CLIStderr.write(Self.formatLFM3DFlash2Stats(dflash) + "\n")
                         }
                         if let dspark = lastLFM2DSparkStats {
                             CLIStderr.write(Self.formatLFM2DSparkStats(dspark) + "\n")
@@ -574,6 +591,7 @@ struct TextChat: AsyncParsableCommand {
             || KolibriResources.localModelRoot(for: trimmed) != nil
             || SOVOmniResources.localModelRoot(for: trimmed) != nil
             || ModelFamilyIdentifier.lfm2Family(folder: trimmed) != nil
+            || LFM3Resources.localModelRoot(for: trimmed) != nil
         return local ? trimmed : ManagedModelID.canonicalID(trimmed.lowercased())
     }
 
@@ -586,6 +604,7 @@ struct TextChat: AsyncParsableCommand {
             return ManagedModelResolver.resolveInstalledModel(id: managedID)?.path
         }
         if let root = SOVOmniResources.localModelRoot(for: modelID) { return root.path }
+        if let path = LFM3Resources.localModelRoot(for: modelID) { return path }
         if ModelFamilyIdentifier.lfm2Family(folder: modelID) != nil {
             return LFM2Resources.normalizedRootURL(
                 URL(fileURLWithPath: (modelID as NSString).expandingTildeInPath)
@@ -643,7 +662,24 @@ struct TextChat: AsyncParsableCommand {
         let flint = FlintResources.localModelRoot(for: modelID) != nil
         let kolibri = KolibriResources.handles(modelSpec: modelID)
         let localLFM2 = ModelFamilyIdentifier.lfm2Family(folder: modelID) != nil && installedModelPath != nil
-        if kolibri, installedModelPath == nil {
+        let lfm3 = LFM3Resources.matching(modelID)
+        if let resources = lfm3 {
+            if let installedModelPath {
+                let issues = resources.validationMessages(in: URL(fileURLWithPath: installedModelPath))
+                if !issues.isEmpty {
+                    diagnostics.append(.init(
+                        id: "text_chat_lfm3_incomplete", severity: .blocker,
+                        title: "LFM3 checkpoint is incomplete or incompatible",
+                        message: issues.joined(separator: " ")
+                    ))
+                }
+            } else {
+                diagnostics.append(.init(
+                    id: "text_chat_model_not_installed", severity: .blocker,
+                    title: "LFM3 model is not installed", message: resources.installationHint
+                ))
+            }
+        } else if kolibri, installedModelPath == nil {
             diagnostics.append(.init(
                 id: "text_chat_kolibri_root_required", severity: .blocker,
                 title: "Kolibri checkpoint is required",
@@ -657,7 +693,7 @@ struct TextChat: AsyncParsableCommand {
                 message: "No managed model is cataloged as '\(modelID)'."
             ))
         }
-        if requireInstalled, installedModelPath == nil, !kolibri, !flint {
+        if requireInstalled, installedModelPath == nil, !kolibri, !flint, lfm3 == nil {
             diagnostics.append(.init(
                 id: "text_chat_model_not_installed",
                 severity: .blocker,
@@ -787,6 +823,13 @@ struct TextChat: AsyncParsableCommand {
             stats.adaptiveFallbacks,
             reason
         )
+    }
+
+    static func formatLFM3DFlash2Stats(_ stats: LFM3DFlash2Stats) -> String {
+        let state = stats.nodes > 0 ? "tree" : "off"
+        return "lfm3_dflash2=\(state) nodes=\(stats.nodes) vocab=\(stats.draftVocabulary) "
+            + "rounds=\(stats.rounds) drafted=\(stats.drafted) accepted=\(stats.accepted) backend=\(stats.backend.rawValue)"
+            + " ranking=\(stats.draftRanking?.rawValue ?? "off")"
     }
 
     static func formatLFM2DSparkStats(_ stats: LFM2DSparkStats) -> String {

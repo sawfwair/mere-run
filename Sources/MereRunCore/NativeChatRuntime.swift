@@ -70,6 +70,10 @@ public struct NativeChatRuntime: Sendable {
         Self(adapter: BoundChatRuntimeAdapter(generator: generator, modelPath: modelPath))
     }
 
+    public static func textChatLFM3(_ generator: LFM3Generator, modelPath: String?) -> Self {
+        Self(adapter: BoundChatRuntimeAdapter(generator: generator, modelPath: modelPath))
+    }
+
     public static func textChatDeepseekV4Flash(_ generator: DeepseekV4FlashGenerator, modelPath: String?) -> Self {
         Self(adapter: DeepseekChatRuntimeAdapter(generator: generator, modelPath: modelPath))
     }

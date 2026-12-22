@@ -681,6 +681,18 @@ an existing family's guide.
     </tr>
     <tr>
       <td>Text</td>
+      <td>LFM3-1.7B with DFlash2 (Liquid AI)</td>
+      <td><code>text-chat-lfm3-1.7b-qad-4bit</code></td>
+      <td><a href="https://github.com/sawfwair/mere-run/blob/main/Sources/MereRunCLI/Guides/handbook-lfm3-text.md">LFM3 text guide</a></td>
+    </tr>
+    <tr>
+      <td>Vision</td>
+      <td>LFM3-VL-2B with DFlash2 (Liquid AI)</td>
+      <td><code>vision-chat-lfm3-2b-qad-4bit</code></td>
+      <td><a href="https://github.com/sawfwair/mere-run/blob/main/Sources/MereRunCLI/Guides/handbook-lfm3-vision.md">LFM3 vision guide</a></td>
+    </tr>
+    <tr>
+      <td>Text</td>
       <td>Bonsai 2 text (PrismML)</td>
       <td><code>text-chat-bonsai-2-2b-2bit</code>, <code>text-chat-bonsai-2-4b-2bit</code>, <code>text-chat-bonsai-2-9b-2bit</code>, <code>text-chat-bonsai-2-27b-2bit</code></td>
       <td><a href="https://github.com/sawfwair/mere-run/blob/main/Sources/MereRunCLI/Guides/handbook-bonsai-text.md">Bonsai text (PrismML) guide (draft)</a></td>

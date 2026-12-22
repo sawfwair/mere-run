@@ -2640,9 +2640,17 @@ extension CommandFlags {
     /// `mere.run model benchmark tool-calls` — Tool-call benchmark
     package enum ModelBenchmarkToolCalls: CommandFlagNamespace {
         package static let command = ["model", "benchmark", "tool-calls"]
+        package static let defaultValues = [
+            "--prompt-profile": "original",
+            "--repetition-penalty": "1.0"
+        ]
 
         package static let models = "--models"
         package static let cases = "--cases"
+        package static let promptProfile = "--prompt-profile"
+        package static let thinking = "--thinking"
+        package static let repetitionPenalty = "--repetition-penalty"
+        package static let seed = "--seed"
         package static let maxTokens = "--max-tokens"
         package static let temperature = "--temperature"
         package static let topP = "--top-p"

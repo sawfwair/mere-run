@@ -415,6 +415,23 @@ least 16 output tokens probe DSpark at NVIDIA's recommended three-token width;
 low draft acceptance automatically routes the rest of that request through the
 serial target.
 
+Serve an [installed LFM3 model](./text.md#lfm3-with-dflash2) with DFlash2.
+The default for this engine is the text model. Select the vision model for
+still image inputs. A user message can interleave text and multiple
+`image_url` parts. Supply a local path or base64 data URL for each image.
+
+```bash
+mere.run api serve --engine text-chat-lfm3 --model vision-chat-lfm3-2b-qad-4bit
+```
+
+Both models accept function tools, stop sequences, a seed, top-k, top-p,
+min-p and repetition, presence and frequency penalties. Thinking defaults
+to on. Use `"reasoning_effort": "none"` or
+`"chat_template_kwargs": {"enable_thinking": false}` to disable it.
+A thinking response streams reasoning and answer text in separate channels.
+Each request has its own decode state. The runtime serializes generation
+for a resident pair.
+
 For the compact LiquidAI LFM2.5 2.6B MLX 4-bit model:
 
 ```bash

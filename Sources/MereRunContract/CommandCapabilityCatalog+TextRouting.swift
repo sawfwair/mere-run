@@ -55,6 +55,8 @@ extension MereRunCapabilityCatalog {
             case lfm2A2B = "lfm2-a2b-24b"
             case lfm2A1B = "lfm2-a1b"
             case lfm2VL = "lfm2-vl"
+            case lfm3
+            case lfm3VL = "lfm3-vl"
             case q35
             case q35VL = "q35-vl"
             case q38
@@ -104,6 +106,8 @@ extension MereRunCapabilityCatalog {
         /// adapters.
         public static let lfm2A1B = Self(.lfm2A1B)
         public static let lfm2VL = Self(.lfm2VL)
+        public static let lfm3 = Self(.lfm3)
+        public static let lfm3VL = Self(.lfm3VL)
         public static let q35 = Self(.q35)
         public static let q35VL = Self(.q35VL)
         public static let q38 = Self(.q38)
@@ -200,6 +204,8 @@ extension MereRunCapabilityCatalog {
             .init(TextChatFamily.lfm2A2B, title: "LFM2.5 24B-A2B", models: ["text-chat-lfm25-24b-a2b-bf16"]),
             .init(TextChatFamily.lfm2A1B, title: "LFM2.5 A1B 8-bit", models: ["text-chat-lfm25-a1b-8bit"]),
             .init(TextChatFamily.lfm2VL, title: "LFM2.5-VL", models: ["vision-chat-lfm25-3b-8bit", "vision-chat-lfm25-3b-bf16"]),
+            .init(TextChatFamily.lfm3, title: "LFM3", models: ["text-chat-lfm3-1.7b-qad-4bit"]),
+            .init(TextChatFamily.lfm3VL, title: "LFM3-VL", models: ["vision-chat-lfm3-2b-qad-4bit"]),
             // Checkpoints whose config carries no vision tower.
             .init(
                 TextChatFamily.q35,

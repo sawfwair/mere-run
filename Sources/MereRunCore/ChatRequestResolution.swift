@@ -14,16 +14,18 @@ public struct ChatSamplingOptions: Sendable, Hashable {
     public var topK: Int?
     public var minP: Double?
     public var thinking: Bool?
+    public var repetitionPenalty: Double?
 
     public init(
         temperature: Double? = nil, topP: Double? = nil, topK: Int? = nil,
-        minP: Double? = nil, thinking: Bool? = nil
+        minP: Double? = nil, thinking: Bool? = nil, repetitionPenalty: Double? = nil
     ) {
         self.temperature = temperature
         self.topP = topP
         self.topK = topK
         self.minP = minP
         self.thinking = thinking
+        self.repetitionPenalty = repetitionPenalty
     }
 }
 
@@ -87,7 +89,8 @@ public enum ChatRequestResolver {
             topK = LagunaResources.recommendedTopK
             minP = LagunaResources.recommendedMinP
         }
-        if modelID == LFM2Resources.a2b24BBF16ModelId
+        let lfm3 = LFM3Resources.matching(modelSpec) != nil
+        if lfm3 || modelID == LFM2Resources.a2b24BBF16ModelId
             || modelID == LFM2Resources.a2b24BUpstreamRepoId.lowercased() {
             temperature = 0.1
             topP = 1
@@ -130,6 +133,11 @@ public enum ChatRequestResolver {
 
         var effective = request
         effective.temperature = sampling.temperature ?? temperature
+        if let penalty = sampling.repetitionPenalty {
+            effective.repetitionPenalty = penalty
+        } else if lfm3, request.repetitionPenalty == 1, effective.temperature > 0 {
+            effective.repetitionPenalty = 1.1
+        }
         effective.topP = sampling.topP ?? topP
         effective.topK = sampling.topK ?? topK
         effective.minP = sampling.minP ?? minP

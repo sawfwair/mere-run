@@ -64,6 +64,8 @@ extension NativeChatRuntime {
                     defaultLoRA: defaultQwenLoRA
                 ), modelPath: modelPath
             )
+        case .textChatLFM3:
+            return .textChatLFM3(LFM3Generator(modelId: modelID), modelPath: modelPath)
         case .textChatLFM2:
             return .textChatLFM2(
                 LFM2Generator(
@@ -139,6 +141,8 @@ extension NativeChatRuntime {
             engine = .textChatNemotronOmni
         case .nemotronBolt, .nemotronH:
             engine = .textChatNemotronH
+        case .lfm3, .lfm3VL:
+            engine = .textChatLFM3
         case .lfm2, .lfm2A2B, .lfm2A1B, .lfm2VL:
             engine = .textChatLFM2
         case .q35, .q35VL, .q38, .qwen4, .bonsai25:

@@ -248,7 +248,7 @@ enum InstalledModelSmokePlans {
                 try await runner.installedTextCheck(model: spec.id)
             }
 
-        case .lfm2:
+        case .lfm2, .lfm3:
             if spec.category == .visionChat {
                 return direct(spec, route: "text chat --image") { runner in
                     try await runner.installedVisionChatCheck(model: spec.id)

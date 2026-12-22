@@ -4227,6 +4227,15 @@ Both commands share these options:
 `chat` also accepts `--concurrency` (default `1`) and
 `--laguna-dflash-routing` (default `automatic`).
 
+`tool-calls` accepts `--thinking` (off by default), `--repetition-penalty`
+(default `1`), and `--seed` (unset by default). An explicit seed resets at
+the start of each case. Thinking uses part of `--max-tokens`. Check the
+per-case `finishReason` for `length` when a response appears incomplete.
+The `route` field identifies the decoding path when the engine reports it.
+Use `--prompt-profile documented` to omit evaluation labels and describe
+the synthetic command syntax to the model. The default `original` profile
+keeps the historical prompts. Both use the same cases and grader.
+
 ### Speech and image benchmarks
 
 | Command | Measurement |

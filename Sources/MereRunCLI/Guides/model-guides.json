@@ -400,6 +400,20 @@
     "resourceName": "handbook-lfm25-vision.md"
   },
   {
+    "topic": "handbook-lfm3-text",
+    "title": "LFM3-1.7B with DFlash2 (Liquid AI)",
+    "category": "Text and multimodal",
+    "models": ["text-chat-lfm3-1.7b-qad-4bit"],
+    "resourceName": "handbook-lfm3-text.md"
+  },
+  {
+    "topic": "handbook-lfm3-vision",
+    "title": "LFM3-VL-2B with DFlash2 (Liquid AI)",
+    "category": "Text and multimodal",
+    "models": ["vision-chat-lfm3-2b-qad-4bit"],
+    "resourceName": "handbook-lfm3-vision.md"
+  },
+  {
     "topic": "handbook-qwen3-code",
     "title": "Qwen3 code (Qwen)",
     "category": "Text and multimodal",

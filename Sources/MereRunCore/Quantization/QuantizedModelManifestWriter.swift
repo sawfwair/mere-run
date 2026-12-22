@@ -70,7 +70,7 @@ public enum QuantizedModelManifestWriter {
             case .qwenImageEdit, .qwenImage21: return .qwen
             case .ideogram4: return .ideogram
             case .gemma4: return .gemma
-            case .lfm2: return .liquid
+            case .lfm2, .lfm3: return .liquid
             case .nemoChonk: return .nemoChonk
             case .flint: return .flint
             case .laguna: return .laguna
@@ -175,7 +175,7 @@ public enum QuantizedModelManifestWriter {
                         .videoUnderstanding,
                         .documentUnderstanding,
                     ]
-                case .lfm2:
+                case .lfm2, .lfm3:
                     return [.chat]
                 case .laguna:
                     return [.chat, .codeGeneration]
@@ -349,7 +349,7 @@ public enum QuantizedModelManifestWriter {
                 break
             case .museGlimmer, .nemotronH, .nemotronOmni:
                 break
-            case .lfm2:
+            case .lfm2, .lfm3:
                 break
             case .laguna:
                 break

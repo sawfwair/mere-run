@@ -242,6 +242,9 @@ public extension ManagedModelSpec {
             return Q35Resources(rootURL: rootURL).validateOrnith35BMTPCompanion(
                 fileManager: fileManager
             )
+        case .lfm3:
+            let resources = id == LFM3Resources.vision.id ? LFM3Resources.vision : LFM3Resources.text
+            return resources.missingPaths(in: rootURL, fileManager: fileManager)
         case .lfm2:
             return LFM2Resources(rootURL: rootURL).validate(
                 fileManager: fileManager,
@@ -493,6 +496,9 @@ public extension ManagedModelSpec {
                 try NemoChonkResources.validate(root: rootURL)
                 return []
             } catch { return [error.localizedDescription] }
+        case .lfm3:
+            let resources = id == LFM3Resources.vision.id ? LFM3Resources.vision : LFM3Resources.text
+            return resources.validationMessages(in: rootURL, fileManager: fileManager)
         case .embeddingGemma2CoreML:
             let missing = missingPaths(in: rootURL, fileManager: fileManager)
             guard missing.isEmpty else { return missing.map { "Missing required file: \($0.path)" } }

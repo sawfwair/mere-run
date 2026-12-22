@@ -421,6 +421,8 @@ final class ManagedModelCatalogTests: XCTestCase {
             Nemotron3DiarizationResources.modelID,
             NemotronTranscribeResources.modelID,
             NemotronTranscribeResources.bf16ModelID,
+            "text-chat-lfm3-1.7b-qad-4bit",
+            "vision-chat-lfm3-2b-qad-4bit",
             "text-chat-lfm25-a1b-8bit",
             "text-chat-lfm25-a1b-bf16",
             "text-chat-lfm25-24b-a2b-bf16",

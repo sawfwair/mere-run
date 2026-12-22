@@ -23,6 +23,9 @@ Supported engines:
   Ornith 1.5 Q4/Q6/Q8/BF16 `text-agent-ornith-35b-mlx*` family.
 - `text-chat-lfm2`: LFM2 serving engine; defaults to `text-chat-lfm25-a1b-8bit`
   and accepts `--model text-chat-lfm25-2.6b-4bit` for the compact dense model.
+- `text-chat-lfm3` defaults to `text-chat-lfm3-1.7b-qad-4bit`. Select
+  `vision-chat-lfm3-2b-qad-4bit` for image inputs. Both models include
+  DFlash2. Use `"reasoning_effort": "none"` to request a direct answer.
 - `text-chat-deepseek-v4-flash`: DeepSeek V4 Flash via the bundled DS4 server.
 - `text-chat-klein`: local Klein/MeBot chat path when installed.
 - `text-embed-qwen3-0.6b`: native Qwen3 embedding model served through
@@ -53,7 +56,7 @@ mere.run status
 - `--port`, `-p`: listen port, default `8080`.
 - `--host`: bind host, default `127.0.0.1`.
 - `--model`, `-m`, `--model-path`: model path or engine-specific model root.
-- `--engine`: `text-code`, `text-chat-klein`, `text-chat-gemma4`, `text-chat-laguna`, `text-chat-q36`, `text-chat-lfm2`, or `text-chat-deepseek-v4-flash`.
+- `--engine`: `text-code`, `text-chat-klein`, `text-chat-gemma4`, `text-chat-laguna`, `text-chat-q36`, `text-chat-lfm2`, `text-chat-lfm3`, or `text-chat-deepseek-v4-flash`.
 - `--lora`: default LoRA adapter path for all requests.
 - `--api-key`: bearer token, also read from `MERERUN_API_KEY`.
 - `--rate-limit-per-minute`: global OpenAI-compatible request limit.

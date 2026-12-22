@@ -311,6 +311,21 @@ Use one of:
 
 The fixture prompt is for runtime comparison only; it is not a quality eval.
 
+## LFM3 with DFlash2
+
+Use the same installed model and suite for both runs. Start with the
+defaults, then repeat with `MERERUN_LFM3_DFLASH2=0` to disable drafting.
+Compare the actual responses and token counts alongside timing.
+
+```bash
+mere.run model benchmark chat --models text-chat-lfm3-1.7b-qad-4bit --log-responses --json
+mere.run model benchmark tool-calls --models text-chat-lfm3-1.7b-qad-4bit --log-responses --json
+mere.run model benchmark vlm --models vision-chat-lfm3-2b-qad-4bit --json
+```
+
+The synthetic image questions request short answers with thinking disabled.
+The vision model still encodes each image before token generation begins.
+
 ## Chat Benchmark
 
 `model benchmark chat` runs a tiny, fixed Mere-style chat slice against local

@@ -161,6 +161,7 @@ public enum MereRunModelValidator {
             vaeDir = nil
             tokenizerDir = nil
         } else if spec?.validationKind == .codegenGGUF
+            || spec?.validationKind == .lfm3
             || spec?.validationKind == .deepseekV4FlashIMatrixGGUF {
             errors.append(contentsOf: spec?.validationMessages(in: rootURL, fileManager: fileManager) ?? [])
             transformerDir = nil
@@ -513,8 +514,8 @@ public enum MereRunModelValidator {
                 warnings.append("Manifest engine mismatch: family=ideogram expects ideogram-4.")
             case .gemma where engine != .gemma4:
                 warnings.append("Manifest engine mismatch: family=gemma expects gemma-4.")
-            case .liquid where engine != .lfm2:
-                warnings.append("Manifest engine mismatch: family=liquid expects lfm2.")
+            case .liquid where engine != .lfm2 && engine != .lfm3:
+                warnings.append("Manifest engine mismatch: family=liquid expects lfm2 or lfm3.")
             case .laguna where engine != .laguna:
                 warnings.append("Manifest engine mismatch: family=laguna expects laguna.")
             case .qwen where engine != .qwen35HybridMoE && engine != .qwenImageEdit && engine != .qwenImage21:
@@ -644,7 +645,7 @@ public enum MereRunModelValidator {
                 return true
             }
             switch manifest.engine {
-            case .qwen3Coder?, .northMiniCode?, .nemoChonk?, .inkling2?, .inkling?, .deepseekV4Flash?, .aceStep?, .miniMaxMusic3?, .yue2?, .sheetSage2?, .magentaRT2?, .magentaRT3?, .muScriptor?, .roFormer?, .deformer?, .auk?, .apBWE?, .univerSR?, .woosh?, .mmaudio?, .ltxVideo?,
+            case .lfm3?, .qwen3Coder?, .northMiniCode?, .nemoChonk?, .inkling2?, .inkling?, .deepseekV4Flash?, .aceStep?, .miniMaxMusic3?, .yue2?, .sheetSage2?, .magentaRT2?, .magentaRT3?, .muScriptor?, .roFormer?, .deformer?, .auk?, .apBWE?, .univerSR?, .woosh?, .mmaudio?, .ltxVideo?,
                  .wanVideo?, .moge2?, .videoDepthAnything?, .depthAnything3?, .marigoldV2?, .tripoSR?, .instantMesh?, .trellis2?, .flito?,
                  .insightFace?, .sortformer?, .whistleASR?, .nemotronTranscribeASR?, .sovTranscribeASR?, .cohereTranscribeASR?, .terramindFlood?, .terramindFire?, .tessera?, .olmoEarth?:
                 return true
@@ -742,7 +743,9 @@ public enum MereRunModelValidator {
             || Gemma4Resources.isMedGemma2(modelId) {
             return .gemma
         }
-        if modelId == ModelResolver.ModelID.lfm25A1B8Bit.rawValue
+        if modelId == ModelResolver.ModelID.lfm3TextQAD4Bit.rawValue
+            || modelId == ModelResolver.ModelID.lfm3VisionQAD4Bit.rawValue
+            || modelId == ModelResolver.ModelID.lfm25A1B8Bit.rawValue
             || modelId == ModelResolver.ModelID.lfm25Small1_2BBF16.rawValue
             || modelId == ModelResolver.ModelID.lfm25Small1_2BQAD4Bit.rawValue
             || modelId == ModelResolver.ModelID.lfm25Dense2_6B4Bit.rawValue

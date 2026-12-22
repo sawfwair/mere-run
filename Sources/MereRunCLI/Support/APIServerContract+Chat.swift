@@ -50,8 +50,12 @@ extension APIServerContract {
         }
         let preserveImageOrder = servedModelID == NemoChonkResources.modelID
             || (servedModelID == MuseGlimmerResources.glimmer15ModelId && capabilities.supportsVisionContentParts)
+        let resolvedAPIProfile = apiProfile
+            ?? servedModelID.flatMap { ManagedModelCatalog.apiProfile(for: $0) }
+        let lfm3 = resolvedAPIProfile?.servingEngine == .textChatLFM3
+        let preserveParts = rawPrompt || (lfm3 && capabilities.supportsVisionContentParts)
         var messages = try openaiRequest.messages.flatMap { msg -> [ChatMessage] in
-            if rawPrompt || (preserveImageOrder && !msg.imageURLs.isEmpty), let parts = msg.decodedParts {
+            if preserveParts || (preserveImageOrder && !msg.imageURLs.isEmpty), let parts = msg.decodedParts {
                 var message = try chatMessage(from: msg, capabilities: capabilities, imageURL: msg.imageURLs.first)
                 message.contentBlocks = try parts.map { part in
                     if let reference = part.image_url?.url ?? part.input_image?.url {
@@ -90,8 +94,6 @@ extension APIServerContract {
 
         // Resolve each omitted sampling field independently.
         let laneModelID = servedModelID ?? ""
-        let resolvedAPIProfile = apiProfile
-            ?? servedModelID.flatMap { ManagedModelCatalog.apiProfile(for: $0) }
         var reasoning = try reasoningOptions(
             from: openaiRequest.reasoning_effort,
             capabilities: capabilities,
@@ -105,7 +107,8 @@ extension APIServerContract {
             reasoning.thinking = true
             reasoning.strength = nil
         }
-        if qwenThinking || sovOmni || gemma4, let enabled = openaiRequest.chat_template_kwargs?.enable_thinking {
+        if qwenThinking || sovOmni || gemma4 || lfm3,
+           let enabled = openaiRequest.chat_template_kwargs?.enable_thinking {
             reasoning.thinking = enabled && reasoning.thinking != false
             if reasoning.thinking == false { reasoning.strength = nil }
         }
@@ -168,7 +171,7 @@ extension APIServerContract {
                     temperature: openaiRequest.temperature ?? (instruct ? 0.7 : nil),
                     topP: openaiRequest.top_p ?? (instruct ? 0.8 : nil),
                     topK: openaiRequest.top_k, minP: openaiRequest.min_p,
-                    thinking: reasoning.thinking
+                    thinking: reasoning.thinking, repetitionPenalty: openaiRequest.repetition_penalty
                 ), policy: .openAI, apiProfile: resolvedAPIProfile
             )
             try validateSamplingCapabilities(openaiRequest, capabilities: capabilities)
@@ -660,6 +663,12 @@ extension APIServerContract {
         if level == .off, profile?.thinkingLevels.contains(.off) == true {
             // A model whose template takes an effort level, such as Inkling 2, maps off to its own level.
             return ReasoningOptions(strength: profile?.reasoningEffortStrengths[.off], thinking: false)
+        }
+        if profile?.servingEngine == .textChatLFM3 {
+            guard level == .high else {
+                throw APIRequestValidationError.invalidField("reasoning_effort", "LFM3 supports none, off or high")
+            }
+            return ReasoningOptions(thinking: true)
         }
         guard let level,
               let strength = profile?.reasoningEffortStrengths[level] else {
