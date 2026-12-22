@@ -1,0 +1,2197 @@
+{
+  "hardware": {
+    "chip": "Apple M5 Max",
+    "gpuCores": 40,
+    "unifiedMemoryGiB": 128,
+    "macOS": "27.2.1",
+    "power": "AC",
+    "powerMode": 2,
+    "swift": "6.4.4",
+    "xcode": "27.3"
+  },
+  "revisions": {
+    "base": "3e90ca34957ce6b1a00d0fe8dff4a7061b151ef2",
+    "swiftBuild": "Working tree with local changes, release optimization",
+    "engine": "18ba8fc8eec73050854254702af37084de235d28",
+    "drivers": "d281fd9dc549313a01cc20923a027bd9743a9082",
+    "mmspec": "290486861eabd746075ca776adb66175636c1fc0",
+    "models": {
+      "LiquidAI/LFM3-1.7B": "f72dfe953f534820b0cbbbff63b003fd2d43ced5",
+      "LiquidAI/LFM3-1.7B-GGUF": "cd0c74c575b5c416f3011b5b4c298077f26ca8c2",
+      "LiquidAI/LFM3-1.7B-DFlash2-GGUF": "d061c25fbbc1c516a1e0ff077e0195bf860d2277",
+      "LiquidAI/LFM3-VL-2B": "f0d0e1df7bbbfad5bee7ea013f07ab1e9045645e",
+      "LiquidAI/LFM3-VL-2B-GGUF": "1add221a5ea6c047fcf1eaaf2d247939d7cf8849",
+      "LiquidAI/LFM3-VL-2B-DFlash2-GGUF": "029d22bdaef815fd6ec44e9a6b01521b947a1729"
+    }
+  },
+  "sha256": {
+    "files": {
+      "ref/lfm": "21167da8385d49f0ddbddc5a6eaea7d569f8417ab6a141bc90ee6faf5cab05c3",
+      "ref/lfm.metal": "5038464c04dc672b3f6cc08b9e13fe389bb40d4a0cf0453744ffd43cb74a9a2b",
+      "ref/token_freq_mix.npy": "ad0b5eac2e21c3e79fec0a35472c3db936a4771faa6681928bff1d40b9ea146a",
+      "bench/run.py": "a6216c51b5238edd1347e22012e42283b2ec974fca31a4592db5c1b4095f8b07",
+      "ref/lfm.py": "8e5c02b7218d749af0d8c1679f5749647c0924173feb7c41aa6dcd54e9a3e0b1",
+      "bench/mmbench.py": "0dfb5ae5275a3e782fca9f39a61f6cbea92c7681d56cde7f512bdffd109d4525",
+      "swiftDecoder": "3898f161de193b08402ce7b8f3a9c36a1607910c3e2e10949bb76257d9f41023",
+      "mlx.metallib": "64431ed485178f63a8dc870c8231ba021090c3356218c607a726821a7b6abb82",
+      "releaseCLI": "169c46b73dd681698879614aa12264d8bc85f28bf9a732da9a718c4946f37e5a",
+      "benchmarkAdapter": "f1988d3c27e878a0da5730110ff0396f273b34af7f259125c6887a78d0d9b23e",
+      "report": "07f34970d778c8767a2b0a819d4fd2d464d1ae1c8b429f5c76708979a878edfb"
+    },
+    "gguf": {
+      "LFM3-1.7B-QAD-Q4_0.gguf": "43a7d09a0e9cba91b63eb7052488b9564569bddfd65754d2e426465e572a7452",
+      "LFM3-1.7B-DFlash2-Q4_0.gguf": "21f902addbb3c402f022a63fc2b06f94393eccc091de3c9da7f61451ddd63707",
+      "LFM3-VL-2B-QAD-Q4_0.gguf": "621c455376cb96a20891697deb9975c6fb47dd5ea98ed3ad1f3b7e8f24f0b1e6",
+      "mmproj-LFM3-VL-2B-F16.gguf": "1d8e6e58eefc093e09d6332f081516e1ddbd5b35cfca7f35463fb270db230b1e",
+      "LFM3-VL-2B-DFlash2-Q4_0.gguf": "f6df837d96a28440f252450cabc8ba9555300eb86f68231c75ffeac9c596feeb"
+    },
+    "convertedLiquidFiles": {
+      "LFM3-1.7B-DFlash2-Q4_0.bin": "f98328815072ee4f66a68e9c93290f635a68d4f88b89ccf572c0a238858c8a04",
+      "LFM3-1.7B-QAD-Q4_0.bin": "18cb076755c818e215a65c5d1c884d494ea0c0516bf12953701f94fd5b957f83",
+      "LFM3-VL-2B-DFlash2-Q4_0.bin": "7b7b4c4fd06715985adf6b0fa6b0b509f090d1136c99bf02d968895565917f51",
+      "LFM3-VL-2B-QAD-Q4_0.bin": "14abc39f3636aba33f5b486b22be1fda553bd814deb3578653431b98e7ca5670",
+      "mmproj-LFM3-VL-2B-F16.bin": "8320c3ad9ad08fb33fe492fcf780cbed1d22bd2649050a68b3312da49e112dbc"
+    },
+    "textPromptIDs": "4875ece6fa4816b5735c74d79c7d307b957150a1d9c39493b32e20773a89322d",
+    "mmspecManifest": "440028aaa95325919659675b1f7239a55fe348492b8ca4b691882bef56895c35",
+    "imageDigestsInManifestOrder": "72fa7ddd61793f338dd27fcf1b100c9e481c9bef535a14b377530ed9f77a92bc"
+  },
+  "shortlist": {
+    "LFM3-1.7B": {
+      "count": 49152,
+      "littleEndianUInt32SHA256": "996420732d7b1fb11b20ae2981349be27a2e02aca4631773a41884a2b6e4a6f2",
+      "bpeShared": 33447
+    },
+    "LFM3-VL-2B": {
+      "count": 98304,
+      "littleEndianUInt32SHA256": "bcb0d1b4901e276e182b4a1fad9053daea49622b86cb1b8c1051e82d2737567e",
+      "bpeShared": 84391
+    }
+  },
+  "protocol": {
+    "batchSize": 1,
+    "thinking": true,
+    "textMaxNewTokens": 8192,
+    "visionMaxNewTokens": 1024,
+    "nodes": 15,
+    "seed": 1,
+    "sampled": {
+      "temperature": 0.1,
+      "topK": 50,
+      "repetitionPenalty": 1.1,
+      "window": 64
+    },
+    "greedy": {
+      "temperature": 0,
+      "repetitionPenalty": 1
+    },
+    "setups": {
+      "plain-card": "Sampled target alone",
+      "dflash2": "Greedy DFlash2",
+      "dflash2-card": "Sampled DFlash2"
+    },
+    "aggregation": "Within each group divide total timed tokens by total seconds or cycles. Macro is the unweighted average of group rates. Pooled divides totals across groups.",
+    "timing": "Decode only. Exclude the first generated token. Include EOS if generated. Liquid uses a new process each turn. Swift uses the resident release model and includes verifier setup and cache handoff.",
+    "periodicTail": "At least 128 final tokens (text) or characters (vision) repeating exactly with period 1 through 32, before EOS. All replies retained."
+  },
+  "text": {
+    "published": {
+      "groups": {
+        "mtbench": {
+          "plain-card": {
+            "tokensPerSecond": 402.0,
+            "tokensPerVerify": null
+          },
+          "dflash2": {
+            "tokensPerSecond": 1382.0,
+            "tokensPerVerify": 4.99
+          },
+          "dflash2-card": {
+            "tokensPerSecond": 1172.0,
+            "tokensPerVerify": 4.37
+          }
+        },
+        "gsm8k": {
+          "plain-card": {
+            "tokensPerSecond": 406.0,
+            "tokensPerVerify": null
+          },
+          "dflash2": {
+            "tokensPerSecond": 1730.0,
+            "tokensPerVerify": 6.22
+          },
+          "dflash2-card": {
+            "tokensPerSecond": 1443.0,
+            "tokensPerVerify": 5.32
+          }
+        },
+        "humaneval": {
+          "plain-card": {
+            "tokensPerSecond": 398.0,
+            "tokensPerVerify": null
+          },
+          "dflash2": {
+            "tokensPerSecond": 1562.0,
+            "tokensPerVerify": 5.84
+          },
+          "dflash2-card": {
+            "tokensPerSecond": 1335.0,
+            "tokensPerVerify": 5.05
+          }
+        },
+        "math500": {
+          "plain-card": {
+            "tokensPerSecond": 396.0,
+            "tokensPerVerify": null
+          },
+          "dflash2": {
+            "tokensPerSecond": 1711.0,
+            "tokensPerVerify": 6.44
+          },
+          "dflash2-card": {
+            "tokensPerSecond": 1482.0,
+            "tokensPerVerify": 5.66
+          }
+        },
+        "mbpp": {
+          "plain-card": {
+            "tokensPerSecond": 399.0,
+            "tokensPerVerify": null
+          },
+          "dflash2": {
+            "tokensPerSecond": 1594.0,
+            "tokensPerVerify": 5.92
+          },
+          "dflash2-card": {
+            "tokensPerSecond": 1335.0,
+            "tokensPerVerify": 5.04
+          }
+        }
+      },
+      "macro": {
+        "plain-card": {
+          "tokensPerSecond": 400.0,
+          "tokensPerVerify": null
+        },
+        "dflash2": {
+          "tokensPerSecond": 1596.0,
+          "tokensPerVerify": 5.88
+        },
+        "dflash2-card": {
+          "tokensPerSecond": 1353.0,
+          "tokensPerVerify": 5.09
+        }
+      }
+    },
+    "liquid": {
+      "caseKeysSHA256": "207192cf31a6cfca03da1d549dd21fde7276f337be72c0f4b87b039e80bd78f6",
+      "groups": {
+        "mtbench": {
+          "items": 5,
+          "turns": 5,
+          "equalSampled": 0,
+          "plain-card": {
+            "tokens": 10194,
+            "seconds": 24.5508,
+            "cycles": 0,
+            "capped": 0,
+            "unclosedThinkingAtLimit": 0,
+            "tokensPerSecond": 415.220685,
+            "tokensPerVerify": null
+          },
+          "dflash2": {
+            "tokens": 10619,
+            "seconds": 8.2878,
+            "cycles": 2160,
+            "capped": 0,
+            "unclosedThinkingAtLimit": 0,
+            "tokensPerSecond": 1281.280919,
+            "tokensPerVerify": 4.916204
+          },
+          "dflash2-card": {
+            "tokens": 10696,
+            "seconds": 9.0522,
+            "cycles": 2404,
+            "capped": 0,
+            "unclosedThinkingAtLimit": 0,
+            "tokensPerSecond": 1181.591215,
+            "tokensPerVerify": 4.449251
+          }
+        },
+        "gsm8k": {
+          "items": 83,
+          "turns": 83,
+          "equalSampled": 8,
+          "plain-card": {
+            "tokens": 117900,
+            "seconds": 295.6968,
+            "cycles": 0,
+            "capped": 3,
+            "unclosedThinkingAtLimit": 3,
+            "tokensPerSecond": 398.719229,
+            "tokensPerVerify": null
+          },
+          "dflash2": {
+            "tokens": 88054,
+            "seconds": 58.0815,
+            "cycles": 14445,
+            "capped": 2,
+            "unclosedThinkingAtLimit": 1,
+            "tokensPerSecond": 1516.042113,
+            "tokensPerVerify": 6.095812
+          },
+          "dflash2-card": {
+            "tokens": 119311,
+            "seconds": 96.0117,
+            "cycles": 23157,
+            "capped": 1,
+            "unclosedThinkingAtLimit": 1,
+            "tokensPerSecond": 1242.671466,
+            "tokensPerVerify": 5.152265
+          }
+        },
+        "humaneval": {
+          "items": 11,
+          "turns": 11,
+          "equalSampled": 0,
+          "plain-card": {
+            "tokens": 31422,
+            "seconds": 76.042,
+            "cycles": 0,
+            "capped": 1,
+            "unclosedThinkingAtLimit": 1,
+            "tokensPerSecond": 413.219011,
+            "tokensPerVerify": null
+          },
+          "dflash2": {
+            "tokens": 30253,
+            "seconds": 21.4974,
+            "cycles": 5386,
+            "capped": 1,
+            "unclosedThinkingAtLimit": 1,
+            "tokensPerSecond": 1407.286463,
+            "tokensPerVerify": 5.61697
+          },
+          "dflash2-card": {
+            "tokens": 32430,
+            "seconds": 25.1433,
+            "cycles": 6375,
+            "capped": 1,
+            "unclosedThinkingAtLimit": 1,
+            "tokensPerSecond": 1289.806827,
+            "tokensPerVerify": 5.087059
+          }
+        },
+        "math500": {
+          "items": 32,
+          "turns": 32,
+          "equalSampled": 2,
+          "plain-card": {
+            "tokens": 118967,
+            "seconds": 290.2375,
+            "cycles": 0,
+            "capped": 11,
+            "unclosedThinkingAtLimit": 10,
+            "tokensPerSecond": 409.895344,
+            "tokensPerVerify": null
+          },
+          "dflash2": {
+            "tokens": 102820,
+            "seconds": 65.1351,
+            "cycles": 16228,
+            "capped": 7,
+            "unclosedThinkingAtLimit": 6,
+            "tokensPerSecond": 1578.565167,
+            "tokensPerVerify": 6.335963
+          },
+          "dflash2-card": {
+            "tokens": 120734,
+            "seconds": 86.0666,
+            "cycles": 21400,
+            "capped": 9,
+            "unclosedThinkingAtLimit": 9,
+            "tokensPerSecond": 1402.797369,
+            "tokensPerVerify": 5.641776
+          }
+        },
+        "mbpp": {
+          "items": 17,
+          "turns": 17,
+          "equalSampled": 0,
+          "plain-card": {
+            "tokens": 38868,
+            "seconds": 93.8127,
+            "cycles": 0,
+            "capped": 2,
+            "unclosedThinkingAtLimit": 1,
+            "tokensPerSecond": 414.314906,
+            "tokensPerVerify": null
+          },
+          "dflash2": {
+            "tokens": 37566,
+            "seconds": 25.1669,
+            "cycles": 6489,
+            "capped": 1,
+            "unclosedThinkingAtLimit": 0,
+            "tokensPerSecond": 1492.674902,
+            "tokensPerVerify": 5.789182
+          },
+          "dflash2-card": {
+            "tokens": 44152,
+            "seconds": 33.485,
+            "cycles": 8695,
+            "capped": 1,
+            "unclosedThinkingAtLimit": 1,
+            "tokensPerSecond": 1318.560549,
+            "tokensPerVerify": 5.077861
+          }
+        }
+      },
+      "pooled": {
+        "items": 148,
+        "turns": 148,
+        "equalSampled": 10,
+        "plain-card": {
+          "tokens": 317351,
+          "seconds": 780.3398,
+          "cycles": 0,
+          "capped": 17,
+          "unclosedThinkingAtLimit": 15,
+          "tokensPerSecond": 406.683089,
+          "tokensPerVerify": null
+        },
+        "dflash2": {
+          "tokens": 269312,
+          "seconds": 178.1687,
+          "cycles": 44708,
+          "capped": 11,
+          "unclosedThinkingAtLimit": 8,
+          "tokensPerSecond": 1511.556182,
+          "tokensPerVerify": 6.023799
+        },
+        "dflash2-card": {
+          "tokens": 327323,
+          "seconds": 249.7588,
+          "cycles": 62031,
+          "capped": 12,
+          "unclosedThinkingAtLimit": 12,
+          "tokensPerSecond": 1310.556425,
+          "tokensPerVerify": 5.276765
+        }
+      },
+      "macro": {
+        "plain-card": {
+          "tokensPerSecond": 410.273835,
+          "tokensPerVerify": null
+        },
+        "dflash2": {
+          "tokensPerSecond": 1455.169913,
+          "tokensPerVerify": 5.750826
+        },
+        "dflash2-card": {
+          "tokensPerSecond": 1287.085485,
+          "tokensPerVerify": 5.081642
+        }
+      },
+      "outputs": {
+        "plain-card": {
+          "periodicTail": 0,
+          "periodicAndCapped": 0
+        },
+        "dflash2": {
+          "periodicTail": 0,
+          "periodicAndCapped": 0
+        },
+        "dflash2-card": {
+          "periodicTail": 0,
+          "periodicAndCapped": 0
+        }
+      },
+      "rawRunSHA256": "32f2b64439054c6ab763769599645e241374610ae8200c220dce8c8b33c15c7e",
+      "sampledSpeedup": 3.137138,
+      "ratesWithoutCappedPairs": {
+        "turns": 131,
+        "plain-card": 415.239816,
+        "dflash2-card": 1385.397109,
+        "sampledSpeedup": 3.336378
+      },
+      "monitoring": {
+        "jobs": 1,
+        "seconds": 1313.181908,
+        "peakRSSPlusDriverGiB": 5.965332,
+        "lowestAvailableGiB": 77.672272,
+        "thermalWarnings": 0
+      },
+      "percentOfPublished": {
+        "plain-card": 102.568459,
+        "dflash2": 91.17606,
+        "dflash2-card": 95.128269
+      }
+    },
+    "mere": {
+      "caseKeysSHA256": "207192cf31a6cfca03da1d549dd21fde7276f337be72c0f4b87b039e80bd78f6",
+      "groups": {
+        "mtbench": {
+          "items": 5,
+          "turns": 5,
+          "equalSampled": 5,
+          "plain-card": {
+            "tokens": 10330,
+            "seconds": 39.262955,
+            "cycles": 0,
+            "capped": 0,
+            "unclosedThinkingAtLimit": 0,
+            "tokensPerSecond": 263.097875,
+            "tokensPerVerify": null
+          },
+          "dflash2": {
+            "tokens": 13132,
+            "seconds": 14.543939,
+            "cycles": 2682,
+            "capped": 0,
+            "unclosedThinkingAtLimit": 0,
+            "tokensPerSecond": 902.919053,
+            "tokensPerVerify": 4.896346
+          },
+          "dflash2-card": {
+            "tokens": 10330,
+            "seconds": 13.519112,
+            "cycles": 2505,
+            "capped": 0,
+            "unclosedThinkingAtLimit": 0,
+            "tokensPerSecond": 764.103425,
+            "tokensPerVerify": 4.123752
+          }
+        },
+        "gsm8k": {
+          "items": 83,
+          "turns": 83,
+          "equalSampled": 83,
+          "plain-card": {
+            "tokens": 129677,
+            "seconds": 496.998992,
+            "cycles": 0,
+            "capped": 4,
+            "unclosedThinkingAtLimit": 4,
+            "tokensPerSecond": 260.920046,
+            "tokensPerVerify": null
+          },
+          "dflash2": {
+            "tokens": 91531,
+            "seconds": 82.903512,
+            "cycles": 15189,
+            "capped": 2,
+            "unclosedThinkingAtLimit": 2,
+            "tokensPerSecond": 1104.066613,
+            "tokensPerVerify": 6.026137
+          },
+          "dflash2-card": {
+            "tokens": 129677,
+            "seconds": 143.356235,
+            "cycles": 25727,
+            "capped": 4,
+            "unclosedThinkingAtLimit": 4,
+            "tokensPerSecond": 904.578721,
+            "tokensPerVerify": 5.040502
+          }
+        },
+        "humaneval": {
+          "items": 11,
+          "turns": 11,
+          "equalSampled": 11,
+          "plain-card": {
+            "tokens": 34662,
+            "seconds": 131.717655,
+            "cycles": 0,
+            "capped": 1,
+            "unclosedThinkingAtLimit": 1,
+            "tokensPerSecond": 263.153789,
+            "tokensPerVerify": null
+          },
+          "dflash2": {
+            "tokens": 33586,
+            "seconds": 32.858705,
+            "cycles": 6094,
+            "capped": 1,
+            "unclosedThinkingAtLimit": 1,
+            "tokensPerSecond": 1022.134009,
+            "tokensPerVerify": 5.511323
+          },
+          "dflash2-card": {
+            "tokens": 34662,
+            "seconds": 40.043269,
+            "cycles": 7353,
+            "capped": 1,
+            "unclosedThinkingAtLimit": 1,
+            "tokensPerSecond": 865.613655,
+            "tokensPerVerify": 4.713994
+          }
+        },
+        "math500": {
+          "items": 32,
+          "turns": 32,
+          "equalSampled": 32,
+          "plain-card": {
+            "tokens": 119231,
+            "seconds": 472.716466,
+            "cycles": 0,
+            "capped": 8,
+            "unclosedThinkingAtLimit": 8,
+            "tokensPerSecond": 252.225189,
+            "tokensPerVerify": null
+          },
+          "dflash2": {
+            "tokens": 105044,
+            "seconds": 95.997756,
+            "cycles": 16792,
+            "capped": 7,
+            "unclosedThinkingAtLimit": 5,
+            "tokensPerSecond": 1094.233915,
+            "tokensPerVerify": 6.255598
+          },
+          "dflash2-card": {
+            "tokens": 119231,
+            "seconds": 124.225684,
+            "cycles": 21598,
+            "capped": 8,
+            "unclosedThinkingAtLimit": 8,
+            "tokensPerSecond": 959.793468,
+            "tokensPerVerify": 5.520465
+          }
+        },
+        "mbpp": {
+          "items": 17,
+          "turns": 17,
+          "equalSampled": 17,
+          "plain-card": {
+            "tokens": 40016,
+            "seconds": 159.359119,
+            "cycles": 0,
+            "capped": 2,
+            "unclosedThinkingAtLimit": 2,
+            "tokensPerSecond": 251.105807,
+            "tokensPerVerify": null
+          },
+          "dflash2": {
+            "tokens": 34611,
+            "seconds": 34.19283,
+            "cycles": 6152,
+            "capped": 1,
+            "unclosedThinkingAtLimit": 1,
+            "tokensPerSecond": 1012.229754,
+            "tokensPerVerify": 5.625975
+          },
+          "dflash2-card": {
+            "tokens": 40016,
+            "seconds": 45.524311,
+            "cycles": 7918,
+            "capped": 2,
+            "unclosedThinkingAtLimit": 2,
+            "tokensPerSecond": 879.002873,
+            "tokensPerVerify": 5.053801
+          }
+        }
+      },
+      "pooled": {
+        "items": 148,
+        "turns": 148,
+        "equalSampled": 148,
+        "plain-card": {
+          "tokens": 333916,
+          "seconds": 1300.055187,
+          "cycles": 0,
+          "capped": 15,
+          "unclosedThinkingAtLimit": 15,
+          "tokensPerSecond": 256.847558,
+          "tokensPerVerify": null
+        },
+        "dflash2": {
+          "tokens": 277904,
+          "seconds": 260.496743,
+          "cycles": 46909,
+          "capped": 11,
+          "unclosedThinkingAtLimit": 9,
+          "tokensPerSecond": 1066.823321,
+          "tokensPerVerify": 5.924322
+        },
+        "dflash2-card": {
+          "tokens": 333916,
+          "seconds": 366.668611,
+          "cycles": 65101,
+          "capped": 15,
+          "unclosedThinkingAtLimit": 15,
+          "tokensPerSecond": 910.675171,
+          "tokensPerVerify": 5.129199
+        }
+      },
+      "macro": {
+        "plain-card": {
+          "tokensPerSecond": 258.100541,
+          "tokensPerVerify": null
+        },
+        "dflash2": {
+          "tokensPerSecond": 1027.116669,
+          "tokensPerVerify": 5.663076
+        },
+        "dflash2-card": {
+          "tokensPerSecond": 874.618428,
+          "tokensPerVerify": 4.890503
+        }
+      },
+      "outputs": {
+        "plain-card": {
+          "periodicTail": 0,
+          "periodicAndCapped": 0
+        },
+        "dflash2": {
+          "periodicTail": 0,
+          "periodicAndCapped": 0
+        },
+        "dflash2-card": {
+          "periodicTail": 0,
+          "periodicAndCapped": 0
+        }
+      },
+      "rawRunSHA256": "131e0928111fed1b3d39a72cde97ace07d1770737e572a8f48bb91fa70f4cc2e",
+      "sampledSpeedup": 3.388673,
+      "ratesWithoutCappedPairs": {
+        "turns": 133,
+        "plain-card": 260.078775,
+        "dflash2-card": 939.654686,
+        "sampledSpeedup": 3.612962
+      },
+      "monitoring": {
+        "jobs": 1,
+        "seconds": 1943.906096,
+        "peakRSSPlusDriverGiB": 4.695969,
+        "lowestAvailableGiB": 72.235352,
+        "thermalWarnings": 0
+      },
+      "percentOfPublished": {
+        "plain-card": 64.525135,
+        "dflash2": 64.355681,
+        "dflash2-card": 64.642899
+      },
+      "percentOfLocalLiquid": {
+        "plain-card": 62.909335,
+        "dflash2": 70.583968,
+        "dflash2-card": 67.953406
+      }
+    },
+    "replyComparison": {
+      "mereSerialVsTree": {
+        "cases": 148,
+        "same": 148,
+        "total": 334064,
+        "sharedPrefixTokens": 334064,
+        "shorter": 334064,
+        "firstMismatchMedian": null
+      },
+      "liquidSerialVsTree": {
+        "cases": 148,
+        "same": 10,
+        "total": 317499,
+        "sharedPrefixTokens": 18373,
+        "shorter": 285133,
+        "firstMismatchMedian": 93.5
+      },
+      "crossGreedy": {
+        "cases": 148,
+        "same": 78,
+        "total": 269460,
+        "sharedPrefixTokens": 92028,
+        "shorter": 252751,
+        "firstMismatchMedian": 531.5
+      },
+      "crossSampled": {
+        "cases": 148,
+        "same": 5,
+        "total": 327471,
+        "sharedPrefixTokens": 14348,
+        "shorter": 289017,
+        "firstMismatchMedian": 66
+      }
+    },
+    "selection": {
+      "source": "SpecForge full",
+      "driverSlice": "0/16",
+      "available": 2320,
+      "prompts": 148,
+      "overlapWithQuick": 5,
+      "promptTokens": 12398,
+      "selectedIDsSHA256": "c02a4045a8fda028a33125b2a4a7f531765f36798dbdbe1facb2a23d3b08cef7"
+    },
+    "frequencyControl": {
+      "protocol": "Earlier Swift release control on the separate 50-prompt quick set. Sampled DFlash2 only. Compare cycle counts, excluding timing effects.",
+      "groups": {
+        "mtbench": {
+          "examples": 10,
+          "matchingOutputIDs": 10810,
+          "timedTokens": 10800,
+          "bpeCycles": 2724,
+          "frequencyCycles": 2459,
+          "bpeTokensPerVerify": 3.964758,
+          "frequencyTokensPerVerify": 4.392029,
+          "percentFewerCycles": 9.728341
+        },
+        "gsm8k": {
+          "examples": 10,
+          "matchingOutputIDs": 16475,
+          "timedTokens": 16465,
+          "bpeCycles": 3613,
+          "frequencyCycles": 3343,
+          "bpeTokensPerVerify": 4.557155,
+          "frequencyTokensPerVerify": 4.925217,
+          "percentFewerCycles": 7.473014
+        },
+        "humaneval": {
+          "examples": 10,
+          "matchingOutputIDs": 26728,
+          "timedTokens": 26718,
+          "bpeCycles": 7269,
+          "frequencyCycles": 5935,
+          "bpeTokensPerVerify": 3.675609,
+          "frequencyTokensPerVerify": 4.501769,
+          "percentFewerCycles": 18.351905
+        },
+        "math500": {
+          "examples": 10,
+          "matchingOutputIDs": 28911,
+          "timedTokens": 28901,
+          "bpeCycles": 6219,
+          "frequencyCycles": 5542,
+          "bpeTokensPerVerify": 4.64721,
+          "frequencyTokensPerVerify": 5.214904,
+          "percentFewerCycles": 10.885995
+        },
+        "mbpp": {
+          "examples": 10,
+          "matchingOutputIDs": 29912,
+          "timedTokens": 29902,
+          "bpeCycles": 7438,
+          "frequencyCycles": 6414,
+          "bpeTokensPerVerify": 4.020167,
+          "frequencyTokensPerVerify": 4.661989,
+          "percentFewerCycles": 13.767142
+        }
+      },
+      "pooled": {
+        "examples": 50,
+        "matchingOutputIDs": 112836,
+        "timedTokens": 112786,
+        "bpeCycles": 27263,
+        "frequencyCycles": 23693,
+        "bpeTokensPerVerify": 4.136962,
+        "frequencyTokensPerVerify": 4.760309,
+        "percentFewerCycles": 13.09467
+      },
+      "earlierDecoderSHA256": "693dbda9828e83ea4ce589a49ed2a352d51b2c6ca1963d553fb586c35af592fc"
+    }
+  },
+  "vision": {
+    "published": {
+      "groups": {
+        "general vqa": {
+          "plain-card": {
+            "tokensPerSecond": 458.0,
+            "tokensPerVerify": null
+          },
+          "dflash2": {
+            "tokensPerSecond": 1509.0,
+            "tokensPerVerify": 5.04
+          },
+          "dflash2-card": {
+            "tokensPerSecond": 1401.0,
+            "tokensPerVerify": 4.71
+          }
+        },
+        "text vqa": {
+          "plain-card": {
+            "tokensPerSecond": 435.0,
+            "tokensPerVerify": null
+          },
+          "dflash2": {
+            "tokensPerSecond": 1564.0,
+            "tokensPerVerify": 5.54
+          },
+          "dflash2-card": {
+            "tokensPerSecond": 1458.0,
+            "tokensPerVerify": 5.24
+          }
+        },
+        "image captioning": {
+          "plain-card": {
+            "tokensPerSecond": 421.0,
+            "tokensPerVerify": null
+          },
+          "dflash2": {
+            "tokensPerSecond": 1314.0,
+            "tokensPerVerify": 4.76
+          },
+          "dflash2-card": {
+            "tokensPerSecond": 1270.0,
+            "tokensPerVerify": 4.6
+          }
+        },
+        "chart understanding": {
+          "plain-card": {
+            "tokensPerSecond": 417.0,
+            "tokensPerVerify": null
+          },
+          "dflash2": {
+            "tokensPerSecond": 1454.0,
+            "tokensPerVerify": 5.36
+          },
+          "dflash2-card": {
+            "tokensPerSecond": 1300.0,
+            "tokensPerVerify": 4.82
+          }
+        },
+        "complex reasoning pro": {
+          "plain-card": {
+            "tokensPerSecond": 415.0,
+            "tokensPerVerify": null
+          },
+          "dflash2": {
+            "tokensPerSecond": 1270.0,
+            "tokensPerVerify": 4.68
+          },
+          "dflash2-card": {
+            "tokensPerSecond": 1170.0,
+            "tokensPerVerify": 4.36
+          }
+        },
+        "multi-turn conversation": {
+          "plain-card": {
+            "tokensPerSecond": 411.0,
+            "tokensPerVerify": null
+          },
+          "dflash2": {
+            "tokensPerSecond": 1223.0,
+            "tokensPerVerify": 4.6
+          },
+          "dflash2-card": {
+            "tokensPerSecond": 1098.0,
+            "tokensPerVerify": 4.21
+          }
+        }
+      },
+      "macro": {
+        "plain-card": {
+          "tokensPerSecond": 426.0,
+          "tokensPerVerify": null
+        },
+        "dflash2": {
+          "tokensPerSecond": 1389.0,
+          "tokensPerVerify": 5.0
+        },
+        "dflash2-card": {
+          "tokensPerSecond": 1283.0,
+          "tokensPerVerify": 4.66
+        }
+      }
+    },
+    "liquid": {
+      "caseKeysSHA256": "24ba33964b95d3e0d6fbb14fddcb6f84d49ba96b4618d66fe86472d03f9cde29",
+      "groups": {
+        "general vqa": {
+          "items": 100,
+          "turns": 100,
+          "equalSampled": 0,
+          "plain-card": {
+            "tokens": 58009,
+            "seconds": 153.6265,
+            "cycles": 0,
+            "capped": 28,
+            "unclosedThinkingAtLimit": 26,
+            "tokensPerSecond": 377.597615,
+            "tokensPerVerify": null
+          },
+          "dflash2": {
+            "tokens": 54254,
+            "seconds": 44.4443,
+            "cycles": 10758,
+            "capped": 27,
+            "unclosedThinkingAtLimit": 26,
+            "tokensPerSecond": 1220.718967,
+            "tokensPerVerify": 5.043131
+          },
+          "dflash2-card": {
+            "tokens": 57365,
+            "seconds": 51.4236,
+            "cycles": 12169,
+            "capped": 26,
+            "unclosedThinkingAtLimit": 25,
+            "tokensPerSecond": 1115.538391,
+            "tokensPerVerify": 4.714027
+          }
+        },
+        "text vqa": {
+          "items": 100,
+          "turns": 100,
+          "equalSampled": 3,
+          "plain-card": {
+            "tokens": 61398,
+            "seconds": 153.4315,
+            "cycles": 0,
+            "capped": 37,
+            "unclosedThinkingAtLimit": 36,
+            "tokensPerSecond": 400.165546,
+            "tokensPerVerify": null
+          },
+          "dflash2": {
+            "tokens": 59869,
+            "seconds": 45.3495,
+            "cycles": 10801,
+            "capped": 35,
+            "unclosedThinkingAtLimit": 30,
+            "tokensPerSecond": 1320.16891,
+            "tokensPerVerify": 5.542913
+          },
+          "dflash2-card": {
+            "tokens": 61558,
+            "seconds": 49.677,
+            "cycles": 11740,
+            "capped": 40,
+            "unclosedThinkingAtLimit": 37,
+            "tokensPerSecond": 1239.165006,
+            "tokensPerVerify": 5.243441
+          }
+        },
+        "image captioning": {
+          "items": 100,
+          "turns": 100,
+          "equalSampled": 0,
+          "plain-card": {
+            "tokens": 94199,
+            "seconds": 228.1078,
+            "cycles": 0,
+            "capped": 49,
+            "unclosedThinkingAtLimit": 11,
+            "tokensPerSecond": 412.958259,
+            "tokensPerVerify": null
+          },
+          "dflash2": {
+            "tokens": 96039,
+            "seconds": 81.4929,
+            "cycles": 20157,
+            "capped": 56,
+            "unclosedThinkingAtLimit": 16,
+            "tokensPerSecond": 1178.495304,
+            "tokensPerVerify": 4.764548
+          },
+          "dflash2-card": {
+            "tokens": 94781,
+            "seconds": 83.2746,
+            "cycles": 20584,
+            "capped": 47,
+            "unclosedThinkingAtLimit": 10,
+            "tokensPerSecond": 1138.174185,
+            "tokensPerVerify": 4.604596
+          }
+        },
+        "chart understanding": {
+          "items": 100,
+          "turns": 100,
+          "equalSampled": 0,
+          "plain-card": {
+            "tokens": 92961,
+            "seconds": 246.4494,
+            "cycles": 0,
+            "capped": 76,
+            "unclosedThinkingAtLimit": 63,
+            "tokensPerSecond": 377.201162,
+            "tokensPerVerify": null
+          },
+          "dflash2": {
+            "tokens": 90365,
+            "seconds": 71.9672,
+            "cycles": 16848,
+            "capped": 66,
+            "unclosedThinkingAtLimit": 55,
+            "tokensPerSecond": 1255.641459,
+            "tokensPerVerify": 5.363545
+          },
+          "dflash2-card": {
+            "tokens": 93755,
+            "seconds": 82.7393,
+            "cycles": 19452,
+            "capped": 72,
+            "unclosedThinkingAtLimit": 65,
+            "tokensPerSecond": 1133.137457,
+            "tokensPerVerify": 4.819813
+          }
+        },
+        "complex reasoning pro": {
+          "items": 100,
+          "turns": 100,
+          "equalSampled": 0,
+          "plain-card": {
+            "tokens": 93488,
+            "seconds": 226.5302,
+            "cycles": 0,
+            "capped": 77,
+            "unclosedThinkingAtLimit": 70,
+            "tokensPerSecond": 412.695526,
+            "tokensPerVerify": null
+          },
+          "dflash2": {
+            "tokens": 92370,
+            "seconds": 79.7736,
+            "cycles": 19751,
+            "capped": 70,
+            "unclosedThinkingAtLimit": 64,
+            "tokensPerSecond": 1157.901862,
+            "tokensPerVerify": 4.676725
+          },
+          "dflash2-card": {
+            "tokens": 94110,
+            "seconds": 88.3048,
+            "cycles": 21589,
+            "capped": 77,
+            "unclosedThinkingAtLimit": 69,
+            "tokensPerSecond": 1065.740481,
+            "tokensPerVerify": 4.359164
+          }
+        },
+        "multi-turn conversation": {
+          "items": 100,
+          "turns": 223,
+          "equalSampled": 1,
+          "plain-card": {
+            "tokens": 211656,
+            "seconds": 578.2086,
+            "cycles": 0,
+            "capped": 176,
+            "unclosedThinkingAtLimit": 150,
+            "tokensPerSecond": 366.054742,
+            "tokensPerVerify": null
+          },
+          "dflash2": {
+            "tokens": 211646,
+            "seconds": 205.8743,
+            "cycles": 45970,
+            "capped": 177,
+            "unclosedThinkingAtLimit": 146,
+            "tokensPerSecond": 1028.035068,
+            "tokensPerVerify": 4.604003
+          },
+          "dflash2-card": {
+            "tokens": 212228,
+            "seconds": 230.6937,
+            "cycles": 50469,
+            "capped": 177,
+            "unclosedThinkingAtLimit": 147,
+            "tokensPerSecond": 919.955768,
+            "tokensPerVerify": 4.205116
+          }
+        }
+      },
+      "pooled": {
+        "items": 600,
+        "turns": 723,
+        "equalSampled": 4,
+        "plain-card": {
+          "tokens": 611711,
+          "seconds": 1586.354,
+          "cycles": 0,
+          "capped": 443,
+          "unclosedThinkingAtLimit": 356,
+          "tokensPerSecond": 385.60813,
+          "tokensPerVerify": null
+        },
+        "dflash2": {
+          "tokens": 604543,
+          "seconds": 528.9018,
+          "cycles": 124285,
+          "capped": 431,
+          "unclosedThinkingAtLimit": 337,
+          "tokensPerSecond": 1143.015584,
+          "tokensPerVerify": 4.864167
+        },
+        "dflash2-card": {
+          "tokens": 613797,
+          "seconds": 586.113,
+          "cycles": 136003,
+          "capped": 439,
+          "unclosedThinkingAtLimit": 353,
+          "tokensPerSecond": 1047.233213,
+          "tokensPerVerify": 4.513114
+        }
+      },
+      "macro": {
+        "plain-card": {
+          "tokensPerSecond": 391.112142,
+          "tokensPerVerify": null
+        },
+        "dflash2": {
+          "tokensPerSecond": 1193.493595,
+          "tokensPerVerify": 4.999144
+        },
+        "dflash2-card": {
+          "tokensPerSecond": 1101.951881,
+          "tokensPerVerify": 4.657693
+        }
+      },
+      "outputs": {
+        "plain-card": {
+          "periodicTail": 0,
+          "periodicAndCapped": 0
+        },
+        "dflash2": {
+          "periodicTail": 1,
+          "periodicAndCapped": 1
+        },
+        "dflash2-card": {
+          "periodicTail": 0,
+          "periodicAndCapped": 0
+        }
+      },
+      "rawRunSHA256": "7c8e641f7d97190fac669d6cfae5ffd5d2b354d10d7f2a3a81b326a225f99090",
+      "sampledSpeedup": 2.817483,
+      "ratesWithoutCappedPairs": {
+        "turns": 230,
+        "plain-card": 399.24787,
+        "dflash2-card": 1239.305607,
+        "sampledSpeedup": 3.104101
+      },
+      "monitoring": {
+        "jobs": 1,
+        "seconds": 3774.606233,
+        "peakRSSPlusDriverGiB": 8.768463,
+        "lowestAvailableGiB": 73.688828,
+        "thermalWarnings": 0
+      },
+      "percentOfPublished": {
+        "plain-card": 91.810362,
+        "dflash2": 85.924665,
+        "dflash2-card": 85.888689
+      }
+    },
+    "selection": {
+      "source": "MMSpec test",
+      "images": 600,
+      "turns": 723,
+      "engines": [
+        "liquid"
+      ]
+    }
+  },
+  "tools": {
+    "promptIDs": {
+      "original-False": {
+        "ids": 2352,
+        "sha256": "3c4b023dcbdb7d46a86d5df05f926362625b6bb7f89dad5a56f4c2c9cedb3627"
+      },
+      "original-True": {
+        "ids": 2342,
+        "sha256": "9ac8ff98545e90ff2ef72ed96a49379749b468d6879ad48e64c7de6237604c48"
+      },
+      "documented-True": {
+        "ids": 2177,
+        "sha256": "d9c6be7e5199f3c25a670cd42d30b2f7b4255d14ebd17c0253cb9e6994fa951d"
+      }
+    },
+    "results": [
+      {
+        "profile": "card",
+        "seed": 1,
+        "engine": "liquid",
+        "decode": "plain",
+        "passed": 4,
+        "failed": [
+          2,
+          3,
+          6,
+          7,
+          8,
+          9
+        ],
+        "tokensIncludingEOS": 355,
+        "over192": 0,
+        "capped": [],
+        "parserErrors": [],
+        "equalTokensVsMereTree": 8,
+        "equalCallsVsMereTree": 9
+      },
+      {
+        "profile": "card",
+        "seed": 1,
+        "engine": "liquid",
+        "decode": "tree",
+        "passed": 4,
+        "failed": [
+          2,
+          3,
+          6,
+          7,
+          8,
+          9
+        ],
+        "tokensIncludingEOS": 355,
+        "over192": 0,
+        "capped": [],
+        "parserErrors": [],
+        "equalTokensVsMereTree": 10,
+        "equalCallsVsMereTree": 10
+      },
+      {
+        "profile": "card",
+        "seed": 1,
+        "engine": "mere",
+        "decode": "plain",
+        "passed": 4,
+        "failed": [
+          2,
+          3,
+          6,
+          7,
+          8,
+          9
+        ],
+        "tokensIncludingEOS": 355,
+        "over192": 0,
+        "capped": [],
+        "parserErrors": [],
+        "equalTokensVsMereTree": 10,
+        "equalCallsVsMereTree": 10
+      },
+      {
+        "profile": "card",
+        "seed": 1,
+        "engine": "mere",
+        "decode": "tree",
+        "passed": 4,
+        "failed": [
+          2,
+          3,
+          6,
+          7,
+          8,
+          9
+        ],
+        "tokensIncludingEOS": 355,
+        "over192": 0,
+        "capped": [],
+        "parserErrors": [],
+        "equalTokensVsMereTree": 10,
+        "equalCallsVsMereTree": 10
+      },
+      {
+        "profile": "original",
+        "seed": 1,
+        "engine": "bf16",
+        "decode": "plain",
+        "passed": 5,
+        "failed": [
+          3,
+          6,
+          7,
+          8,
+          9
+        ],
+        "tokensIncludingEOS": 332,
+        "over192": 0,
+        "capped": [],
+        "parserErrors": [],
+        "outputIDsSHA256": "c7353adc74ba3544621922ac5db1596cff437a583acc49d6c924397e81175377",
+        "equalTokensVsMereTree": 5,
+        "equalCallsVsMereTree": 6
+      },
+      {
+        "profile": "original",
+        "seed": 1,
+        "engine": "liquid",
+        "decode": "plain",
+        "passed": 4,
+        "failed": [
+          2,
+          3,
+          6,
+          7,
+          8,
+          9
+        ],
+        "tokensIncludingEOS": 327,
+        "over192": 0,
+        "capped": [],
+        "parserErrors": [],
+        "outputIDsSHA256": "baff99b06cca992bd4ec3fd806909ad7b0fed5973cea67fa6b7ea68f90370107",
+        "equalTokensVsMereTree": 10,
+        "equalCallsVsMereTree": 10
+      },
+      {
+        "profile": "original",
+        "seed": 1,
+        "engine": "liquid",
+        "decode": "tree",
+        "passed": 4,
+        "failed": [
+          2,
+          3,
+          6,
+          7,
+          8,
+          9
+        ],
+        "tokensIncludingEOS": 327,
+        "over192": 0,
+        "capped": [],
+        "parserErrors": [],
+        "outputIDsSHA256": "baff99b06cca992bd4ec3fd806909ad7b0fed5973cea67fa6b7ea68f90370107",
+        "equalTokensVsMereTree": 10,
+        "equalCallsVsMereTree": 10
+      },
+      {
+        "profile": "original",
+        "seed": 1,
+        "engine": "llama",
+        "decode": "plain",
+        "passed": 4,
+        "failed": [
+          2,
+          3,
+          6,
+          7,
+          8,
+          9
+        ],
+        "tokensIncludingEOS": 327,
+        "over192": 0,
+        "capped": [],
+        "parserErrors": [],
+        "outputIDsSHA256": "baff99b06cca992bd4ec3fd806909ad7b0fed5973cea67fa6b7ea68f90370107",
+        "equalTokensVsMereTree": 10,
+        "equalCallsVsMereTree": 10
+      },
+      {
+        "profile": "original",
+        "seed": 1,
+        "engine": "mere",
+        "decode": "plain",
+        "passed": 4,
+        "failed": [
+          2,
+          3,
+          6,
+          7,
+          8,
+          9
+        ],
+        "tokensIncludingEOS": 327,
+        "over192": 0,
+        "capped": [],
+        "parserErrors": [],
+        "outputIDsSHA256": "baff99b06cca992bd4ec3fd806909ad7b0fed5973cea67fa6b7ea68f90370107",
+        "equalTokensVsMereTree": 10,
+        "equalCallsVsMereTree": 10
+      },
+      {
+        "profile": "original",
+        "seed": 1,
+        "engine": "mere",
+        "decode": "tree",
+        "passed": 4,
+        "failed": [
+          2,
+          3,
+          6,
+          7,
+          8,
+          9
+        ],
+        "tokensIncludingEOS": 327,
+        "over192": 0,
+        "capped": [],
+        "parserErrors": [],
+        "outputIDsSHA256": "baff99b06cca992bd4ec3fd806909ad7b0fed5973cea67fa6b7ea68f90370107",
+        "equalTokensVsMereTree": 10,
+        "equalCallsVsMereTree": 10
+      },
+      {
+        "profile": "original",
+        "seed": 1,
+        "engine": "mlxvlm",
+        "decode": "plain",
+        "passed": 5,
+        "failed": [
+          2,
+          3,
+          6,
+          7,
+          8
+        ],
+        "tokensIncludingEOS": 895,
+        "over192": 0,
+        "capped": [
+          3,
+          8,
+          9
+        ],
+        "parserErrors": [],
+        "outputIDsSHA256": "a79c93d4ae28644b609164945b3a0734af33b0cb01341132cb7549cefcbfad12",
+        "equalTokensVsMereTree": 4,
+        "equalCallsVsMereTree": 6
+      },
+      {
+        "profile": "task",
+        "seed": 1,
+        "engine": "mere",
+        "decode": "tree",
+        "passed": 6,
+        "failed": [
+          3,
+          6,
+          7,
+          9
+        ],
+        "tokensIncludingEOS": 296,
+        "over192": 0,
+        "capped": [],
+        "parserErrors": [],
+        "equalTokensVsMereTree": 10,
+        "equalCallsVsMereTree": 10
+      },
+      {
+        "profile": "think",
+        "seed": 1,
+        "engine": "bf16",
+        "decode": "plain",
+        "passed": 8,
+        "failed": [
+          6,
+          8
+        ],
+        "tokensIncludingEOS": 6198,
+        "over192": 7,
+        "capped": [],
+        "parserErrors": [],
+        "equalTokensVsMereTree": 0,
+        "equalCallsVsMereTree": 9
+      },
+      {
+        "profile": "think",
+        "seed": 1,
+        "engine": "liquid",
+        "decode": "plain",
+        "passed": 7,
+        "failed": [
+          6,
+          7,
+          8
+        ],
+        "tokensIncludingEOS": 6645,
+        "over192": 6,
+        "capped": [],
+        "parserErrors": [],
+        "equalTokensVsMereTree": 8,
+        "equalCallsVsMereTree": 10
+      },
+      {
+        "profile": "think",
+        "seed": 1,
+        "engine": "liquid",
+        "decode": "tree",
+        "passed": 7,
+        "failed": [
+          6,
+          7,
+          8
+        ],
+        "tokensIncludingEOS": 8029,
+        "over192": 6,
+        "capped": [],
+        "parserErrors": [],
+        "equalTokensVsMereTree": 8,
+        "equalCallsVsMereTree": 9
+      },
+      {
+        "profile": "think",
+        "seed": 1,
+        "engine": "llama",
+        "decode": "plain",
+        "passed": 7,
+        "failed": [
+          6,
+          7,
+          8
+        ],
+        "tokensIncludingEOS": 6712,
+        "over192": 6,
+        "capped": [],
+        "parserErrors": [],
+        "equalTokensVsMereTree": 8,
+        "equalCallsVsMereTree": 10
+      },
+      {
+        "profile": "think",
+        "seed": 1,
+        "engine": "mere",
+        "decode": "plain",
+        "passed": 7,
+        "failed": [
+          6,
+          7,
+          8
+        ],
+        "tokensIncludingEOS": 5827,
+        "over192": 6,
+        "capped": [],
+        "parserErrors": [],
+        "equalTokensVsMereTree": 10,
+        "equalCallsVsMereTree": 10
+      },
+      {
+        "profile": "think",
+        "seed": 1,
+        "engine": "mere",
+        "decode": "tree",
+        "passed": 7,
+        "failed": [
+          6,
+          7,
+          8
+        ],
+        "tokensIncludingEOS": 5827,
+        "over192": 6,
+        "capped": [],
+        "parserErrors": [],
+        "equalTokensVsMereTree": 10,
+        "equalCallsVsMereTree": 10
+      },
+      {
+        "profile": "think",
+        "seed": 1,
+        "engine": "mlxvlm",
+        "decode": "plain",
+        "passed": 8,
+        "failed": [
+          6,
+          8
+        ],
+        "tokensIncludingEOS": 6062,
+        "over192": 6,
+        "capped": [],
+        "parserErrors": [],
+        "equalTokensVsMereTree": 0,
+        "equalCallsVsMereTree": 8
+      },
+      {
+        "profile": "think-card",
+        "seed": 1,
+        "engine": "liquid",
+        "decode": "plain",
+        "passed": 7,
+        "failed": [
+          6,
+          7,
+          8
+        ],
+        "tokensIncludingEOS": 5256,
+        "over192": 6,
+        "capped": [],
+        "parserErrors": [],
+        "equalTokensVsMereTree": 1,
+        "equalCallsVsMereTree": 9
+      },
+      {
+        "profile": "think-card",
+        "seed": 1,
+        "engine": "liquid",
+        "decode": "tree",
+        "passed": 6,
+        "failed": [
+          3,
+          6,
+          7,
+          8
+        ],
+        "tokensIncludingEOS": 6529,
+        "over192": 6,
+        "capped": [],
+        "parserErrors": [],
+        "equalTokensVsMereTree": 0,
+        "equalCallsVsMereTree": 9
+      },
+      {
+        "profile": "think-card",
+        "seed": 1,
+        "engine": "mere",
+        "decode": "plain",
+        "passed": 7,
+        "failed": [
+          6,
+          7,
+          8
+        ],
+        "tokensIncludingEOS": 5096,
+        "over192": 6,
+        "capped": [],
+        "parserErrors": [],
+        "equalTokensVsMereTree": 10,
+        "equalCallsVsMereTree": 10
+      },
+      {
+        "profile": "think-card",
+        "seed": 1,
+        "engine": "mere",
+        "decode": "tree",
+        "passed": 7,
+        "failed": [
+          6,
+          7,
+          8
+        ],
+        "tokensIncludingEOS": 5096,
+        "over192": 6,
+        "capped": [],
+        "parserErrors": [],
+        "equalTokensVsMereTree": 10,
+        "equalCallsVsMereTree": 10
+      },
+      {
+        "profile": "think-card",
+        "seed": 2,
+        "engine": "mere",
+        "decode": "tree",
+        "passed": 8,
+        "failed": [
+          6,
+          8
+        ],
+        "tokensIncludingEOS": 5841,
+        "over192": 6,
+        "capped": [],
+        "parserErrors": [],
+        "equalTokensVsMereTree": 10,
+        "equalCallsVsMereTree": 10
+      },
+      {
+        "profile": "think-card",
+        "seed": 3,
+        "engine": "mere",
+        "decode": "tree",
+        "passed": 6,
+        "failed": [
+          3,
+          6,
+          7,
+          8
+        ],
+        "tokensIncludingEOS": 4527,
+        "over192": 6,
+        "capped": [],
+        "parserErrors": [],
+        "equalTokensVsMereTree": 10,
+        "equalCallsVsMereTree": 10
+      },
+      {
+        "profile": "think-card",
+        "seed": 4,
+        "engine": "mere",
+        "decode": "tree",
+        "passed": 6,
+        "failed": [
+          3,
+          6,
+          7,
+          8
+        ],
+        "tokensIncludingEOS": 4192,
+        "over192": 6,
+        "capped": [],
+        "parserErrors": [],
+        "equalTokensVsMereTree": 10,
+        "equalCallsVsMereTree": 10
+      },
+      {
+        "profile": "think-card",
+        "seed": 5,
+        "engine": "mere",
+        "decode": "tree",
+        "passed": 5,
+        "failed": [
+          2,
+          3,
+          6,
+          7,
+          8
+        ],
+        "tokensIncludingEOS": 7622,
+        "over192": 6,
+        "capped": [],
+        "parserErrors": [],
+        "equalTokensVsMereTree": 10,
+        "equalCallsVsMereTree": 10
+      },
+      {
+        "profile": "think-syntax",
+        "seed": 1,
+        "engine": "mere",
+        "decode": "tree",
+        "passed": 7,
+        "failed": [
+          6,
+          7,
+          8
+        ],
+        "tokensIncludingEOS": 6286,
+        "over192": 6,
+        "capped": [],
+        "parserErrors": [],
+        "equalTokensVsMereTree": 10,
+        "equalCallsVsMereTree": 10
+      },
+      {
+        "profile": "think-task",
+        "seed": 1,
+        "engine": "mere",
+        "decode": "tree",
+        "passed": 8,
+        "failed": [
+          6,
+          7
+        ],
+        "tokensIncludingEOS": 3757,
+        "over192": 5,
+        "capped": [],
+        "parserErrors": [],
+        "equalTokensVsMereTree": 10,
+        "equalCallsVsMereTree": 10
+      },
+      {
+        "profile": "think-task-syntax",
+        "seed": 1,
+        "engine": "liquid",
+        "decode": "tree",
+        "passed": 10,
+        "failed": [],
+        "tokensIncludingEOS": 4297,
+        "over192": 6,
+        "capped": [],
+        "parserErrors": [],
+        "equalTokensVsMereTree": 7,
+        "equalCallsVsMereTree": 10
+      },
+      {
+        "profile": "think-task-syntax",
+        "seed": 1,
+        "engine": "llama",
+        "decode": "plain",
+        "passed": 9,
+        "failed": [
+          6
+        ],
+        "tokensIncludingEOS": 4989,
+        "over192": 6,
+        "capped": [],
+        "parserErrors": [
+          6
+        ],
+        "equalTokensVsMereTree": 7,
+        "equalCallsVsMereTree": 9
+      },
+      {
+        "profile": "think-task-syntax",
+        "seed": 1,
+        "engine": "mere",
+        "decode": "tree",
+        "passed": 10,
+        "failed": [],
+        "tokensIncludingEOS": 4124,
+        "over192": 6,
+        "capped": [],
+        "parserErrors": [],
+        "equalTokensVsMereTree": 10,
+        "equalCallsVsMereTree": 10
+      },
+      {
+        "profile": "think-task-syntax",
+        "seed": 1,
+        "engine": "mlxvlm",
+        "decode": "plain",
+        "passed": 9,
+        "failed": [
+          8
+        ],
+        "tokensIncludingEOS": 2783,
+        "over192": 6,
+        "capped": [],
+        "parserErrors": [],
+        "equalTokensVsMereTree": 0,
+        "equalCallsVsMereTree": 9
+      },
+      {
+        "profile": "think-task-syntax-card",
+        "seed": 1,
+        "engine": "mere",
+        "decode": "tree",
+        "passed": 7,
+        "failed": [
+          3,
+          6,
+          7
+        ],
+        "tokensIncludingEOS": 4891,
+        "over192": 5,
+        "capped": [],
+        "parserErrors": [
+          7
+        ],
+        "equalTokensVsMereTree": 10,
+        "equalCallsVsMereTree": 10
+      },
+      {
+        "profile": "think-task-syntax-card",
+        "seed": 2,
+        "engine": "mere",
+        "decode": "tree",
+        "passed": 10,
+        "failed": [],
+        "tokensIncludingEOS": 6605,
+        "over192": 5,
+        "capped": [],
+        "parserErrors": [],
+        "equalTokensVsMereTree": 10,
+        "equalCallsVsMereTree": 10
+      },
+      {
+        "profile": "think-task-syntax-card",
+        "seed": 3,
+        "engine": "mere",
+        "decode": "tree",
+        "passed": 9,
+        "failed": [
+          8
+        ],
+        "tokensIncludingEOS": 4961,
+        "over192": 5,
+        "capped": [],
+        "parserErrors": [],
+        "equalTokensVsMereTree": 10,
+        "equalCallsVsMereTree": 10
+      },
+      {
+        "profile": "think-task-syntax-card",
+        "seed": 4,
+        "engine": "mere",
+        "decode": "tree",
+        "passed": 8,
+        "failed": [
+          7,
+          8
+        ],
+        "tokensIncludingEOS": 3864,
+        "over192": 5,
+        "capped": [],
+        "parserErrors": [],
+        "equalTokensVsMereTree": 10,
+        "equalCallsVsMereTree": 10
+      },
+      {
+        "profile": "think-task-syntax-card",
+        "seed": 5,
+        "engine": "mere",
+        "decode": "tree",
+        "passed": 7,
+        "failed": [
+          6,
+          7,
+          8
+        ],
+        "tokensIncludingEOS": 6617,
+        "over192": 6,
+        "capped": [],
+        "parserErrors": [
+          6
+        ],
+        "equalTokensVsMereTree": 10,
+        "equalCallsVsMereTree": 10
+      }
+    ],
+    "releaseCLI": [
+      {
+        "profile": "original",
+        "decode": "plain",
+        "route": "lfm3",
+        "passed": 4,
+        "failed": [
+          2,
+          3,
+          6,
+          7,
+          8,
+          9
+        ],
+        "finishReasons": {
+          "stop": 10
+        },
+        "matchingCallsScoresAndLengths": 10,
+        "settings": {
+          "promptProfile": "original",
+          "maxTokens": 192,
+          "thinking": false,
+          "temperature": 0,
+          "topK": 0,
+          "topP": 1,
+          "minP": 0,
+          "repetitionPenalty": 1
+        }
+      },
+      {
+        "profile": "original",
+        "decode": "tree",
+        "route": "lfm3-dflash2",
+        "passed": 4,
+        "failed": [
+          2,
+          3,
+          6,
+          7,
+          8,
+          9
+        ],
+        "finishReasons": {
+          "stop": 10
+        },
+        "matchingCallsScoresAndLengths": 10,
+        "settings": {
+          "promptProfile": "original",
+          "maxTokens": 192,
+          "thinking": false,
+          "temperature": 0,
+          "topK": 0,
+          "topP": 1,
+          "minP": 0,
+          "repetitionPenalty": 1
+        },
+        "identicalToTarget": 10
+      },
+      {
+        "profile": "think",
+        "decode": "plain",
+        "route": "lfm3",
+        "passed": 7,
+        "failed": [
+          6,
+          7,
+          8
+        ],
+        "finishReasons": {
+          "stop": 10
+        },
+        "matchingCallsScoresAndLengths": 10,
+        "settings": {
+          "promptProfile": "original",
+          "maxTokens": 4096,
+          "thinking": true,
+          "temperature": 0,
+          "topK": 0,
+          "topP": 1,
+          "minP": 0,
+          "repetitionPenalty": 1,
+          "seed": 1
+        }
+      },
+      {
+        "profile": "think",
+        "decode": "tree",
+        "route": "lfm3-dflash2",
+        "passed": 7,
+        "failed": [
+          6,
+          7,
+          8
+        ],
+        "finishReasons": {
+          "stop": 10
+        },
+        "matchingCallsScoresAndLengths": 10,
+        "settings": {
+          "promptProfile": "original",
+          "maxTokens": 4096,
+          "thinking": true,
+          "temperature": 0,
+          "topK": 0,
+          "topP": 1,
+          "minP": 0,
+          "repetitionPenalty": 1,
+          "seed": 1
+        },
+        "identicalToTarget": 10
+      },
+      {
+        "profile": "think-task-syntax",
+        "decode": "plain",
+        "route": "lfm3",
+        "passed": 10,
+        "failed": [],
+        "finishReasons": {
+          "stop": 10
+        },
+        "matchingCallsScoresAndLengths": 10,
+        "settings": {
+          "promptProfile": "documented",
+          "maxTokens": 4096,
+          "thinking": true,
+          "temperature": 0,
+          "topK": 0,
+          "topP": 1,
+          "minP": 0,
+          "repetitionPenalty": 1,
+          "seed": 1
+        }
+      },
+      {
+        "profile": "think-task-syntax",
+        "decode": "tree",
+        "route": "lfm3-dflash2",
+        "passed": 10,
+        "failed": [],
+        "finishReasons": {
+          "stop": 10
+        },
+        "matchingCallsScoresAndLengths": 10,
+        "settings": {
+          "promptProfile": "documented",
+          "maxTokens": 4096,
+          "thinking": true,
+          "temperature": 0,
+          "topK": 0,
+          "topP": 1,
+          "minP": 0,
+          "repetitionPenalty": 1,
+          "seed": 1
+        },
+        "identicalToTarget": 10
+      }
+    ],
+    "controls": {
+      "llama": {
+        "version": "0.9.0",
+        "ggml": "0.29.0",
+        "weights": "LFM3-1.7B-QAD-Q4_0.gguf"
+      },
+      "mlxvlm": {
+        "version": "0.8.0",
+        "mlx": "0.33.0",
+        "weights": "Liquid 4-bit MLX",
+        "revision": "91f34088d6946482cbcae11b85d4657093618c34",
+        "weightsSHA256": "1be5bf672013cd91aa62148f77c5eea8d2784a95845d5fe826e08c7b84823815"
+      },
+      "bf16": {
+        "transformers": "5.27.1",
+        "torch": "2.16.0",
+        "backend": "MPS, SDPA",
+        "weights": "LiquidAI/LFM3-1.7B BF16",
+        "weightsSHA256": "135922caef64e81e52af88ede8b7c3ddaa9d6da220a9737fb3065275dbfb4330"
+      }
+    },
+    "profiles": {
+      "original": "Greedy, thinking off, max 192",
+      "think": "Greedy, thinking on, max 4096",
+      "task": "Remove benchmark metadata",
+      "syntax": "Describe the command grammar and preview option",
+      "card": "Sample with temperature 0.1, top-k 50, repetition penalty 1.1",
+      "combinations": "Combine terms separated by a hyphen. The documented profile with thinking is think-task-syntax."
+    },
+    "score": "MereTool/0 to MereTool/9. Same Swift parser and grader for every engine. Models never executed tools.",
+    "apiProtocol": {
+      "decoding": "Greedy, seed 1, one tool per request",
+      "budgets": {
+        "none": 192,
+        "high": 4096
+      },
+      "tools": [
+        "preview_transfer",
+        "search_mail",
+        "list_projects"
+      ],
+      "positive": "Exact function, typed arguments and tool_calls finish",
+      "negative": "MereTool/9 with tool_choice set to none, once streamed and once ordinary at each budget. No generated tool ran."
+    },
+    "api": [
+      {
+        "effort": "none",
+        "mode": "tree",
+        "examples": 8,
+        "passed": 8,
+        "failed": [],
+        "finishReasons": {
+          "tool_calls": 8
+        },
+        "disabled": 2,
+        "callsWhenDisabled": 0,
+        "confirmationMentions": 2,
+        "disabledFinishReasons": {
+          "stop": 2
+        }
+      },
+      {
+        "effort": "high",
+        "mode": "tree",
+        "examples": 8,
+        "passed": 8,
+        "failed": [],
+        "finishReasons": {
+          "tool_calls": 8
+        },
+        "disabled": 2,
+        "callsWhenDisabled": 0,
+        "confirmationMentions": 2,
+        "disabledFinishReasons": {
+          "stop": 2
+        }
+      }
+    ]
+  },
+  "greedyControl": {
+    "prompts": 50,
+    "fixedPrefix": {
+      "prefixes": 182,
+      "offsets": [
+        0,
+        127,
+        511,
+        1023,
+        2047
+      ],
+      "equalPairs": 182,
+      "decisions": 364
+    },
+    "pilotMatches": {
+      "mereSerialVsTree": {
+        "cases": 50,
+        "same": 50,
+        "total": 112836,
+        "sharedPrefixTokens": 112836,
+        "shorter": 112836,
+        "firstMismatchMedian": null
+      },
+      "liquidSerialVsTree": {
+        "cases": 50,
+        "same": 0,
+        "total": 91714,
+        "sharedPrefixTokens": 4102,
+        "shorter": 85405,
+        "firstMismatchMedian": 64.5
+      },
+      "crossGreedy": {
+        "cases": 50,
+        "same": 20,
+        "total": 93600,
+        "sharedPrefixTokens": 30473,
+        "shorter": 87957,
+        "firstMismatchMedian": 245.0
+      },
+      "crossSampled": {
+        "cases": 50,
+        "same": 0,
+        "total": 104685,
+        "sharedPrefixTokens": 3484,
+        "shorter": 91658,
+        "firstMismatchMedian": 57.0
+      }
+    }
+  }
+}
