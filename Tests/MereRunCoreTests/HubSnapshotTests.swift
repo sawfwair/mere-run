@@ -142,6 +142,37 @@ final class HubSnapshotTests: XCTestCase {
         XCTAssertEqual(info.sha, "5ecdb67327fd37bb2e042aab12ff7391903235d3")
     }
 
+    func testRevisionLookupPinsTheSnapshotWhenTheTreeOmitsTheCommit() async throws {
+        HubLookupProtocol.start(revisionStatus: 200, revisionBody: #"{"sha":"5ecdb67327fd37bb2e042aab12ff7391903235d3"}"#)
+        defer { HubLookupProtocol.stop() }
+        let bytes = try await lookupSnapshot().estimatedDownloadBytes()
+        XCTAssertEqual(bytes, 42)
+        XCTAssertEqual(HubLookupProtocol.requestedPaths, [
+            "/api/models/\(HubLookupProtocol.repository)/tree/main",
+            "/api/models/\(HubLookupProtocol.repository)/revision/main",
+        ])
+    }
+
+    func testFailedRevisionLookupIsReported() async throws {
+        HubLookupProtocol.start(revisionStatus: 503, revisionBody: "Hub is over capacity")
+        defer { HubLookupProtocol.stop() }
+        do {
+            _ = try await lookupSnapshot().estimatedDownloadBytes()
+            XCTFail("A failed revision lookup must stop the download")
+        } catch {
+            XCTAssertTrue("\(error)".contains("HTTP 503: Hub is over capacity"), "\(error)")
+        }
+    }
+
+    private func lookupSnapshot() throws -> HubSnapshot {
+        let cache = FileManager.default.temporaryDirectory
+            .appendingPathComponent("mere-run-hub-lookup-\(UUID().uuidString)", isDirectory: true)
+        addTeardownBlock { try? FileManager.default.removeItem(at: cache) }
+        return try HubSnapshot(options: HubSnapshotOptions(
+            repoId: HubLookupProtocol.repository, patterns: ["*.json"], cacheDirectory: cache, accessToken: ""
+        ))
+    }
+
     func testPayloadIdentityAcceptsHubLFSAndGitBlobETags() throws {
         let root = FileManager.default.temporaryDirectory
             .appendingPathComponent("mere-run-hub-etag-\(UUID().uuidString)", isDirectory: true)
@@ -206,5 +237,41 @@ final class HubSnapshotTests: XCTestCase {
         )
         XCTAssertEqual(try Data(contentsOf: destination), Data("shared".utf8))
         XCTAssertEqual(HubSnapshot.fileSize(at: destination), 6)
+    }
+}
+
+/// Answers the Hub's tree and revision lookups for one repository. Like the real Hub, the tree omits the commit.
+private final class HubLookupProtocol: URLProtocol, @unchecked Sendable {
+    static let repository = "mere-run-tests/revision-lookup"
+    private static let lock = NSLock()
+    nonisolated(unsafe) private static var revision = (status: 200, body: "")
+    nonisolated(unsafe) private static var paths: [String] = []
+
+    static var requestedPaths: [String] { lock.withLock { paths } }
+
+    static func start(revisionStatus: Int, revisionBody: String) {
+        lock.withLock { revision = (revisionStatus, revisionBody); paths = [] }
+        URLProtocol.registerClass(self)
+    }
+
+    static func stop() { URLProtocol.unregisterClass(self) }
+
+    override class func canInit(with request: URLRequest) -> Bool { request.url?.path.contains(repository) == true }
+    override class func canonicalRequest(for request: URLRequest) -> URLRequest { request }
+    override func stopLoading() {}
+
+    override func startLoading() {
+        guard let url = request.url else { return }
+        let revision = Self.lock.withLock { Self.paths.append(url.path); return Self.revision }
+        let isTree = url.path.contains("/tree/")
+        let body = isTree
+            ? #"[{"type":"file","path":"config.json","size":42,"oid":"602b71f15d40ed68c5f96330e3f3175a76a32126"}]"#
+            : revision.body
+        guard let response = HTTPURLResponse(
+            url: url, statusCode: isTree ? 200 : revision.status, httpVersion: nil, headerFields: nil
+        ) else { return }
+        client?.urlProtocol(self, didReceive: response, cacheStoragePolicy: .notAllowed)
+        client?.urlProtocol(self, didLoad: Data(body.utf8))
+        client?.urlProtocolDidFinishLoading(self)
     }
 }

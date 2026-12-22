@@ -585,7 +585,7 @@ public actor HubSnapshot {
         }
         // Tree responses often omit `X-Repo-Commit`; prefer the revision API over a
         // no-redirect HEAD so Linux can stay on `URLSession.shared`.
-        if let resolved = try? await resolveRevisionCommit() {
+        if let resolved = try await resolveRevisionCommit() {
             return (entries, resolved, [:])
         }
         let remote = try await resolveRemoteFile(
