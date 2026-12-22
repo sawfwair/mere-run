@@ -118,6 +118,8 @@ struct WorkflowNodeInvocation: Equatable {
     let intrinsic: WorkflowIntrinsicInvocation?
     let stdoutOutputName: String?
     let streamsStdoutDeltas: Bool
+    /// The command accepts `--progress-json`, which the runner turns into `node_progress` events.
+    let streamsProgress: Bool
 
     init(
         command: [String],
@@ -128,17 +130,19 @@ struct WorkflowNodeInvocation: Equatable {
         streamsEvents: Bool,
         intrinsic: WorkflowIntrinsicInvocation? = nil,
         stdoutOutputName: String? = nil,
-        streamsStdoutDeltas: Bool = false
+        streamsStdoutDeltas: Bool = false,
+        streamsProgress: Bool = false
     ) {
         self.command = command
         self.executable = executable
         self.preflightArguments = preflightArguments
-        self.runArguments = runArguments
+        self.runArguments = streamsProgress ? runArguments + ["--\(CLIGenerationProgressPrinter.flagName)"] : runArguments
         self.outputs = outputs
         self.streamsEvents = streamsEvents
         self.intrinsic = intrinsic
         self.stdoutOutputName = stdoutOutputName
         self.streamsStdoutDeltas = streamsStdoutDeltas
+        self.streamsProgress = streamsProgress
     }
 }
 
@@ -453,7 +457,8 @@ enum WorkflowNodeCommandBuilder {
                 preflightArguments: args + ["--preflight", "--json"],
                 runArguments: args + ["--quiet"],
                 outputs: ["image": fileOutput(output, contentTypes: ["image/png"])],
-                streamsEvents: false
+                streamsEvents: false,
+                streamsProgress: true
             )
         case "video.generate":
             let output = artifacts.appendingPathComponent("video.mp4")
@@ -474,7 +479,8 @@ enum WorkflowNodeCommandBuilder {
                 preflightArguments: args + ["--preflight", "--json"],
                 runArguments: args + ["--quiet"],
                 outputs: ["video": fileOutput(output, contentTypes: ["video/mp4"])],
-                streamsEvents: false
+                streamsEvents: false,
+                streamsProgress: true
             )
         case "music.generate":
             let output = artifacts.appendingPathComponent("music.wav")
@@ -490,7 +496,8 @@ enum WorkflowNodeCommandBuilder {
                 preflightArguments: [],
                 runArguments: args,
                 outputs: ["audio": fileOutput(output, contentTypes: ["audio/wav"])],
-                streamsEvents: false
+                streamsEvents: false,
+                streamsProgress: true
             )
         case "sfx.generate":
             let output = artifacts.appendingPathComponent("sfx.wav")
@@ -508,7 +515,8 @@ enum WorkflowNodeCommandBuilder {
                 preflightArguments: [],
                 runArguments: args,
                 outputs: ["audio": fileOutput(output, contentTypes: ["audio/wav"])],
-                streamsEvents: false
+                streamsEvents: false,
+                streamsProgress: true
             )
         case "speech.synthesize":
             let output = artifacts.appendingPathComponent("speech.wav")
@@ -522,7 +530,8 @@ enum WorkflowNodeCommandBuilder {
                 preflightArguments: [],
                 runArguments: args,
                 outputs: ["audio": fileOutput(output, contentTypes: ["audio/wav"])],
-                streamsEvents: false
+                streamsEvents: false,
+                streamsProgress: true
             )
         case "speech.transcribe":
             let output = artifacts.appendingPathComponent("transcript.txt")

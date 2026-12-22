@@ -278,6 +278,7 @@ extension LTXDistilledLatentGenerator {
         let latentResult = try await generate(options: options)
         let decoded: MLXArray?
         let frames: MLXArray
+        LTXGenerationProgress.begin("decodingVideo")
         if let tiling = selectDecodeTilingConfig(
             width: options.width,
             height: options.height,

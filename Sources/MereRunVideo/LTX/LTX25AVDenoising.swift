@@ -26,6 +26,7 @@ func denoiseLTX25AVTokenLoop(
     let ancestralNoise = ancestralNoiseSeed.map { MLXRandom.RandomState(seed: UInt64(bitPattern: Int64($0))) }
 
     for index in 0..<(max(0, sigmas.count - 1)) {
+        LTXGenerationProgress.denoising(step: index, of: sigmas.count - 1)
         let sigma = sigmas[index]
         let nextSigma = sigmas[index + 1]
         let audioShape = (

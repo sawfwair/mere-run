@@ -499,6 +499,7 @@ extension LTXUnifiedAVGenerator {
         }
 
         let textEncodingStart = ltxMonotonicSeconds()
+        LTXGenerationProgress.begin("encodingText")
         let videoContext: MLXArray
         let audioContext: MLXArray
         if let embeddingsURL = options.precomputedTextEmbeddingsURL {
@@ -1595,6 +1596,7 @@ extension LTXUnifiedAVGenerator {
         // Capture the pre-decode state even when an experimental decoder fails.
         saveLTXAVDebugArray(videoLatents, suffix: "video_latents")
         let videoDecodeStart = ltxMonotonicSeconds()
+        LTXGenerationProgress.begin("decodingVideo")
         let decodedVideo: MLXArray?
         var frames: MLXArray
         var hdrOutput: LTXHDROutputFrames?

@@ -49,6 +49,7 @@ func denoiseLTX25VideoTokenLoop(
     MLXRandom.seed(UInt64(bitPattern: Int64(ancestralNoiseSeed)))
 
     for index in 0..<(max(0, sigmas.count - 1)) {
+        LTXGenerationProgress.denoising(step: index, of: sigmas.count - 1)
         let sigma = sigmas[index]
         let nextSigma = sigmas[index + 1]
         let timesteps = ltx25Timesteps(mask: current.denoiseMask, sigma: sigma)

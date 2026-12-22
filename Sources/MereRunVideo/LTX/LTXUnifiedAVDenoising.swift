@@ -28,6 +28,7 @@ func denoiseAVLoop(
     }
 
     for i in 0..<(max(0, sigmas.count - 1)) {
+        LTXGenerationProgress.denoising(step: i, of: sigmas.count - 1)
         let sigma = sigmas[i]
         let nextSigma = sigmas[i + 1]
 

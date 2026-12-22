@@ -54,6 +54,7 @@ func denoiseLTX25AudioOnlyLoop(
     }
 
     for index in 0..<(sigmas.count - 1) {
+        LTXGenerationProgress.denoising(step: index, of: sigmas.count - 1)
         let sigma = sigmas[index]
         let nextSigma = sigmas[index + 1]
         let guided: MLXArray

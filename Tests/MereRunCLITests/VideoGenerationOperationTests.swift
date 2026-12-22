@@ -5,6 +5,25 @@ import XCTest
 @testable import MereRunCore
 
 final class VideoGenerationOperationTests: XCTestCase {
+    func testLTXProgressReachesTheHandlerOfItsOwnTaskOnly() async {
+        let first = ProgressRecorder()
+        let second = ProgressRecorder()
+        async let firstRun: Void = LTXGenerationProgress.$handler.withValue(first.record) {
+            LTXGenerationProgress.begin("encodingText")
+            await Task.yield()
+            for step in 0..<2 { LTXGenerationProgress.denoising(step: step, of: 2) }
+        }
+        async let secondRun: Void = LTXGenerationProgress.$handler.withValue(second.record) {
+            await Task.yield()
+            LTXGenerationProgress.begin("decodingVideo")
+        }
+        _ = await (firstRun, secondRun)
+        LTXGenerationProgress.denoising(step: 1, of: 8)
+
+        XCTAssertEqual(first.lines, ["encodingText 0/0", "denoising 0/2", "denoising 1/2"])
+        XCTAssertEqual(second.lines, ["decodingVideo 0/0"])
+    }
+
     func testAPIAndCLIShareLTX25Defaults() throws {
         let output = URL(fileURLWithPath: "/tmp/video-defaults.mp4")
         let api = try APIVideoGeneration.options(
@@ -319,5 +338,16 @@ private final class VideoEventCapture: @unchecked Sendable {
         lock.lock()
         defer { lock.unlock() }
         return values
+    }
+}
+
+private final class ProgressRecorder: @unchecked Sendable {
+    private let lock = NSLock()
+    private var recorded: [String] = []
+
+    var lines: [String] { lock.withLock { recorded } }
+
+    @Sendable func record(stage: String, step: Int, totalSteps: Int) {
+        lock.withLock { recorded.append("\(stage) \(step)/\(totalSteps)") }
     }
 }

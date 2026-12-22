@@ -337,6 +337,32 @@ that fragment as `events-tail-<id>.fragment` before repairing `events.jsonl`.
 Complete records retain their order and sequence. Corruption inside the log or
 an unsupported run contract stops recovery without rewriting the record.
 
+## Follow a run
+
+`events.jsonl` gains one JSON record per line while a run is active, so another
+program can follow it by reading new lines. Besides run and node state changes,
+a node that measures its work writes `node_progress` records:
+
+```json
+{"created_at":"2026-12-22T15:23:09Z","node_id":"clip","progress":{"current":4,"fraction":0.5,"phase":"denoising","total":8,"unit":"steps"},"sequence":36,"state":"running","type":"node_progress"}
+{"created_at":"2026-12-22T15:26:31Z","node_id":"clip","progress":{"phase":"decodingVideo"},"sequence":44,"state":"running","type":"node_progress"}
+```
+
+- `phase` names the current stage, such as `loadingModel`, `encodingText`,
+  `denoising`, or `saving`. Stage names depend on the model.
+- `current`, `total`, and `fraction` appear only when the stage counts its
+  steps. A stage without them has started, and its length isn't known.
+- A count can start again within one node. For example, a video model that
+  refines its result counts each denoising pass separately.
+- For a stage that writes a sequence, such as music planning, `total` is the most
+  the model may write. The stage can finish well before it.
+
+Image, video, music, sound effect, and speech generation nodes report progress.
+The start and end of a stage are always recorded. Steps in between are recorded
+at most every 0.25 seconds, or every 2 seconds when they advance the stage by
+less than half a percent. Progress is informational: it doesn't affect caching,
+resume, or a node's result.
+
 ## Worker protocol
 
 The machine protocol is public and is shared by SSH and relay nodes:

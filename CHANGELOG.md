@@ -15,6 +15,11 @@ The format is based on Keep a Changelog.
 - Compare [tool calls](./docs/benchmarking.md#tool-calls) with `--thinking`,
   `--prompt-profile`, `--repetition-penalty`, and `--seed`. The default
   profile keeps the original tasks and scoring rules.
+- Follow [workflow progress](./docs/workflows.md#follow-a-run) while a node
+  runs. Image, video, music, sound effect, and speech nodes now append
+  `node_progress` events with their stage and step count to `events.jsonl`.
+- Follow LTX generation with `video generate --progress-json`, which now reports
+  model loading, text encoding, each denoising step, and decoding.
 
 ### Changed
 
