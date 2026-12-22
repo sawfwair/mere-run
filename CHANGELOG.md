@@ -26,6 +26,13 @@ The format is based on Keep a Changelog.
 - Studio for Mac uses the same colors and display type as the docs and
   mere.run. The accent is green in place of bronze, in light and dark.
 
+### Fixed
+
+- Fix `mere.run model pull` aborting on Linux with FoundationNetworking's
+  `_MultiHandle` retain-count fault. Hub snapshot sessions are kept for process
+  lifetime on Linux, and the requested revision is looked up through the Hub
+  revision API when tree responses omit `X-Repo-Commit`.
+
 ## 1.0.0 - 2026-12-21
 
 ### Upgrading from 0.86.0 on Mac
