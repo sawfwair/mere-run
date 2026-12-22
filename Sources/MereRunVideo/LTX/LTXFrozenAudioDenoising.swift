@@ -133,6 +133,7 @@ func denoiseFrozenAudioVideoLoop(
     let audioSigma = MLX.zeros([audioBatch], dtype: dtype)
 
     for index in 0..<(max(0, sigmas.count - 1)) {
+        LTXGenerationProgress.denoising(step: index, of: sigmas.count - 1)
         let sigma = sigmas[index]
         let nextSigma = sigmas[index + 1]
         let batch = currentVideo.dim(0)

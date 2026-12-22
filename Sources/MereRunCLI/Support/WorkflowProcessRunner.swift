@@ -305,6 +305,15 @@ protocol WorkflowCancellableProcessRunning {
     ) throws -> WorkflowProcessResult
 }
 
+/// A runner that can separate `--progress-json` lines from a child's stderr.
+protocol WorkflowProgressProcessRunning {
+    func run(
+        executable: URL, arguments: [String], currentDirectory: URL,
+        timeoutSeconds: Int?, progressHandler: @escaping (WorkflowCommandProgress) throws -> Void,
+        isCancelled: () -> Bool
+    ) throws -> WorkflowProcessResult
+}
+
 extension WorkflowStreamingProcessRunning {
     // Chunk delivery is opt-in for runners that support it; others keep
     // line-based behavior and ignore raw chunks.
@@ -326,7 +335,8 @@ extension WorkflowStreamingProcessRunning {
     }
 }
 
-struct WorkflowProcessRunner: WorkflowProcessRunning, WorkflowStreamingProcessRunning, WorkflowCancellableProcessRunning {
+struct WorkflowProcessRunner: WorkflowProcessRunning, WorkflowStreamingProcessRunning, WorkflowCancellableProcessRunning,
+    WorkflowProgressProcessRunning {
     let maximumStdoutBytes: Int
 
     init(maximumStdoutBytes: Int = 16 * 1024 * 1024) {
@@ -384,6 +394,31 @@ struct WorkflowProcessRunner: WorkflowProcessRunning, WorkflowStreamingProcessRu
         timeoutSeconds: Int?, stdoutLineHandler: ((String) throws -> Void)?,
         stdoutChunkHandler: ((Data) throws -> Void)?, isCancelled: () -> Bool
     ) throws -> WorkflowProcessResult {
+        try run(
+            executable: executable, arguments: arguments, currentDirectory: currentDirectory,
+            timeoutSeconds: timeoutSeconds, stdoutLineHandler: stdoutLineHandler,
+            stdoutChunkHandler: stdoutChunkHandler, progressHandler: nil, isCancelled: isCancelled
+        )
+    }
+
+    func run(
+        executable: URL, arguments: [String], currentDirectory: URL,
+        timeoutSeconds: Int?, progressHandler: @escaping (WorkflowCommandProgress) throws -> Void,
+        isCancelled: () -> Bool
+    ) throws -> WorkflowProcessResult {
+        try run(
+            executable: executable, arguments: arguments, currentDirectory: currentDirectory,
+            timeoutSeconds: timeoutSeconds, stdoutLineHandler: nil, stdoutChunkHandler: nil,
+            progressHandler: progressHandler, isCancelled: isCancelled
+        )
+    }
+
+    private func run(
+        executable: URL, arguments: [String], currentDirectory: URL,
+        timeoutSeconds: Int?, stdoutLineHandler: ((String) throws -> Void)?,
+        stdoutChunkHandler: ((Data) throws -> Void)?,
+        progressHandler: ((WorkflowCommandProgress) throws -> Void)?, isCancelled: () -> Bool
+    ) throws -> WorkflowProcessResult {
         let process = Process()
         process.executableURL = executable
         process.arguments = arguments
@@ -393,6 +428,12 @@ struct WorkflowProcessRunner: WorkflowProcessRunning, WorkflowStreamingProcessRu
         let stderrTail = WorkflowProcessStderrTail()
         var captured = Data()
         var pending = Data()
+        var splitter = WorkflowStderrProgressSplitter()
+        let writeDiagnostics = { (data: Data) in
+            guard !data.isEmpty else { return }
+            stderrTail.append(data)
+            try? FileHandle.standardError.write(contentsOf: data)
+        }
         defer {
             if process.processIdentifier > 0 {
                 WorkflowChildProcessRegistry.unregister(process.processIdentifier, in: runDirectory)
@@ -423,13 +464,19 @@ struct WorkflowProcessRunner: WorkflowProcessRunning, WorkflowStreamingProcessRu
                     }
                 },
                 stderrHandler: { data in
-                    stderrTail.append(data)
-                    try? FileHandle.standardError.write(contentsOf: data)
+                    guard let progressHandler else {
+                        writeDiagnostics(data)
+                        return
+                    }
+                    let (diagnostics, progress) = splitter.consume(data)
+                    writeDiagnostics(diagnostics)
+                    for event in progress { try progressHandler(event) }
                 }
             )
         } catch is CancellationError {
             throw WorkflowCancellationError()
         }
+        writeDiagnostics(splitter.finish())
         if !pending.isEmpty {
             let line = String(decoding: pending, as: UTF8.self).trimmingCharacters(in: .whitespacesAndNewlines)
             if !line.isEmpty { try stdoutLineHandler?(line) }

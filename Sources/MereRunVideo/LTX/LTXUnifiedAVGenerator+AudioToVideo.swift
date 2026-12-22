@@ -596,6 +596,7 @@ extension LTXUnifiedAVGenerator {
         try parityIO.save(videoLatents, suffix: "a2vid_stage2_output")
 
         let videoDecodeStart = ltxMonotonicSeconds()
+        LTXGenerationProgress.begin("decodingVideo")
         let frames: MLXArray
         let hdrOutput: LTXHDROutputFrames?
         if let diffusionDecoder {

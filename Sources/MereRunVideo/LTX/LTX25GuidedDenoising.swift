@@ -89,6 +89,7 @@ func denoiseGuidedLTX25AVTokenLoop(
         var stepNoiseStream = LTXRandomKeyStream(seed: sampler.noiseSeedOffset)
         var substepNoiseStream = LTXRandomKeyStream(seed: sampler.substepNoiseSeedOffset)
         for index in 0..<fullStepCount {
+            LTXGenerationProgress.denoising(step: index, of: fullStepCount)
             let sigma = workingSigmas[index]
             let nextSigma = workingSigmas[index + 1]
             var anchorVideo = currentVideo.latent.asType(.float32)
@@ -223,6 +224,7 @@ func denoiseGuidedLTX25AVTokenLoop(
     }
 
     for index in 0..<(max(0, sigmas.count - 1)) {
+        LTXGenerationProgress.denoising(step: index, of: sigmas.count - 1)
         let sigma = sigmas[index]
         let nextSigma = sigmas[index + 1]
         var result = prediction(

@@ -22,20 +22,38 @@ struct NativeVideoGeneration: Sendable {
             reportGeometry(plan, family: "Wan", spatialMultiple: 32, temporalMultiple: 4)
             return try await runNativeWanGenerate(options: native, modelRoot: request.modelRoot, outputURL: outputURL)
         case .audioToVideo(let native):
-            return try await Stream.withNewDefaultStream {
-                try await runNativeAudioToVideoGenerate(
-                    options: native, videoDecoder: plan.videoDecoder, modelRoot: request.modelRoot, outputURL: outputURL
-                )
+            return try await reportingLTXProgress {
+                try await Stream.withNewDefaultStream {
+                    try await runNativeAudioToVideoGenerate(
+                        options: native, videoDecoder: plan.videoDecoder, modelRoot: request.modelRoot, outputURL: outputURL
+                    )
+                }
             }
         case .ltx(let native):
             reportGeometry(plan, family: "LTX", spatialMultiple: 64, temporalMultiple: 8)
             if options.variant == .unifiedAV, options.fps != 24 {
                 diagnostic("Warning: LTX unified AV is trained for 24 fps; --fps \(options.fps) can make generated motion look time-stretched relative to audio.\n")
             }
-            return try await Stream.withNewDefaultStream {
-                try await runNativeGenerate(request: native, modelRoot: request.modelRoot, outputURL: outputURL)
+            return try await reportingLTXProgress {
+                try await Stream.withNewDefaultStream {
+                    try await runNativeGenerate(request: native, modelRoot: request.modelRoot, outputURL: outputURL)
+                }
             }
         }
+    }
+
+    private func reportingLTXProgress(
+        _ generate: () async throws -> VideoGenerationOutcome
+    ) async throws -> VideoGenerationOutcome {
+        guard let eventHandler else { return try await generate() }
+        let outcome = try await LTXGenerationProgress.$handler.withValue({ stage, step, totalSteps in
+            eventHandler(.progress(stage: stage, step: step, totalSteps: totalSteps))
+        }, operation: {
+            LTXGenerationProgress.begin("loadingModel")
+            return try await generate()
+        })
+        eventHandler(.progressFinished)
+        return outcome
     }
 
     private func reportGeometry(_ plan: VideoGenerationPlan, family: String, spatialMultiple: Int, temporalMultiple: Int) {

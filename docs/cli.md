@@ -3327,9 +3327,9 @@ Key options:
   timings on stderr; unavailable for legacy merged distilled roots
 - `--timings-output`: write those timings as JSON
 - `--quiet`, `-q`: suppress progress output
-- `--progress-json`: JSON progress lines on stderr for the MiniMax-H3 and Wan
-  lanes (stage plus `denoising` steps, and `window` for H3 sliding windows);
-  the native LTX lanes expose no per-step callback and emit none
+- `--progress-json`: JSON progress lines on stderr (stage plus `denoising`
+  steps, and `window` for H3 sliding windows). Two-stage LTX pipelines count
+  each `denoising` pass from the beginning
 - `--receipt`: final JSON result line listing the MP4 (or the EXR directory
   with `--skip-mp4`) and, on LTX lanes, the `--timings-output` JSON; see
   [Machine-readable receipts and progress](#machine-readable-receipts-and-progress)
@@ -5284,11 +5284,16 @@ One convention holds for every lane:
 - `total_steps: 0` marks an indeterminate stage, for example
   `speech synthesize` token counts; it carries no terminal event, so treat the
   receipt or the exit status as completion.
-- Supported by `image generate` (all models), `video generate` (MiniMax-H3
-  and Wan lanes; `window` counts H3 sliding windows), `music generate`
-  (MiniMax Music 3 and Magenta RT2 lanes), `sfx generate` (Woosh and MMAudio),
-  and `speech synthesize`. The native LTX video lanes and the ACE-Step music
-  pipeline expose no cheap per-step callback and emit no progress events.
+- Supported by `image generate` (all models), `video generate` (all lanes;
+  `window` counts H3 sliding windows), `music generate` (YuE2, MiniMax Music 3,
+  and Magenta RT2 lanes), `sfx generate` (Woosh and MMAudio), and
+  `speech synthesize`. For the YuE2 `score` and `semantic` stages,
+  `total_steps` is a token limit, and most songs end before it. The ACE-Step
+  music pipeline exposes no cheap per-step callback and emits no progress
+  events.
+- Workflow graphs request these events from their image, video, music, sound
+  effect, and speech nodes and record them as
+  [`node_progress`](/workflows#follow-a-run) run events.
 
 Run `mere.run catalog --json` to check which commands support these flags.
 To build a form from the catalog, use each option’s `default_value`, `group`,
