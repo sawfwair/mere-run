@@ -97,6 +97,91 @@ final class MLXBundleSupportTests: XCTestCase {
     XCTAssertEqual(try Data(contentsOf: resources.appendingPathComponent("mlx.metallib")), bytes)
   }
 
+  func testOnlyExecutablesInsideAnAppUseThePackagedLibraries() {
+    for path in ["/Applications/MereRun.app/Contents/Helpers", "/Users/me/Other.app/Contents/Resources/engine"] {
+      XCTAssertTrue(MLXBundleSupport.isInsideAppBundle(URL(fileURLWithPath: path)), path)
+    }
+    for path in ["/usr/local/bin", "/src/mere-run/.build/release", "/src/notes.app", "/src/notes.app/bin"] {
+      XCTAssertFalse(MLXBundleSupport.isInsideAppBundle(URL(fileURLWithPath: path)), path)
+    }
+  }
+
+  /// Mirrors the 1.0.0 app: identical libraries, with a flat stamp from another build.
+  func testAppWithADifferentFlatStampPassesWithoutChangingFiles() throws {
+    let app = try makeAppFixture(includesBundle: true)
+    defer { try? FileManager.default.removeItem(at: app.root) }
+    try "metallib-sha256: another-build\n".write(
+      to: app.helpers.appendingPathComponent("Resources/default.metallib.version"), atomically: true, encoding: .utf8)
+    let before = try fileSnapshot(of: app.root)
+    try MLXBundleSupport.validateAppBundle(executableDir: app.helpers, allowMismatch: false)
+    XCTAssertEqual(try fileSnapshot(of: app.root), before)
+  }
+
+  /// `scripts/build_mere_run_app.sh` ships only the flat Resources layout.
+  func testAppWithOnlyFlatResourcesPassesWithoutAddingFiles() throws {
+    let app = try makeAppFixture(includesBundle: false)
+    defer { try? FileManager.default.removeItem(at: app.root) }
+    try FileManager.default.removeItem(at: app.helpers.appendingPathComponent("mlx.metallib"))
+    let before = try fileSnapshot(of: app.root)
+    try MLXBundleSupport.validateAppBundle(executableDir: app.helpers, allowMismatch: false)
+    XCTAssertEqual(try fileSnapshot(of: app.root), before)
+  }
+
+  func testAppRejectsAWrongLibraryWithoutRepairingIt() throws {
+    let library = "mlx-swift_Cmlx.bundle/Contents/Resources/default.metallib"
+    for damaged in [library, "mlx.metallib", "Resources/mlx.metallib", "Resources/default.metallib"] {
+      let app = try makeAppFixture(includesBundle: true)
+      defer { try? FileManager.default.removeItem(at: app.root) }
+      try Data("old kernels".utf8).write(to: app.helpers.appendingPathComponent(damaged))
+      let before = try fileSnapshot(of: app.root)
+      XCTAssertThrowsError(
+        try MLXBundleSupport.validateAppBundle(executableDir: app.helpers, allowMismatch: false), damaged)
+      XCTAssertNoThrow(
+        try MLXBundleSupport.validateAppBundle(executableDir: app.helpers, allowMismatch: true), damaged)
+      XCTAssertEqual(try fileSnapshot(of: app.root), before, damaged)
+    }
+  }
+
+  func testAppWithoutALibraryFailsWithoutInstallingOne() throws {
+    let app = try makeAppFixture(includesBundle: false)
+    defer { try? FileManager.default.removeItem(at: app.root) }
+    try FileManager.default.removeItem(at: app.helpers.appendingPathComponent("Resources"))
+    let before = try fileSnapshot(of: app.root)
+    XCTAssertThrowsError(
+      try MLXBundleSupport.validateAppBundle(executableDir: app.helpers, allowMismatch: false))
+    XCTAssertEqual(try fileSnapshot(of: app.root), before)
+  }
+
+  private func makeAppFixture(includesBundle: Bool) throws -> (root: URL, helpers: URL) {
+    let fm = FileManager.default
+    let root = fm.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+    let helpers = root.appendingPathComponent("MereRun.app/Contents/Helpers")
+    let bytes = Data("new kernels".utf8)
+    let digest = SHA256.hash(data: bytes).map { String(format: "%02x", $0) }.joined()
+    let stamp = try provenanceWithoutBinaryDigest() + "metallib-sha256: \(digest)\n"
+    var layouts = ["Resources"]
+    if includesBundle { layouts.append("mlx-swift_Cmlx.bundle/Contents/Resources") }
+    for layout in layouts {
+      let resources = helpers.appendingPathComponent(layout)
+      try fm.createDirectory(at: resources, withIntermediateDirectories: true)
+      try bytes.write(to: resources.appendingPathComponent("default.metallib"))
+      try stamp.write(
+        to: resources.appendingPathComponent("default.metallib.version"), atomically: true, encoding: .utf8)
+    }
+    try bytes.write(to: helpers.appendingPathComponent("mlx.metallib"))
+    try bytes.write(to: helpers.appendingPathComponent("Resources/mlx.metallib"))
+    return (root, helpers)
+  }
+
+  /// Every path under `root` with its contents, so a test can prove nothing was written.
+  private func fileSnapshot(of root: URL) throws -> [String: Data] {
+    var files: [String: Data] = [:]
+    for path in try FileManager.default.subpathsOfDirectory(atPath: root.path) {
+      files[path] = FileManager.default.contents(atPath: root.appendingPathComponent(path).path) ?? Data()
+    }
+    return files
+  }
+
   func testCompiledSwiftRevisionMatchesPackagePin() throws {
     let packageURL = repositoryRoot.appendingPathComponent("Package.swift")
     let package = try String(contentsOf: packageURL, encoding: .utf8)
