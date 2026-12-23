@@ -61,6 +61,11 @@ enum MLXBundleSupport {
       try validateLinkedRuntime()
 
       let execDir = executableDirectory()
+      if isInsideAppBundle(execDir) {
+        try validateAppBundle(executableDir: execDir, allowMismatch: mismatchOverrideEnabled)
+        return
+      }
+
       let destBundleURL = execDir.appendingPathComponent(bundleName, isDirectory: true)
 
       if hasMetallib(destBundleURL) {
@@ -122,6 +127,59 @@ enum MLXBundleSupport {
         (Run `swift package resolve` first if .build/checkouts/mlx-swift
         is missing.)
         """
+      )
+    }
+
+    /// Whether the executable ships inside a macOS app, such as
+    /// `MereRun.app/Contents/Helpers`.
+    static func isInsideAppBundle(_ executableDir: URL) -> Bool {
+      let components = executableDir.standardizedFileURL.pathComponents
+      return zip(components, components.dropFirst()).contains { parent, child in
+        parent.hasSuffix(".app") && child == "Contents"
+      }
+    }
+
+    /// Checks the Metal libraries that ship in an app without changing them.
+    /// A write would break the app's code signature, and macOS can block it
+    /// until someone answers a permission prompt. Packaging owns these files,
+    /// so a wrong library is an error here instead of something to repair.
+    static func validateAppBundle(executableDir: URL, allowMismatch: Bool) throws {
+      let candidates = [
+        executableDir.appendingPathComponent("\(bundleName)/Contents/Resources", isDirectory: true),
+        executableDir.appendingPathComponent("Resources", isDirectory: true),
+      ]
+      guard let resourcesURL = candidates.first(where: hasMetallib(resourcesURL:)) else {
+        throw appBundleError("The Metal library is missing.", location: executableDir)
+      }
+
+      var problems: [String] = []
+      switch stampStatus(resourcesURL: resourcesURL) {
+      case .matched:
+        break
+      case .unstamped(let missingFields):
+        problems.append("missing stamp fields: \(missingFields.joined(separator: ", "))")
+      case .mismatched(let mismatches):
+        problems.append(mismatchSummary(mismatches))
+      }
+
+      // MLX loads these copies before the bundle's own library, so each one
+      // that exists must hold the kernels validated above.
+      let library = resourcesURL.appendingPathComponent("default.metallib", isDirectory: false)
+      let fm = FileManager.default
+      for copy in compatibilityMetallibURLs(executableDir: executableDir)
+      where fm.fileExists(atPath: copy.path)
+        && !fm.contentsEqual(atPath: library.path, andPath: copy.path)
+      {
+        problems.append("\(copy.path) differs from \(library.path)")
+      }
+
+      guard !problems.isEmpty else { return }
+      let summary = problems.joined(separator: "; ")
+      guard allowMismatch else {
+        throw appBundleError(summary, location: resourcesURL)
+      }
+      CLIStderr.write(
+        "[mererun] WARNING: running with an unverified MLX metallib (\(summary)) because MERERUN_ALLOW_METALLIB_MISMATCH=1. Expect corrupted output.\n"
       )
     }
 
@@ -406,6 +464,22 @@ enum MLXBundleSupport {
       )
     }
 
+    private static func appBundleError(_ problem: String, location: URL) -> ValidationError {
+      ValidationError(
+        """
+        The MLX Metal shader library in this app is incomplete or damaged.
+
+          \(problem)
+          location: \(location.path)
+
+        A mismatched metallib may silently corrupt inference. Reinstall the
+        app, or rebuild it with scripts/build_mere_run_app.sh.
+
+        Emergency override (unsafe): MERERUN_ALLOW_METALLIB_MISMATCH=1
+        """
+      )
+    }
+
     private static func mismatchSummary(_ mismatches: [MetallibMismatch]) -> String {
       mismatches.map { "\($0.field) \($0.stamped) != \($0.expected)" }.joined(separator: "; ")
     }
@@ -460,6 +534,15 @@ enum MLXBundleSupport {
       return urls.filter { seen.insert($0.standardizedFileURL.path).inserted }
     }
 
+    private static func compatibilityMetallibURLs(executableDir: URL) -> [URL] {
+      let resourcesDir = executableDir.appendingPathComponent("Resources", isDirectory: true)
+      return [
+        executableDir.appendingPathComponent("mlx.metallib", isDirectory: false),
+        resourcesDir.appendingPathComponent("mlx.metallib", isDirectory: false),
+        resourcesDir.appendingPathComponent("default.metallib", isDirectory: false),
+      ]
+    }
+
     private static func installCompatibilityMetallibs(bundleURL: URL, executableDir: URL) throws {
       let bundleResources =
         bundleURL
@@ -480,12 +563,7 @@ enum MLXBundleSupport {
       let resourcesDir = executableDir.appendingPathComponent("Resources", isDirectory: true)
       try fm.createDirectory(at: resourcesDir, withIntermediateDirectories: true)
 
-      let destinations: [URL] = [
-        executableDir.appendingPathComponent("mlx.metallib", isDirectory: false),
-        resourcesDir.appendingPathComponent("mlx.metallib", isDirectory: false),
-        resourcesDir.appendingPathComponent("default.metallib", isDirectory: false),
-      ]
-      for destination in destinations {
+      for destination in compatibilityMetallibURLs(executableDir: executableDir) {
         try refreshCopy(from: sourceMetallib, to: destination)
       }
 

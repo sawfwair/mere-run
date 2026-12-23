@@ -26,6 +26,14 @@ The format is based on Keep a Changelog.
 - Studio for Mac uses the same colors and display type as the docs and
   mere.run. The accent is green in place of bronze, in light and dark.
 
+### Fixed
+
+- The CLI inside `MereRun.app` no longer changes files in the app when it
+  starts. In the 1.0.0 app and some earlier ones, each command that runs a model
+  tried to replace a version file there. macOS could hold that write, which
+  froze the command. If the app's Metal library is missing or wrong, the command
+  now stops and asks you to reinstall the app.
+
 ## 1.0.0 - 2026-12-21
 
 ### Upgrading from 0.86.0 on Mac
