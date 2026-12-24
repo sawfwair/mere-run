@@ -1264,6 +1264,14 @@ final class StudioSnapshotTests: XCTestCase {
         XCTAssertEqual(maskRow?.status, .running)
     }
 
+    func testCreditsSnapshots() throws {
+        let view = StudioCreditsView()
+        let size = NSHostingView(rootView: view).fittingSize
+        for appearance in StudioSnapshotAppearance.allCases {
+            try fixture.write(view, size: size, appearance: appearance, name: "credits-\(appearance.rawValue)")
+        }
+    }
+
     /// The Settings scene content at the width the app gives it.
     func testSettingsSnapshots() throws {
         for appearance in StudioSnapshotAppearance.allCases {

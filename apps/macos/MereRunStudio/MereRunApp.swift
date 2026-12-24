@@ -256,6 +256,12 @@ struct MereRunApp: App {
         .windowResizability(.contentSize)
         .commandsRemoved()
 
+        Window(StudioCreditsView.title, id: StudioCreditsView.windowID) {
+            StudioCreditsView()
+        }
+        .windowResizability(.contentSize)
+        .commandsRemoved()
+
         // The server outlives the Studio window, so its control does too.
         MenuBarExtra(isInserted: menuBarExtraInserted) {
             MereRunMenuBarContent(controller: controller, navigation: navigation, isStudioOpen: isStudioOpen)
