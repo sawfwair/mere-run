@@ -519,6 +519,9 @@ registered.
   steps are therefore undone as patches: only the values the step changed go
   back, so undoing a model switch keeps the prompt typed after it.
 
+Choose **mere.run ▸ Credits** for project and typeface links. In the packaged
+app, select **Show third-party notices in Finder** to locate the bundled notices.
+
 Menus follow macOS convention: File ▸ New Chat, Quick Look, Delete from
 Library…, and Import Receipt…; Edit ▸ Find in List and Search Library; View ▸
 Show or Hide Library, Inspector, and Command View, titled like the system

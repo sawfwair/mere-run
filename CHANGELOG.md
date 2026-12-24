@@ -6,6 +6,12 @@ The format is based on Keep a Changelog.
 
 ## Unreleased
 
+### Changed
+
+- Choose **mere.run → Credits** on Mac for project links, typefaces and
+  bundled third-party notices. The ACE Music link moved from About to
+  Credits and remains on the music screen.
+
 ## 1.1.0 - 2026-12-24
 
 ### Added

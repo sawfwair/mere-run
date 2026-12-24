@@ -122,11 +122,10 @@ struct MereRunCommands: Commands {
 
         CommandGroup(replacing: .appInfo) {
             Button("About mere.run") {
-                let credits = NSAttributedString(
-                    string: "ACE Music",
-                    attributes: [.link: StudioProductBoundary.aceMusicURL]
-                )
-                NSApplication.shared.orderFrontStandardAboutPanel(options: [.credits: credits])
+                NSApplication.shared.orderFrontStandardAboutPanel(nil)
+            }
+            Button(StudioCreditsView.title) {
+                openWindow(id: StudioCreditsView.windowID)
             }
         }
 
