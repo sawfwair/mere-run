@@ -6,6 +6,8 @@ The format is based on Keep a Changelog.
 
 ## Unreleased
 
+## 1.1.0 - 2026-12-24
+
 ### Added
 
 - Run [LFM3-1.7B and LFM3-VL-2B with DFlash2](./docs/runtime/text.md#lfm3-with-dflash2)
